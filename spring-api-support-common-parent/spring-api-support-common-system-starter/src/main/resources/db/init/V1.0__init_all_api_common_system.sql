@@ -760,6 +760,9 @@ CREATE TABLE IF NOT EXISTS `sys_ornament` (
     `sys_ornament_image` varchar(512) DEFAULT NULL COMMENT '位图地址（可选，优先于字符）',
     `sys_ornament_css` varchar(512) DEFAULT NULL COMMENT 'CSS 背景（nameplate）',
     `sys_ornament_color` varchar(64) DEFAULT NULL COMMENT '前景色（字符色 / 昵称文字色）',
+    `sys_ornament_acquire` varchar(16) NOT NULL DEFAULT 'default' COMMENT '获取方式: default-人人可戴 limited-需领取',
+    `sys_ornament_effect` varchar(16) DEFAULT 'none' COMMENT '动效: none/pulse/spin/glow',
+    `sys_ornament_expire` datetime DEFAULT NULL COMMENT '目录级过期时间；到点后不再允许新佩戴',
     `sys_ornament_sort` int DEFAULT 0 COMMENT '排序',
     `sys_ornament_status` int DEFAULT 1 COMMENT '状态: 0-禁用 1-启用',
     `create_name` varchar(255) DEFAULT NULL COMMENT '创建人姓名',
@@ -789,4 +792,20 @@ CREATE TABLE IF NOT EXISTS `sys_user_ornament` (
     UNIQUE KEY `uk_sys_user_ornament_slot` (`sys_user_id`, `sys_ornament_slot`),
     KEY `idx_sys_user_ornament_ornament` (`sys_ornament_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户饰品佩戴表';
+
+CREATE TABLE IF NOT EXISTS `sys_user_ornament_grant` (
+    `sys_user_ornament_grant_id` INT NOT NULL AUTO_INCREMENT COMMENT '领取记录ID',
+    `sys_user_id` int NOT NULL COMMENT '用户ID',
+    `sys_ornament_id` int NOT NULL COMMENT '饰品ID',
+    `expire_at` datetime DEFAULT NULL COMMENT '领取后的过期时间；为空表示永久',
+    `create_name` varchar(255) DEFAULT NULL COMMENT '创建人姓名',
+    `create_by` int DEFAULT NULL COMMENT '创建人',
+    `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+    `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+    `update_name` varchar(255) DEFAULT NULL COMMENT '更新人姓名',
+    `update_by` int DEFAULT NULL COMMENT '更新人',
+    PRIMARY KEY (`sys_user_ornament_grant_id`),
+    UNIQUE KEY `uk_sys_user_ornament_grant` (`sys_user_id`, `sys_ornament_id`),
+    KEY `idx_sys_user_ornament_grant_expire` (`expire_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户饰品领取记录表';
 

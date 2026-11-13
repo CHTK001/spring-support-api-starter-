@@ -177,3 +177,16 @@ INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornam
 SELECT 'plate-ink', '墨玉', 'nameplate', 'css', NULL, 'linear-gradient(135deg, rgba(148,163,184,0.30), rgba(148,163,184,0.06))', NULL, 140, 1 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'plate-ink');
 
+-- 限定款与动效示例：王冠需领取，初雪/极光带动效（前端在 prefers-reduced-motion 下自动静止）
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'avatar-crown', '王冠', 'avatar', 'image', NULL, '/assets/ornaments/crown.svg', NULL, '#f59e0b', 'limited', 'glow', NULL, 50, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'avatar-crown');
+
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'avatar-snow', '初雪', 'avatar', 'image', NULL, '/assets/ornaments/snow.svg', NULL, '#38bdf8', 'default', 'spin', NULL, 60, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'avatar-snow');
+
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'plate-aurora', '极光', 'nameplate', 'css', NULL, NULL, 'linear-gradient(135deg, rgba(129,140,248,0.30), rgba(56,189,248,0.10))', NULL, 'default', 'none', NULL, 150, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'plate-aurora');
+

@@ -9,6 +9,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.time.LocalDateTime;
+
 /**
  * 饰品目录表
  *
@@ -64,6 +66,18 @@ public class SysOrnament extends SysBase {
     @TableField(value = "sys_ornament_color")
     @Schema(description = "前景色（字符色 / 昵称文字色）")
     private String sysOrnamentColor;
+
+    @TableField(value = "sys_ornament_acquire")
+    @Schema(description = "获取方式: default-人人可戴 limited-需领取")
+    private String sysOrnamentAcquire;
+
+    @TableField(value = "sys_ornament_effect")
+    @Schema(description = "动效: none/pulse/spin/glow（减少动态时前端自动静止）")
+    private String sysOrnamentEffect;
+
+    @TableField(value = "sys_ornament_expire")
+    @Schema(description = "目录级过期时间；到点后不再允许新佩戴")
+    private LocalDateTime sysOrnamentExpire;
 
     @TableField(value = "sys_ornament_sort")
     @Schema(description = "排序")
