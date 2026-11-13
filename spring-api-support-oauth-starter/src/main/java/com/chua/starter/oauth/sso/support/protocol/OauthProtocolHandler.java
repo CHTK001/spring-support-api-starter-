@@ -494,7 +494,7 @@ public class OauthProtocolHandler implements ServerHandler {
  // 加密 数据 字段,外层 返回结果 保持明文
             var newKey = com.chua.common.support.utils.IdUtils.createSimpleUuid();
             response.setHeader(HEADER_RESPONSE_SERIAL, newKey);
-            var encrypted = com.chua.starter.common.support.algorithm.crypto.Codec
+            var encrypted = com.chua.common.support.lang.algorithm.crypto.Codec
                     .build(decoder.encryption(), newKey)
                     .encodeHex(Json.toJson(result.getData()));
             var wrapper = new com.chua.common.support.lang.json.JsonObject();

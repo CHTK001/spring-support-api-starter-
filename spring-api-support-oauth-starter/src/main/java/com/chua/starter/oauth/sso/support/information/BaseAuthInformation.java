@@ -2,7 +2,7 @@
 package com.chua.starter.oauth.sso.support.information;
 
 import com.chua.common.support.converter.Converter;
-import com.chua.starter.common.support.algorithm.crypto.Codec;
+import com.chua.common.support.lang.algorithm.crypto.Codec;
 import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.lang.json.JsonObject;
 import com.chua.common.support.utils.IdUtils;
