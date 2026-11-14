@@ -1322,7 +1322,8 @@ public class RedisTokenResolver implements TokenResolver {
         userResult.setUid(split[0]);
         
         try {
-            String decryptedUserId = new com.chua.starter.common.support.crypto.AesCodec(authServerProperties.getServiceKey().getBytes())
+            String decryptedUserId = com.chua.common.support.lang.algorithm.crypto.Codec
+                    .build("aes-gcm", authServerProperties.getServiceKey())
                     .decodeHex(split[1]);
             userResult.setUserId(decryptedUserId);
         } catch (Exception e) {

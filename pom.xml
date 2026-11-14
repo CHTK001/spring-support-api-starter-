@@ -31,7 +31,7 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <module.version>${project.version}</module.version>
-        <utils.version>4.0.0.50</utils.version>
+        <utils.version>4.0.0.51</utils.version>
         <lombok.version>1.18.48</lombok.version>
         <maven.compiler.proc>full</maven.compiler.proc>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
@@ -105,11 +105,6 @@
             <artifactId>utils-support-datasearch-starter</artifactId>
             <version>${utils.version}</version>
         </dependency>
-        <!-- dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-protocol-starter</artifactId>
-            <version>${utils.version}</version>
-        </dependency -->
     </dependencies>
 
 
@@ -946,7 +941,7 @@
                     <groupId>com.chua</groupId>
                     <artifactId>utils-support-flyway-maven-plugin</artifactId>
                     <!-- 该插件是 utils 侧模块，版本必须跟随 utils.version；
-                         用 ${project.version}(4.0.0.51) 会解析不到（utils 只发到 4.0.0.50） -->
+                         用 ${project.version}(4.0.0.51) 会解析不到（utils 只发到 4.0.0.51） -->
                     <version>${utils.version}</version>
                 </plugin>
                 <plugin>

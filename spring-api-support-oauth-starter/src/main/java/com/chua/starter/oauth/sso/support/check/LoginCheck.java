@@ -6,7 +6,7 @@ import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.reflection.ReflectUtils;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.common.support.crypto.AesCodec;
+import com.chua.common.support.lang.algorithm.crypto.Codec;
 import com.chua.starter.oauth.client.support.user.LoginResult;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
@@ -419,7 +419,7 @@ public class LoginCheck {
             return null;
         }
         
-        String encryptedUserId = new AesCodec(authServerProperties.getServiceKey().getBytes())
+        String encryptedUserId = Codec.build("aes-gcm", authServerProperties.getServiceKey())
                 .encodeHex(userResume.getUserId());
         return userResume.getUid() + ":" + encryptedUserId;
     }
