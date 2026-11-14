@@ -136,16 +136,6 @@
       不用桩和 @MockBean，被拦截器不能 mock，就测它自己的真实逻辑。
       见父 pom 的 junit.jupiter.version 托管。
     -->
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework</groupId>
-      <artifactId>spring-test</artifactId>
-      <scope>test</scope>
-    </dependency>
     <!-- h2 已在上面以 runtime 作用域声明，runtime 覆盖 test 类路径，此处不再重复声明 -->
   </dependencies>
   <build>
