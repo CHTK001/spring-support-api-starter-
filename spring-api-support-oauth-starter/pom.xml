@@ -146,11 +146,7 @@
       <artifactId>spring-test</artifactId>
       <scope>test</scope>
     </dependency>
-    <dependency>
-      <groupId>com.h2database</groupId>
-      <artifactId>h2</artifactId>
-      <scope>test</scope>
-    </dependency>
+    <!-- h2 已在上面以 runtime 作用域声明，runtime 覆盖 test 类路径，此处不再重复声明 -->
   </dependencies>
   <build>
     <plugins>
