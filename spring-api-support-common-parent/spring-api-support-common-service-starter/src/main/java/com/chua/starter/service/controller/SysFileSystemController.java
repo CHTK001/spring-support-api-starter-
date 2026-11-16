@@ -16,6 +16,7 @@ import com.chua.starter.entity.service.SysFileSystemSetting;
 import com.chua.starter.service.SysFileSystemGroupService;
 import com.chua.starter.service.SysFileSystemService;
 import com.chua.starter.service.SysFileSystemSettingService;
+import com.chua.starter.service.dto.FileSystemStatsVO;
 import com.chua.starter.service.pojo.sso.*;
 import io.swagger.annotations.Api;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,9 +30,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
 * 文件系统管理接口
@@ -256,27 +255,22 @@ public class SysFileSystemController {
      */
     @Operation(summary = "获取文件统计信息")
     @GetMapping("/stats")
-    public ReturnResult<Map<String, Object>> getStatsForFileSystem() {
-        Map<String, Object> stats = new HashMap<>();
+    public ReturnResult<FileSystemStatsVO> getStatsForFileSystem() {
         
         // 文件总数
         long totalCount = sysFileSystemService.count();
-        stats.put("totalCount", totalCount);
         
         // 待合并数量
         long pendingMergeCount = sysFileSystemService.count(Wrappers.<SysFileSystem>lambdaQuery()
                 .eq(SysFileSystem::getSysFileSystemStatus, SysFileSystem.Status.PENDING_MERGE));
-        stats.put("pendingMergeCount", pendingMergeCount);
         
         // 上传失败数量
         long errorCount = sysFileSystemService.count(Wrappers.<SysFileSystem>lambdaQuery()
                 .eq(SysFileSystem::getSysFileSystemStatus, SysFileSystem.Status.ERROR));
-        stats.put("errorCount", errorCount);
         
         // 已完成数量
         long completedCount = sysFileSystemService.count(Wrappers.<SysFileSystem>lambdaQuery()
                 .eq(SysFileSystem::getSysFileSystemStatus, SysFileSystem.Status.COMPLETED));
-        stats.put("completedCount", completedCount);
         
         // 上传中数量
         long uploadingCount = sysFileSystemService.count(Wrappers.<SysFileSystem>lambdaQuery()
@@ -284,9 +278,9 @@ public class SysFileSystemController {
                     SysFileSystem.Status.PENDING, 
                     SysFileSystem.Status.UPLOADING,
                     SysFileSystem.Status.MERGING));
-        stats.put("uploadingCount", uploadingCount);
-        
-        return ReturnResult.ok(stats);
+
+        return ReturnResult.ok(new FileSystemStatsVO(totalCount, pendingMergeCount,
+                errorCount, completedCount, uploadingCount));
     }
 
     // ==================== 文件列表接口 ====================
