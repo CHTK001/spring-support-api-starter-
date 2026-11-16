@@ -23,6 +23,7 @@ import com.chua.starter.entity.service.SysSettingHistory;
 import com.chua.starter.service.pojo.setting.SysSettingUpdate;
 import com.chua.starter.service.pojo.setting.SysSettingVO;
 import com.chua.starter.service.support.MailDeliveryCapability;
+import com.chua.starter.service.support.SmsDeliveryCapability;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chua.starter.service.impl.SysSettingServiceImpl;
 import io.swagger.v3.oas.annotations.Operation;
@@ -150,6 +151,11 @@ public class SysSettingController {
      */
     private final ObjectProvider<MailDeliveryCapability> mailDeliveryCapabilityProvider;
 
+    /**
+     * 服务器短信发信能力（引入账号模块的宿主提供实现；缺失时视为未具备）
+     */
+    private final ObjectProvider<SmsDeliveryCapability> smsDeliveryCapabilityProvider;
+
 
     /**
      * 设置分页列表
@@ -198,6 +204,7 @@ public class SysSettingController {
         aDefault.forEach(this::maskSensitive);
         List<SysSettingVO> records = new LinkedList<>(BeanUtils.copyPropertiesList(aDefault, SysSettingVO.class));
         records.add(emailVerifyCapability());
+        records.add(smsLoginCapability());
         records.add(apiBaseUrlConfig());
         SysSettingVO fileServer = fileServerConfig();
         if (null != fileServer) {
@@ -458,6 +465,28 @@ public class SysSettingController {
         derived.setSysSettingValueType("Boolean");
         derived.setSysSettingGroup("default");
         derived.setSysSettingRemark("服务器邮箱发信通道是否已配置");
+        return derived;
+    }
+
+    /**
+     * 派生能力开关：服务器短信发信通道是否已配置
+     *
+     * <p>与 {@link #emailVerifyCapability()} 对称。登录页的「短信登录」入口需要两个条件同时成立：
+     * 后端配置开关 {@code OpenSmsLogin}（{@code login.smsLogin}）与短信账号可用性。
+     * 前者随 default 分组下发，后者必须实时计算——smtp / sms 分组本身不下发给普通用户，
+     * 也不该让前端去猜「账号管理里有没有可用的短信账号」。</p>
+     *
+     * @return 能力开关配置项
+     */
+    private SysSettingVO smsLoginCapability() {
+        SmsDeliveryCapability capability = smsDeliveryCapabilityProvider.getIfAvailable(() -> SmsDeliveryCapability.NONE);
+        SysSettingVO derived = new SysSettingVO();
+        derived.setSysSettingName("SmsLoginOpen");
+        derived.setSysSettingCode("other.smsLogin.enable");
+        derived.setSysSettingValue(String.valueOf(capability.available()));
+        derived.setSysSettingValueType("Boolean");
+        derived.setSysSettingGroup("default");
+        derived.setSysSettingRemark("服务器短信发信通道是否已配置");
         return derived;
     }
 
