@@ -52,6 +52,13 @@ public class SystemAutoConfiguration {
         log.info("系统统一认证模块已启用");
     }
 
+    /**
+     * 注册特权可见性数据权限拦截器。
+     *
+     * @param authServiceProvider          首选认证服务提供者
+     * @param defaultAuthServiceProvider   默认认证服务提供者
+     * @return 数据权限拦截器
+     */
     @Bean
     public InnerInterceptor privilegedVisibilityInnerInterceptor(
             @Qualifier("authService") ObjectProvider<AuthService> authServiceProvider,
@@ -65,6 +72,14 @@ public class SystemAutoConfiguration {
                 authServiceSupplier);
     }
 
+    /**
+     * 启动后把环境变量中的 OAuth 地址配置桥接给 AuthClientProperties。
+     *
+     * @param applicationContext Spring 应用上下文
+     * @param environment        Spring 环境
+     * @param authClientPropertiesProvider OAuth 客户端属性提供者
+     * @return 启动任务
+     */
     @Bean
     public ApplicationRunner authClientPropertiesBridge(
             ApplicationContext applicationContext,
