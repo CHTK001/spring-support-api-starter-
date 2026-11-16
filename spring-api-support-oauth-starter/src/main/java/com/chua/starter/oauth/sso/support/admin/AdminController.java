@@ -122,6 +122,10 @@ public class AdminController {
 
     /**
      * 热切换在线模式
+     *
+     * @param mode 目标模式（SINGLE/MULTIPLE/LIMIT）
+     * @param maxCount 最大在线设备数（仅 LIMIT 模式生效）
+     * @return 切换结果
     */
     @PostMapping("/online-mode")
     @Operation(summary = "切换在线模式")
@@ -205,6 +209,10 @@ public class AdminController {
 
     /**
      * 修改 令牌 过期时间
+     *
+     * @param expire accessToken 过期时间（秒）
+     * @param refreshExpire refreshToken 过期时间（秒，0 表示沿用现有配置）
+     * @return 修改结果
     */
     @PostMapping("/expire")
     @Operation(summary = "修改 token 过期时间（秒）")

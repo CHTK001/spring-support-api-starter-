@@ -246,6 +246,8 @@ public class OAuth2LoginController {
      *
      * @param platform 平台标识（gitee、GitHub、wechat_打开等）
      * @param callback 登录成功后的回调地址（可选），默认为 "/"
+     * @param request HTTP 请求
+     * @param response HTTP 响应
      * @return 授权 URL，前端应跳转到此URL
      * @see ThirdPartyLoginProperties 配置类
      */

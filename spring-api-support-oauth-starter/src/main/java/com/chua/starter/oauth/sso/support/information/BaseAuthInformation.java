@@ -103,6 +103,13 @@ public abstract class BaseAuthInformation implements AuthInformation {
 
     /**
      * 构造函数 - 接受协议无关的请求/响应对象
+     *
+     * @param authServerProperties 认证服务端属性
+     * @param data 原始数据
+     * @param request 协议无关请求对象
+     * @param response 协议无关响应对象
+     * @param applicationContext Spring 应用上下文
+     * @param loginCheck 登录检查服务
      */
     public BaseAuthInformation(AuthServerProperties authServerProperties,
                               String data,

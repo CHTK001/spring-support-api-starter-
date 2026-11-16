@@ -127,6 +127,7 @@ public class EnableAuthServerConfiguration implements BeanDefinitionRegistryPost
      *
      * @param oauthProtocolServersProperties 协议服务器配置
      * @param loginCheck      登录检查服务
+     * @param authCoreService 核心认证服务
      * @return 多协议 服务端 管理器
      */
     @Bean

@@ -103,6 +103,7 @@ public class GiteeBinderProvider implements InitializingBean, ApplicationContext
      * @param attributes attributes
      * @param request 请求
      * @param response 响应
+     * @return 重定向视图
      */
     public RedirectView thirdIndex(
             @Parameter(description = "Gitee授权回调参数") AuthCallback authCallback,

@@ -79,6 +79,12 @@ public class ServerTraceContext {
 
     /**
      * 从请求头创建追踪上下文
+     *
+     * @param traceId 追踪 ID（可为 null，自动生成）
+     * @param timestampStr 客户端时间戳字符串（可为 null 或空）
+     * @param clientAppName 客户端应用名
+     * @param clientIp 客户端 IP
+     * @return 创建的追踪上下文
      */
     public static ServerTraceContext create(String traceId, String timestampStr, 
                                             String clientAppName, String clientIp) {

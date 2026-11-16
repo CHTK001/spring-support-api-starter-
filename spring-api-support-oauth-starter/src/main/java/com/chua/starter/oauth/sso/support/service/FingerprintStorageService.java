@@ -292,6 +292,18 @@ public class FingerprintStorageService {
         return map;
     }
 
+    /**
+     * 保存指纹映射到 Redis 缓存。
+     *
+     * @param fingerprint 指纹
+     * @param userId 用户 ID
+     * @param username 用户名
+     * @param ip 登录 IP
+     * @param loginType 登录类型
+     * @param browser 浏览器
+     * @param os 操作系统
+     * @param now 当前时间戳
+     */
     private void saveToCache(String fingerprint, String userId, String username,
                              String ip, String loginType, String browser, String os, long now) {
         try {

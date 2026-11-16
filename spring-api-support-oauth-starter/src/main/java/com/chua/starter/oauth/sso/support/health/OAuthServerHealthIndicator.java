@@ -50,6 +50,13 @@ public class OAuthServerHealthIndicator extends AbstractHealthIndicator {
      */
     private static final String HEALTH_CHECK_KEY = "oauth:health:check";
 
+    /**
+     * 构造 OAuth 服务健康检查指示器。
+     *
+     * @param stringRedisTemplate Redis 模板
+     * @param dataSource 数据源
+     * @param authServerProperties 认证服务端属性
+     */
     public OAuthServerHealthIndicator(StringRedisTemplate stringRedisTemplate,
                                       DataSource dataSource,
                                       AuthServerProperties authServerProperties) {

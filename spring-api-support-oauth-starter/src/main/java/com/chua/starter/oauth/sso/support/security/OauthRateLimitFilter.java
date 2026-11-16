@@ -432,6 +432,7 @@ public class OauthRateLimitFilter implements Filter, Ordered {
     /**
      * 写入toomanyRequests
      * @param response 响应
+     * @param rateLimit 限流配置
      */
     private void writeTooManyRequests(HttpServletResponse response, OauthSecurityProperties.RateLimit rateLimit)
             throws IOException {

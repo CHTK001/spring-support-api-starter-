@@ -44,6 +44,7 @@ public final class TemporaryTokenAuthorization implements Authorization {
      *
      * @param authInformation    认证信息
      * @param applicationContext Spring应用上下文
+     * @param authCoreService 认证核心服务
      */
     public TemporaryTokenAuthorization(TemporaryTokenAuthInformation authInformation,
                                        ApplicationContext applicationContext,

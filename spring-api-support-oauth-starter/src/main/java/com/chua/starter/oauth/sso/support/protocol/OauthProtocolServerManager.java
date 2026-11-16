@@ -79,6 +79,7 @@ public class OauthProtocolServerManager implements AutoCloseable {
      * @param properties 属性
      * @param authServerProperties 认证服务端属性
      * @param loginCheck login检查
+     * @param authCoreService 认证核心服务
      */
     public OauthProtocolServerManager(OauthProtocolServersProperties properties,
                                       AuthServerProperties authServerProperties,
@@ -404,6 +405,12 @@ public class OauthProtocolServerManager implements AutoCloseable {
         */
         private final byte[] body;
 
+        /**
+         * 构造消息协议请求。
+         *
+         * @param topic 消息主题
+         * @param body 消息体（可为 null）
+         */
         MessageServerRequest(String topic, String body) {
             this.topic = topic;
             this.body = body != null ? body.getBytes(StandardCharsets.UTF_8) : new byte[0];

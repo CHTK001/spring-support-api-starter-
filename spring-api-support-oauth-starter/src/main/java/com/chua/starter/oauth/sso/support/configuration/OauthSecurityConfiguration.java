@@ -63,6 +63,7 @@ public class OauthSecurityConfiguration {
     /**
      * oauth安全性头部过滤Registration
      * @param securityProperties 安全性属性
+     * @return 过滤器注册 Bean
      */
     public FilterRegistrationBean<OauthSecurityHeadersFilter> oauthSecurityHeadersFilterRegistration(
             OauthSecurityProperties securityProperties) {
@@ -89,6 +90,8 @@ public class OauthSecurityConfiguration {
      * oauthrate限制过滤Registration
      * @param securityProperties 安全性属性
      * @param stringRedisTemplate 字符串redistemplate
+     * @param rateLimitManager 限流管理器
+     * @return 过滤器注册 Bean
      */
     public FilterRegistrationBean<OauthRateLimitFilter> oauthRateLimitFilterRegistration(
             OauthSecurityProperties securityProperties,
@@ -121,6 +124,7 @@ public class OauthSecurityConfiguration {
     /**
      * oauth管理鉴权过滤Registration
      * @param securityProperties 安全性属性
+     * @return 过滤器注册 Bean
      */
     public FilterRegistrationBean<OauthAdminAuthFilter> oauthAdminAuthFilterRegistration(
             OauthSecurityProperties securityProperties) {
@@ -152,6 +156,7 @@ public class OauthSecurityConfiguration {
      * oauthcsrf过滤Registration
      * @param securityProperties 安全性属性
      * @param stringRedisTemplate 字符串redistemplate
+     * @return 过滤器注册 Bean
      */
     public FilterRegistrationBean<OauthCsrfFilter> oauthCsrfFilterRegistration(
             OauthSecurityProperties securityProperties,
@@ -177,6 +182,7 @@ public class OauthSecurityConfiguration {
     /**
      * oauth会话fixation过滤Registration
      * @param securityProperties 安全性属性
+     * @return 过滤器注册 Bean
      */
     public FilterRegistrationBean<OauthSessionFixationFilter> oauthSessionFixationFilterRegistration(
             OauthSecurityProperties securityProperties) {

@@ -43,6 +43,21 @@ public final class LoginAuthorization implements Authorization {
     private final AuthCoreService authCoreService; // 认证核心服务
     private final LoginAuthInformation authInformation; // 认证信息
 
+    /**
+     * 构造登录认证执行器。
+     *
+     * @param authInformation 登录认证信息
+     * @param username 用户名
+     * @param password 密码
+     * @param loginType 登录类型
+     * @param appName 应用名称
+     * @param ext 扩展参数
+     * @param response HTTP 响应
+     * @param authServerProperties 认证服务端属性
+     * @param sysUserLogService 用户日志服务
+     * @param applicationContext Spring 应用上下文
+     * @param authCoreService 认证核心服务
+     */
     public LoginAuthorization(LoginAuthInformation authInformation,
                               String username,
                               String password,

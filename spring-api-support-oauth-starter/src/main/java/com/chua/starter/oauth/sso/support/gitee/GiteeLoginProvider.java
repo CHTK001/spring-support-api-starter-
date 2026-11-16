@@ -80,6 +80,15 @@ public class GiteeLoginProvider implements InitializingBean, ApplicationContextA
      * @return 登录页
      */
     @GetMapping("/callback")
+    /**
+     * Gitee 登录回调处理。
+     *
+     * @param authCallback Gitee授权回调参数
+     * @param attributes 重定向属性
+     * @param request 请求
+     * @param response 响应
+     * @return 重定向视图
+     */
     @Operation(
             summary = "Gitee登录回调",
             description = "接收Gitee登录后的回调请求，处理用户登录信息",
@@ -132,7 +141,9 @@ public class GiteeLoginProvider implements InitializingBean, ApplicationContextA
     /**
      * gitee页面
      *
-     * @return 登录页
+     * @param loginCode 登录代码
+     * @param callback 回调URL
+     * @return 登录页 URL
      */
     @ResponseBody
     @GetMapping("loginCodeType")
