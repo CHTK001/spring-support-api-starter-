@@ -1,6 +1,11 @@
 // [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.geo.controller;
 
+import com.chua.starter.geo.pojo.WaybackProbeRequest;
+import com.chua.starter.geo.pojo.WaybackProbeVO;
+import com.chua.starter.geo.pojo.WaybackScanVO;
+import com.chua.starter.geo.pojo.WaybackTaskVO;
+import com.chua.starter.geo.pojo.WaybackVersionsVO;
 import com.chua.starter.geo.service.WaybackService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -36,9 +41,9 @@ public class WaybackController {
      */
     @GetMapping("/versions")
     @Operation(summary = "获取历史影像版本列表")
-    public Map<String, Object> getVersions() {
+    public WaybackVersionsVO getVersions() {
         var versions = waybackService.getVersions();
-        return Map.of("versions", versions, "count", versions.size());
+        return new WaybackVersionsVO(versions, versions.size());
     }
 
     /**
@@ -49,10 +54,10 @@ public class WaybackController {
      */
     @PostMapping("/download")
     @Operation(summary = "创建Wayback下载任务")
-    public ResponseEntity<Map<String, Object>> download(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<WaybackTaskVO> download(@RequestBody Map<String, Object> body) {
         String taskId = "wb_" + System.currentTimeMillis();
         log.info("[Wayback] 下载任务已创建: {}", taskId);
-        return ResponseEntity.ok(Map.of("taskId", taskId, "tileCount", 0));
+        return ResponseEntity.ok(new WaybackTaskVO(taskId, 0));
     }
 
     /**
@@ -63,8 +68,8 @@ public class WaybackController {
      */
     @PostMapping("/probe")
     @Operation(summary = "探测最大缩放级别")
-    public ResponseEntity<Map<String, Object>> probe(@RequestBody Map<String, Object> body) {
-        return ResponseEntity.ok(Map.of("maxZoom", 18));
+    public ResponseEntity<WaybackProbeVO> probe(@RequestBody WaybackProbeRequest body) {
+        return ResponseEntity.ok(new WaybackProbeVO(18));
     }
 
     /**
@@ -75,7 +80,7 @@ public class WaybackController {
      */
     @PostMapping("/scan")
     @Operation(summary = "扫描Wayback元数据")
-    public ResponseEntity<Map<String, Object>> scan(@RequestBody Map<String, Object> body) {
-        return ResponseEntity.ok(Map.of("scanId", "scan_" + System.currentTimeMillis(), "status", "completed", "releases", 0));
+    public ResponseEntity<WaybackScanVO> scan(@RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(new WaybackScanVO("scan_" + System.currentTimeMillis(), "completed", 0));
     }
 }

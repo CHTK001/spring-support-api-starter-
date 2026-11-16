@@ -3,6 +3,8 @@ package com.chua.starter.geo.controller;
 
 import com.chua.starter.geo.config.GeoTileSources;
 import com.chua.starter.geo.model.*;
+import com.chua.starter.geo.pojo.OperationMessageVO;
+import com.chua.starter.geo.pojo.TileDownloadTaskVO;
 import com.chua.starter.geo.service.GeoTiffExporter;
 import com.chua.starter.geo.service.TaskManagerService;
 import com.chua.starter.geo.service.TileDownloaderService;
@@ -126,7 +128,7 @@ public class TileDownloadController {
      */
     @PostMapping("/download")
     @Operation(summary = "创建瓦片下载任务")
-    public ResponseEntity<Map<String, Object>> createTask(@RequestBody @Valid DownloadRequest request) {
+    public ResponseEntity<TileDownloadTaskVO> createTask(@RequestBody @Valid DownloadRequest request) {
         Objects.requireNonNull(request, "请求体不能为空");
         Objects.requireNonNull(request.bounds(), "bounds不能为空");
         Objects.requireNonNull(request.zoom(), "zoom不能为空");
@@ -135,7 +137,8 @@ public class TileDownloadController {
 
         TileSource source = tileSources.getByName(request.source(), request.tiandituToken());
         if (source == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Unknown source: " + request.source()));
+            return ResponseEntity.badRequest().body(
+                    new TileDownloadTaskVO(null, null, "Unknown source: " + request.source()));
         }
         long count = TileMathUtils.estimateTileCount(request.bounds(), request.zoom());
         int total = (int) Math.min(count, Integer.MAX_VALUE);
@@ -146,10 +149,7 @@ public class TileDownloadController {
                 request.savePath() != null ? request.savePath() : "/tmp",
                 total);
         executor.submit(() -> runDownload(taskId, request, source));
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("taskId", taskId);
-        result.put("tileCount", total);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(new TileDownloadTaskVO(taskId, total, null));
     }
 
     /**
@@ -199,9 +199,14 @@ public class TileDownloadController {
     /**
      * 获取所有可用图源列表。
      *
-     * @param tiandituToken 天地图 令牌（可为 空）
-     * @return 图源详情 映射
-     * @param false false
+     * <p>出参保留 {@code Map<String, Object>}：外层键是图源 id，键集合随图源配置与天地图令牌
+     * 动态变化、数量不固定，无法用组件固定的 record 表达；前端 {@code getTileSources()}
+     * 的返回类型即为 {@code Record<string, TileSource>}，按图源 id 取用
+     * （apps/vue-support-geo-starter/src/api/sources.ts:11-12）。内层是 {@link TileSource}
+     * 的四字段摘要（id/name/maxZoom/attribution），逐条挂在外层动态键下，属于同一动态结构。</p>
+     *
+     * @param tiandituToken 天地图令牌，允许为 {@code null}；为空时天地图图源不可用
+     * @return 以图源 id 为键、图源摘要为值的映射，未配置任何图源时为空映射
      */
     @GetMapping("/sources")
     @Operation(summary = "获取可用图源列表")
@@ -249,9 +254,9 @@ public class TileDownloadController {
      */
     @PostMapping("/task/{taskId}/cancel")
     @Operation(summary = "取消任务")
-    public ResponseEntity<Map<String, String>> cancelTask(@PathVariable String taskId) {
+    public ResponseEntity<OperationMessageVO> cancelTask(@PathVariable String taskId) {
         taskManager.cancelTask(taskId);
-        return ResponseEntity.ok(Map.of("message", "Task cancelled"));
+        return ResponseEntity.ok(new OperationMessageVO("Task cancelled"));
     }
 
     /**
@@ -262,9 +267,9 @@ public class TileDownloadController {
      */
     @DeleteMapping("/task/{taskId}")
     @Operation(summary = "删除任务记录")
-    public ResponseEntity<Map<String, String>> deleteTask(@PathVariable String taskId) {
+    public ResponseEntity<OperationMessageVO> deleteTask(@PathVariable String taskId) {
         taskManager.removeTask(taskId);
-        return ResponseEntity.ok(Map.of("message", "Task removed"));
+        return ResponseEntity.ok(new OperationMessageVO("Task removed"));
     }
 
     /**
@@ -275,7 +280,7 @@ public class TileDownloadController {
      */
     @PostMapping("/task/{taskId}/export")
     @Operation(summary = "导出部分下载结果")
-    public ResponseEntity<Map<String, String>> exportPartial(@PathVariable String taskId) {
+    public ResponseEntity<OperationMessageVO> exportPartial(@PathVariable String taskId) {
         log.info("[Tile] 部分导出请求（Web版跳过）: {}", taskId);
-        return ResponseEntity.ok(Map.of("message", "Partial export skipped (web mode)"));
+        return ResponseEntity.ok(new OperationMessageVO("Partial export skipped (web mode)"));
     }}
