@@ -3,9 +3,9 @@ package com.chua.starter.monitor.service.layout;
 import com.baomidou.mybatisplus.spring.service.IService;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.monitor.entity.MonitorSysGenServerComponentLayout;
+import com.chua.starter.monitor.pojo.LayoutStatisticsVO;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 服务器组件布局服务接口，提供组件布局的查询、位置更新、批量保存、
@@ -81,7 +81,7 @@ public interface MonitorSysGenServerComponentLayoutService extends IService<Moni
      * @param serverId 服务器标识
      * @return 统计结果 映射，包含 total/已启用/已禁用 三个键
      */
-    ReturnResult<Map<String, Object>> statistics(Integer serverId);
+    ReturnResult<LayoutStatisticsVO> statistics(Integer serverId);
 
     /**
      * 复制源服务器的全部组件布局到目标服务器，目标服务器原有布局将先被清空。

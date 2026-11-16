@@ -2,6 +2,12 @@ package com.chua.starter.system.controller;
 import com.chua.starter.common.support.annotations.SysLog;
 
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.starter.system.pojo.admin.DebugStatusVO;
+import com.chua.starter.system.pojo.admin.GcResultVO;
+import com.chua.starter.system.pojo.admin.JvmMetricsVO;
+import com.chua.starter.system.pojo.admin.ServerStatusVO;
+import com.chua.starter.system.pojo.admin.SystemInfoVO;
+import com.chua.starter.system.pojo.admin.TempClearResultVO;
 import com.chua.starter.system.properties.SystemProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -94,11 +100,8 @@ public class SystemAdminController {
      */
     @GetMapping("/debug/status")
     @Operation(summary = "获取调试模式状态")
-    public ReturnResult<Map<String, Object>> getDebugStatus() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("debugMode", debugMode);
-        result.put("systemLogLevel", getLogLevel(SYSTEM_LOG_PACKAGE));
-        return ReturnResult.ok(result);
+    public ReturnResult<DebugStatusVO> getDebugStatus() {
+        return ReturnResult.ok(new DebugStatusVO(debugMode, getLogLevel(SYSTEM_LOG_PACKAGE)));
     }
 
     /**
@@ -140,16 +143,15 @@ public class SystemAdminController {
      */
     @GetMapping("/status")
     @Operation(summary = "获取服务器状态")
-    public ReturnResult<Map<String, Object>> getServerStatus() {
-        Map<String, Object> status = new LinkedHashMap<>();
-        status.put("debugMode", debugMode);
-        status.put("enable", systemProperties.isEnable());
-        status.put("cacheEnabled", systemProperties.getCache().isEnable());
-        status.put("cacheExpire", systemProperties.getCache().getExpire());
-        status.put("logEnabled", systemProperties.getLog().isEnable());
-        status.put("logAsync", systemProperties.getLog().isAsync());
-        status.put("serverTime", LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-        return ReturnResult.ok(status);
+    public ReturnResult<ServerStatusVO> getServerStatus() {
+        return ReturnResult.ok(new ServerStatusVO(
+                debugMode,
+                systemProperties.isEnable(),
+                systemProperties.getCache().isEnable(),
+                systemProperties.getCache().getExpire(),
+                systemProperties.getLog().isEnable(),
+                systemProperties.getLog().isAsync(),
+                LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)));
     }
 
     // ==================== 系统信息 ====================
@@ -161,21 +163,20 @@ public class SystemAdminController {
      */
     @GetMapping("/info")
     @Operation(summary = "获取系统信息(版本/启动时间/Java 运行时)")
-    public ReturnResult<Map<String, Object>> getSystemInfo() {
+    public ReturnResult<SystemInfoVO> getSystemInfo() {
         RuntimeMXBean runtime = ManagementFactory.getRuntimeMXBean();
-        Map<String, Object> info = new LinkedHashMap<>();
-        info.put("startTime", START_TIME.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-        info.put("uptimeMs", Duration.between(START_TIME, LocalDateTime.now()).toMillis());
-        info.put("jvmName", runtime.getVmName());
-        info.put("jvmVersion", runtime.getVmVersion());
-        info.put("jvmVendor", runtime.getVmVendor());
-        info.put("javaVersion", System.getProperty("java.version"));
-        info.put("osName", System.getProperty("os.name"));
-        info.put("osArch", System.getProperty("os.arch"));
-        info.put("userHome", System.getProperty("user.home"));
-        info.put("userDir", System.getProperty("user.dir"));
-        info.put("processors", Runtime.getRuntime().availableProcessors());
-        return ReturnResult.ok(info);
+        return ReturnResult.ok(new SystemInfoVO(
+                START_TIME.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                Duration.between(START_TIME, LocalDateTime.now()).toMillis(),
+                runtime.getVmName(),
+                runtime.getVmVersion(),
+                runtime.getVmVendor(),
+                System.getProperty("java.version"),
+                System.getProperty("os.name"),
+                System.getProperty("os.arch"),
+                System.getProperty("user.home"),
+                System.getProperty("user.dir"),
+                Runtime.getRuntime().availableProcessors()));
     }
 
     // ==================== JVM 指标 ====================
@@ -187,37 +188,33 @@ public class SystemAdminController {
      */
     @GetMapping("/metrics/jvm")
     @Operation(summary = "获取 JVM 运行时指标(堆/非堆/线程/CPU)")
-    public ReturnResult<Map<String, Object>> getJvmMetrics() {
+    public ReturnResult<JvmMetricsVO> getJvmMetrics() {
         MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
         OperatingSystemMXBean os = ManagementFactory.getOperatingSystemMXBean();
         Runtime runtime = Runtime.getRuntime();
         ThreadMXBean threads = ManagementFactory.getThreadMXBean();
 
-        Map<String, Object> metrics = new LinkedHashMap<>();
+        return ReturnResult.ok(new JvmMetricsVO(
+                toMemoryUsage(memory.getHeapMemoryUsage()),
+                toMemoryUsage(memory.getNonHeapMemoryUsage()),
+                runtime.totalMemory(),
+                runtime.freeMemory(),
+                runtime.maxMemory(),
+                runtime.availableProcessors(),
+                os.getSystemLoadAverage(),
+                threads.getTotalStartedThreadCount(),
+                threads.getDaemonThreadCount(),
+                threads.getPeakThreadCount()));
+    }
 
-        Map<String, Object> heap = new LinkedHashMap<>();
-        heap.put("init", memory.getHeapMemoryUsage().getInit());
-        heap.put("used", memory.getHeapMemoryUsage().getUsed());
-        heap.put("committed", memory.getHeapMemoryUsage().getCommitted());
-        heap.put("max", memory.getHeapMemoryUsage().getMax());
-        metrics.put("heap", heap);
-
-        Map<String, Object> nonHeap = new LinkedHashMap<>();
-        nonHeap.put("init", memory.getNonHeapMemoryUsage().getInit());
-        nonHeap.put("used", memory.getNonHeapMemoryUsage().getUsed());
-        nonHeap.put("committed", memory.getNonHeapMemoryUsage().getCommitted());
-        nonHeap.put("max", memory.getNonHeapMemoryUsage().getMax());
-        metrics.put("nonHeap", nonHeap);
-
-        metrics.put("totalMemory", runtime.totalMemory());
-        metrics.put("freeMemory", runtime.freeMemory());
-        metrics.put("maxMemory", runtime.maxMemory());
-        metrics.put("availableProcessors", runtime.availableProcessors());
-        metrics.put("systemLoadAverage", os.getSystemLoadAverage());
-        metrics.put("threadCount", threads.getTotalStartedThreadCount());
-        metrics.put("daemonThreadCount", threads.getDaemonThreadCount());
-        metrics.put("peakThreadCount", threads.getPeakThreadCount());
-        return ReturnResult.ok(metrics);
+    /**
+     * 将 JMX 内存用量视图转为出参内存用量结构。
+     *
+     * @param usage JMX 内存用量，非 null
+     * @return 出参内存用量
+     */
+    private static JvmMetricsVO.MemoryUsage toMemoryUsage(java.lang.management.MemoryUsage usage) {
+        return new JvmMetricsVO.MemoryUsage(usage.getInit(), usage.getUsed(), usage.getCommitted(), usage.getMax());
     }
 
     // ==================== 系统属性 ====================
@@ -276,16 +273,12 @@ public class SystemAdminController {
     @PostMapping("/gc")
     @SysLog(module = "GC")
     @Operation(summary = "建议 JVM 进行 GC")
-    public ReturnResult<Map<String, Object>> suggestGc() {
+    public ReturnResult<GcResultVO> suggestGc() {
         RuntimeMXBean runtime = ManagementFactory.getRuntimeMXBean();
         long before = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
         System.gc();
         long after = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("before", before);
-        result.put("after", after);
-        result.put("freed", before - after);
-        return ReturnResult.ok(result);
+        return ReturnResult.ok(new GcResultVO(before, after, before - after));
     }
 
     // ==================== 临时文件清理 ====================
@@ -300,7 +293,7 @@ public class SystemAdminController {
     @PostMapping("/temp/clear")
     @SysLog(module = "清理")
     @Operation(summary = "清理临时文件目录(默认 java.io.tmpdir)")
-    public ReturnResult<Map<String, Object>> clearTemp(
+    public ReturnResult<TempClearResultVO> clearTemp(
             @RequestParam(required = false) String path,
             @RequestParam(defaultValue = "7") int olderThanDays) {
         File root = new File(path != null && !path.isEmpty() ? path : System.getProperty("java.io.tmpdir"));
@@ -322,11 +315,7 @@ public class SystemAdminController {
                 }
             }
         }
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("path", root.getAbsolutePath());
-        result.put("removedFiles", removed);
-        result.put("freedBytes", freed);
-        return ReturnResult.ok(result);
+        return ReturnResult.ok(new TempClearResultVO(root.getAbsolutePath(), removed, freed));
     }
 
     // ==================== 日志级别 ====================

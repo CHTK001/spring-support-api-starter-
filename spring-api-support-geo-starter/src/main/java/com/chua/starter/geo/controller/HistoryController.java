@@ -1,6 +1,8 @@
 package com.chua.starter.geo.controller;
 
 import com.chua.starter.geo.model.DownloadHistoryRecord;
+import com.chua.starter.geo.pojo.DownloadHistoryPageVO;
+import com.chua.starter.geo.pojo.OperationMessageVO;
 import com.chua.starter.geo.service.DownloadHistoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -10,7 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 下载历史记录控制器，提供记录查询、删除、清空接口。
@@ -50,16 +51,11 @@ public class HistoryController {
      */
     @GetMapping("/page")
     @Operation(summary = "分页获取历史记录")
-    public ResponseEntity<Map<String, Object>> listPage(
+    public ResponseEntity<DownloadHistoryPageVO> listPage(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
         DownloadHistoryService.PageResult result = historyService.listPage(page, pageSize);
-        Map<String, Object> resp = new java.util.LinkedHashMap<>();
-        resp.put("records", result.records());
-        resp.put("total", result.total());
-        resp.put("page", page);
-        resp.put("pageSize", pageSize);
-        return ResponseEntity.ok(resp);
+        return ResponseEntity.ok(new DownloadHistoryPageVO(result.records(), result.total(), page, pageSize));
     }
 
     /**
@@ -70,13 +66,13 @@ public class HistoryController {
      */
     @PostMapping
     @Operation(summary = "添加下载记录")
-    public ResponseEntity<Map<String, String>> add(@RequestBody DownloadHistoryRecord record) {
+    public ResponseEntity<OperationMessageVO> add(@RequestBody DownloadHistoryRecord record) {
         if ("completed".equals(record.getStatus())) {
             historyService.save(record);
         } else {
             historyService.saveFailed(record);
         }
-        return ResponseEntity.ok(Map.of("message", "Record added"));
+        return ResponseEntity.ok(new OperationMessageVO("Record added"));
     }
 
     /**
@@ -87,9 +83,9 @@ public class HistoryController {
      */
     @DeleteMapping("/{id}")
     @Operation(summary = "删除历史记录")
-    public ResponseEntity<Map<String, String>> delete(@PathVariable String id) {
+    public ResponseEntity<OperationMessageVO> delete(@PathVariable String id) {
         boolean removed = historyService.delete(id);
-        return removed ? ResponseEntity.ok(Map.of("message", "Record deleted"))
+        return removed ? ResponseEntity.ok(new OperationMessageVO("Record deleted"))
                        : ResponseEntity.notFound().build();
     }
 
@@ -101,9 +97,9 @@ public class HistoryController {
      */
     @PostMapping("/{id}/pyramid")
     @Operation(summary = "构建影像金字塔")
-    public ResponseEntity<Map<String, String>> buildPyramid(@PathVariable String id) {
+    public ResponseEntity<OperationMessageVO> buildPyramid(@PathVariable String id) {
         log.info("[历史] 金字塔构建请求（Web版跳过）: {}", id);
-        return ResponseEntity.ok(Map.of("message", "Pyramid build skipped (web mode)"));
+        return ResponseEntity.ok(new OperationMessageVO("Pyramid build skipped (web mode)"));
     }
 
     /**
@@ -113,8 +109,8 @@ public class HistoryController {
      */
     @DeleteMapping("/clear")
     @Operation(summary = "清空所有历史记录")
-    public ResponseEntity<Map<String, String>> clear() {
+    public ResponseEntity<OperationMessageVO> clear() {
         historyService.clear();
-        return ResponseEntity.ok(Map.of("message", "All history cleared"));
+        return ResponseEntity.ok(new OperationMessageVO("All history cleared"));
     }
 }

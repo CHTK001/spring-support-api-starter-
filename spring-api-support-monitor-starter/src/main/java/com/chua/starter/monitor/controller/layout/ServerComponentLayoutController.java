@@ -2,6 +2,8 @@ package com.chua.starter.monitor.controller.layout;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.monitor.entity.MonitorSysGenServerComponentLayout;
+import com.chua.starter.monitor.pojo.LayoutCopyRequest;
+import com.chua.starter.monitor.pojo.LayoutStatisticsVO;
 import com.chua.starter.monitor.service.layout.MonitorSysGenServerComponentLayoutService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiParam;
@@ -20,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 服务器组件布局管理接口，提供组件布局的查询、保存、更新、删除、
@@ -36,16 +37,6 @@ import java.util.Map;
 @Tag(name = "服务器组件布局管理")
 @RequiredArgsConstructor
 public class ServerComponentLayoutController {
-
-    /**
-     * 请求体键：源服务器标识
-     */
-    private static final String PARAM_SOURCE_SERVER_ID = "sourceServerId";
-
-    /**
-     * 请求体键：目标服务器标识
-     */
-    private static final String PARAM_TARGET_SERVER_ID = "targetServerId";
 
     /**
      * 服务器组件布局服务
@@ -223,22 +214,20 @@ public class ServerComponentLayoutController {
      */
     @GetMapping("/server/{serverId}/statistics")
     @Operation(summary = "获取布局统计")
-    public ReturnResult<Map<String, Object>> statistics(@ApiParam("服务器ID") @PathVariable Integer serverId) {
+    public ReturnResult<LayoutStatisticsVO> statistics(@ApiParam("服务器ID") @PathVariable Integer serverId) {
         return componentLayoutService.statistics(serverId);
     }
 
     /**
-     * 复制布局到其他服务器。请求体格式：{"源服务端id": 1, "Target服务端id": 2}。
+     * 复制布局到其他服务器。请求体格式：{"sourceServerId": 1, "targetServerId": 2}。
      *
-     * @param body 请求体，包含源服务器标识与目标服务器标识
+     * @param request 复制请求体，包含源服务器标识与目标服务器标识
      * @return 复制的组件布局数量
      */
     @PostMapping("/copy")
     @Operation(summary = "复制布局到其他服务器")
-    public ReturnResult<Integer> copy(@RequestBody Map<String, Integer> body) {
-        Integer sourceServerId = body.get(PARAM_SOURCE_SERVER_ID);
-        Integer targetServerId = body.get(PARAM_TARGET_SERVER_ID);
-        return componentLayoutService.copyToServer(sourceServerId, targetServerId);
+    public ReturnResult<Integer> copy(@RequestBody LayoutCopyRequest request) {
+        return componentLayoutService.copyToServer(request.sourceServerId(), request.targetServerId());
     }
 
     /**

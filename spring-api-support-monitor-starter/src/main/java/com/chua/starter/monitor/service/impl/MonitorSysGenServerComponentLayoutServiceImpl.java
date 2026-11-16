@@ -5,14 +5,13 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.monitor.entity.MonitorSysGenServerComponentLayout;
 import com.chua.starter.monitor.mapper.MonitorSysGenServerComponentLayoutMapper;
+import com.chua.starter.monitor.pojo.LayoutStatisticsVO;
 import com.chua.starter.monitor.service.layout.MonitorSysGenServerComponentLayoutService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 服务器组件布局服务实现，基于 MyBatis-Plus 提供组件布局的
@@ -204,7 +203,7 @@ public class MonitorSysGenServerComponentLayoutServiceImpl
     /**
      * Statistics
     */
-    public ReturnResult<Map<String, Object>> statistics(Integer serverId) {
+    public ReturnResult<LayoutStatisticsVO> statistics(Integer serverId) {
         if (serverId == null) {
             return ReturnResult.illegal("服务器ID不能为空");
         }
@@ -213,11 +212,7 @@ public class MonitorSysGenServerComponentLayoutServiceImpl
         long enabled = count(Wrappers.<MonitorSysGenServerComponentLayout>lambdaQuery()
                 .eq(MonitorSysGenServerComponentLayout::getMonitorSysGenServerId, serverId)
                 .eq(MonitorSysGenServerComponentLayout::getMonitorSysGenServerComponentLayoutStatus, STATUS_ENABLED));
-        Map<String, Object> result = new HashMap<>(4);
-        result.put("total", total);
-        result.put("enabled", enabled);
-        result.put("disabled", total - enabled);
-        return ReturnResult.ok(result);
+        return ReturnResult.ok(new LayoutStatisticsVO(total, enabled, total - enabled));
     }
 
     @Override

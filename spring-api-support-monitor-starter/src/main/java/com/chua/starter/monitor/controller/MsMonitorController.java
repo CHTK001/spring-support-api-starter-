@@ -12,6 +12,7 @@ import com.chua.starter.monitor.entity.MsMonitorGateway;
 import com.chua.starter.monitor.entity.MsMonitorMetricConfig;
 import com.chua.starter.monitor.entity.MsMonitorTask;
 import com.chua.starter.monitor.entity.MsOperationLog;
+import com.chua.starter.monitor.pojo.HostVO;
 import com.chua.starter.monitor.service.MsMonitorConfigService;
 import com.chua.starter.monitor.service.MsMonitorGatewayService;
 import com.chua.starter.monitor.service.MsMonitorMetricConfigService;
@@ -128,20 +129,15 @@ public class MsMonitorController {
     @GetMapping("/server-hosts")
     @ApiOperation("查询可用服务器主机列表")
     @Operation(summary = "查询可用服务器主机列表")
-    public ReturnResult<List<Map<String, Object>>> listServerHosts() {
-        List<Map<String, Object>> result = new ArrayList<>();
+    public ReturnResult<List<HostVO>> listServerHosts() {
+        List<HostVO> result = new ArrayList<>();
         try {
             ReturnResult<List<MsServerHost>> q = serverHostService.query(null, null, 1);
             List<MsServerHost> hosts = q.getData();
             if (hosts != null) {
                 for (MsServerHost h : hosts) {
-                    Map<String, Object> item = new LinkedHashMap<>();
-                    item.put("id", h.getId());
-                    item.put("serverHostName", h.getServerHostName());
-                    item.put("serverHostAddress", h.getServerHostAddress());
-                    item.put("serverHostPort", h.getServerHostPort());
-                    item.put("serverHostOsType", h.getServerHostOsType());
-                    result.add(item);
+                    result.add(new HostVO(h.getId(), h.getServerHostName(), h.getServerHostAddress(),
+                            h.getServerHostPort(), h.getServerHostOsType()));
                 }
             }
         } catch (Exception e) {

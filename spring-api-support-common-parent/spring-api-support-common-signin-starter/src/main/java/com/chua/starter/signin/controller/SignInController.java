@@ -4,6 +4,8 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.signin.dto.SignInDayDTO;
 import com.chua.starter.signin.dto.SignInResultDTO;
 import com.chua.starter.signin.dto.SignInStatsDTO;
+import com.chua.starter.signin.dto.SignInTodayDTO;
+import com.chua.starter.signin.dto.SignInUserPageDTO;
 import com.chua.starter.signin.dto.UserSignInSummaryDTO;
 import com.chua.starter.signin.service.SignInService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -18,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 签到控制器
@@ -62,9 +63,9 @@ public class SignInController {
      */
     @Operation(summary = "查询今日签到状态")
     @GetMapping("/today/{userId}")
-    public ReturnResult<Map<String, Object>> checkToday(@PathVariable Long userId) {
+    public ReturnResult<SignInTodayDTO> checkToday(@PathVariable Long userId) {
         boolean signed = signInService.isSignedToday(userId);
-        return ReturnResult.ok(Map.of("signed", signed, "userId", userId));
+        return ReturnResult.ok(new SignInTodayDTO(signed, userId));
     }
 
     /**
@@ -108,16 +109,11 @@ public class SignInController {
      */
     @Operation(summary = "管理员：用户签到汇总分页")
     @GetMapping("/users/page")
-    public ReturnResult<Map<String, Object>> pageUsers(
+    public ReturnResult<SignInUserPageDTO> pageUsers(
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "10") Integer pageSize) {
         List<UserSignInSummaryDTO> records = signInService.getUserSummaryPage(page, pageSize);
         long total = signInService.countUserSummary();
-        return ReturnResult.ok(Map.of(
-                "records", records,
-                "total", total,
-                "page", page,
-                "pageSize", pageSize
-        ));
+        return ReturnResult.ok(new SignInUserPageDTO(records, total, page, pageSize));
     }
 }

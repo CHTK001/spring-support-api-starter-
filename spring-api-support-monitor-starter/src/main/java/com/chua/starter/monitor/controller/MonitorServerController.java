@@ -5,6 +5,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.monitor.entity.MonitorServer;
+import com.chua.starter.monitor.pojo.ServerOptionVO;
 import com.chua.starter.monitor.service.MonitorServerService;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.mybatis.utils.PageResultUtils;
@@ -24,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 被监控服务器主机管理接口，提供服务器分页查询、列表查询、详情、保存、更新与删除能力。
@@ -95,7 +95,7 @@ public class MonitorServerController {
      */
     @GetMapping("/options")
     @Operation(summary = "获取服务器下拉选项")
-    public ReturnResult<List<Map<String, Object>>> options() {
+    public ReturnResult<List<ServerOptionVO>> options() {
         return ReturnResult.ok(serverService.listOptions());
     }
 

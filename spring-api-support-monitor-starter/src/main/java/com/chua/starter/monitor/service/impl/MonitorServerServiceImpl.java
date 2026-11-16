@@ -3,13 +3,13 @@ package com.chua.starter.monitor.service.impl;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.chua.starter.monitor.entity.MonitorServer;
 import com.chua.starter.monitor.mapper.MonitorServerMapper;
+import com.chua.starter.monitor.pojo.ServerOptionVO;
 import com.chua.starter.monitor.service.MonitorServerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -25,26 +25,14 @@ public class MonitorServerServiceImpl extends ServiceImpl<MonitorServerMapper, M
         implements MonitorServerService {
 
     /**
-     * 下拉选项键：服务器标识
-     */
-    private static final String KEY_SERVER_ID = "serverId";
-
-    /**
-     * 下拉选项键：服务器名称
-     */
-    private static final String KEY_SERVER_NAME = "serverName";
-
-    /**
      * 获取服务器下拉选项（标识 与名称），用于布局复制等场景的目标服务器选择。
      *
      * @return 服务器选项列表
      */
     @Override
-    public List<Map<String, Object>> listOptions() {
+    public List<ServerOptionVO> listOptions() {
         return list().stream()
-                .map(server -> Map.<String, Object>of(
-                        KEY_SERVER_ID, server.getServerId(),
-                        KEY_SERVER_NAME, server.getServerName()))
+                .map(server -> new ServerOptionVO(server.getServerId(), server.getServerName()))
                 .collect(Collectors.toList());
     }
 }

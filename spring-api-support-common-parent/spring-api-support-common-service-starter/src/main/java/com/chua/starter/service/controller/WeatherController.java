@@ -4,6 +4,7 @@ package com.chua.starter.service.controller;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.network.client.ClientResponse;
 import com.chua.common.support.network.client.HttpClientFactory;
+import com.chua.starter.service.dto.WeatherInfoDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -42,8 +43,15 @@ public class WeatherController {
      * 缓存_ttl_ms
     */
     private static final long CACHE_TTL_MS = 10L * 60 * 1000;
+    /**
+     * 降级描述：上游不可用时展示给前端的固定文案
+     */
+    private static final String UNAVAILABLE_DESCRIPTION = "暂不可用";
 
-    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>(); // 缓存
+    /**
+     * 天气结果缓存，key 为小写城市名，value 为缓存条目；使用 ConcurrentHashMap 保证并发安全
+     */
+    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
 
     @Operation(summary = "根据 IP 定位获取当前天气")
     @GetMapping("address")
@@ -52,7 +60,7 @@ public class WeatherController {
      *
      * @return 获取天气的结果
      */
-    public ReturnResult<Map<String, Object>> getWeather() {
+    public ReturnResult<WeatherInfoDTO> getWeather() {
         return ReturnResult.ok(fetchWeather("beijing", null));
     }
 
@@ -62,7 +70,7 @@ public class WeatherController {
      * 获取天气bycity
      * @param city city
      */
-    public ReturnResult<Map<String, Object>> getWeatherByCity(
+    public ReturnResult<WeatherInfoDTO> getWeatherByCity(
             @RequestParam(value = "city", required = false) String city) {
         if (city == null || city.isBlank()) {
             return ReturnResult.error("城市名称不能为空");
@@ -71,20 +79,18 @@ public class WeatherController {
     }
 
     /**
-     * 调用 wttr.入 拉取天气，命中本地缓存。
+     * 调用 wttr.in 拉取天气，命中本地缓存。
      *
-     * @param city  城市名(拼音或英文,wttr.入 支持)
+     * @param city  城市名(拼音或英文,wttr.in 支持)
      * @param extra 预留扩展
-     * @return 天气数据 {city, temperaturec, humidity, wind, description, observedat, 缓存}
+     * @return 天气数据 {city, temperatureC, humidity, wind, description, observedAt, cached}
      */
-    private Map<String, Object> fetchWeather(String city, Object extra) {
+    private WeatherInfoDTO fetchWeather(String city, Object extra) {
         String key = city.toLowerCase();
         CacheEntry cached = cache.get(key);
         long now = System.currentTimeMillis();
-        if (cached != null && (now - cached.timestamp) < CACHE_TTL_MS) {
-            Map<String, Object> result = new HashMap<>(cached.data);
-            result.put("cached", true);
-            return result;
+        if (cached != null && (now - cached.timestamp()) < CACHE_TTL_MS) {
+            return cached.data().asCached();
         }
 
         try {
@@ -101,7 +107,7 @@ public class WeatherController {
                 return fallback(city, "上游服务异常 " + resp.getStatusCode());
             }
 
-            Map<String, Object> parsed = parseWttrJson(resp.getBodyString(), city);
+            WeatherInfoDTO parsed = parseWttrJson(resp.getBodyString(), city);
             cache.put(key, new CacheEntry(parsed, now));
             return parsed;
         } catch (Exception e) {
@@ -114,36 +120,40 @@ public class WeatherController {
     /**
      * 解析wttrjson
      *
-     * @param json json
-     * @param city city
-     * @return 解析wttrjson的结果
+     * <p>wttr.in 的响应是运行时动态结构，此处的 {@code Map} 仅作为协议解析中间态，
+     * 不对外暴露；返回值为固定结构的 {@link WeatherInfoDTO}。</p>
+     *
+     * @param json 上游返回的原始 JSON 文本
+     * @param city 城市名，用于回填结果
+     * @return 解析后的天气数据，缺失字段为 null
      */
-    private Map<String, Object> parseWttrJson(String json, String city) {
-        Map<String, Object> out = new HashMap<>();
-        out.put("city", city);
-        out.put("cached", false);
-        out.put("observedAt", System.currentTimeMillis());
+    private WeatherInfoDTO parseWttrJson(String json, String city) {
+        Double temperatureC = null;
+        String humidity = null;
+        String wind = null;
+        String description = null;
 
         try {
             com.fasterxml.jackson.databind.ObjectMapper om =
                     new com.fasterxml.jackson.databind.ObjectMapper();
             Map<String, Object> root = om.readValue(json, Map.class);
-            Object current = ((java.util.List<?>) root.get("current_condition")).get(0);
+            Object current = ((List<?>) root.get("current_condition")).get(0);
             Map<String, Object> cur = (Map<String, Object>) current;
-            out.put("temperatureC", Double.parseDouble(cur.get("temp_C").toString()));
-            out.put("humidity", cur.get("humidity"));
-            out.put("wind", cur.get("windspeedKmph"));
+            temperatureC = Double.parseDouble(cur.get("temp_C").toString());
+            humidity = toStringOrNull(cur.get("humidity"));
+            wind = toStringOrNull(cur.get("windspeedKmph"));
             Object descArr = cur.get("weatherDesc");
-            if (descArr instanceof java.util.List<?> && !((java.util.List<?>) descArr).isEmpty()) {
-                Object first = ((java.util.List<?>) descArr).get(0);
-                if (first instanceof Map<?, ?>) {
-                    out.put("description", ((Map<?, ?>) first).get("value"));
+            if (descArr instanceof List<?> descList && !descList.isEmpty()) {
+                Object first = descList.get(0);
+                if (first instanceof Map<?, ?> descMap) {
+                    description = toStringOrNull(descMap.get("value"));
                 }
             }
         } catch (Exception e) {
             log.warn("解析 wttr.in JSON 失败: {}", e.getMessage());
         }
-        return out;
+        return new WeatherInfoDTO(city, false, System.currentTimeMillis(),
+                temperatureC, humidity, wind, description, null);
     }
 
     /**
@@ -153,25 +163,27 @@ public class WeatherController {
      * @param reason ReasonML
      * @return 降级的结果
      */
-    private Map<String, Object> fallback(String city, String reason) {
-        Map<String, Object> out = new HashMap<>();
-        out.put("city", city);
-        out.put("cached", false);
-        out.put("observedAt", System.currentTimeMillis());
-        out.put("temperatureC", null);
-        out.put("humidity", null);
-        out.put("wind", null);
-        out.put("description", "暂不可用");
-        out.put("error", reason);
-        return out;
+    private WeatherInfoDTO fallback(String city, String reason) {
+        return new WeatherInfoDTO(city, false, System.currentTimeMillis(),
+                null, null, null, UNAVAILABLE_DESCRIPTION, reason);
     }
 
-    private static final class CacheEntry {
-        final Map<String, Object> data;
-        final long timestamp;
-        CacheEntry(Map<String, Object> data, long timestamp) {
-            this.data = data;
-            this.timestamp = timestamp;
-        }
+    /**
+     * 将上游 JSON 中的可选值转为字符串
+     *
+     * @param value 上游字段值，允许为 null
+     * @return 字符串形式；入参为 null 时返回 null
+     */
+    private String toStringOrNull(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    /**
+     * 天气缓存条目
+     *
+     * @param data      缓存的天气数据（cached 恒为 false，命中后由 {@link WeatherInfoDTO#asCached()} 置为 true）
+     * @param timestamp 写入缓存时的毫秒时间戳，用于 TTL 判断
+     */
+    private record CacheEntry(WeatherInfoDTO data, long timestamp) {
     }
 }
