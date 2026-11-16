@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.spring.service.IService;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.oauth.client.support.provider.ThirdLoginData;
+import com.chua.starter.service.dto.setting.SysSettingThirdPartyCredential;
 import com.chua.starter.service.dto.setting.SysSettingThirdPartyRequest;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.service.pojo.setting.SysSettingUpdate;
@@ -142,6 +143,17 @@ public interface SysSettingService extends IService<SysSetting> {
      * @return 已开启的 loginType 列表（小写）
      */
     List<String> listEnabledThirdPartyProviders();
+
+    /**
+     * 读取指定平台的登录凭据与开关状态。
+     *
+     * <p>与 {@link #getAuthRequest(ThirdLoginData)} 不同：不要求 {@code redirectUri}，
+     * 供小程序扫码登录这类无回调地址的形态使用；平台分组下无配置行时各字段为空串。</p>
+     *
+     * @param loginType 平台标识（大小写不敏感）
+     * @return 凭据对象；参数为空时返回空凭据（{@code enabled=false}）
+     */
+    SysSettingThirdPartyCredential getThirdPartyCredential(String loginType);
 
     /**
      * 导出配置为JSON

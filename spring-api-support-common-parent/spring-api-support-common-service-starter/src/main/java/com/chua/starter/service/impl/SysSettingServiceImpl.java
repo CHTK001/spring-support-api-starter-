@@ -29,6 +29,7 @@ import com.chua.starter.service.setting.VersionSetting;
 import com.chua.starter.service.dto.setting.AuthOidcRequest;
 import com.chua.starter.service.dto.setting.AuthRequestFactory;
 import com.chua.starter.service.dto.setting.SysSettingThirdPartyRequest;
+import com.chua.starter.service.dto.setting.SysSettingThirdPartyCredential;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.service.event.HotReloadChangedEvent;
 import com.chua.starter.service.hotreload.HotReloadConfigService;
@@ -154,6 +155,10 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
     static final String[] APP_REDIRECT_URI = new String[]{"redirectUri"}; // APP_REDIRECT_URI
     static final String[] APP_ISSUER_URI = new String[]{"issuerUri", "issuer"}; // OIDC 签发者地址
     static final String[] APP_SCOPE = new String[]{"scope"}; // OIDC 请求范围
+    /**
+     * 三方登录开关所在分组
+     */
+    static final String SSO_GROUP = "sso";
 
     /**
      * 套接字 配置项名称：套接字url
@@ -841,6 +846,35 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         }
     }
 
+    @Override
+    public SysSettingThirdPartyCredential getThirdPartyCredential(String loginType) {
+        String type = StringUtils.trimToEmpty(loginType).toLowerCase(Locale.ROOT);
+        if (StringUtils.isBlank(type)) {
+            return new SysSettingThirdPartyCredential("", false, "", "", "");
+        }
+        try {
+            List<SysSetting> sysSettings = baseMapper.selectList(Wrappers.<SysSetting>lambdaQuery()
+                    .in(SysSetting::getSysSettingGroup, type, SSO_GROUP)
+                    .eq(SysSetting::getSysSettingStatus, 1)
+            );
+            boolean enabled = null != sysSettings && sysSettings.stream()
+                    .filter(item -> StringUtils.equals(item.getSysSettingGroup(), SSO_GROUP))
+                    .filter(item -> StringUtils.equalsIgnoreCase(item.getSysSettingName(), type))
+                    .anyMatch(item -> StringUtils.equals("true", item.getSysSettingValue()));
+            List<SysSetting> providerSettings = null == sysSettings ? List.of() : sysSettings.stream()
+                    .filter(item -> StringUtils.equals(item.getSysSettingGroup(), type))
+                    .toList();
+            return new SysSettingThirdPartyCredential(type,
+                    enabled,
+                    firstSettingValue(providerSettings, APP_KEY),
+                    firstSettingValue(providerSettings, APP_SECRET),
+                    firstSettingValue(providerSettings, APP_REDIRECT_URI));
+        } catch (Exception e) {
+            log.warn("查询第三方登录凭据失败: loginType={}, error={}", type, e.getMessage());
+            return new SysSettingThirdPartyCredential(type, false, "", "", "");
+        }
+    }
+
     /**
      * 判断平台是否被工厂实际支持。
      *
@@ -849,8 +883,7 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
      * @param loginType 小写平台标识
      * @return 支持返回 true
      */
-    private static boolean isSupportedThirdPartyProvider(String loginType) {
-        if (StringUtils.isBlank(loginType)) {
+    private static boolean isSupportedThirdPartyProvider(String loginType) {        if (StringUtils.isBlank(loginType)) {
             return false;
         }
         return switch (loginType) {

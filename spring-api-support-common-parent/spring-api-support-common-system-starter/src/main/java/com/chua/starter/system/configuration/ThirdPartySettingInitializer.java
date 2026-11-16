@@ -19,11 +19,14 @@ import java.util.Map;
 /**
  * Third-party login setting initializer.
  *
- * <p>Idempotent fill for 12 platforms: wechat / wechat_mp / wechat_enterprise /
+ * <p>Idempotent fill for 13 platforms: wechat / wechat_mp / wechat_mini / wechat_enterprise /
  * qq / alipay / dingtalk / weibo / baidu / microsoft / taobao / douyin / feishu.
  * Each platform gets one config group, one sso switch and 3 params
  * (clientId / clientSecret / redirectUri). Existing rows are never overwritten,
  * cache is cleared only when something new is inserted. Failures only warn.</p>
+ *
+ * <p>wechat_mini 没有网页回调，只填 clientId / clientSecret 两项：小程序扫码登录在
+ * {@code /v2/user/third/wechat_mini/qrcode} 出码，不需要 redirectUri。</p>
  *
  * @since 2026/10/06
  * @author CH
@@ -49,6 +52,7 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
     private static final Platform[] PLATFORMS = {
             new Platform("wechat", "Wechat", 5, 10, "simple-icons:wechat", "Wechat"),
             new Platform("wechat_mp", "Wechat_mp", 6, 11, "simple-icons:wechat", "Wechat_mp"),
+            new Platform("wechat_mini", "Wechat_mini", 17, 22, "simple-icons:wechat", "Wechat_mini"),
             new Platform("wechat_enterprise", "Wechat_enterprise", 7, 12, "simple-icons:wechat", "Wechat_enterprise"),
             new Platform("qq", "Qq", 8, 13, "simple-icons:qq", "Qq"),
             new Platform("alipay", "Alipay", 9, 14, "simple-icons:alipay", "Alipay"),
@@ -82,9 +86,12 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
                 changed |= ensureSsoSwitch(p);
                 changed |= ensureSetting(p.loginType, "clientId", "", p.label + " Client ID", "String", 1);
                 changed |= ensureSetting(p.loginType, "clientSecret", "", p.label + " Client Secret", "Password", 2);
-                changed |= ensureSetting(p.loginType, "redirectUri",
-                        CALLBACK_TPL.replace("{loginType}", p.loginType),
-                        p.label + " callback url", "String", 3);
+                // 小程序只有出码 + code 换票，没有网页回调地址
+                if (!"wechat_mini".equals(p.loginType)) {
+                    changed |= ensureSetting(p.loginType, "redirectUri",
+                            CALLBACK_TPL.replace("{loginType}", p.loginType),
+                            p.label + " callback url", "String", 3);
+                }
             } catch (Exception e) {
                 log.warn("[ThirdParty] platform {} init skipped: {}", p.loginType, e.getMessage());
             }
