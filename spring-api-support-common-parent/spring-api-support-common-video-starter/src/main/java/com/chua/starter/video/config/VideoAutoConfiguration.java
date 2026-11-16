@@ -183,6 +183,7 @@ public class VideoAutoConfiguration {
      * @param videoSettingService 视频配置数据库服务
      * @param liveChannelService  直播频道目录
      * @param videoConfigSyncService 配置同步服务
+     * @param catalogSyncService 目录同步服务（可选）
      * @return 控制器
      */
     @Bean

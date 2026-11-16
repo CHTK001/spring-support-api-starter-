@@ -374,8 +374,9 @@ public class HlsProxyService {
         /**
          * 构造仅含状态的响应。
          *
+         * @param body 响应体
+         * @param contentType 内容类型
          * @param status 状态码
-         * @param message 消息
          * @return 响应
          */
         public static ProxyResponse of(byte[] body, String contentType, int status) {

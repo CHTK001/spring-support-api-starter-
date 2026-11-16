@@ -245,6 +245,13 @@ public class VideoPlatformService {
     /**
      * 查本地索引。
      *
+     * @param keyword 关键词
+     * @param videoType 视频类型
+     * @param year 年份
+     * @param district 地区
+     * @param tag 标签
+     * @param page 页码
+     * @param pageSize 每页条数
      * @return 命中返回结果（可能为空列表）；无法回答时返回 null，由调用方回落资源站
      */
     private List<VideoInfoResult> queryIndex(String keyword, String videoType, String year,

@@ -236,6 +236,15 @@ public class VideoCatalogRepository implements VideoIndex {
 
     /**
      * 构建查询条件：标量列过滤 + 排序 + 分页。
+     *
+     * @param keyword  关键词（名称/别名/演员/标签）
+     * @param videoType 视频分类
+     * @param year     年份
+     * @param district 地区
+     * @param tag      标签
+     * @param page     页码（从 1 开始）
+     * @param pageSize 每页条数
+     * @return 查询包装器
      */
     private LambdaQueryWrapper<VideoInfoEntity> buildQuery(
             String keyword, String videoType, String year, String district, String tag, int page, int pageSize) {
@@ -278,6 +287,9 @@ public class VideoCatalogRepository implements VideoIndex {
 
     /**
      * 批量查已存在的行（按 originId）。
+     *
+     * @param items 结果条目集合
+     * @return originId → 既有行
      */
     private Map<String, VideoInfoEntity> loadExisting(Collection<VideoInfoResult> items) {
         Set<String> ids = new LinkedHashSet<>();
@@ -301,6 +313,9 @@ public class VideoCatalogRepository implements VideoIndex {
 
     /**
      * 条目唯一键（优先 originId，缺失时退回 videoId）。
+     *
+     * @param item 结果条目
+     * @return 唯一键；不可得返回 null
      */
     private static String originId(VideoInfoResult item) {
         if (item == null) {
@@ -315,6 +330,10 @@ public class VideoCatalogRepository implements VideoIndex {
 
     /**
      * 结果条目 → 索引行。
+     *
+     * @param item     结果条目
+     * @param originId 唯一键
+     * @return 索引实体
      */
     private VideoInfoEntity toEntity(VideoInfoResult item, String originId) {
         VideoInfoEntity entity = new VideoInfoEntity();
@@ -348,6 +367,9 @@ public class VideoCatalogRepository implements VideoIndex {
 
     /**
      * 索引行 → 结果条目（列表用，不再解析 payload）。
+     *
+     * @param entity 索引实体
+     * @return 结果条目
      */
     private VideoInfoResult toInfo(VideoInfoEntity entity) {
         VideoInfoResult info = new VideoInfoResult();
@@ -377,6 +399,9 @@ public class VideoCatalogRepository implements VideoIndex {
 
     /**
      * 年份参数解析：容忍「2023」「2023年」，非数字返回 null。
+     *
+     * @param year 年份字符串
+     * @return 年份；不可解析返回 null
      */
     private static Integer parseYear(String year) {
         if (!hasText(year)) {
@@ -395,6 +420,9 @@ public class VideoCatalogRepository implements VideoIndex {
 
     /**
      * 非空文本判断。
+     *
+     * @param text 待判断文本
+     * @return true 表示非空
      */
     private static boolean hasText(String text) {
         return text != null && !text.isBlank();
@@ -402,6 +430,10 @@ public class VideoCatalogRepository implements VideoIndex {
 
     /**
      * 取第一个非空文本。
+     *
+     * @param first  首选值
+     * @param second 备选值
+     * @return 非空值
      */
     private static String firstText(String first, String second) {
         return hasText(first) ? first : second;
