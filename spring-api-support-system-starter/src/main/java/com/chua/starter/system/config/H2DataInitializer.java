@@ -63,6 +63,8 @@ public class H2DataInitializer implements ApplicationRunner {
 
     /**
      * 基础表是否已由建表脚本创建。
+     *
+     * @return true 表示基础表已存在
      */
     private boolean hasBaseSchema() {
         Integer total = jdbcTemplate.queryForObject(

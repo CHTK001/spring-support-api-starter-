@@ -29,6 +29,11 @@ public class DataSeeder implements ApplicationListener<ApplicationReadyEvent> {
     private static final String DEMO_PASSWORD = "admin123";
     private static final String DEMO_SALT = "123456";
     private final JdbcTemplate jdbc;
+    /**
+     * 构造数据播种器。
+     *
+     * @param jdbc JDBC 模板
+     */
     public DataSeeder(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @Override

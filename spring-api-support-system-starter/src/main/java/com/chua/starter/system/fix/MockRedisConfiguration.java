@@ -96,6 +96,13 @@ public class MockRedisConfiguration {
         return template;
     }
 
+    /**
+     * 创建动态代理。
+     *
+     * @param type 代理接口类型
+     * @param handler 调用处理器
+     * @return 代理实例
+     */
     private static <T> T newProxy(Class<T> type, InvocationHandler handler) {
         return ReflectUtils.newProxy(MockRedisConfiguration.class.getClassLoader(), new Class<?>[]{type}, handler);
     }
@@ -135,6 +142,11 @@ public class MockRedisConfiguration {
          */
         private final Object factory;
 
+        /**
+         * 构造连接处理器。
+         *
+         * @param factory 所属工厂代理
+         */
         ConnectionHandler(Object factory) {
             this.factory = factory;
         }
@@ -152,6 +164,14 @@ public class MockRedisConfiguration {
             return handled == UNHANDLED ? defaultValue(method) : handled;
         }
 
+        /**
+         * 处理无参数调用。
+         *
+         * @param proxy 代理实例
+         * @param method 被调用的方法
+         * @param name 方法名
+         * @return 处理结果；无法处理时按返回类型兜底
+         */
         private Object noArg(Object proxy, Method method, String name) {
             switch (name) {
                 case "hashCode":
@@ -180,7 +200,13 @@ public class MockRedisConfiguration {
             return defaultValue(method);
         }
 
-        /** command 方法 */
+        /**
+         * 将 Redis 指令翻译为进程内 Map 读写。
+         *
+         * @param name 指令名
+         * @param args 指令参数
+         * @return 指令执行结果；未识别指令返回 UNHANDLED
+         */
         private Object command(String name, Object[] args) {
             switch (name) {
                 case "get":
@@ -290,21 +316,46 @@ public class MockRedisConfiguration {
 
     // ------------------------------------------------------------------ 字符串与键
 
-    /** key 方法 */
+    /**
+     * 将原始键统一转为字符串键。
+     *
+     * @param raw 原始键（字节数组或字符串）
+     * @return 字符串键
+     */
     private static String key(Object raw) {
         return raw instanceof byte[] ? new String((byte[]) raw, StandardCharsets.UTF_8) : String.valueOf(raw);
     }
 
+    /**
+     * 将字符串键转为 UTF-8 字节。
+     *
+     * @param key 字符串键
+     * @return UTF-8 字节数组
+     */
     private static byte[] raw(String key) {
         return key.getBytes(StandardCharsets.UTF_8);
     }
 
+    /**
+     * 读取字符串键对应的值。
+     *
+     * @param key 字符串键
+     * @return 值字节数组；不存在或已过期返回 null
+     */
     private static byte[] readString(String key) {
         prune(key);
         return STORE.get(key) instanceof byte[] ? (byte[]) STORE.get(key) : null;
     }
 
-    /** save 方法 */
+    /**
+     * 按条件写入字符串键。
+     *
+     * @param key 字符串键
+     * @param value 值字节数组
+     * @param deadline 过期时刻（毫秒时间戳，可为 null）
+     * @param condition 写入条件（ABSENT / PRESENT / UPSERT）
+     * @return 是否写入成功
+     */
     private static Boolean save(String key, byte[] value, Long deadline, String condition) {
         boolean present = readString(key) != null || !hashOf(key, false).isEmpty();
         if (condition.contains("ABSENT") && present) {
@@ -317,7 +368,13 @@ public class MockRedisConfiguration {
         return true;
     }
 
-    /** save 方法 */
+    /**
+     * 直接写入字符串键。
+     *
+     * @param key 字符串键
+     * @param value 值字节数组
+     * @param deadline 过期时刻（毫秒时间戳，可为 null）
+     */
     private static void save(String key, byte[] value, Long deadline) {
         STORE.put(key, value);
         if (deadline != null) {
@@ -325,7 +382,11 @@ public class MockRedisConfiguration {
         }
     }
 
-    /** prune 方法 */
+    /**
+     * 清理已过期的键。
+     *
+     * @param key 待检查的字符串键
+     */
     private static void prune(String key) {
         Long deadline = EXPIRES.get(key);
         if (deadline != null && deadline <= System.currentTimeMillis()) {
@@ -335,7 +396,10 @@ public class MockRedisConfiguration {
     }
 
     /**
-     * 从 set 指令参数里取过期时刻，兼容时长与绝对时间两种写法。
+     * 计算 set 指令的过期时刻，兼容时长与绝对时间两种写法。
+     *
+     * @param args 指令参数
+     * @return 毫秒时间戳；无过期配置返回 null
      */
     private static Long expireAt(Object[] args) {
         long now = System.currentTimeMillis();
@@ -355,6 +419,12 @@ public class MockRedisConfiguration {
         return null;
     }
 
+    /**
+     * 提取 set 指令的写入条件。
+     *
+     * @param args 指令参数
+     * @return 写入条件（ABSENT / PRESENT / UPSERT）
+     */
     private static String condition(Object[] args) {
         for (Object arg : args) {
             if (arg instanceof SetCondition) {
@@ -369,6 +439,10 @@ public class MockRedisConfiguration {
 
     /**
      * 时长参数换算为过期时刻；秒与毫秒由调用方给出倍率。
+     *
+     * @param arg 时长参数
+     * @param millisPerUnit 每单位对应的毫秒数
+     * @return 毫秒时间戳；无法换算返回 null
      */
     private static Long deadline(Object arg, long millisPerUnit) {
         long now = System.currentTimeMillis();
@@ -385,6 +459,10 @@ public class MockRedisConfiguration {
 
     /**
      * 绝对时间参数换算为毫秒时间戳；秒或毫秒由调用方给出倍率。
+     *
+     * @param arg 时间参数
+     * @param millisPerUnit 每单位对应的毫秒数
+     * @return 毫秒时间戳；无法换算返回 null
      */
     private static Long timestamp(Object arg, long millisPerUnit) {
         if (arg instanceof java.time.Instant) {
@@ -396,6 +474,13 @@ public class MockRedisConfiguration {
         return arg instanceof Number ? ((Number) arg).longValue() * millisPerUnit : null;
     }
 
+    /**
+     * 应用过期时刻。
+     *
+     * @param key 字符串键
+     * @param deadline 过期时刻（毫秒时间戳，可为 null）
+     * @return 是否成功设置过期
+     */
     private static Boolean applyExpire(String key, Long deadline) {
         if (deadline == null) {
             return false;
@@ -408,6 +493,13 @@ public class MockRedisConfiguration {
         return true;
     }
 
+    /**
+     * 计算键剩余存活时长。
+     *
+     * @param key 字符串键
+     * @param divisor 换算除数（秒为 1000，毫秒为 1）
+     * @return 剩余时长；-2 表示键不存在，-1 表示无过期
+     */
     private static Long remaining(String key, long divisor) {
         prune(key);
         if (!STORE.containsKey(key)) {
@@ -417,6 +509,13 @@ public class MockRedisConfiguration {
         return deadline == null ? -1L : (deadline - System.currentTimeMillis()) / divisor;
     }
 
+    /**
+     * 合并两个字节数组。
+     *
+     * @param first 前段字节
+     * @param second 后段字节
+     * @return 合并后的字节数组
+     */
     private static byte[] concat(byte[] first, byte[] second) {
         byte[] merged = new byte[first.length + second.length];
         System.arraycopy(first, 0, merged, 0, first.length);
@@ -424,7 +523,13 @@ public class MockRedisConfiguration {
         return merged;
     }
 
-    /** saveAll 方法 */
+    /**
+     * 批量按条件写入。
+     *
+     * @param values 键值对集合
+     * @param condition 写入条件（ABSENT / UPSERT）
+     * @return 是否有任一键写入成功
+     */
     private static Boolean saveAll(Map<byte[], byte[]> values, String condition) {
         boolean done = false;
         for (Map.Entry<byte[], byte[]> entry : values.entrySet()) {
@@ -433,6 +538,12 @@ public class MockRedisConfiguration {
         return done;
     }
 
+    /**
+     * 批量读取键的值。
+     *
+     * @param arg 键集合（byte[][] 或 Iterable）
+     * @return 值字节数组列表
+     */
     private static List<byte[]> readAll(Object arg) {
         List<byte[]> values = new ArrayList<>();
         if (arg instanceof byte[][]) {
@@ -447,7 +558,12 @@ public class MockRedisConfiguration {
         return values;
     }
 
-    /** countExists 方法 */
+    /**
+     * 批量统计存在的键数量。
+     *
+     * @param keys 键数组
+     * @return 存在的键数量
+     */
     private static Long countExists(byte[][] keys) {
         long count = 0;
         for (byte[] item : keys) {
@@ -456,7 +572,12 @@ public class MockRedisConfiguration {
         return count;
     }
 
-    /** removeKeys 方法 */
+    /**
+     * 批量删除键。
+     *
+     * @param arg 键集合（byte[][] / byte[] / Iterable）
+     * @return 删除的键数量
+     */
     private static Long removeKeys(Object arg) {
         long count = 0;
         for (String key : flatten(arg)) {
@@ -466,6 +587,12 @@ public class MockRedisConfiguration {
         return count;
     }
 
+    /**
+     * 将参数展开为字符串键列表。
+     *
+     * @param arg 键集合（byte[][] / byte[] / Iterable）
+     * @return 字符串键列表
+     */
     private static List<String> flatten(Object arg) {
         List<String> keys = new ArrayList<>();
         if (arg instanceof byte[][]) {
@@ -482,7 +609,14 @@ public class MockRedisConfiguration {
         return keys;
     }
 
-    /** moveKey 方法 */
+    /**
+     * 移动键（可选覆盖）。
+     *
+     * @param from 源键
+     * @param to 目标键
+     * @param force 是否允许覆盖已有目标键
+     * @return 是否移动成功
+     */
     private static Boolean moveKey(String from, String to, boolean force) {
         prune(from);
         Object value = STORE.get(from);
@@ -493,7 +627,12 @@ public class MockRedisConfiguration {
         return true;
     }
 
-    /** moveEntry 方法 */
+    /**
+     * 移动键的值与过期信息。
+     *
+     * @param from 源键
+     * @param to 目标键
+     */
     private static void moveEntry(String from, String to) {
         STORE.put(to, STORE.remove(from));
         Long deadline = EXPIRES.remove(from);
@@ -502,7 +641,12 @@ public class MockRedisConfiguration {
         }
     }
 
-    /** typeOf 方法 */
+    /**
+     * 判断键值类型。
+     *
+     * @param key 字符串键
+     * @return 数据类型（NONE / STRING / HASH）
+     */
     private static DataType typeOf(String key) {
         prune(key);
         Object value = STORE.get(key);
@@ -512,6 +656,12 @@ public class MockRedisConfiguration {
         return value instanceof Map ? DataType.HASH : DataType.STRING;
     }
 
+    /**
+     * 按 glob 模式匹配现有键。
+     *
+     * @param pattern glob 模式
+     * @return 匹配的键字节数组集合
+     */
     private static Set<byte[]> matchingKeys(byte[] pattern) {
         String glob = key(pattern);
         Set<byte[]> matched = new LinkedHashSet<>();
@@ -524,7 +674,13 @@ public class MockRedisConfiguration {
         return matched;
     }
 
-    /** matches 方法 */
+    /**
+     * glob 模式匹配。
+     *
+     * @param glob glob 模式
+     * @param value 待匹配值
+     * @return 是否匹配
+     */
     private static boolean matches(String glob, String value) {
         StringBuilder regex = new StringBuilder();
         for (int i = 0; i < glob.length(); i++) {
@@ -540,7 +696,13 @@ public class MockRedisConfiguration {
         return value.matches(regex.toString());
     }
 
-    /** moveCounter 方法 */
+    /**
+     * 原子增减计数。
+     *
+     * @param args 指令参数（首参为键，可含步长）
+     * @param sign 增减方向（增为 1，减为 -1）
+     * @return 更新后的数值
+     */
     private static Object moveCounter(Object[] args, int sign) {
         String key = key(args[0]);
         byte[] current = readString(key);
@@ -555,6 +717,13 @@ public class MockRedisConfiguration {
 
     // ------------------------------------------------------------------ 哈希
 
+    /**
+     * 获取哈希（可选创建）。
+     *
+     * @param key 字符串键
+     * @param create 不存在时是否创建空哈希
+     * @return 哈希映射
+     */
     @SuppressWarnings("unchecked")
     private static Map<String, byte[]> hashOf(String key, boolean create) {
         prune(key);
@@ -570,6 +739,15 @@ public class MockRedisConfiguration {
         return create ? new ConcurrentHashMap<>() : Collections.emptyMap();
     }
 
+    /**
+     * 写入哈希字段（可选仅当不存在）。
+     *
+     * @param key 字符串键
+     * @param field 字段名
+     * @param value 字段值
+     * @param onlyIfAbsent 仅当字段不存在时写入
+     * @return 是否新增字段
+     */
     private static Boolean putHashField(String key, String field, byte[] value, boolean onlyIfAbsent) {
         Map<String, byte[]> hash = hashOf(key, true);
         if (onlyIfAbsent && hash.containsKey(field)) {
@@ -580,25 +758,50 @@ public class MockRedisConfiguration {
         return added;
     }
 
+    /**
+     * 批量写入哈希字段。
+     *
+     * @param key 字符串键
+     * @param values 字段字节键值对
+     * @return 是否成功
+     */
     private static Boolean putHash(String key, Map<byte[], byte[]> values) {
         Map<String, byte[]> hash = hashOf(key, true);
         values.forEach((field, value) -> hash.put(key(field), value));
         return true;
     }
 
+    /**
+     * 哈希转为字节键值对。
+     *
+     * @param hash 字符串字段映射
+     * @return 字节字段映射
+     */
     private static Map<byte[], byte[]> rawHash(Map<String, byte[]> hash) {
         Map<byte[], byte[]> entries = new LinkedHashMap<>();
         hash.forEach((field, value) -> entries.put(raw(field), value));
         return entries;
     }
 
+    /**
+     * 字段集合转为字节集合。
+     *
+     * @param fields 字符串字段集合
+     * @return 字节字段集合
+     */
     private static Set<byte[]> rawFields(Set<String> fields) {
         Set<byte[]> names = new LinkedHashSet<>();
         fields.forEach(field -> names.add(raw(field)));
         return names;
     }
 
-    /** removeHashFields 方法 */
+    /**
+     * 删除哈希字段。
+     *
+     * @param key 字符串键
+     * @param args 指令参数（下标 1 起为待删字段）
+     * @return 删除的字段数量
+     */
     private static Long removeHashFields(String key, Object[] args) {
         Map<String, byte[]> hash = hashOf(key, false);
         long count = 0;
@@ -610,7 +813,14 @@ public class MockRedisConfiguration {
         return count;
     }
 
-    /** moveHashCounter 方法 */
+    /**
+     * 哈希字段原子增减。
+     *
+     * @param key 字符串键
+     * @param field 字段名
+     * @param stepArg 增减步长
+     * @return 更新后的数值
+     */
     private static Object moveHashCounter(String key, String field, Object stepArg) {
         Map<String, byte[]> hash = hashOf(key, true);
         byte[] current = hash.get(field);
@@ -626,6 +836,9 @@ public class MockRedisConfiguration {
 
     /**
      * 未识别指令按返回类型给默认值，基本类型不能返回 null。
+     *
+     * @param method 被调用的方法
+     * @return 与方法返回类型匹配的默认值
      */
     private static Object defaultValue(Method method) {
         Class<?> type = method.getReturnType();
