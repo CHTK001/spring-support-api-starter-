@@ -18,7 +18,9 @@ import com.chua.starter.system.pojo.policy.AccountBwPageVO;
 import com.chua.starter.system.pojo.policy.ApiRouteRefreshVO;
 import com.chua.starter.system.pojo.policy.HeaderPresetsVO;
 import com.chua.starter.system.pojo.policy.HeaderRefreshVO;
+import com.chua.starter.system.pojo.policy.HeaderRuleRowVO;
 import com.chua.starter.system.pojo.policy.HotReloadReloadVO;
+import com.chua.starter.system.pojo.policy.PolicyHitDetailVO;
 import com.chua.starter.system.pojo.policy.RateLimitGlobalApplyRequest;
 import com.chua.starter.system.pojo.policy.RateLimitGlobalVO;
 import com.chua.starter.system.service.SysAccountBlackwhiteService;
@@ -40,7 +42,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -519,29 +520,26 @@ public class SysPolicyController {
     @Operation(summary = "消息头拦截规则列表")
     @GetMapping("/header/list")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<List<Map<String, Object>>> headerList() {
+    public ReturnResult<List<HeaderRuleRowVO>> headerList() {
         List<SysPolicyConfig> rows = sysPolicyConfigService.listByType(SysPolicyConfig.TYPE_HEADER, null);
-        List<Map<String, Object>> out = new java.util.ArrayList<>();
+        List<HeaderRuleRowVO> out = new java.util.ArrayList<>();
         if (null == rows) {
             return ReturnResult.ok(out);
         }
         for (SysPolicyConfig row : rows) {
             HeaderRule rule = HeaderRule.parse(row.getBizKey(), row.getConfig());
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("sysPolicyConfigId", row.getSysPolicyConfigId());
-            item.put("headerName", row.getBizKey());
-            item.put("status", row.getStatus());
-            item.put("remark", row.getRemark());
-            item.put("updateTime", row.getUpdateTime());
-            item.put("parsed", Boolean.TRUE.equals(null != rule));
-            if (null != rule) {
-                item.put("matchType", rule.matchType());
-                item.put("patterns", rule.patterns());
-                item.put("action", rule.action());
-                item.put("blockStatus", rule.status());
-                item.put("message", rule.message());
-            }
-            out.add(item);
+            out.add(new HeaderRuleRowVO(
+                    row.getSysPolicyConfigId(),
+                    row.getBizKey(),
+                    row.getStatus(),
+                    row.getRemark(),
+                    row.getUpdateTime(),
+                    null != rule,
+                    null == rule ? null : rule.matchType(),
+                    null == rule ? null : rule.patterns(),
+                    null == rule ? null : rule.action(),
+                    null == rule ? null : rule.status(),
+                    null == rule ? null : rule.message()));
         }
         return ReturnResult.ok(out);
     }
@@ -612,7 +610,7 @@ public class SysPolicyController {
     @Operation(summary = "单条策略命中明细")
     @GetMapping("/hit/detail")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> hitDetail(@RequestParam String type, @RequestParam String key) {
+    public ReturnResult<PolicyHitDetailVO> hitDetail(@RequestParam String type, @RequestParam String key) {
         return ReturnResult.ok(PolicyHitCollector.getInstance().detail(type, key));
     }
 

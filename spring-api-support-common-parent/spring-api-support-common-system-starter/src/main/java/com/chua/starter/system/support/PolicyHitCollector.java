@@ -1,5 +1,9 @@
 package com.chua.starter.system.support;
 
+import com.chua.starter.system.pojo.policy.PolicyHitDetailVO;
+import com.chua.starter.system.pojo.policy.PolicyHitIpVO;
+import com.chua.starter.system.pojo.policy.PolicyHitTrendPointVO;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -159,23 +163,13 @@ public final class PolicyHitCollector {
      * @param key  策略键
      * @return 命中明细，含总数、首末时间、来源 IP 排行、分钟级趋势；无数据时返回空结构而非 null
      */
-    public Map<String, Object> detail(String type, String key) {
+    public PolicyHitDetailVO detail(String type, String key) {
         HitAccum accum = null == type || null == key ? null : accums.get(compositeKey(type, key));
-        Map<String, Object> result = new LinkedHashMap<>(8);
         if (null == accum) {
-            result.put("total", 0L);
-            result.put("firstTime", null);
-            result.put("lastTime", null);
-            result.put("topIps", List.of());
-            result.put("trend", List.of());
-            return result;
+            return new PolicyHitDetailVO(0L, null, null, List.of(), List.of());
         }
-        result.put("total", accum.count.get());
-        result.put("firstTime", accum.firstTime);
-        result.put("lastTime", accum.lastTime);
-        result.put("topIps", accum.ipRank(IP_LIMIT));
-        result.put("trend", accum.trend());
-        return result;
+        return new PolicyHitDetailVO(accum.count.get(), accum.firstTime, accum.lastTime,
+                accum.ipRank(IP_LIMIT), accum.trend());
     }
 
     /**
@@ -288,15 +282,10 @@ public final class PolicyHitCollector {
          * @param limit 上限
          * @return 按命中次数降序的 {@code [{ip,count}]}
          */
-        List<Map<String, Object>> ipRank(int limit) {
-            List<Map<String, Object>> list = new ArrayList<>(ipCounts.size());
-            ipCounts.forEach((ip, n) -> {
-                Map<String, Object> row = new LinkedHashMap<>(2);
-                row.put("ip", ip);
-                row.put("count", n.get());
-                list.add(row);
-            });
-            list.sort((x, y) -> Long.compare((Long) y.get("count"), (Long) x.get("count")));
+        List<PolicyHitIpVO> ipRank(int limit) {
+            List<PolicyHitIpVO> list = new ArrayList<>(ipCounts.size());
+            ipCounts.forEach((ip, n) -> list.add(new PolicyHitIpVO(ip, n.get())));
+            list.sort((x, y) -> Long.compare(y.count(), x.count()));
             return list.size() > limit ? new ArrayList<>(list.subList(0, limit)) : list;
         }
 
@@ -305,17 +294,13 @@ public final class PolicyHitCollector {
          *
          * @return {@code [{minute, time, count}]}，按时间升序
          */
-        List<Map<String, Object>> trend() {
-            List<Map<String, Object>> list;
+        List<PolicyHitTrendPointVO> trend() {
+            List<PolicyHitTrendPointVO> list;
             synchronized (minutes) {
                 list = new ArrayList<>(minutes.size());
                 for (MinutePoint p : minutes) {
-                    Map<String, Object> row = new LinkedHashMap<>(3);
-                    row.put("minute", p.minute);
                     // [P3C A20 豁免]
-                    row.put("time", p.minute * 60000L);
-                    row.put("count", p.count);
-                    list.add(row);
+                    list.add(new PolicyHitTrendPointVO(p.minute, p.minute * 60000L, p.count));
                 }
             }
             return list;
