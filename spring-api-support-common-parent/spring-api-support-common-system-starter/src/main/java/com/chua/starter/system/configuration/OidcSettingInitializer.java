@@ -58,6 +58,9 @@ public class OidcSettingInitializer implements ApplicationRunner {
         }
     }
 
+    /**
+     * 初始化 OIDC 配置项（组、开关、各项设置）。
+     */
     private void doRun() {
         boolean changed = false;
         changed |= ensureGroup();
@@ -72,6 +75,11 @@ public class OidcSettingInitializer implements ApplicationRunner {
         }
     }
 
+    /**
+     * 确保 OIDC 配置组存在。
+     *
+     * @return true 表示本次创建了组
+     */
     private boolean ensureGroup() {
         SysSettingGroup existed = sysSettingGroupMapper.selectOne(
                 Wrappers.<SysSettingGroup>lambdaQuery()
@@ -94,7 +102,11 @@ public class OidcSettingInitializer implements ApplicationRunner {
         return true;
     }
 
-    /** ensureSsoSwitch 方法 */
+    /**
+     * 确保 SSO 登录开关存在。
+     *
+     * @return true 表示本次创建了开关配置
+     */
     private boolean ensureSsoSwitch() {
         SysSetting existed = sysSettingMapper.selectOne(
                 Wrappers.<SysSetting>lambdaQuery()
@@ -110,7 +122,17 @@ public class OidcSettingInitializer implements ApplicationRunner {
         return true;
     }
 
-    /** ensureSetting 方法 */
+    /**
+     * 确保指定设置项存在，缺失则插入。
+     *
+     * @param group     配置组编码
+     * @param name      设置项名称
+     * @param value     默认值
+     * @param remark    备注
+     * @param valueType 值类型
+     * @param sort      排序
+     * @return true 表示本次插入了设置
+     */
     private boolean ensureSetting(String group, String name, String value, String remark, String valueType, int sort) {
         SysSetting existed = sysSettingMapper.selectOne(
                 Wrappers.<SysSetting>lambdaQuery()
@@ -125,7 +147,17 @@ public class OidcSettingInitializer implements ApplicationRunner {
         return true;
     }
 
-    /** newSetting 方法 */
+    /**
+     * 构造设置实体。
+     *
+     * @param group     配置组编码
+     * @param name      设置项名称
+     * @param value     默认值
+     * @param remark    备注
+     * @param valueType 值类型
+     * @param sort      排序
+     * @return 设置实体
+     */
     private static SysSetting newSetting(String group, String name, String value, String remark, String valueType, int sort) {
         SysSetting setting = new SysSetting();
         setting.setSysSettingName(name);

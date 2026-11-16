@@ -66,14 +66,16 @@ public class LoginController {
     final SysUserService sysUserService; // sys用户服务
     final com.chua.starter.system.support.OnlineStatusManager onlineStatusManager; // 在线状态管理
 
+    //    @Debounce(key = "#loginData.username #loginData.loginType")
     /**
-     * 登录
+     * 账号密码登录。
      *
-     * @param loginData     登录信息
-     * @param request       请求
-     * @param response      响应
-     * @param bindingResult 参数处理
-     * @return 结果
+     * @param loginData     登录参数
+     * @param request       HTTP 请求
+     * @param response      HTTP 响应
+     * @param fingerprint   设备指纹（可选）
+     * @param bindingResult 校验结果
+     * @return 登录结果
      */
     @Operation(summary = "登录")
     @PostMapping("/login")
@@ -83,7 +85,6 @@ public class LoginController {
             action = Action.LOGIN,
             loginType = "WEB",
             content = "#{#now} #{#args[0].username} 登录系统, 登录返回[状态:#{#result.code}(#{#result.msg})]")
-//    @Debounce(key = "#loginData.username #loginData.loginType")
     public ReturnResult<LoginResult> login(@Valid @RequestBody LoginData loginData,
                                            HttpServletRequest request,
                                            HttpServletResponse response,
@@ -96,6 +97,15 @@ public class LoginController {
         return sysLoginService.login(loginData, request, response, fingerprint);
     }
 
+    /**
+     * 刷新令牌。
+     *
+     * @param refreshToken  刷新令牌参数
+     * @param request       HTTP 请求
+     * @param response      HTTP 响应
+     * @param bindingResult 校验结果
+     * @return 新的登录结果
+     */
     @Operation(summary = "刷新token")
     @PostMapping("/refresh-token")
     @SysLog(module = "认证")
@@ -111,6 +121,16 @@ public class LoginController {
         return sysLoginService.refresh(refreshToken, request, response);
     }
 
+    /**
+     * 注销登录。
+     *
+     * @param uid               当前令牌（缺省时从请求头/授权头/Cookie 兜底）
+     * @param loginType         登录类型
+     * @param logoutTypeHeader  登出类型头（可选）
+     * @param request           HTTP 请求
+     * @param response          HTTP 响应
+     * @return 注销结果
+     */
     @Operation(summary = "注销")
     @UserLog(module = "LOGIN", name = "用户登出", action = Action.LOGOUT, content = "#{#now} #{#args[0].username} 退出系统, 登录返回[状态:#{#result.c" +
         "ode}(#{#result.msg})]")
@@ -185,6 +205,7 @@ public class LoginController {
      * 获取当前登录用户信息
      * 直接从数据库查询最新信息，不使用 oauth 缓存
      *
+     * @param userId 当前登录用户 ID（来自用户上下文）
      * @return 获取当前登录用户信息
      */
     @Operation(summary = "获取当前登录用户信息")
@@ -231,7 +252,9 @@ public class LoginController {
     /**
      * 获取当前登录用户菜单
      *
-     * @param roles 用户角色集合
+     * @param roles          用户角色集合
+     * @param username       当前登录用户名
+     * @param sysMenuEngine  菜单引擎标识（可选，默认 0）
      * @return 菜单列表
      * @author CH
      * @since 2024/12/10
@@ -245,6 +268,13 @@ public class LoginController {
         return sysUserService.getUserMenu(roles, sysMenuEngine, username);
     }
 
+    /**
+     * 获取当前登录用户小程序菜单。
+     *
+     * @param roles    用户角色集合
+     * @param username 当前登录用户名
+     * @return 小程序菜单列表
+     */
     @Operation(summary = "获取当前登录用户小程序菜单")
     @GetMapping("/mini-menu")
     public ReturnResult<List<SysMiniMenuVO>> getUserMiniMenu(
@@ -302,6 +332,8 @@ public class LoginController {
      *
      * @param upgradeType 升级类型：版本（刷新用户信息）/ 时间戳（续期）
      * @param token       当前 access令牌（从 头部 获取）
+     * @param request     HTTP 请求
+     * @param response    HTTP 响应
      * @return 升级结果，包含新 令牌 信息
      */
     @Operation(summary = "Token升级（VERSION刷新用户信息/TIMESTAMP续期）")

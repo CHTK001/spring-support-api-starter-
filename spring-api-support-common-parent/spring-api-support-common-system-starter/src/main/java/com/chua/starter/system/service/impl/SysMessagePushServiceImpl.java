@@ -315,6 +315,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
 
     /**
      * 同步短信模板：取短信默认账号的通道 -> listTemplates -> upsert(channel=SMS)
+     *
+     * @return 同步条数
      */
     private ReturnResult<Integer> syncSmsTemplates() {
         MessagePush push;
@@ -336,6 +338,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
     /**
      * 同步邮件模板：取邮件默认账号的通道 -> listTemplates -> upsert(channel=EMAIL)。
      * 当前邮件 SPI 返回空列表即返回 0，未来支持模板列表时自动生效。
+     *
+     * @return 同步条数
      */
     private ReturnResult<Integer> syncEmailTemplates() {
         MessagePush push;
@@ -356,6 +360,10 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
 
     /**
      * 把渠道返回的模板列表 upsert 到 sys_message_template
+     *
+     * @param templates 渠道返回的模板列表
+     * @param channel   渠道（EMAIL/SMS）
+     * @return 实际同步的模板条数
      */
     private ReturnResult<Integer> upsertTemplates(List<TemplateInfo> templates, String channel) {
         if (null == templates || templates.isEmpty()) {
@@ -481,6 +489,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
      *
      * @param messagePush       已注入配置的 SPI 实例
      * @param templateId        模板ID，按内容发送时为空（仅用于日志）
+     * @param sysMessageId      关联的站内消息 ID，可为空
+     * @param recipientType     接收人类型（EMAIL/PHONE）
      * @param externalTemplateId 传给 SPI 的模板标识：短信为运营商模板码，邮件为空
      * @param subject          主题模板(可为空)
      * @param content           内容模板
@@ -535,6 +545,7 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
      * @param subjectTpl 主题模板
      * @param contentTpl 内容模板
      * @param params     模板变量
+     * @return 站内消息记录，写入失败时返回 null
      */
     private SysMessage recordPlatformMessage(SysMessageTemplate template, String channel,
                                              String subjectTpl, String contentTpl, Map<String, Object> params) {

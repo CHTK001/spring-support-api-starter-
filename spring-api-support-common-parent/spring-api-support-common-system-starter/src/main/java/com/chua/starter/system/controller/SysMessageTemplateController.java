@@ -50,6 +50,10 @@ public class SysMessageTemplateController {
 
     /**
      * 模板分页列表
+     *
+     * @param query    分页查询条件
+     * @param template 模板过滤条件
+     * @return 模板分页列表
      */
     @Operation(summary = "消息模板分页列表")
     @GetMapping("/page")
@@ -61,6 +65,8 @@ public class SysMessageTemplateController {
 
     /**
      * 启用中的模板列表
+     *
+     * @return 启用中的模板列表
      */
     @Operation(summary = "消息模板列表")
     @GetMapping("/list")
@@ -71,6 +77,10 @@ public class SysMessageTemplateController {
 
     /**
      * 新增模板
+     *
+     * @param template     待新增的模板
+     * @param bindingResult 校验结果
+     * @return 新增后的模板
      */
     @Operation(summary = "新增消息模板")
     @PostMapping("/save")
@@ -86,6 +96,10 @@ public class SysMessageTemplateController {
 
     /**
      * 修改模板
+     *
+     * @param template      待修改的模板
+     * @param bindingResult 校验结果
+     * @return 修改结果
      */
     @Operation(summary = "修改消息模板")
     @PutMapping("/update")
@@ -120,6 +134,9 @@ public class SysMessageTemplateController {
 
     /**
      * 模板渲染预览
+     *
+     * @param request 预览请求（模板 ID 与变量）
+     * @return 渲染预览结果
      */
     @Operation(summary = "模板渲染预览")
     @PostMapping("/preview")

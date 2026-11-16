@@ -263,7 +263,12 @@ public final class RestfulStatsCollector {
         return new RestfulApiStatsVO(trend, summary, topUrls, topIps);
     }
 
-    /** 秒级点 → 趋势行（含本秒各 IP 请求数） */
+    /**
+     * 秒级点 → 趋势行（含本秒各 IP 请求数）。
+     *
+     * @param p 秒级点
+     * @return 趋势行
+     */
     private RestfulTrendPointVO toTrendRow(SecondPoint p) {
         // 本秒 IP 明细（按次数降序，最多 TREND_IP_LIMIT 个）
         List<RestfulIpCountVO> ipRows = new ArrayList<>(p.ipCounts.size());
@@ -277,7 +282,13 @@ public final class RestfulStatsCollector {
                 ipRows.size() > TREND_IP_LIMIT ? new ArrayList<>(ipRows.subList(0, TREND_IP_LIMIT)) : ipRows);
     }
 
-    /** 计数器 Map → Top N 列表（按次数降序） */
+    /**
+     * 计数器 Map → Top N 列表（按次数降序）。
+     *
+     * @param src   来源计数器
+     * @param limit 最大条数
+     * @return Top N 列表
+     */
     private List<RestfulIpCountVO> topIps(ConcurrentHashMap<String, AtomicLong> src, int limit) {
         List<RestfulIpCountVO> list = new ArrayList<>(src.size());
         src.forEach((ip, n) -> list.add(new RestfulIpCountVO(ip, n.get())));
@@ -285,7 +296,12 @@ public final class RestfulStatsCollector {
         return list.size() > limit ? new ArrayList<>(list.subList(0, limit)) : list;
     }
 
-    /** 取计数器中次数最大的项 */
+    /**
+     * 取计数器中次数最大的项。
+     *
+     * @param src 来源计数器
+     * @return 次数最大的项；空表返回 null
+     */
     private PendingRow topOne(ConcurrentHashMap<String, AtomicLong> src) {
         PendingRow best = null;
         for (Map.Entry<String, AtomicLong> e : src.entrySet()) {
@@ -301,6 +317,12 @@ public final class RestfulStatsCollector {
         final String key;
         final long count;
 
+        /**
+         * 构造计数项。
+         *
+         * @param key   键
+         * @param count 次数
+         */
         PendingRow(String key, long count) {
             this.key = key;
             this.count = count;
@@ -336,10 +358,20 @@ public final class RestfulStatsCollector {
          */
         final Map<String, Integer> ipCounts = new java.util.HashMap<>(4);
 
-        SecondPoint(long second) {
+        /**
+     * 构造秒级点。
+     *
+     * @param second Unix 秒
+     */
+    SecondPoint(long second) {
             this.second = second;
         }
 
+        /**
+         * 记录一次来源 IP 请求。
+         *
+         * @param ip 来源 IP
+         */
         void recordIp(String ip) {
             if (ipCounts.size() < 32 || ipCounts.containsKey(ip)) {
                 ipCounts.merge(ip, 1, Integer::sum);
@@ -380,15 +412,35 @@ public final class RestfulStatsCollector {
          */
         final ConcurrentHashMap<String, AtomicLong> ipCounts = new ConcurrentHashMap<>();
 
-        UrlAccum(String url, String method) {
+        /**
+     * 构造 URL 累计。
+     *
+     * @param url    URL
+     * @param method HTTP 方法
+     */
+    UrlAccum(String url, String method) {
             this.url = url;
             this.method = method;
         }
 
+        /**
+         * 记录一次请求（不带 IP）。
+         *
+         * @param duration 耗时毫秒
+         * @param ok       是否成功
+         */
         void record(long duration, boolean ok) {
             record(duration, ok, null, 0);
         }
 
+        /**
+         * 记录一次请求（带来源 IP）。
+         *
+         * @param duration 耗时毫秒
+         * @param ok       是否成功
+         * @param ip       来源 IP
+         * @param ipLimit  IP 明细上限
+         */
         void record(long duration, boolean ok, String ip, int ipLimit) {
             count.incrementAndGet();
             durationMs.addAndGet(Math.max(0, duration));
@@ -436,10 +488,22 @@ public final class RestfulStatsCollector {
          */
         volatile long lastTime;
 
-        IpAccum(String ip) {
+        /**
+     * 构造 IP 累计。
+     *
+     * @param ip IP 地址
+     */
+    IpAccum(String ip) {
             this.ip = ip;
         }
 
+        /**
+         * 记录一次请求。
+         *
+         * @param url      访问 URL
+         * @param duration 耗时毫秒
+         * @param ok       是否成功
+         */
         void record(String url, long duration, boolean ok) {
             count.incrementAndGet();
             durationMs.addAndGet(Math.max(0, duration));

@@ -139,36 +139,74 @@ public class EduAuthDataSourceConfiguration {
          */
         private String driverClassName;
 
+        /**
+         * 取数据库 URL。
+         *
+         * @return 数据库 URL
+         */
         public String getUrl() {
             return url;
         }
 
+        /**
+         * 设置数据库 URL。
+         *
+         * @param url 数据库 URL
+         */
         public void setUrl(String url) {
             this.url = url;
         }
 
+        /**
+         * 取数据库用户名。
+         *
+         * @return 数据库用户名
+         */
         public String getUsername() {
             return username;
         }
 
+        /**
+         * 设置数据库用户名。
+         *
+         * @param username 数据库用户名
+         */
         public void setUsername(String username) {
             this.username = username;
         }
 
+        /**
+         * 取数据库密码。
+         *
+         * @return 数据库密码
+         */
         public String getPassword() {
             return password;
         }
 
+        /**
+         * 设置数据库密码。
+         *
+         * @param password 数据库密码
+         */
         public void setPassword(String password) {
             this.password = password;
         }
 
-        /** getDriverClassName 方法 */
+        /**
+         * 取数据库驱动类名。
+         *
+         * @return 数据库驱动类名
+         */
         public String getDriverClassName() {
             return driverClassName;
         }
 
-        /** setDriverClassName 方法 */
+        /**
+         * 设置数据库驱动类名。
+         *
+         * @param driverClassName 数据库驱动类名
+         */
         public void setDriverClassName(String driverClassName) {
             this.driverClassName = driverClassName;
         }

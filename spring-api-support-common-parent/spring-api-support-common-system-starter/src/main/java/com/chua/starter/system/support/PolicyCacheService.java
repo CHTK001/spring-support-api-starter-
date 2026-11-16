@@ -41,6 +41,11 @@ public class PolicyCacheService {
      */
     private final Map<String, Cache> fallbackCaches = new ConcurrentHashMap<>();
 
+    /**
+     * 构造策略缓存服务。
+     *
+     * @param cacheManager 优先使用的缓存管理器
+     */
     public PolicyCacheService(@Qualifier(CacheConstant.REDIS_CACHE_ALWAYS) CacheManager cacheManager) {
         this.cacheManager = cacheManager;
     }
@@ -373,6 +378,13 @@ public class PolicyCacheService {
 
     /* ==================== 内部工具 ==================== */
 
+    /**
+     * 读取缓存值。
+     *
+     * @param name 缓存名
+     * @param key 缓存键
+     * @return 缓存值字符串；不存在或缓存不可用返回 null
+     */
     private String read(String name, Object key) {
         Cache cache = cache(name);
         if (null == cache) {
@@ -382,6 +394,13 @@ public class PolicyCacheService {
         return null == wrapper ? null : String.valueOf(wrapper.get());
     }
 
+    /**
+     * 写入缓存值。
+     *
+     * @param name 缓存名
+     * @param key 缓存键
+     * @param value 缓存值
+     */
     private void write(String name, Object key, Object value) {
         Cache cache = cache(name);
         if (null != cache) {
@@ -389,6 +408,12 @@ public class PolicyCacheService {
         }
     }
 
+    /**
+     * 删除缓存键。
+     *
+     * @param name 缓存名
+     * @param key 缓存键
+     */
     private void evict(String name, Object key) {
         Cache cache = cache(name);
         if (null != cache) {
@@ -396,7 +421,11 @@ public class PolicyCacheService {
         }
     }
 
-    /** clear 方法 */
+    /**
+     * 清空缓存。
+     *
+     * @param name 缓存名
+     */
     private void clear(String name) {
         Cache cache = cache(name);
         if (null != cache) {
@@ -422,6 +451,12 @@ public class PolicyCacheService {
         }
         return fallbackCaches.computeIfAbsent(name, ConcurrentMapCache::new);    }
 
+    /**
+     * 读取缓存中的 IP 模式索引。
+     *
+     * @param cacheName 缓存名
+     * @return 模式集合（可能为空）
+     */
     private Set<String> patternIndex(String cacheName) {
         String raw = read(cacheName, PolicyCacheName.IP_PATTERN_INDEX_KEY);
         if (null == raw || raw.isBlank()) {
@@ -430,14 +465,33 @@ public class PolicyCacheService {
         return new LinkedHashSet<>(Arrays.asList(raw.split(",")));
     }
 
+    /**
+     * 拼接限流键。
+     *
+     * @param dimension 维度
+     * @param target 目标
+     * @return 限流键
+     */
     private String rateKey(String dimension, String target) {
         return dimension + ":" + target;
     }
 
+    /**
+     * 取 IP 名单缓存名。
+     *
+     * @param type 1 黑名单 0 白名单
+     * @return 缓存名
+     */
     private String ipCache(int type) {
         return type == 1 ? PolicyCacheName.IP_BLACKLIST : PolicyCacheName.IP_WHITELIST;
     }
 
+    /**
+     * 取账号名单缓存名。
+     *
+     * @param type 1 黑名单 2 白名单
+     * @return 缓存名
+     */
     private String accountCache(int type) {
         return type == 1 ? PolicyCacheName.ACCOUNT_BLACKLIST : PolicyCacheName.ACCOUNT_WHITELIST;
     }

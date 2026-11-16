@@ -78,6 +78,9 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         }
     }
 
+    /**
+     * 初始化全部三方登录平台的配置项。
+     */
     private void doRun() {
         boolean changed = false;
         for (Platform p : PLATFORMS) {
@@ -101,7 +104,12 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         }
     }
 
-    /** ensureGroup 方法 */
+    /**
+     * 确保平台配置组存在。
+     *
+     * @param p 平台定义
+     * @return true 表示本次创建了组
+     */
     private boolean ensureGroup(Platform p) {
         SysSettingGroup existed = sysSettingGroupMapper.selectOne(
                 Wrappers.<SysSettingGroup>lambdaQuery()
@@ -124,7 +132,12 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         return true;
     }
 
-    /** ensureSsoSwitch 方法 */
+    /**
+     * 确保平台登录开关存在。
+     *
+     * @param p 平台定义
+     * @return true 表示本次创建了开关配置
+     */
     private boolean ensureSsoSwitch(Platform p) {
         SysSetting existed = sysSettingMapper.selectOne(
                 Wrappers.<SysSetting>lambdaQuery()
@@ -139,7 +152,17 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         return true;
     }
 
-    /** ensureSetting 方法 */
+    /**
+     * 确保指定设置项存在，缺失则插入。
+     *
+     * @param group     配置组编码
+     * @param name      设置项名称
+     * @param value     默认值
+     * @param remark    备注
+     * @param valueType 值类型
+     * @param sort      排序
+     * @return true 表示本次插入了设置
+     */
     private boolean ensureSetting(String group, String name, String value, String remark, String valueType, int sort) {
         SysSetting existed = sysSettingMapper.selectOne(
                 Wrappers.<SysSetting>lambdaQuery()
@@ -154,7 +177,17 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         return true;
     }
 
-    /** newSetting 方法 */
+    /**
+     * 构造设置实体。
+     *
+     * @param group     配置组编码
+     * @param name      设置项名称
+     * @param value     默认值
+     * @param remark    备注
+     * @param valueType 值类型
+     * @param sort      排序
+     * @return 设置实体
+     */
     private static SysSetting newSetting(String group, String name, String value, String remark, String valueType, int sort) {
         SysSetting setting = new SysSetting();
         setting.setSysSettingName(name);
@@ -195,6 +228,16 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         final String icon;
         final String label;
 
+        /**
+         * 构造平台定义。
+         *
+         * @param loginType 登录类型编码
+         * @param ssoName   SSO 开关项名称
+         * @param ssoSort   SSO 开关排序
+         * @param groupSort 配置组排序
+         * @param icon      图标
+         * @param label     显示名称
+         */
         Platform(String loginType, String ssoName, int ssoSort, int groupSort, String icon, String label) {
             this.loginType = loginType;
             this.ssoName = ssoName;
