@@ -93,6 +93,9 @@ public class FeedbackMenuInitializer implements ApplicationRunner {
         }
     }
 
+    /**
+     * 执行反馈菜单补建流程。
+     */
     private void doRun() {
         SysMenu parentMenu = sysMenuMapper.selectOne(
                 Wrappers.<SysMenu>lambdaQuery()

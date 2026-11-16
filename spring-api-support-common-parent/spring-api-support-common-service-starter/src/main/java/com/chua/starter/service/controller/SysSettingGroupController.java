@@ -63,7 +63,10 @@ public class SysSettingGroupController {
     /**
      * 删除设置
      *
-     * @return 更新设置
+     * @param roles 当前用户角色集合（自动注入）
+     * @param sysSettingGroupId 主键分组标识
+     * @param legacySysSettingGroupId 旧的 mapper 标识（兼容参数）
+     * @return 删除结果
      */
     @Operation(summary = "删除设置")
     @RequestMapping(value = "/delete", method = {RequestMethod.DELETE, RequestMethod.POST})

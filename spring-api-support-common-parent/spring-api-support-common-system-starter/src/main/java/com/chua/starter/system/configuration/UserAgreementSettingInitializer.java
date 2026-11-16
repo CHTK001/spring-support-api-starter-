@@ -62,6 +62,9 @@ public class UserAgreementSettingInitializer implements ApplicationRunner {
         }
     }
 
+    /**
+     * 执行用户协议配置补建流程。
+     */
     private void doRun() {
         boolean changed = false;
         changed |= ensureGroup();

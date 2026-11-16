@@ -56,6 +56,7 @@ public class SysFileSystemController {
     * 上传文件
     * @param request 请求
     * @param file 文件
+    * @param bindingResult 校验结果
     * @return 结果
      */
     @Operation(summary = "上传文件")
@@ -81,6 +82,7 @@ public class SysFileSystemController {
     * 上传前检查文件是否已存在，如果存在则直接返回文件URL
     *
     * @param request 秒传检查请求
+    * @param bindingResult 校验结果
     * @return 秒传检查结果
      */
     @Operation(summary = "秒传检查")
@@ -97,6 +99,7 @@ public class SysFileSystemController {
     /**
     * 创建分片任务
     * @param request 请求
+    * @param bindingResult 校验结果
     * @return 结果
      */
     @Operation(summary = "创建分片任务")
@@ -113,6 +116,8 @@ public class SysFileSystemController {
     /**
     * 上传分片
     * @param request 请求
+    * @param multipartFile 分片文件
+    * @param bindingResult 校验结果
     * @return 结果
      */
     @Operation(summary = "上传分片任务")

@@ -62,6 +62,8 @@ public interface SysSettingService extends IService<SysSetting> {
      *
      * @param sysSetting 待保存的系统设置对象
      * @param roles 当前用户的角色集合，用于权限控制
+     * @param operatorId 操作人标识
+     * @param operatorName 操作人名称
      * @return 保存结果，包含成功与否的标志和消息以及保存的实体
      */
     ReturnResult<SysSetting> saveForEntity(SysSetting sysSetting, Set<String> roles, String operatorId, String operatorName);

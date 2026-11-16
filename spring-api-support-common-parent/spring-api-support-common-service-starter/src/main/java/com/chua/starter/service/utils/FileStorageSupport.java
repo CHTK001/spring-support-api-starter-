@@ -31,6 +31,12 @@ public class FileStorageSupport {
     private final Environment environment; // 环境
     private final ObjectProvider<SysFileSystemSettingService> sysFileSystemSettingServiceProvider; // sys文件系统setting服务提供者
 
+    /**
+     * 构造文件存储增强入口。
+     *
+     * @param environment                          Spring 环境，用于读取配置
+     * @param sysFileSystemSettingServiceProvider  文件系统配置服务提供者（可选）
+     */
     public FileStorageSupport(Environment environment,
                               ObjectProvider<SysFileSystemSettingService> sysFileSystemSettingServiceProvider) {
         this.environment = environment;

@@ -103,6 +103,7 @@ public class SysFileUploadController {
      *
      * @param bucket   存储桶
      * @param fileName 服务端生成的文件名
+     * @param response HTTP 响应，用于写入文件内容
      * @return 文件字节流
      */
     @Operation(summary = "查看文件")

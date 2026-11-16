@@ -58,6 +58,13 @@ public class HotReloadConfigAspect {
         return convertValue(value, returnType);
     }
 
+    /**
+     * 解析热重载配置编码：优先取注解 value，其次取方法首个 String 参数。
+     *
+     * @param annotation 热重载配置注解
+     * @param args       被拦截方法的入参
+     * @return 配置编码；无法解析时返回 null
+     */
     private String resolveCode(HotReloadConfig annotation, Object[] args) {
         String code = annotation.value();
         if (null != code && !code.isBlank()) {
@@ -69,6 +76,12 @@ public class HotReloadConfigAspect {
         return null;
     }
 
+    /**
+     * 返回配置缺失时的方法返回值默认值：基本类型返回零值，其余返回 null。
+     *
+     * @param returnType 被标注方法的返回类型
+     * @return 默认值
+     */
     @SuppressWarnings("unchecked")
     static Object defaultValue(Class<?> returnType) {
         if (!returnType.isPrimitive()) {
@@ -98,6 +111,13 @@ public class HotReloadConfigAspect {
         return 0D;
     }
 
+    /**
+     * 按返回类型把配置字符串转换为方法返回值。
+     *
+     * @param value      配置值（非空字符串）
+     * @param returnType 被标注方法的返回类型
+     * @return 转换后的配置值
+     */
     @SuppressWarnings("unchecked")
     static Object convertValue(String value, Class<?> returnType) {
         if (String.class == returnType) {

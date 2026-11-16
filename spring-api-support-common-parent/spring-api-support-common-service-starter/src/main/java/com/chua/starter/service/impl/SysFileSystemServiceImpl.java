@@ -72,6 +72,16 @@ public class SysFileSystemServiceImpl extends ServiceImpl<SysFileSystemMapper, S
     // 等真正实现了推送通道（WebSocket / SSE / MQ）再按原样加回。
 
     @Autowired
+    /**
+     * 构造文件系统服务实现。
+     *
+     * @param transactionTemplate     事务模板
+     * @param sysFileSystemPartService 分片记录服务
+     * @param sysFileSystemSettingService 文件系统配置服务
+     * @param fileSystemProperties    文件系统属性配置
+     * @param mergeTaskRegistration   合并任务注册器
+     * @param fileStorageSupport      文件存储支持
+     */
     public SysFileSystemServiceImpl(TransactionTemplate transactionTemplate,
                                     SysFileSystemPartService sysFileSystemPartService,
                                     SysFileSystemSettingService sysFileSystemSettingService,

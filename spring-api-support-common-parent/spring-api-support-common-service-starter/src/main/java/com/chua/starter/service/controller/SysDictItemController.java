@@ -171,6 +171,9 @@ public class SysDictItemController {
     /**
      * 更新字典子项
      *
+     * @param roles 当前用户角色集合
+     * @param sysDictItem 待更新的字典子项数据
+     * @param bindingResult 参数校验结果
      * @return 更新字典子项
      */
     @Operation(summary = "更新字典子项")
@@ -191,6 +194,9 @@ public class SysDictItemController {
     /**
      * 新增字典子项
      *
+     * @param roles 当前用户角色集合
+     * @param sysDictItem 待新增的字典子项数据
+     * @param bindingResult 参数校验结果
      * @return 新增字典子项
      */
     @Operation(summary = "新增字典子项")
@@ -210,6 +216,9 @@ public class SysDictItemController {
 
     /**
      * 批量更新字典子项排序
+     *
+     * @param list 待排序的字典子项列表
+     * @return 更新结果
      */
     @Operation(summary = "批量更新字典子项排序")
     @PutMapping("/update-sort")

@@ -111,6 +111,9 @@ public class SysDictController {
     /**
      * 更新字典
      *
+     * @param roles 当前用户角色集合
+     * @param sysDict 待更新的字典数据
+     * @param bindingResult 参数校验结果
      * @return 更新字典
      */
     @Operation(summary = "更新字典")
@@ -132,6 +135,9 @@ public class SysDictController {
     /**
      * 新增字典
      *
+     * @param roles 当前用户角色集合
+     * @param sysDict 待新增的字典数据
+     * @param bindingResult 参数校验结果
      * @return 新增字典
      */
     @Operation(summary = "新增字典")
@@ -166,6 +172,9 @@ public class SysDictController {
 
     /**
      * 批量更新字典分类排序
+     *
+     * @param list 待排序的字典列表
+     * @return 更新结果
      */
     @Operation(summary = "批量更新字典分类排序")
     @PutMapping("/update-sort")

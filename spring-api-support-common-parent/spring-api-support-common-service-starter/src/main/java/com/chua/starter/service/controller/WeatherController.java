@@ -68,7 +68,8 @@ public class WeatherController {
     @GetMapping("city")
     /**
      * 获取天气bycity
-     * @param city city
+     * @param city 城市名（拼音或英文）
+     * @return 获取天气的结果
      */
     public ReturnResult<WeatherInfoDTO> getWeatherByCity(
             @RequestParam(value = "city", required = false) String city) {
