@@ -552,6 +552,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
      * @param syncMode 同步mode
      * @param reason ReasonML
      * @param sessionId 会话id
+     * @return 发布结果（成功为 1）
      */
     private int publishServiceUpdateInternal(String tenantId,
                                              List<Integer> menuIds,
@@ -995,6 +996,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
      * @param tenant tenant
      * @param menuIds menu标识
      * @param menus menus
+     * @return 快照指纹
      */
     private String buildTenantSnapshotFingerprint(String tenantId,
                                                   SysTenant tenant,

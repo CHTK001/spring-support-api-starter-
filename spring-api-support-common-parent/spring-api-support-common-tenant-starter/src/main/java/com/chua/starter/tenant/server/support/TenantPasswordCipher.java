@@ -92,6 +92,11 @@ public class TenantPasswordCipher {
         return null != value && value.startsWith(PREFIX);
     }
 
+    /**
+     * 计算加密密钥（UTF-8 字节，长度必须为 16/24/32）。
+     *
+     * @return 密钥字节数组
+     */
     private byte[] key() {
         String configured = securityProperties.getTenantPasswordCipherKey();
         if (null == configured || configured.isEmpty()) {

@@ -780,6 +780,9 @@ public class TenantProvisionService {
         cleanExpired();
     }
 
+    /**
+     * 清理已完成的过期任务；数量仍超上限时按完成时间最旧优先淘汰。
+     */
     private void cleanExpired() {
         long deadline = System.currentTimeMillis() - TASK_TTL_MILLIS;
         tasks.entrySet().removeIf(entry -> entry.getValue().getFinishTime() != null

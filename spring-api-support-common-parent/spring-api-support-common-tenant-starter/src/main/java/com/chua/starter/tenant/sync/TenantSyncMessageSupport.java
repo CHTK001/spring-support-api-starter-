@@ -229,6 +229,7 @@ public final class TenantSyncMessageSupport {
      * @param success 成功
      * @param status 状态
      * @param errorMessage 错误消息
+     * @return ACK 信封
      */
     public static Map<String, Object> createAck(String tenantId,
                                                 String sourceTopic,

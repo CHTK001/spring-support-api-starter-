@@ -192,21 +192,51 @@ public class TenantDedicatedAccountBackfill {
     public record Item(String tenantId, String tenantCode, String dbName,
                        String username, String status, String message) {
 
+        /**
+         * 构造已规划条目。
+         *
+         * @param tenant 租户
+         * @param username 计划生成的账号名
+         * @param message 说明
+         * @return 条目
+         */
         private static Item planned(SysTenant tenant, String username, String message) {
             return new Item(tenant.getSysTenantId(), tenant.getSysTenantCode(), tenant.getSysTenantDbname(),
                     username, "PLANNED", message);
         }
 
+        /**
+         * 构造已创建条目。
+         *
+         * @param tenant 租户
+         * @param username 已创建的账号名
+         * @param message 说明
+         * @return 条目
+         */
         private static Item created(SysTenant tenant, String username, String message) {
             return new Item(tenant.getSysTenantId(), tenant.getSysTenantCode(), tenant.getSysTenantDbname(),
                     username, "CREATED", message);
         }
 
+        /**
+         * 构造跳过条目。
+         *
+         * @param tenant 租户
+         * @param message 说明
+         * @return 条目
+         */
         private static Item skipped(SysTenant tenant, String message) {
             return new Item(tenant.getSysTenantId(), tenant.getSysTenantCode(), tenant.getSysTenantDbname(),
                     null, "SKIPPED", message);
         }
 
+        /**
+         * 构造失败条目。
+         *
+         * @param tenant 租户
+         * @param message 说明
+         * @return 条目
+         */
         private static Item failed(SysTenant tenant, String message) {
             return new Item(tenant.getSysTenantId(), tenant.getSysTenantCode(), tenant.getSysTenantDbname(),
                     tenant.getSysTenantSqlUsername(), "FAILED", message);
