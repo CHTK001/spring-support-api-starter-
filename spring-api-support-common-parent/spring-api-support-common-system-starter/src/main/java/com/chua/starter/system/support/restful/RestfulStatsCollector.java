@@ -1,10 +1,16 @@
 // [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.system.support.restful;
 
+import com.chua.starter.system.pojo.restful.RestfulApiStatsVO;
+import com.chua.starter.system.pojo.restful.RestfulIpCountVO;
+import com.chua.starter.system.pojo.restful.RestfulStatsSummaryVO;
+import com.chua.starter.system.pojo.restful.RestfulTopIpVO;
+import com.chua.starter.system.pojo.restful.RestfulTopUrlVO;
+import com.chua.starter.system.pojo.restful.RestfulTrendPointVO;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -182,8 +188,8 @@ public final class RestfulStatsCollector {
      *
      * @return RestfulStatsVO 视图 Map
      */
-    public Map<String, Object> snapshot() {
-        List<Map<String, Object>> trend;
+    public RestfulApiStatsVO snapshot() {
+        List<RestfulTrendPointVO> trend;
         long windowCount;
         long windowSuccess;
         long windowFail;
@@ -219,97 +225,64 @@ public final class RestfulStatsCollector {
             windowDuration = wd;
         }
 
-        List<Map<String, Object>> topUrls = new ArrayList<>();
+        List<RestfulTopUrlVO> topUrls = new ArrayList<>();
         for (Map.Entry<String, UrlAccum> e : urlAccums.entrySet()) {
             UrlAccum a = e.getValue();
-            Map<String, Object> row = new LinkedHashMap<>(10);
-            row.put("key", e.getKey());
-            row.put("url", a.url);
-            row.put("method", a.method);
-            row.put("count", a.count.get());
-            row.put("success", a.success.get());
-            row.put("fail", a.fail.get());
-            row.put("avgMs", a.count.get() > 0 ? a.durationMs.get() / a.count.get() : 0);
-            row.put("ips", topIps(a.ipCounts, URL_IP_LIMIT));
-            topUrls.add(row);
+            topUrls.add(new RestfulTopUrlVO(
+                    e.getKey(), a.url, a.method,
+                    a.count.get(), a.success.get(), a.fail.get(),
+                    a.count.get() > 0 ? a.durationMs.get() / a.count.get() : 0,
+                    topIps(a.ipCounts, URL_IP_LIMIT)));
         }
-        topUrls.sort((x, y) -> Long.compare(((Number) y.get("count")).longValue(), ((Number) x.get("count")).longValue()));
+        topUrls.sort((x, y) -> Long.compare(y.count(), x.count()));
         if (topUrls.size() > TOP_URL_LIMIT) {
-            topUrls = topUrls.subList(0, TOP_URL_LIMIT);
+            topUrls = new ArrayList<>(topUrls.subList(0, TOP_URL_LIMIT));
         }
 
         // IP 排行（按请求数）
-        List<Map<String, Object>> topIps = new ArrayList<>();
+        List<RestfulTopIpVO> topIps = new ArrayList<>();
         for (IpAccum a : ipAccums.values()) {
-            Map<String, Object> row = new LinkedHashMap<>(10);
-            row.put("ip", a.ip);
-            row.put("count", a.count.get());
-            row.put("success", a.success.get());
-            row.put("fail", a.fail.get());
-            row.put("avgMs", a.count.get() > 0 ? a.durationMs.get() / a.count.get() : 0);
-            row.put("lastTime", a.lastTime);
             PendingRow first = topOne(a.urls);
-            row.put("topUrl", first == null ? "" : first.key);
-            topIps.add(row);
+            topIps.add(new RestfulTopIpVO(
+                    a.ip, a.count.get(), a.success.get(), a.fail.get(),
+                    a.count.get() > 0 ? a.durationMs.get() / a.count.get() : 0,
+                    a.lastTime, first == null ? "" : first.key));
         }
-        topIps.sort((x, y) -> Long.compare(((Number) y.get("count")).longValue(), ((Number) x.get("count")).longValue()));
+        topIps.sort((x, y) -> Long.compare(y.count(), x.count()));
         if (topIps.size() > IP_RANK_LIMIT) {
-            topIps = topIps.subList(0, IP_RANK_LIMIT);
+            topIps = new ArrayList<>(topIps.subList(0, IP_RANK_LIMIT));
         }
 
-        Map<String, Object> summary = new LinkedHashMap<>(8);
-        summary.put("total", totalRequests.get());
-        summary.put("success", totalSuccess.get());
-        summary.put("fail", totalFail.get());
-        summary.put("avgMs", totalRequests.get() > 0 ? totalDurationMs.get() / totalRequests.get() : 0);
-        summary.put("windowCount", windowCount);
-        summary.put("windowSuccess", windowSuccess);
-        summary.put("windowFail", windowFail);
-        summary.put("windowAvgMs", windowCount > 0 ? windowDuration / windowCount : 0);
-        summary.put("windowQps", windowCount);
+        RestfulStatsSummaryVO summary = new RestfulStatsSummaryVO(
+                totalRequests.get(), totalSuccess.get(), totalFail.get(),
+                totalRequests.get() > 0 ? totalDurationMs.get() / totalRequests.get() : 0,
+                windowCount, windowSuccess, windowFail,
+                windowCount > 0 ? windowDuration / windowCount : 0,
+                windowCount);
 
-        Map<String, Object> result = new LinkedHashMap<>(8);
-        result.put("trend", trend);
-        result.put("summary", summary);
-        result.put("topUrls", topUrls);
-        result.put("topIps", topIps);
-        return result;
+        return new RestfulApiStatsVO(trend, summary, topUrls, topIps);
     }
 
     /** 秒级点 → 趋势行（含本秒各 IP 请求数） */
-    private Map<String, Object> toTrendRow(SecondPoint p) {
-        Map<String, Object> row = new LinkedHashMap<>(10);
-        row.put("second", p.second);
-        row.put("count", p.count);
-        row.put("success", p.success);
-        row.put("fail", p.fail);
-        row.put("avgMs", p.count > 0 ? p.durationSum / p.count : 0);
-        row.put("qps", p.count);
+    private RestfulTrendPointVO toTrendRow(SecondPoint p) {
         // 本秒 IP 明细（按次数降序，最多 TREND_IP_LIMIT 个）
-        // 不用 lambda 收集：ips 后面还要做截断赋值，一旦被 lambda 捕获就不是 effectively final
-        List<Map<String, Object>> ipRows = new ArrayList<>(p.ipCounts.size());
+        List<RestfulIpCountVO> ipRows = new ArrayList<>(p.ipCounts.size());
         for (Map.Entry<String, Integer> e : p.ipCounts.entrySet()) {
-            Map<String, Object> m = new LinkedHashMap<>(2);
-            m.put("ip", e.getKey());
-            m.put("count", e.getValue());
-            ipRows.add(m);
+            ipRows.add(new RestfulIpCountVO(e.getKey(), e.getValue()));
         }
-        ipRows.sort((x, y) -> Integer.compare((Integer) y.get("count"), (Integer) x.get("count")));
-        row.put("ips", ipRows.size() > TREND_IP_LIMIT ? ipRows.subList(0, TREND_IP_LIMIT) : ipRows);
-        return row;
+        ipRows.sort((x, y) -> Long.compare(y.count(), x.count()));
+        return new RestfulTrendPointVO(p.second, p.count, p.success, p.fail,
+                p.count > 0 ? p.durationSum / p.count : 0,
+                p.count,
+                ipRows.size() > TREND_IP_LIMIT ? new ArrayList<>(ipRows.subList(0, TREND_IP_LIMIT)) : ipRows);
     }
 
     /** 计数器 Map → Top N 列表（按次数降序） */
-    private List<Map<String, Object>> topIps(ConcurrentHashMap<String, AtomicLong> src, int limit) {
-        List<Map<String, Object>> list = new ArrayList<>(src.size());
-        src.forEach((ip, n) -> {
-            Map<String, Object> m = new LinkedHashMap<>(2);
-            m.put("ip", ip);
-            m.put("count", n.get());
-            list.add(m);
-        });
-        list.sort((x, y) -> Long.compare(((Number) y.get("count")).longValue(), ((Number) x.get("count")).longValue()));
-        return list.size() > limit ? list.subList(0, limit) : list;
+    private List<RestfulIpCountVO> topIps(ConcurrentHashMap<String, AtomicLong> src, int limit) {
+        List<RestfulIpCountVO> list = new ArrayList<>(src.size());
+        src.forEach((ip, n) -> list.add(new RestfulIpCountVO(ip, n.get())));
+        list.sort((x, y) -> Long.compare(y.count(), x.count()));
+        return list.size() > limit ? new ArrayList<>(list.subList(0, limit)) : list;
     }
 
     /** 取计数器中次数最大的项 */

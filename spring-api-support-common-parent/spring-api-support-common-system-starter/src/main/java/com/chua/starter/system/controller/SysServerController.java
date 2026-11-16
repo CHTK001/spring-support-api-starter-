@@ -5,6 +5,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.oauth.client.support.contants.AuthConstant;
 import com.chua.starter.system.pojo.monitor.ServerMonitorVO;
+import com.chua.starter.system.pojo.restful.RestfulApiStatsVO;
 import com.chua.starter.system.support.restful.RestfulStatsCollector;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -107,7 +108,7 @@ public class SysServerController {
      */
     @Operation(summary = "RESTful 实时统计")
     @GetMapping("/api/stats")
-    public ReturnResult<Map<String, Object>> apiStats() {
+    public ReturnResult<RestfulApiStatsVO> apiStats() {
         return ReturnResult.ok(RestfulStatsCollector.getInstance().snapshot());
     }
 
