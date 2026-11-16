@@ -2,6 +2,7 @@
 package com.chua.starter.video.setting;
 
 import com.chua.starter.video.live.service.LiveChannelService;
+import com.chua.starter.video.pojo.VideoConfigSyncVO;
 import com.chua.starter.video.properties.VideoProperties;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,8 +13,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 视频/直播配置同步服务。
@@ -81,16 +80,14 @@ public class VideoConfigSyncService {
      *
      * @return 同步结果摘要
      */
-    public Map<String, Object> sync() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("storage", settings.available() ? "db" : "json");
+    public VideoConfigSyncVO sync() {
+        String storage = settings.available() ? "db" : "json";
         if (!settings.available()) {
-            result.put("pulled", false);
-            result.put("message", "配置数据库不可用，跳过同步");
-            return result;
+            return new VideoConfigSyncVO(storage, false, "配置数据库不可用，跳过同步", null, null, null);
         }
         String url = properties.getConfigSyncUrl();
         boolean pulled = false;
+        String error = null;
         if (url != null && !url.isBlank()) {
             try {
                 VideoConfigSnapshot snapshot = fetch(url);
@@ -98,18 +95,16 @@ public class VideoConfigSyncService {
                         && settings.importConfig(snapshot, properties.isConfigSyncOverwrite());
             } catch (Exception e) {
                 log.warn("[Video] 配置同步拉取失败 url={}: {}", url, e.getMessage());
-                result.put("error", e.getMessage());
+                error = e.getMessage();
             }
         }
         settings.reload();
         if (liveChannelService != null) {
             liveChannelService.reload();
         }
-        result.put("url", url);
-        result.put("pulled", pulled);
-        result.put("liveChannelCount",
-                liveChannelService == null ? 0 : liveChannelService.channels(null, null).size());
-        return result;
+        int liveChannelCount = liveChannelService == null
+                ? 0 : liveChannelService.channels(null, null).size();
+        return new VideoConfigSyncVO(storage, pulled, null, url, liveChannelCount, error);
     }
 
     /**

@@ -1,6 +1,8 @@
 package com.chua.starter.video.service;
 
 import com.chua.common.support.datasearch.video.model.VideoInfoResult;
+import com.chua.starter.video.pojo.VideoCatalogRefreshVO;
+import com.chua.starter.video.pojo.VideoCatalogSyncVO;
 import com.chua.starter.video.properties.VideoProperties;
 import com.chua.starter.video.repository.VideoIndex;
 import lombok.RequiredArgsConstructor;
@@ -61,12 +63,10 @@ public class VideoCatalogSyncService {
      *
      * @return 同步结果摘要
      */
-    public Map<String, Object> sync() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("enabled", available());
+    public VideoCatalogSyncVO sync() {
         if (!available()) {
-            result.put("message", "本地索引不可用（未引入数据库或 MyBatis-Plus）");
-            return result;
+            return new VideoCatalogSyncVO(false,
+                    "本地索引不可用（未引入数据库或 MyBatis-Plus）", null, null, null, null);
         }
         int pages = Math.max(1, properties.getCatalogSyncPages());
         Map<String, VideoInfoResult> collected = new LinkedHashMap<>();
@@ -82,13 +82,10 @@ public class VideoCatalogSyncService {
             }
         }
         int changed = repository.upsertAll(new ArrayList<>(collected.values()));
-        result.put("pages", pages);
-        result.put("fetched", collected.size());
-        result.put("upserted", changed);
-        result.put("total", repository.countAll());
+        long total = repository.countAll();
         log.info("[Video] 目录同步完成: pages={} fetched={} upserted={} total={}",
-                pages, collected.size(), changed, result.get("total"));
-        return result;
+                pages, collected.size(), changed, total);
+        return new VideoCatalogSyncVO(true, null, pages, collected.size(), changed, total);
     }
 
     /**
@@ -96,12 +93,10 @@ public class VideoCatalogSyncService {
      *
      * @return 刷新结果摘要
      */
-    public Map<String, Object> refreshDetails() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("enabled", available());
+    public VideoCatalogRefreshVO refreshDetails() {
         if (!available()) {
-            result.put("message", "本地索引不可用（未引入数据库或 MyBatis-Plus）");
-            return result;
+            return new VideoCatalogRefreshVO(false,
+                    "本地索引不可用（未引入数据库或 MyBatis-Plus）", null, null);
         }
         int limit = Math.max(1, properties.getCatalogDetailRefreshLimit());
         List<String> ids = repository.pendingSeriesIds(limit);
@@ -113,9 +108,7 @@ public class VideoCatalogSyncService {
             }
         }
         int changed = repository.upsertAll(refreshed);
-        result.put("requested", ids.size());
-        result.put("refreshed", changed);
         log.info("[Video] 连载详情刷新完成: requested={} refreshed={}", ids.size(), changed);
-        return result;
+        return new VideoCatalogRefreshVO(true, null, ids.size(), changed);
     }
 }

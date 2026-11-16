@@ -2,6 +2,10 @@ package com.chua.starter.video.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.video.live.service.LiveChannelService;
+import com.chua.starter.video.pojo.VideoCatalogRefreshVO;
+import com.chua.starter.video.pojo.VideoCatalogSyncVO;
+import com.chua.starter.video.pojo.VideoConfigOverviewVO;
+import com.chua.starter.video.pojo.VideoConfigSyncVO;
 import com.chua.starter.video.setting.VideoConfigSnapshot;
 import com.chua.starter.video.setting.VideoConfigSyncService;
 import com.chua.starter.video.setting.VideoSettingService;
@@ -16,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -61,7 +64,7 @@ public class VideoConfigController {
      */
     @Operation(summary = "Sync video config (pull remote snapshot + reload)")
     @PostMapping("/sync")
-    public ReturnResult<Map<String, Object>> sync() {
+    public ReturnResult<VideoConfigSyncVO> sync() {
         return ReturnResult.ok(videoConfigSyncService.sync());
     }
 
@@ -72,7 +75,7 @@ public class VideoConfigController {
      */
     @Operation(summary = "Sync video catalog into local index")
     @PostMapping("/catalog/sync")
-    public ReturnResult<Map<String, Object>> syncCatalog() {
+    public ReturnResult<VideoCatalogSyncVO> syncCatalog() {
         if (catalogSyncService == null) {
             return ReturnResult.error("本地索引不可用（未引入数据库或 MyBatis-Plus）");
         }
@@ -86,7 +89,7 @@ public class VideoConfigController {
      */
     @Operation(summary = "Refresh series detail snapshots")
     @PostMapping("/catalog/detail/refresh")
-    public ReturnResult<Map<String, Object>> refreshCatalogDetails() {
+    public ReturnResult<VideoCatalogRefreshVO> refreshCatalogDetails() {
         if (catalogSyncService == null) {
             return ReturnResult.error("本地索引不可用（未引入数据库或 MyBatis-Plus）");
         }
@@ -100,17 +103,13 @@ public class VideoConfigController {
      */
     @Operation(summary = "Get effective video config")
     @GetMapping
-    public ReturnResult<Map<String, Object>> current() {
-        Map<String, Object> config = new LinkedHashMap<>();
-        config.put("storage", videoSettingService.available() ? "db" : "json");
-        config.put("catalogUrl", videoSettingService.resolve(VideoSettingService.NAME_CATALOG_URL, null));
-        config.put("defaultKeyword",
-                videoSettingService.resolve(VideoSettingService.NAME_DEFAULT_KEYWORD, null));
-        config.put("browseKeywords",
-                videoSettingService.resolveMap(VideoSettingService.NAME_BROWSE_KEYWORDS, Map.of()));
-        config.put("liveChannelCount",
-                liveChannelService == null ? 0 : liveChannelService.channels(null, null).size());
-        return ReturnResult.ok(config);
+    public ReturnResult<VideoConfigOverviewVO> current() {
+        return ReturnResult.ok(new VideoConfigOverviewVO(
+                videoSettingService.available() ? "db" : "json",
+                videoSettingService.resolve(VideoSettingService.NAME_CATALOG_URL, null),
+                videoSettingService.resolve(VideoSettingService.NAME_DEFAULT_KEYWORD, null),
+                videoSettingService.resolveMap(VideoSettingService.NAME_BROWSE_KEYWORDS, Map.of()),
+                liveChannelService == null ? 0 : liveChannelService.channels(null, null).size()));
     }
 
     /**
