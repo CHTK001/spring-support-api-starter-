@@ -3,11 +3,11 @@ package com.chua.starter.system.service;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.task.message.MessageResponse;
 import com.chua.starter.system.pojo.message.MessageContentSendRequest;
+import com.chua.starter.system.pojo.message.MessageRecipientStatsVO;
 import com.chua.starter.system.pojo.message.MessageSendRequest;
 import com.chua.starter.system.pojo.message.SendByCodeRequest;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 消息推送服务接口
@@ -58,5 +58,5 @@ public interface SysMessagePushService {
      * @param sysMessageId 站内消息ID
      * @return total/sent/failed/read/unread 与送达/已读名单
      */
-    ReturnResult<Map<String, Object>> recipientStats(Long sysMessageId);
+    ReturnResult<MessageRecipientStatsVO> recipientStats(Long sysMessageId);
 }

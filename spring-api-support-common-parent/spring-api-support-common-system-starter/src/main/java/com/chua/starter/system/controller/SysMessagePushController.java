@@ -6,6 +6,7 @@ import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.annotations.SysLog;
 import com.chua.starter.oauth.client.support.contants.AuthConstant;
 import com.chua.starter.system.pojo.message.MessageContentSendRequest;
+import com.chua.starter.system.pojo.message.MessageRecipientStatsVO;
 import com.chua.starter.system.pojo.message.MessageSendRequest;
 import com.chua.starter.system.pojo.message.SendByCodeRequest;
 import com.chua.starter.system.service.SysMessagePushService;
@@ -19,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 消息发送接口
@@ -77,7 +77,7 @@ public class SysMessagePushController {
     @Operation(summary = "消息送达/已读统计")
     @PostMapping("/recipient/stats")
     @Permission(value = "sys:message:send", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> recipientStats(@RequestParam Long sysMessageId) {
+    public ReturnResult<MessageRecipientStatsVO> recipientStats(@RequestParam Long sysMessageId) {
         return sysMessagePushService.recipientStats(sysMessageId);
     }
 }

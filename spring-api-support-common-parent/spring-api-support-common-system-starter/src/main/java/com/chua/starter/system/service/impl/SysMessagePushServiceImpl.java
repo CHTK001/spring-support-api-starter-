@@ -25,6 +25,7 @@ import com.chua.starter.system.mapper.SysRoleMapper;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.system.mapper.SysUserRoleMapper;
 import com.chua.starter.system.pojo.message.MessageContentSendRequest;
+import com.chua.starter.system.pojo.message.MessageRecipientStatsVO;
 import com.chua.starter.system.pojo.message.MessageSendRequest;
 import com.chua.starter.system.pojo.message.SendByCodeRequest;
 import com.chua.starter.system.service.SysMessagePushService;
@@ -396,7 +397,7 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
     /**
      * 送达/已读统计
      */
-    public ReturnResult<Map<String, Object>> recipientStats(Long sysMessageId) {
+    public ReturnResult<MessageRecipientStatsVO> recipientStats(Long sysMessageId) {
         if (null == sysMessageId) {
             return ReturnResult.illegal("消息ID不能为空");
         }
@@ -412,15 +413,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
         List<String> readList = list.stream()
                 .filter(r -> SysMessageRecipient.READ_READ.equals(r.getReadStatus()))
                 .map(SysMessageRecipient::getRecipientAddress).toList();
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("total", list.size());
-        result.put("sent", sent);
-        result.put("failed", failed);
-        result.put("read", read);
-        result.put("unread", list.size() - read);
-        result.put("deliveredRecipients", delivered);
-        result.put("readRecipients", readList);
-        return ReturnResult.ok(result);
+        return ReturnResult.ok(new MessageRecipientStatsVO(list.size(), sent, failed, read,
+                list.size() - read, delivered, readList));
     }
 
     /**

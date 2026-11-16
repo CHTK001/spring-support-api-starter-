@@ -9,10 +9,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.chua.starter.system.pojo.schedule.ScheduleTaskVO;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 定时任务调度接口
@@ -42,7 +42,7 @@ public class SysScheduleTaskController {
      */
     @Operation(summary = "定时任务列表")
     @GetMapping("/tasks")
-    public ReturnResult<List<Map<String, Object>>> tasks() {
+    public ReturnResult<List<ScheduleTaskVO>> tasks() {
         return ReturnResult.ok(registry.list());
     }
 

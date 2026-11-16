@@ -1,11 +1,9 @@
 package com.chua.starter.system.support;
 
+import com.chua.starter.system.pojo.policy.RateLimitGlobalVO;
 import com.google.common.util.concurrent.RateLimiter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 系统端全局限流管理器（令牌桶算法）。
@@ -59,14 +57,10 @@ public class SystemRateLimitManager {
      *
      * @return 状态
      */
-    public Map<String, Object> getStatus() {
+    public RateLimitGlobalVO getStatus() {
         State snapshot = state;
-        Map<String, Object> status = new LinkedHashMap<>();
-        status.put("enabled", snapshot.enabled());
-        status.put("qps", snapshot.qps());
-        status.put("burstSize", snapshot.burstSize());
-        status.put("dimension", snapshot.dimension());
-        return status;
+        return new RateLimitGlobalVO(snapshot.enabled(), snapshot.qps(),
+                snapshot.burstSize(), snapshot.dimension());
     }
 
     /**

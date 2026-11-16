@@ -4,6 +4,7 @@ package com.chua.starter.system.task;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.service.SysSettingService;
+import com.chua.starter.system.pojo.schedule.ScheduleTaskVO;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +17,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -195,20 +196,13 @@ public class DynamicScheduleRegistry {
      *
      * @return 任务元数据列表
      */
-    public List<Map<String, Object>> list() {
-        List<Map<String, Object>> rows = new ArrayList<>(tasks.size());
+    public List<ScheduleTaskVO> list() {
+        List<ScheduleTaskVO> rows = new ArrayList<>(tasks.size());
         for (ManagedTask task : tasks.values()) {
-            Map<String, Object> row = new LinkedHashMap<>(10);
-            row.put("key", task.key);
-            row.put("label", task.label);
-            row.put("cron", task.cron);
-            row.put("enabled", task.enabled);
-            row.put("nextTime", task.nextTime);
-            row.put("lastTime", task.lastTime);
-            row.put("lastStatus", task.lastStatus);
-            rows.add(row);
+            rows.add(new ScheduleTaskVO(task.key, task.label, task.cron, task.enabled,
+                    task.nextTime, task.lastTime, task.lastStatus));
         }
-        rows.sort((a, b) -> String.valueOf(a.get("key")).compareTo(String.valueOf(b.get("key"))));
+        rows.sort(Comparator.comparing(row -> String.valueOf(row.key())));
         return rows;
     }
 

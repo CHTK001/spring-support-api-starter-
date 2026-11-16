@@ -14,6 +14,13 @@ import com.chua.starter.entity.system.SysPolicyConfig;
 import com.chua.starter.entity.system.SysRateLimitRule;
 import com.chua.starter.service.SysSettingService;
 import com.chua.starter.service.hotreload.HotReloadConfigService;
+import com.chua.starter.system.pojo.policy.AccountBwPageVO;
+import com.chua.starter.system.pojo.policy.ApiRouteRefreshVO;
+import com.chua.starter.system.pojo.policy.HeaderPresetsVO;
+import com.chua.starter.system.pojo.policy.HeaderRefreshVO;
+import com.chua.starter.system.pojo.policy.HotReloadReloadVO;
+import com.chua.starter.system.pojo.policy.RateLimitGlobalApplyRequest;
+import com.chua.starter.system.pojo.policy.RateLimitGlobalVO;
 import com.chua.starter.system.service.SysAccountBlackwhiteService;
 import com.chua.starter.system.service.SysPolicyConfigService;
 import com.chua.starter.system.service.SysRateLimitRuleService;
@@ -167,26 +174,26 @@ public class SysPolicyController {
     @Operation(summary = "全局限流状态")
     @GetMapping("/ratelimit/global")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> ratelimitGlobal() {
+    public ReturnResult<RateLimitGlobalVO> ratelimitGlobal() {
         return ReturnResult.ok(systemRateLimitManager.getStatus());
     }
 
     /**
      * 应用全局限流配置
      *
-     * @param body 配置 {enabled, qps, burstSize, dimension}
+     * @param request 配置 {enabled, qps, burstSize, dimension}
      * @return 结果
      */
     @Operation(summary = "应用全局限流配置")
     @PostMapping("/ratelimit/global/apply")
     @SysLog
     @Permission(value = "sys:policy:ratelimit:apply", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<String> ratelimitGlobalApply(@RequestBody Map<String, Object> body) {
+    public ReturnResult<String> ratelimitGlobalApply(@RequestBody RateLimitGlobalApplyRequest request) {
         systemRateLimitManager.update(
-                bool(body.get("enabled")),
-                intVal(body.get("qps"), 100),
-                intVal(body.get("burstSize"), 200),
-                strVal(body.get("dimension"), "global"));
+                request != null && Boolean.TRUE.equals(request.enabled()),
+                request != null && request.qps() != null ? request.qps() : 100,
+                request != null && request.burstSize() != null ? request.burstSize() : 200,
+                request != null && request.dimension() != null ? request.dimension() : "global");
         return ReturnResult.ok("全局限流配置已应用");
     }
 
@@ -202,17 +209,12 @@ public class SysPolicyController {
     @Operation(summary = "账号黑白名单分页")
     @GetMapping("/account-bw/page")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> accountBwPage(@ParameterObject Query<SysAccountBlackwhite> query,
+    public ReturnResult<AccountBwPageVO> accountBwPage(@ParameterObject Query<SysAccountBlackwhite> query,
                                                               @ParameterObject SysAccountBlackwhite entity) {
         com.baomidou.mybatisplus.core.metadata.IPage<SysAccountBlackwhite> page =
                 sysAccountBlackwhiteService.page(query, entity);
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("list", page.getRecords());
-        result.put("total", page.getTotal());
-        result.put("pageNo", page.getCurrent());
-        result.put("pageSize", page.getSize());
-        result.put("pages", page.getPages());
-        return ReturnResult.ok(result);
+        return ReturnResult.ok(new AccountBwPageVO(page.getRecords(), page.getTotal(),
+                page.getCurrent(), page.getSize(), page.getPages()));
     }
 
     /**
@@ -315,13 +317,10 @@ public class SysPolicyController {
     @Operation(summary = "热重载全部配置")
     @PostMapping("/hotreload/reload")
     @Permission(value = "sys:policy:hotreload:save", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> hotreloadReload() {
+    public ReturnResult<HotReloadReloadVO> hotreloadReload() {
         hotReloadConfigService.evictAll();
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("reloaded", true);
-        data.put("enabledCount", hotReloadConfigService.countEnabled());
-        data.put("reloadTime", java.time.LocalDateTime.now().toString());
-        return ReturnResult.ok(data);
+        return ReturnResult.ok(new HotReloadReloadVO(true, hotReloadConfigService.countEnabled(),
+                java.time.LocalDateTime.now().toString()));
     }
 
     // ==================== 统一策略配置（灰度/功能开关等） ====================
@@ -500,14 +499,14 @@ public class SysPolicyController {
     @Operation(summary = "重载接口停用/转发")
     @PostMapping("/api-route/refresh")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> apiRouteRefresh() {
+    public ReturnResult<ApiRouteRefreshVO> apiRouteRefresh() {
         int routeCount = apiRouteStartupInitializer.refresh();
         int policyCount = 0;
         List<SysPolicyConfig> rows = sysPolicyConfigService.listByType(SysPolicyConfig.TYPE_API_ROUTE, null);
         if (null != rows) {
             policyCount = rows.size();
         }
-        return ReturnResult.ok(Map.of("routeCount", routeCount, "policyCount", policyCount));
+        return ReturnResult.ok(new ApiRouteRefreshVO(routeCount, policyCount));
     }
 
     // ==================== 消息头拦截 ====================
@@ -558,8 +557,8 @@ public class SysPolicyController {
     @Operation(summary = "爬虫/自动化 UA 特征预设")
     @GetMapping("/header/presets")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> headerPresets() {
-        return ReturnResult.ok(Map.of("groups", HeaderRulePresets.all(), "flat", HeaderRulePresets.flat()));
+    public ReturnResult<HeaderPresetsVO> headerPresets() {
+        return ReturnResult.ok(new HeaderPresetsVO(HeaderRulePresets.all(), HeaderRulePresets.flat()));
     }
 
     /**
@@ -573,10 +572,10 @@ public class SysPolicyController {
     @Operation(summary = "重载消息头拦截规则")
     @PostMapping("/header/refresh")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> headerRefresh() {
+    public ReturnResult<HeaderRefreshVO> headerRefresh() {
         List<SysPolicyConfig> rows = sysPolicyConfigService.listByType(SysPolicyConfig.TYPE_HEADER, null);
         headerPolicyCacheProjector.rebuild(rows);
-        return ReturnResult.ok(Map.of("policyCount", null == rows ? 0 : rows.size()));
+        return ReturnResult.ok(new HeaderRefreshVO(null == rows ? 0 : rows.size()));
     }
 
     // ==================== 策略命中统计 ====================
@@ -631,52 +630,5 @@ public class SysPolicyController {
         }
         policyAnnotationBridge.applyFeature(effective.getBizKey(),
                 null == effective.getStatus() || effective.getStatus() == SysPolicyConfig.STATUS_ENABLED);
-    }
-
-
-    /**
-     * bool
-     *
-     * @param v 原值
-     * @return boolean
-     */
-    private boolean bool(Object v) {
-        if (v instanceof Boolean b) {
-            return b;
-        }
-        return Boolean.parseBoolean(String.valueOf(v));
-    }
-
-    /**
-     * int
-     *
-     * @param v            原值
-     * @param defaultValue 默认
-     * @return int
-     */
-    private int intVal(Object v, int defaultValue) {
-        try {
-            if (v instanceof Number n) {
-                return n.intValue();
-            }
-            return Integer.parseInt(String.valueOf(v));
-        } catch (Exception e) {
-            return defaultValue;
-        }
-    }
-
-    /**
-     * str
-     *
-     * @param v            原值
-     * @param defaultValue 默认
-     * @return string
-     */
-    private String strVal(Object v, String defaultValue) {
-        if (v == null) {
-            return defaultValue;
-        }
-        String s = String.valueOf(v);
-        return s.isBlank() ? defaultValue : s;
     }
 }
