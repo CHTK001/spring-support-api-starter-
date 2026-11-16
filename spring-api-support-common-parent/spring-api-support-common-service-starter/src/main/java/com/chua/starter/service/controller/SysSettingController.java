@@ -7,6 +7,7 @@ import com.chua.common.support.base.validator.group.UpdateGroup;
 import com.chua.common.support.application.GlobalSettingFactory;
 import com.chua.common.support.spi.annotations.SpiIgnore;
 import com.chua.common.support.utils.BeanUtils;
+import com.chua.common.support.lang.algorithm.crypto.Codec;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.Permission;
@@ -28,6 +29,7 @@ import com.chua.starter.service.impl.SysSettingServiceImpl;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.cache.annotation.CacheEvict;
@@ -112,6 +114,18 @@ public class SysSettingController {
      * Runtime_公共_codec_请求_键
     */
     private static final String RUNTIME_PUBLIC_CODEC_REQUEST_KEY = "CodecRequestKey";
+    /**
+     * 会话令牌请求头：与 oauth 客户端默认 token-name 一致
+     */
+    private static final String TOKEN_HEADER = "x-oauth-token";
+    /**
+     * 标准鉴权请求头
+     */
+    private static final String AUTHORIZATION_HEADER = "Authorization";
+    /**
+     * Bearer 令牌前缀
+     */
+    private static final String BEARER_PREFIX = "Bearer ";
     /**
      * Admin
     */
@@ -676,17 +690,61 @@ public class SysSettingController {
     }
 
     /**
-     * 获取敏感配置明文（用于"显示明文"按钮，需专属权限）
+     * 获取敏感配置明文
+     *
+     * <p><b>明文不出网</b>：返回值是用「当前会话令牌」派生密钥的 AES-256-CBC 密文
+     * （hex），由浏览器本地解密后再展示。响应体、网关日志、浏览器网络面板里都只有密文；
+     * 令牌藏在请求头里，不随响应下发。</p>
+     *
+     * <p>取不到令牌时直接报错，绝不降级返回明文。</p>
      *
      * @param settingId 配置标识
-     * @return 明文配置值
+     * @return 密文配置值
      */
-    @Operation(summary = "查看敏感配置明文")
+    @Operation(summary = "查看敏感配置明文（密文下发）")
     @GetMapping("/decrypt")
     @ApiPlatform("system")
-    @Permission(value = "sys:setting:decrypt", role = {SUPER_ADMIN})
+    @Permission(value = "sys:setting:decrypt", role = {ADMIN, SUPER_ADMIN})
     public ReturnResult<String> decrypt(@RequestParam Integer settingId) {
-        return sysSettingService.getPlainValue(settingId);
+        ReturnResult<String> plain = sysSettingService.getPlainValue(settingId);
+        if (null == plain || !plain.isOk()) {
+            return plain;
+        }
+        String token = currentRequestToken();
+        if (token.isBlank()) {
+            return ReturnResult.error("当前会话缺少令牌，无法加密下发配置值，请重新登录后重试");
+        }
+        return ReturnResult.ok(Codec.build("aes", token).encodeHex(plain.getData()));
+    }
+
+    /**
+     * 取当前请求的会话令牌（不含 Bearer 前缀）。
+     *
+     * <p>与登录侧令牌来源保持一致：优先自定义头 {@code x-oauth-token}，
+     * 其次 {@code Authorization: Bearer <token>}，与前端 {@code getAccessToken()} 同值，
+     * 因此两端派生出同一把 AES 密钥。</p>
+     *
+     * @return 令牌原文；无请求上下文或未携带时返回空串
+     */
+    private String currentRequestToken() {
+        try {
+            RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof ServletRequestAttributes sra) {
+                HttpServletRequest request = sra.getRequest();
+                String token = request.getHeader(TOKEN_HEADER);
+                if (null == token || token.isBlank()) {
+                    token = request.getHeader(AUTHORIZATION_HEADER);
+                    if (null != token
+                            && token.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
+                        token = token.substring(BEARER_PREFIX.length());
+                    }
+                }
+                return null == token ? "" : token.trim();
+            }
+        } catch (Exception ignore) {
+            // 无请求上下文（如定时任务触发）时返回空，由调用方决定降级
+        }
+        return "";
     }
 
     /**
