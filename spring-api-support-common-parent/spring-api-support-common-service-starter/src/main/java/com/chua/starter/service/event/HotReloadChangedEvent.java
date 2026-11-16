@@ -25,6 +25,18 @@ public class HotReloadChangedEvent extends ApplicationEvent {
     private final Integer status;
     private final Set<String> runtimeConsumers;
 
+    /**
+     * 构造热更新变更事件。
+     *
+     * @param source           事件来源
+     * @param settingId        设置项 ID
+     * @param name             设置项名称
+     * @param code             设置项编码
+     * @param value            变更后的值
+     * @param valueType        值类型
+     * @param status           状态
+     * @param runtimeConsumers 需要感知的运行时消费者集合
+     */
     public HotReloadChangedEvent(Object source, Integer settingId, String name, String code,
                                  String value, String valueType, Integer status,
                                  Set<String> runtimeConsumers) {
@@ -43,46 +55,84 @@ public class HotReloadChangedEvent extends ApplicationEvent {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** getGroup 方法 */
+    /**
+     * 取分组名。
+     *
+     * @return 分组名
+     */
     public String getGroup() {
         return group;
     }
 
-    /** getSettingId 方法 */
+    /**
+     * 取设置项 ID。
+     *
+     * @return 设置项 ID
+     */
     public Integer getSettingId() {
         return settingId;
     }
 
-    /** getName 方法 */
+    /**
+     * 取设置项名称。
+     *
+     * @return 设置项名称
+     */
     public String getName() {
         return name;
     }
 
-    /** getCode 方法 */
+    /**
+     * 取设置项编码。
+     *
+     * @return 设置项编码
+     */
     public String getCode() {
         return code;
     }
 
-    /** getValue 方法 */
+    /**
+     * 取变更后的值。
+     *
+     * @return 变更后的值
+     */
     public String getValue() {
         return value;
     }
 
-    /** getValueType 方法 */
+    /**
+     * 取值类型。
+     *
+     * @return 值类型
+     */
     public String getValueType() {
         return valueType;
     }
 
-    /** getStatus 方法 */
+    /**
+     * 取状态。
+     *
+     * @return 状态
+     */
     public Integer getStatus() {
         return status;
     }
 
+    /**
+     * 取运行时消费者集合。
+     *
+     * @return 消费者集合（只读）
+     */
     public Set<String> getRuntimeConsumers() {
         return runtimeConsumers;
     }
 
-    /** isForConsumer 方法 */
+    /**
+     * 判断指定消费者是否需感知本变更。
+     *
+     * @param consumerId 消费者 ID
+     * @return true 表示需要感知
+     */
     public boolean isForConsumer(String consumerId) {
         return runtimeConsumers.contains(consumerId);
     }

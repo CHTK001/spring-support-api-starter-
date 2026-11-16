@@ -353,6 +353,9 @@ public class AuthOidcRequest implements AuthRequest {
 
     /**
      * 回退：解析已校验过的 id_token payload claims
+     *
+     * @param idToken id_token 字符串
+     * @return claims；空白或解析失败返回 null
      */
     private Map<String, Object> parseIdTokenClaims(String idToken) {
         if (StringUtils.isBlank(idToken)) {
@@ -369,6 +372,10 @@ public class AuthOidcRequest implements AuthRequest {
 
     /**
      * claims 映射为 AuthUser
+     *
+     * @param authToken 认证令牌
+     * @param claims    claims 集合
+     * @return AuthUser
      */
     private AuthUser buildAuthUser(AuthToken authToken, Map<String, Object> claims) {
         String sub = stringOf(claims.get("sub"));
@@ -393,6 +400,12 @@ public class AuthOidcRequest implements AuthRequest {
                 .build();
     }
 
+    /**
+     * 转换性别字符串为枚举。
+     *
+     * @param gender 性别字符串
+     * @return 性别枚举；无效返回 UNKNOWN
+     */
     private static AuthUserGender toGender(String gender) {
         if (StringUtils.isBlank(gender)) {
             return AuthUserGender.UNKNOWN;
@@ -404,12 +417,22 @@ public class AuthOidcRequest implements AuthRequest {
         }
     }
 
-    /** stringOf 方法 */
+    /**
+     * 对象转字符串。
+     *
+     * @param value 待转换值
+     * @return 字符串；null 原样返回
+     */
     private static String stringOf(Object value) {
         return null == value ? null : String.valueOf(value);
     }
 
-    /** firstNotBlank 方法 */
+    /**
+     * 取第一个非空白字符串。
+     *
+     * @param values 候选值
+     * @return 第一个非空白值；全部空白返回 null
+     */
     private static String firstNotBlank(String... values) {
         for (String value : values) {
             if (StringUtils.isNotBlank(value)) {
@@ -419,6 +442,12 @@ public class AuthOidcRequest implements AuthRequest {
         return null;
     }
 
+    /**
+     * JSON 对象转 Map。
+     *
+     * @param jsonObject JSON 对象
+     * @return Map；null 输入返回空 Map
+     */
     private static Map<String, Object> toMap(net.minidev.json.JSONObject jsonObject) {
         Map<String, Object> map = new LinkedHashMap<>();
         if (null != jsonObject) {
@@ -430,12 +459,21 @@ public class AuthOidcRequest implements AuthRequest {
     }
 
     /**
-     * client_secret 认证：IdP 普遍支持 client_secret_post；失败时可扩展 basic
+     * client_secret 认证工厂（IdP 普遍支持 client_secret_post；失败时可扩展 basic）
      */
     private static final class SecretAuthenticationFactory {
+        /**
+         * 私有构造器，禁止实例化。
+         */
         private SecretAuthenticationFactory() {
         }
 
+        /**
+         * 创建 client_secret 认证。
+         *
+         * @param authConfig 认证配置
+         * @return 客户端认证对象
+         */
         static ClientAuthentication create(AuthConfig authConfig) {
             return new com.nimbusds.oauth2.sdk.auth.ClientSecretPost(
                     new ClientID(authConfig.getClientId()), new Secret(authConfig.getClientSecret()));
@@ -449,10 +487,20 @@ public class AuthOidcRequest implements AuthRequest {
         private final OIDCProviderMetadata metadata;
         private final long cachedAt = System.currentTimeMillis();
 
+        /**
+         * 构造缓存项。
+         *
+         * @param metadata discovery 元数据
+         */
         private CachedMetadata(OIDCProviderMetadata metadata) {
             this.metadata = metadata;
         }
 
+        /**
+         * 是否已过期。
+         *
+         * @return true 表示超过 TTL
+         */
         private boolean expired() {
             return System.currentTimeMillis() - cachedAt > METADATA_TTL_MILLIS;
         }

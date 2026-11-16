@@ -160,7 +160,12 @@ public class SysSettingController {
     /**
      * 设置分页列表
      *
-     * @param sysSetting 条件
+     * @param query               分页条件
+     * @param sysSetting          过滤条件
+     * @param sysSettingValueType 值类型过滤（可选）
+     * @param sysSettingInSystem  系统内置过滤（可选）
+     * @param scope               作用域（可选）
+     * @param roles               当前用户角色
      * @return 设置分页列表
      */
     @Operation(summary = "设置分页列表")
@@ -548,9 +553,12 @@ public class SysSettingController {
     }
 
     /**
-     * 更新设置
+     * 批量更新设置
      *
-     * @return 更新设置
+     * @param roles         当前用户角色
+     * @param sysSetting    待更新的设置列表
+     * @param bindingResult 校验结果
+     * @return 更新结果
      */
     @Operation(summary = "更新设置")
     @PutMapping("/updateBatch")
@@ -570,9 +578,12 @@ public class SysSettingController {
     }
 
     /**
-     * 更新设置
+     * 更新单条设置
      *
-     * @return 更新设置
+     * @param roles         当前用户角色
+     * @param sysSetting    待更新的设置项
+     * @param bindingResult 校验结果
+     * @return 更新结果
      */
     @Operation(summary = "更新设置")
     @PutMapping("/update")
@@ -594,11 +605,12 @@ public class SysSettingController {
     /**
      * 新增设置
      *
-     * @return 新增设置
-     * @param true true
-     * @param roles 方法入参 roles
-     * @param sysSetting 方法入参 sysSetting
-     * @param bindingResult binding结果，不允许为 null
+     * @param roles          当前用户角色
+     * @param operatorId     操作人 ID
+     * @param operatorName   操作人名称
+     * @param sysSetting     新增的设置项
+     * @param bindingResult  校验结果
+     * @return 新增后（含 ID）的设置项
      */
     @Operation(summary = "新增设置")
     @PostMapping("/save")
@@ -635,8 +647,9 @@ public class SysSettingController {
     /**
      * 导入配置
      *
-     * @param json 配置JSON字符串
+     * @param json      配置JSON字符串
      * @param overwrite 是否覆盖已存在的配置
+     * @param roles     当前用户角色
      * @return 导入结果，返回批次号
      */
     @Operation(summary = "导入配置")
@@ -688,7 +701,9 @@ public class SysSettingController {
     /**
      * 回滚到指定批次
      *
-     * @param batchNo 批次号
+     * @param batchNo      批次号
+     * @param operatorId   操作人 ID
+     * @param operatorName 操作人名称
      * @return 回滚结果
      */
     @Operation(summary = "回滚到指定批次")
@@ -707,7 +722,9 @@ public class SysSettingController {
     /**
      * 回滚到指定历史记录
      *
-     * @param historyId 历史记录标识
+     * @param historyId    历史记录标识
+     * @param operatorId   操作人 ID
+     * @param operatorName 操作人名称
      * @return 回滚结果
      */
     @Operation(summary = "回滚单条配置到指定历史记录")
