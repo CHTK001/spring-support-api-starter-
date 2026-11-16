@@ -1,6 +1,7 @@
 package com.chua.starter.system.login;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.DigestUtils;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserThirdParty;
@@ -28,6 +29,7 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 @Service
+@Spi("wechat_mini")
 @LoginType("WECHAT")
 @Tag(name = "微信小程序登录", description = "基于微信小程序OpenID的用户登录验证")
 public class WeixinMiniLoginService extends AbstractUserLoginService {

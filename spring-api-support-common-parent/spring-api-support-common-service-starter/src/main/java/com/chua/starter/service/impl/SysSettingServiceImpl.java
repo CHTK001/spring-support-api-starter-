@@ -185,6 +185,9 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
      *
      * <p>前端 {@code flattenSettingToConfig} 只认 {@code sysSettingCode}；
      * 历史数据里这一列是空的，会让 SocketUrl/SocketOpen 等配置被静默丢弃。</p>
+     *
+     * @param name 设置名
+     * @return 前端配置点号编码；未匹配时返回 null
      */
     private static String socketSettingCode(String name) {
         switch (name) {
@@ -363,6 +366,9 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
      * {@code MP_OPTLOCK_VERSION_ORIGINAL} 参数，但当前 Mapper 没有该参数，
      * 导致保存配置直接抛 BindingException。这里按 id（有版本号时同时按版本号）
      * 显式写入非空字段，并递增版本号；未命中说明版本已被其它会话修改。</p>
+     *
+     * @param setting 待更新的系统设置
+     * @return 是否更新成功（未命中返回 false）
      */
     private boolean updateExplicit(SysSetting setting) {
         if (null == setting || null == setting.getSysSettingId()) {
@@ -628,7 +634,11 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         return null;
     }
 
-    /** publishAfterCommit 方法 */
+    /**
+     * 发布热更新变更事件：事务内登记为提交后发布，无事务时直接发布。
+     *
+     * @param event 热更新变更事件
+     */
     private void publishAfterCommit(HotReloadChangedEvent event) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -845,7 +855,7 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         }
         return switch (loginType) {
             case "gitee", "github", "google", "oidc",
-                    "wechat", "wechat_mp", "wechat_enterprise",
+                    "wechat", "wechat_mp", "wechat_enterprise", "wechat_mini",
                     "qq", "alipay", "dingtalk", "weibo", "baidu",
                     "microsoft", "taobao", "douyin", "feishu" -> true;
             default -> false;
