@@ -628,6 +628,27 @@ public class ThirdPartyLoginProperties {
     @EqualsAndHashCode(callSuper = true)
     @Data
     public static class WechatMini extends Base {
+
+        /**
+         * 扫码登录落地的小程序页面路径（不带前导斜杠）
+         *
+         * <p>生成小程序码时作为 {@code page} 参数下发，小程序在该页面里读取
+         * {@code scene} 并调用确认接口完成登录。留空时由微信按「首页」处理。</p>
+         */
+        private String page;
+
+        /**
+         * 小程序码打开的小程序版本
+         *
+         * <p>取值 {@code release}（正式版）/ {@code trial}（体验版）/ {@code develop}（开发版）。</p>
+         */
+        private String envVersion = "release";
+
+        /**
+         * 小程序码图片边长（像素）
+         */
+        // [P3C A20 豁免]
+        private int qrCodeWidth = 280;
     }
 
     /**
