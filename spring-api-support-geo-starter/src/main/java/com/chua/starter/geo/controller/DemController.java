@@ -4,6 +4,9 @@ package com.chua.starter.geo.controller;
 import com.chua.starter.geo.model.Bounds;
 import com.chua.starter.geo.model.DemSource;
 import com.chua.starter.geo.model.TaskStatus;
+import com.chua.starter.geo.pojo.DemDownloadTaskVO;
+import com.chua.starter.geo.pojo.DemEstimateVO;
+import com.chua.starter.geo.pojo.DemSourceVO;
 import com.chua.starter.geo.service.DemDownloadService;
 import com.chua.starter.geo.service.TaskManagerService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -58,14 +61,10 @@ public class DemController {
      */
     @PostMapping("/estimate")
     @Operation(summary = "估算DEM瓦片数量")
-    public ResponseEntity<Map<String, Object>> estimate(
+    public ResponseEntity<DemEstimateVO> estimate(
             @RequestBody @Valid DemEstimateRequest request) {
         long count = demDownloadService.estimateTiles(request.bounds(), request.zoom());
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("tileCount", count);
-        result.put("zoom", request.zoom());
-        result.put("source", request.source());
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(new DemEstimateVO(count, request.zoom(), request.source()));
     }
 
     /**
@@ -76,14 +75,16 @@ public class DemController {
      */
     @PostMapping("/download")
     @Operation(summary = "创建DEM下载任务")
-    public ResponseEntity<Map<String, Object>> download(@RequestBody @Valid DemDownloadRequest request) {
+    public ResponseEntity<DemDownloadTaskVO> download(@RequestBody @Valid DemDownloadRequest request) {
         DemSource source = DemSource.fromString(request.source());
         if (source == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Unknown DEM source: " + request.source()));
+            return ResponseEntity.badRequest().body(
+                    new DemDownloadTaskVO(null, null, null, "Unknown DEM source: " + request.source()));
         }
         long count = demDownloadService.estimateTiles(request.bounds(), request.zoom());
         if (count == 0) {
-            return ResponseEntity.badRequest().body(Map.of("error", "No tiles at this zoom level"));
+            return ResponseEntity.badRequest().body(
+                    new DemDownloadTaskVO(null, null, null, "No tiles at this zoom level"));
         }
         int total = (int) Math.min(count, Integer.MAX_VALUE);
         String savePath = request.savePath();
@@ -100,11 +101,8 @@ public class DemController {
                 outputDirectory,
                 total);
         executor.submit(() -> runDownload(taskId, request, source, outputDirectory));
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("taskId", taskId);
-        result.put("tileCount", total);
-        result.put("source", source.getDisplayName());
-        return ResponseEntity.accepted().body(result);
+        return ResponseEntity.accepted().body(
+                new DemDownloadTaskVO(taskId, total, source.getDisplayName(), null));
     }
 
     /**
@@ -140,13 +138,11 @@ public class DemController {
      */
     @GetMapping("/sources")
     @Operation(summary = "获取可用DEM数据源")
-    public ResponseEntity<Map<String, Object>> getSources() {
-        Map<String, Object> result = new LinkedHashMap<>();
+    public ResponseEntity<Map<String, DemSourceVO>> getSources() {
+        Map<String, DemSourceVO> result = new LinkedHashMap<>();
         for (DemSource source : DemSource.values()) {
-            result.put(source.getId(), Map.of(
-                    "id", source.getId(),
-                    "name", source.getDisplayName(),
-                    "maxZoom", source.getMaxZoom()));
+            result.put(source.getId(), new DemSourceVO(
+                    source.getId(), source.getDisplayName(), source.getMaxZoom()));
         }
         return ResponseEntity.ok(result);
     }

@@ -2,6 +2,9 @@
 package com.chua.starter.geo.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.chua.starter.geo.pojo.AssistantChatRequest;
+import com.chua.starter.geo.pojo.AssistantStatusVO;
+import com.chua.starter.geo.pojo.OperationMessageVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -10,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -45,14 +47,13 @@ public class AssistantController {
      */
     @GetMapping("/status")
     @Operation(summary = "获取助手状态")
-    public ResponseEntity<Map<String, Object>> status() {
-        return ResponseEntity.ok(Map.of(
-            "status", "ok",
-            "mode", "web",
-            "configured", false,
-            "model", "none",
-            "knowledge", Map.of("version", "", "articleCount", 0)
-        ));
+    public ResponseEntity<AssistantStatusVO> status() {
+        return ResponseEntity.ok(new AssistantStatusVO(
+                "ok",
+                "web",
+                false,
+                "none",
+                new AssistantStatusVO.KnowledgeVO("", 0)));
     }
 
     /**
@@ -64,12 +65,11 @@ public class AssistantController {
      */
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "流式聊天")
-    public SseEmitter chat(@RequestBody Map<String, Object> body) {
+    public SseEmitter chat(@RequestBody AssistantChatRequest body) {
         SseEmitter emitter = new SseEmitter(60_000L);
-        @SuppressWarnings("unchecked")
-        List<Map<String, String>> messages = (List<Map<String, String>>) body.get("messages");
+        java.util.List<AssistantChatRequest.ChatMessage> messages = body != null ? body.messages() : null;
         String userMsg = messages != null && !messages.isEmpty()
-                ? messages.get(messages.size() - 1).get("content")
+                ? messages.get(messages.size() - 1).content()
                 : "";
         log.info("[Assistant] chat: {}", userMsg != null ? userMsg.substring(0, Math.min(100, userMsg.length())) : "");
 
@@ -100,8 +100,8 @@ public class AssistantController {
      */
     @PostMapping("/cancel")
     @Operation(summary = "取消聊天")
-    public ResponseEntity<Map<String, String>> cancel(@RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(Map.of("message", "ok"));
+    public ResponseEntity<OperationMessageVO> cancel(@RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(new OperationMessageVO("ok"));
     }
 
     /**

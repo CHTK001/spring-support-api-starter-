@@ -4,6 +4,10 @@ package com.chua.starter.geo.controller;
 import com.chua.starter.geo.config.GeoTileSources;
 import com.chua.starter.geo.model.CustomTileSource;
 import com.chua.starter.geo.model.TileSource;
+import com.chua.starter.geo.pojo.AnalyzeUrlRequest;
+import com.chua.starter.geo.pojo.AnalyzeUrlVO;
+import com.chua.starter.geo.pojo.GeoTileSourceVO;
+import com.chua.starter.geo.pojo.OperationMessageVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -40,15 +44,14 @@ public class SourceController {
      */
     @GetMapping("/all")
     @Operation(summary = "获取所有图源")
-    public Map<String, Object> getAllSources(@RequestParam(required = false) String tiandituToken) {
+    public Map<String, GeoTileSourceVO> getAllSources(@RequestParam(required = false) String tiandituToken) {
         Map<String, TileSource> sources = tileSources.getAllSources(tiandituToken);
-        Map<String, Object> result = new LinkedHashMap<>();
+        Map<String, GeoTileSourceVO> result = new LinkedHashMap<>();
         for (Map.Entry<String, TileSource> entry : sources.entrySet()) {
             TileSource s = entry.getValue();
-            result.put(entry.getKey(), Map.of(
-                    "id", s.getId(), "name", s.getName(), "url", s.getUrl(),
-                    "subdomains", s.getSubdomains(), "maxZoom", s.getMaxZoom(),
-                    "attribution", s.getAttribution()));
+            result.put(entry.getKey(), new GeoTileSourceVO(
+                    s.getId(), s.getName(), s.getUrl(),
+                    s.getSubdomains(), s.getMaxZoom(), s.getAttribution()));
         }
         return result;
     }
@@ -56,20 +59,19 @@ public class SourceController {
     /**
      * 分析瓦片 URL 模板，提取占位符信息。
      *
-     * @param req 包含 url 字段的请求体
+     * @param req 包含 url 或 rawUrl 字段的请求体
      * @return 分析结果
      */
     @PostMapping("/analyze")
     @Operation(summary = "分析URL模板")
-    public Map<String, Object> analyzeUrl(@RequestBody Map<String, String> req) {
-        String url = req != null ? req.getOrDefault("url", "") : "";
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("urlTemplate", url);
-        result.put("hasX", url.contains("{x}"));
-        result.put("hasY", url.contains("{y}"));
-        result.put("hasZ", url.contains("{z}"));
-        result.put("hasS", url.contains("{s}"));
-        return result;
+    public AnalyzeUrlVO analyzeUrl(@RequestBody AnalyzeUrlRequest req) {
+        String url = req != null ? req.resolveUrl() : "";
+        return new AnalyzeUrlVO(
+                url,
+                url.contains("{x}"),
+                url.contains("{y}"),
+                url.contains("{z}"),
+                url.contains("{s}"));
     }
 
     /**
@@ -80,10 +82,10 @@ public class SourceController {
      */
     @PostMapping("/custom")
     @Operation(summary = "添加自定义图源")
-    public Map<String, String> addCustom(@RequestBody CustomTileSource custom) {
+    public OperationMessageVO addCustom(@RequestBody CustomTileSource custom) {
         if (custom != null) {
             log.info("添加自定义图源: id={} name={}", custom.getId(), custom.getName());
         }
-        return Map.of("message", "Custom source added: " + (custom != null ? custom.getId() : "unknown"));
+        return new OperationMessageVO("Custom source added: " + (custom != null ? custom.getId() : "unknown"));
     }
 }
