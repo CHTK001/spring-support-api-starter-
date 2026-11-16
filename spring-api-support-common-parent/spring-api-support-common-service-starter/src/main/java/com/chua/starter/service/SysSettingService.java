@@ -66,6 +66,12 @@ public interface SysSettingService extends IService<SysSetting> {
      */
     ReturnResult<SysSetting> saveForEntity(SysSetting sysSetting, Set<String> roles, String operatorId, String operatorName);
 
+    /**
+     * 保存热更新配置（限 {@code hot_reload} 分组，并清该编码的值缓存）。
+     *
+     * @param sysSetting 待保存的系统设置对象
+     * @return 是否保存成功
+     */
     ReturnResult<Boolean> saveHotReload(SysSetting sysSetting);
 
     /**
@@ -76,6 +82,13 @@ public interface SysSettingService extends IService<SysSetting> {
      */
     ReturnResult<Boolean> deleteHotReload(Long settingId);
 
+    /**
+     * 保存热更新配置并同步指定的运行期消费者。
+     *
+     * @param sysSetting 待保存的系统设置对象
+     * @param runtimeConsumers 需要同步的运行期消费者标识集合
+     * @return 是否保存成功
+     */
     ReturnResult<Boolean> saveHotReload(SysSetting sysSetting, Set<String> runtimeConsumers);
 
     /**
@@ -86,6 +99,9 @@ public interface SysSettingService extends IService<SysSetting> {
      */
     SysSetting clearCache(SysSetting sysSetting);
 
+    /**
+     * 清除全部热更新配置的值缓存。
+     */
     void clearHotReloadCache();
 
     /**

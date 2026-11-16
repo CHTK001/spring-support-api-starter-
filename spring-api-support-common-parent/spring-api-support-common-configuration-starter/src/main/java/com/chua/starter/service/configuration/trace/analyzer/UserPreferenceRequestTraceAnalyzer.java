@@ -69,9 +69,11 @@ public class UserPreferenceRequestTraceAnalyzer implements RequestTraceAnalyzer 
     }
 
     /**
-     * Dominant
-     * @param history 历史
-     * @param valueExtractor 值extractor
+     * 计算历史事件中占主导的值
+     *
+     * @param history 历史事件列表
+     * @param valueExtractor 值的提取器
+     * @return 主导值及其出现次数；无有效值时返回 {@code null}
      */
     private DominantValue dominant(
             List<RequestTraceEvent> history,
