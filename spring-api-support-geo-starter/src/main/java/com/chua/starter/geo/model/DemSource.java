@@ -42,6 +42,11 @@ public enum DemSource {
         this.maxZoom = maxZoom;
     }
 
+    /**
+     * 获取ID。
+     *
+     * @return ID
+     */
     public String getId() { return id; }
     /**
      * 获取display名称。

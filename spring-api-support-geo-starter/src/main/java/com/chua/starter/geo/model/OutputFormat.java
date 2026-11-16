@@ -56,6 +56,11 @@ public enum OutputFormat {
         this.mimeType = mimeType;
     }
 
+    /**
+     * 获取标签。
+     *
+     * @return 标签
+     */
     public String getLabel() { return label; }
     /**
      * 获取延伸。
