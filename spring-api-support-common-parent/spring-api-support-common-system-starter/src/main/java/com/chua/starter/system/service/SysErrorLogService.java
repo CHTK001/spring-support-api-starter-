@@ -5,10 +5,11 @@ import com.baomidou.mybatisplus.spring.service.IService;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.entity.system.SysErrorLog;
 import com.chua.starter.mybatis.entity.Query;
+import com.chua.starter.system.pojo.error.ErrorLogStatisticDTO;
+import com.chua.starter.system.pojo.error.ErrorLogTypeStatDTO;
 import com.chua.starter.system.pojo.error.ErrorReportV1Request;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 前端异常上报日志服务
@@ -49,9 +50,9 @@ public interface SysErrorLogService extends IService<SysErrorLog> {
      *
      * <p>返回总数、今日新增、按来源分组统计、按错误Key分组的Top5异常。</p>
      *
-     * @return 统计结果Map
+     * @return 统计结果对象，含总数、今日新增、状态分布、来源分组与高频错误 Top5
      */
-    Map<String, Object> statistic();
+    ErrorLogStatisticDTO statistic();
 
     /**
      * 批量删除异常日志
@@ -74,9 +75,9 @@ public interface SysErrorLogService extends IService<SysErrorLog> {
      *
      * @param startTime 起始时间(毫秒, 可空)
      * @param endTime   结束时间(毫秒, 可空)
-     * @return 统计列表: [{type, count}]
+     * @return 统计列表，每项含来源类型与数量
      */
-    List<Map<String, Object>> statisticBySource(Long startTime, Long endTime);
+    List<ErrorLogTypeStatDTO> statisticBySource(Long startTime, Long endTime);
 
     /**
      * 清理指定天数前的错误日志

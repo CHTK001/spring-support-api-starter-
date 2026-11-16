@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.spring.service.IService;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.entity.service.SysMessage;
 import com.chua.starter.mybatis.entity.Query;
+import com.chua.starter.system.pojo.message.MessageStatisticVO;
 
 import java.util.List;
 import java.util.Map;
@@ -103,5 +104,5 @@ public interface SysMessageService extends IService<SysMessage> {
      *
      * @return 统计结果
      */
-    Map<String, Object> statistic();
+    MessageStatisticVO statistic();
 }

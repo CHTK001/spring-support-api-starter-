@@ -6,6 +6,10 @@ import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.annotations.SysLog;
 import com.chua.starter.oauth.client.support.contants.AuthConstant;
 import com.chua.starter.system.constant.PolicyCacheName;
+import com.chua.starter.system.pojo.cache.CacheModuleDTO;
+import com.chua.starter.system.pojo.cache.CacheStatsDTO;
+import com.chua.starter.system.pojo.cache.CacheValueDTO;
+import com.chua.starter.system.pojo.cache.CacheValueUpdateRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -98,17 +102,12 @@ public class CacheController {
     @Operation(summary = "缓存模块列表")
     @GetMapping("/modules")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<List<Map<String, Object>>> modules() {
-        List<Map<String, Object>> result = new ArrayList<>(MODULES.size());
+    public ReturnResult<List<CacheModuleDTO>> modules() {
+        List<CacheModuleDTO> result = new ArrayList<>(MODULES.size());
         for (Map.Entry<String, String[]> entry : MODULES.entrySet()) {
             String[] info = entry.getValue();
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("module", entry.getKey());
-            item.put("name", info[0]);
-            item.put("keyPrefix", info[1]);
-            item.put("description", info[2]);
-            item.put("keyCount", countKeys(info[1]));
-            result.add(item);
+            result.add(new CacheModuleDTO(entry.getKey(), info[0], info[1], info[2],
+                    countKeys(info[1]).intValue()));
         }
         return ReturnResult.ok(result);
     }
@@ -214,22 +213,19 @@ public class CacheController {
     @Operation(summary = "缓存统计概览")
     @GetMapping("/stats")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> stats() {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("cacheCount", countCaches());
-        result.put("totalKeys", countKeys("*"));
+    public ReturnResult<CacheStatsDTO> stats() {
+        int cacheCount = countCaches();
+        int totalKeys = countKeys("*").intValue();
 
         Properties info = redisInfo();
         long usedBytes = parseLong(info.getProperty("used_memory"), 0L);
-        result.put("usedMemoryBytes", usedBytes);
-        result.put("usedMemory", formatBytes(usedBytes));
 
         long hits = parseLong(info.getProperty("keyspace_hits"), 0L);
         long misses = parseLong(info.getProperty("keyspace_misses"), 0L);
         boolean available = (hits + misses) > 0;
-        result.put("hitRateAvailable", available);
-        result.put("hitRate", available ? Math.round(hits * 10000.0 / (hits + misses)) / 100.0 : 0.0);
-        return ReturnResult.ok(result);
+        double hitRate = available ? Math.round(hits * 10000.0 / (hits + misses)) / 100.0 : 0.0;
+        return ReturnResult.ok(new CacheStatsDTO(cacheCount, totalKeys, usedBytes,
+                formatBytes(usedBytes), available, hitRate));
     }
 
     /**
@@ -246,24 +242,16 @@ public class CacheController {
     @Operation(summary = "读取单个缓存值")
     @GetMapping("/value")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> value(@RequestParam String key,
-                                                   @RequestParam(required = false) String module) {
+    public ReturnResult<CacheValueDTO> value(@RequestParam String key,
+                                                @RequestParam(required = false) String module) {
         if (null == key || key.isBlank()) {
             return ReturnResult.illegal("key不能为空");
         }
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("key", key);
-        result.put("module", module);
-
         String type = dataTypeOf(key);
         if ("none".equals(type)) {
-            result.put("type", "none");
-            result.put("editable", false);
-            return ReturnResult.ok(result);
+            return ReturnResult.ok(new CacheValueDTO(key, module, "none", false, null, "", "", 0, "none"));
         }
-        result.put("type", type);
-        result.put("editable", "string".equals(type));
-        result.put("ttl", stringRedisTemplate.getExpire(key));
+        Long ttl = stringRedisTemplate.getExpire(key);
 
         String text;
         if ("string".equals(type)) {
@@ -281,11 +269,9 @@ public class CacheController {
             text = LENGTH_PREFIX + "unsupported type";
         }
         String value = null == text ? "" : text;
-        result.put("value", value);
-        result.put("plainValue", value);
-        result.put("size", value.getBytes(StandardCharsets.UTF_8).length);
-        result.put("rootType", "string".equals(type) ? "java.lang.String" : type);
-        return ReturnResult.ok(result);
+        return ReturnResult.ok(new CacheValueDTO(key, module, type, "string".equals(type), ttl,
+                value, value, value.getBytes(StandardCharsets.UTF_8).length,
+                "string".equals(type) ? "java.lang.String" : type));
     }
 
     /**
@@ -301,12 +287,12 @@ public class CacheController {
     @PutMapping("/value")
     @SysLog(module = "缓存管理")
     @Permission(value = "sys:cache:update", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Boolean> updateValue(@RequestBody Map<String, String> body) {
-        String key = null == body ? null : body.get("key");
+    public ReturnResult<Boolean> updateValue(@RequestBody CacheValueUpdateRequest body) {
+        String key = null == body ? null : body.key();
         if (null == key || key.isBlank()) {
             return ReturnResult.illegal("key不能为空");
         }
-        String newValue = null == body.get("value") ? "" : body.get("value");
+        String newValue = null == body.value() ? "" : body.value();
         String type = dataTypeOf(key);
         if (!"none".equals(type) && !"string".equals(type)) {
             return ReturnResult.illegal("仅支持修改 string 类型的缓存值，当前类型: " + type);

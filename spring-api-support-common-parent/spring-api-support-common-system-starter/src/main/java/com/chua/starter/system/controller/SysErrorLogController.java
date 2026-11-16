@@ -8,6 +8,8 @@ import com.chua.starter.common.support.annotations.SysLog;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.system.pojo.error.ErrorLogStatisticDTO;
+import com.chua.starter.system.pojo.error.ErrorLogTypeStatDTO;
 import com.chua.starter.system.pojo.error.ErrorReportV1Request;
 import com.chua.starter.system.service.SysErrorLogService;
 import com.chua.starter.entity.system.SysErrorLog;
@@ -22,7 +24,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 前端异常上报接口
@@ -85,7 +86,7 @@ public class SysErrorLogController {
     @Operation(summary = "异常日志统计")
     @GetMapping("/error-statistic")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> statistic() {
+    public ReturnResult<ErrorLogStatisticDTO> statistic() {
         return ReturnResult.ok(sysErrorLogService.statistic());
     }
 
@@ -95,8 +96,8 @@ public class SysErrorLogController {
     @Operation(summary = "按异常类型统计")
     @GetMapping("/error-source-statistic")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<List<Map<String, Object>>> sourceStatistic(@RequestParam(required = false) Long startTime,
-                                                                     @RequestParam(required = false) Long endTime) {
+    public ReturnResult<List<ErrorLogTypeStatDTO>> sourceStatistic(@RequestParam(required = false) Long startTime,
+                                                                    @RequestParam(required = false) Long endTime) {
         return ReturnResult.ok(sysErrorLogService.statisticBySource(startTime, endTime));
     }
 

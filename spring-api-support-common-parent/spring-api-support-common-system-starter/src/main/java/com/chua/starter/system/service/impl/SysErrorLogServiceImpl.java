@@ -10,6 +10,8 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.entity.system.SysErrorLog;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.system.mapper.SysErrorLogMapper;
+import com.chua.starter.system.pojo.error.ErrorLogStatisticDTO;
+import com.chua.starter.system.pojo.error.ErrorLogTypeStatDTO;
 import com.chua.starter.system.pojo.error.ErrorReportV1Item;
 import com.chua.starter.system.pojo.error.ErrorReportV1Request;
 import com.chua.starter.system.service.SysErrorLogService;
@@ -124,46 +126,35 @@ public class SysErrorLogServiceImpl extends ServiceImpl<SysErrorLogMapper, SysEr
     /**
      * 统计
     */
-    public Map<String, Object> statistic() {
-        Map<String, Object> result = new HashMap<>(8);
-
+    public ErrorLogStatisticDTO statistic() {
         // 总数
         long total = count();
-        result.put("total", total);
 
         // 今日新增
         LocalDateTime todayStart = LocalDate.now().atStartOfDay();
         long todayCount = count(Wrappers.<SysErrorLog>lambdaQuery()
                 .ge(SysErrorLog::getCreateTime, todayStart));
-        result.put("todayCount", todayCount);
 
         // 按处理状态统计: 0未处理 1已处理 2已忽略
         long pendingCount = count(Wrappers.<SysErrorLog>lambdaQuery().eq(SysErrorLog::getSysErrorStatus, 0));
         long handledCount = count(Wrappers.<SysErrorLog>lambdaQuery().eq(SysErrorLog::getSysErrorStatus, 1));
         long ignoredCount = count(Wrappers.<SysErrorLog>lambdaQuery().eq(SysErrorLog::getSysErrorStatus, 2));
-        result.put("pendingCount", pendingCount);
-        result.put("handledCount", handledCount);
-        result.put("ignoredCount", ignoredCount);
         // 处理率 = (已处理 + 已忽略) / 总数
         double handleRate = total > 0 ? Math.round((handledCount + ignoredCount) * 10000.0 / total) / 100.0 : 0.0;
-        result.put("handleRate", handleRate);
 
-        // 按来源分组统计
-        List<Map<String, Object>> sourceStats = new ArrayList<>();
+        // 按来源分组统计（selectMaps 返回数据库动态列，属查询中间态，不对外暴露）
+        List<ErrorLogStatisticDTO.SourceStat> sourceStats = new ArrayList<>();
         List<Map<String, Object>> sourceRows = baseMapper.selectMaps(
                 new QueryWrapper<SysErrorLog>()
                         .select("sys_error_source AS source, COUNT(*) AS count")
                         .groupBy("sys_error_source"));
         for (Map<String, Object> row : sourceRows) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("source", row.get("source"));
-            item.put("count", ((Number) row.get("count")).longValue());
-            sourceStats.add(item);
+            sourceStats.add(new ErrorLogStatisticDTO.SourceStat(
+                    (String) row.get("source"), ((Number) row.get("count")).longValue()));
         }
-        result.put("sourceStats", sourceStats);
 
         // 按错误Key分组取Top5
-        List<Map<String, Object>> topErrors = new ArrayList<>();
+        List<ErrorLogStatisticDTO.TopError> topErrors = new ArrayList<>();
         List<Map<String, Object>> topRows = baseMapper.selectMaps(
                 new QueryWrapper<SysErrorLog>()
                         .select("sys_error_key AS errorKey, sys_error_message AS message, sys_error_source AS source, COUNT(*) AS count")
@@ -171,16 +162,13 @@ public class SysErrorLogServiceImpl extends ServiceImpl<SysErrorLogMapper, SysEr
                         .orderByDesc("count")
                         .last("LIMIT 5"));
         for (Map<String, Object> row : topRows) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("errorKey", row.get("errorKey"));
-            item.put("message", row.get("message"));
-            item.put("source", row.get("source"));
-            item.put("count", ((Number) row.get("count")).longValue());
-            topErrors.add(item);
+            topErrors.add(new ErrorLogStatisticDTO.TopError(
+                    (String) row.get("errorKey"), (String) row.get("message"),
+                    (String) row.get("source"), ((Number) row.get("count")).longValue()));
         }
-        result.put("topErrors", topErrors);
 
-        return result;
+        return new ErrorLogStatisticDTO(total, todayCount, pendingCount, handledCount,
+                ignoredCount, handleRate, sourceStats, topErrors);
     }
 
     @Override
@@ -265,7 +253,7 @@ public class SysErrorLogServiceImpl extends ServiceImpl<SysErrorLogMapper, SysEr
     /**
      * 按来源统计
     */
-    public List<java.util.Map<String, Object>> statisticBySource(Long startTime, Long endTime) {
+    public List<ErrorLogTypeStatDTO> statisticBySource(Long startTime, Long endTime) {
         com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<SysErrorLog> wrapper =
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
         if (null != startTime) {
@@ -281,13 +269,8 @@ public class SysErrorLogServiceImpl extends ServiceImpl<SysErrorLogMapper, SysEr
             String source = item.getSysErrorSource() == null ? "unknown" : item.getSysErrorSource();
             counter.merge(source, 1L, Long::sum);
         }
-        java.util.List<java.util.Map<String, Object>> result = new java.util.ArrayList<>();
-        counter.forEach((type, count) -> {
-            java.util.Map<String, Object> row = new java.util.LinkedHashMap<>();
-            row.put("type", type);
-            row.put("count", count);
-            result.add(row);
-        });
+        List<ErrorLogTypeStatDTO> result = new ArrayList<>();
+        counter.forEach((type, count) -> result.add(new ErrorLogTypeStatDTO(type, count)));
         return result;
     }
 

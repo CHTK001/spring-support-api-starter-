@@ -9,6 +9,7 @@ import com.chua.starter.mybatis.utils.PageResultUtils;
 import com.chua.starter.oauth.client.support.contants.AuthConstant;
 import com.chua.starter.entity.service.SysMessage;
 import com.chua.starter.system.pojo.message.MessageBroadcastRequest;
+import com.chua.starter.system.pojo.message.MessageStatisticVO;
 import com.chua.starter.system.service.SysMessageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,7 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 站内消息管理端接口
@@ -107,7 +107,7 @@ public class SysMessageAdminController {
     @Operation(summary = "消息统计(管理端)")
     @GetMapping("/statistic")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Map<String, Object>> statistic() {
+    public ReturnResult<MessageStatisticVO> statistic() {
         return ReturnResult.ok(sysMessageService.statistic());
     }
 }

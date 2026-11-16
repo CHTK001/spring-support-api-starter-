@@ -10,6 +10,7 @@ import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import com.chua.starter.oauth.client.support.annotation.UserValue;
 import com.chua.starter.system.mapper.SysAnnouncementReadMapper;
+import com.chua.starter.system.pojo.announcement.AnnouncementReadStatVO;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.system.service.SysAnnouncementService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -222,7 +223,7 @@ public class SysAnnouncementController {
      */
     @Operation(summary = "公告已读统计")
     @GetMapping("/read-stat")
-    public ReturnResult<Map<String, Object>> readStat(@RequestParam Integer announcementId) {
+    public ReturnResult<AnnouncementReadStatVO> readStat(@RequestParam Integer announcementId) {
         if (announcementId == null) {
             return ReturnResult.illegal("公告ID不能为空");
         }
@@ -231,11 +232,7 @@ public class SysAnnouncementController {
                         .eq(SysAnnouncementRead::getSysAnnouncementId, announcementId));
         long totalUsers = sysUserMapper.selectCount(Wrappers.emptyWrapper());
         long unreadCount = Math.max(totalUsers - readCount, 0);
-        Map<String, Object> result = new HashMap<>(4);
-        result.put("readCount", readCount);
-        result.put("unreadCount", unreadCount);
-        result.put("totalUsers", totalUsers);
-        return ReturnResult.ok(result);
+        return ReturnResult.ok(new AnnouncementReadStatVO(readCount, unreadCount, totalUsers));
     }
 
     /**

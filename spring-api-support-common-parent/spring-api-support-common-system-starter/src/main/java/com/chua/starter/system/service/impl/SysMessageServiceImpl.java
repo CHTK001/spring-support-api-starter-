@@ -9,6 +9,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.entity.service.SysMessage;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.system.mapper.SysMessageMapper;
+import com.chua.starter.system.pojo.message.MessageStatisticVO;
 import com.chua.starter.system.service.SysMessageService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -204,15 +205,11 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
     /**
      * 消息统计
     */
-    public java.util.Map<String, Object> statistic() {
-        java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+    public MessageStatisticVO statistic() {
         long total = count();
         long read = count(Wrappers.<SysMessage>lambdaQuery().eq(SysMessage::getSysMessageRead, 1));
         long unread = count(Wrappers.<SysMessage>lambdaQuery().eq(SysMessage::getSysMessageRead, 0));
-        result.put("total", total);
-        result.put("read", read);
-        result.put("unread", unread);
-        return result;
+        return new MessageStatisticVO(total, read, unread);
     }
 
     /**
