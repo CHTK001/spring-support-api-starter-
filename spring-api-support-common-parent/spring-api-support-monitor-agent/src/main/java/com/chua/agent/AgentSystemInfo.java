@@ -82,6 +82,7 @@ public class AgentSystemInfo {
     /**
      * 采集主机基础信息（主机名 / 系统 / CPU / 内存 / IP / MAC）。
      *
+     * @param config Agent 配置（可为 null）
      * @return JSON 字符串
      * @throws Exception 序列化失败
      */

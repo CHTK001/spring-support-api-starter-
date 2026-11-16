@@ -50,10 +50,22 @@ final class NtfsMftReader {
     private interface VolumeApi extends StdCallLibrary {
         VolumeApi INSTANCE = Native.load("kernel32", VolumeApi.class);
 
+        /**
+         * 移动卷文件指针（kernel32.SetFilePointerEx）。
+         *
+         * @param h              卷设备句柄
+         * @param distanceToMove 相对移动字节数
+         * @param newFilePointer 新指针位置（可为 null）
+         * @param moveMethod     移动原点（FILE_BEGIN 等）
+         * @return 成功返回 true
+         */
         boolean SetFilePointerEx(HANDLE h, long distanceToMove,
                                  com.sun.jna.ptr.LongByReference newFilePointer, int moveMethod);
     }
 
+    /**
+     * 私有构造器，禁止实例化。
+     */
     private NtfsMftReader() {
     }
 
@@ -254,6 +266,23 @@ final class NtfsMftReader {
 
     // ==================== 输出构建 ====================
 
+    /**
+     * 构建输出树节点。
+     *
+     * @param frn      文件记录号
+     * @param remain   剩余递归深度
+     * @param path     当前路径
+     * @param childAdj 子节点邻接表
+     * @param state    记录状态（bit0 使用中 bit1 目录）
+     * @param ownAlloc 自身分配大小
+     * @param names    文件名
+     * @param sumAlloc 子树分配大小
+     * @param sumReal  子树真实大小
+     * @param fileCnt  子树文件数
+     * @param dirCnt   子树目录数
+     * @param modFt    修改时间
+     * @return 占用节点
+     */
     private static Map<String, Object> buildNode(int frn, int remain, String path,
                                                  ArrayList<Integer>[] childAdj, byte[] state,
                                                  long[] ownAlloc, String[] names,
@@ -328,7 +357,12 @@ final class NtfsMftReader {
         return node;
     }
 
-    /** sortBySize 方法 */
+    /**
+     * 按分配大小降序排序 FRN 列表。
+     *
+     * @param list    FRN 列表
+     * @param sizeArr 各 FRN 对应的大小数组
+     */
     private static void sortBySize(List<Integer> list, final long[] sizeArr) {
         list.sort(new java.util.Comparator<Integer>() {
             @Override
@@ -340,6 +374,22 @@ final class NtfsMftReader {
 
     // ==================== MFT 记录解析 ====================
 
+    /**
+     * 解析一条 MFT FILE 记录。
+     *
+     * @param buf          记录缓冲区
+     * @param base         记录起点偏移
+     * @param recordSize   记录大小
+     * @param bps          每扇区字节数
+     * @param clusterBytes 每簇字节数
+     * @param frn          文件记录号
+     * @param parent       父 FRN 输出数组
+     * @param ownAlloc     自身分配大小输出数组
+     * @param ownReal      自身真实大小输出数组
+     * @param modFt        修改时间输出数组
+     * @param names        文件名输出数组
+     * @param state        状态输出数组
+     */
     private static void parseRecord(byte[] buf, int base, int recordSize, int bps, int clusterBytes, long frn,
                                     long[] parent, long[] ownAlloc, long[] ownReal,
                                     long[] modFt, String[] names, byte[] state) {
@@ -443,6 +493,14 @@ final class NtfsMftReader {
 
     // ==================== $MFT run list ====================
 
+    /**
+     * 解析 $MFT 记录 0 的属性，定位 $DATA run list。
+     *
+     * @param rec0         $MFT 记录缓冲区
+     * @param bps          每扇区字节数
+     * @param clusterBytes 每簇字节数
+     * @return run 列表；解析失败返回 null
+     */
     private static List<Run> parseMftRuns(byte[] rec0, int bps, int clusterBytes) {
         int p0 = 0;
         if (!(rec0[0] == 'F' && rec0[1] == 'I' && rec0[2] == 'L' && rec0[3] == 'E')) {
@@ -480,6 +538,13 @@ final class NtfsMftReader {
         return null;
     }
 
+    /**
+     * 解码 NTFS run list。
+     *
+     * @param buf 缓冲区
+     * @param p   run list 起点
+     * @return run 列表
+     */
     private static List<Run> decodeRuns(byte[] buf, int p) {
         List<Run> runs = new ArrayList<Run>();
         long curLcn = 0L;
@@ -510,6 +575,11 @@ final class NtfsMftReader {
      * <p>每个 run 头低半字节为「长度字段字节数」，高半字节为「偏移字段字节数」。
      * 稀疏文件的空洞、压缩文件的全零压缩单元，其偏移字节数为 0（不落盘），跳过其长度；
      * 其余 run 的簇数累加后乘每簇字节数，即为真实占盘大小。</p>
+     *
+     * @param buf          属性缓冲区
+     * @param ap           属性起点
+     * @param clusterBytes 每簇字节数
+     * @return 实际落盘的字节数
      */
     private static long allocatedFromRuns(byte[] buf, int ap, int clusterBytes) {
         int runOff = u16(buf, ap + 0x20);
@@ -536,7 +606,15 @@ final class NtfsMftReader {
         return clusters * (long) clusterBytes;
     }
 
-    /** readSized 方法 */
+    /**
+     * 读取定长小端整数。
+     *
+     * @param buf    缓冲区
+     * @param p      起点偏移
+     * @param bytes  字节数
+     * @param signed 是否按有符号扩展
+     * @return 读取的整数值
+     */
     private static long readSized(byte[] buf, int p, int bytes, boolean signed) {
         long v = 0L;
         for (int i = 0; i < bytes; i++) {
@@ -553,6 +631,14 @@ final class NtfsMftReader {
 
     // ==================== 卷读取（JNA） ====================
 
+    /**
+     * 按偏移读取卷数据。
+     *
+     * @param handle 卷设备句柄
+     * @param offset 读取偏移
+     * @param len    期望读取字节数
+     * @return 读到的字节；失败返回 null
+     */
     private static byte[] readVolume(HANDLE handle, long offset, int len) {
         if (!VolumeApi.INSTANCE.SetFilePointerEx(handle, offset, null, FILE_BEGIN)) {
             LOG.severe("[mft] seek fail offset=" + offset + " err=" + Native.getLastError());
@@ -580,13 +666,24 @@ final class NtfsMftReader {
         return trimmed;
     }
 
-    /** isValid 方法 */
+    /**
+     * 判断句柄是否有效。
+     *
+     * @param handle 待检查句柄
+     * @return true 表示有效
+     */
     private static boolean isValid(HANDLE handle) {
         HANDLE invalid = WinBase.INVALID_HANDLE_VALUE;
         return handle.getPointer() != null
                 && (invalid == null || !handle.getPointer().equals(invalid.getPointer()));
     }
 
+    /**
+     * 记录失败原因并返回 null。
+     *
+     * @param why 失败原因
+     * @return 恒为 null
+     */
     private static Map<String, Object> fail(String why) {
         LOG.severe("[mft] " + why);
         return null;
@@ -594,7 +691,12 @@ final class NtfsMftReader {
 
     // ==================== 工具 ====================
 
-    /** driveLetter 方法 */
+    /**
+     * 提取路径中的盘符字母。
+     *
+     * @param path 卷根路径
+     * @return 大写盘符字母；未找到返回 0
+     */
     private static char driveLetter(String path) {
         if (path == null) {
             return 0;
@@ -609,7 +711,12 @@ final class NtfsMftReader {
         return 0;
     }
 
-    /** pow2 方法 */
+    /**
+     * 2 的幂。
+     *
+     * @param exp 指数
+     * @return 2^exp
+     */
     private static long pow2(int exp) {
         long v = 1L;
         for (int i = 0; i < exp; i++) {
@@ -618,7 +725,12 @@ final class NtfsMftReader {
         return v;
     }
 
-    /** modTimeString 方法 */
+    /**
+     * FILETIME 转可读时间字符串。
+     *
+     * @param filetime FILETIME 值
+     * @return 格式化时间；无效时返回空串
+     */
     private static String modTimeString(long filetime) {
         if (filetime <= 0L) {
             return "";
@@ -630,7 +742,14 @@ final class NtfsMftReader {
         return new java.util.Date(ms).toString();
     }
 
-    /** utf16 方法 */
+    /**
+     * 小端 UTF-16LE 解码。
+     *
+     * @param buf   缓冲区
+     * @param p     起点偏移
+     * @param chars 字符数
+     * @return 解码字符串
+     */
     private static String utf16(byte[] buf, int p, int chars) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < chars; i++) {
@@ -641,7 +760,13 @@ final class NtfsMftReader {
         return sb.toString();
     }
 
-    /** hex 方法 */
+    /**
+     * 字节转十六进制字符串。
+     *
+     * @param buf 缓冲区
+     * @param n   最大字节数
+     * @return 空格分隔的十六进制串
+     */
     private static String hex(byte[] buf, int n) {
         StringBuilder sb = new StringBuilder();
         int m = Math.min(n, buf.length);
@@ -651,27 +776,57 @@ final class NtfsMftReader {
         return sb.toString().trim();
     }
 
-    /** u8 方法 */
+    /**
+     * 读无符号 8 位整数。
+     *
+     * @param buf 缓冲区
+     * @param p   偏移
+     * @return 读到的值；越界返回 0
+     */
     private static int u8(byte[] buf, int p) {
         return p >= 0 && p < buf.length ? buf[p] & 0xFF : 0;
     }
 
-    /** u16 方法 */
+    /**
+     * 读无符号 16 位小端整数。
+     *
+     * @param buf 缓冲区
+     * @param p   偏移
+     * @return 读到的值
+     */
     private static int u16(byte[] buf, int p) {
         return u8(buf, p) | (u8(buf, p + 1) << 8);
     }
 
-    /** u32 方法 */
+    /**
+     * 读无符号 32 位小端整数。
+     *
+     * @param buf 缓冲区
+     * @param p   偏移
+     * @return 读到的值
+     */
     private static long u32(byte[] buf, int p) {
         return u8(buf, p) | (u8(buf, p + 1) << 8) | (u8(buf, p + 2) << 16) | ((long) u8(buf, p + 3) << 24);
     }
 
-    /** i64 方法 */
+    /**
+     * 读有符号 64 位小端整数。
+     *
+     * @param buf 缓冲区
+     * @param p   偏移
+     * @return 读到的值
+     */
     private static long i64(byte[] buf, int p) {
         return u64(buf, p);
     }
 
-    /** u64 方法 */
+    /**
+     * 读无符号 64 位小端整数。
+     *
+     * @param buf 缓冲区
+     * @param p   偏移
+     * @return 读到的值
+     */
     private static long u64(byte[] buf, int p) {
         long v = 0L;
         for (int i = 0; i < 8; i++) {
@@ -686,7 +841,14 @@ final class NtfsMftReader {
         final long lcn;
         final long clusters;
 
-        Run(long startVcn, long lcn, long clusters) {
+        /**
+     * 构造 data run。
+     *
+     * @param startVcn 起始虚拟簇号
+     * @param lcn      物理簇号
+     * @param clusters 簇数
+     */
+    Run(long startVcn, long lcn, long clusters) {
             this.startVcn = startVcn;
             this.lcn = lcn;
             this.clusters = clusters;
