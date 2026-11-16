@@ -128,7 +128,14 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
 
     // ---- 翻译实现 ----
 
-    /** /stats */
+    /**
+     * 翻译 /stats 接口：聚合服务数、响应时间、QPS、SLA 等指标。
+     *
+     * @param oapUrl     OAP 地址
+     * @param properties 监控配置
+     * @return 统计 JSON
+     * @throws Exception 上游调用异常
+     */
     private JSONObject buildStats(String oapUrl, SystemMetricProperties properties) throws Exception {
         Set<String> serviceIds = serviceIds(oapUrl, properties);
         long now = System.currentTimeMillis();
@@ -172,7 +179,14 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return stats;
     }
 
-    /** /health */
+    /**
+     * 翻译 /health 接口：基于 /stats 输出健康度摘要。
+     *
+     * @param oapUrl     OAP 地址
+     * @param properties 监控配置
+     * @return 健康 JSON
+     * @throws Exception 上游调用异常
+     */
     private JSONObject buildHealth(String oapUrl, SystemMetricProperties properties) throws Exception {
         JSONObject stats = buildStats(oapUrl, properties);
         JSONObject health = new JSONObject(new LinkedHashMap<>());
@@ -184,7 +198,14 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return health;
     }
 
-    /** /services */
+    /**
+     * 翻译 /services 接口：查询 SkyWalking 服务列表。
+     *
+     * @param oapUrl     OAP 地址
+     * @param properties 监控配置
+     * @return 服务数组
+     * @throws Exception 上游调用异常
+     */
     private JSONArray buildServices(String oapUrl, SystemMetricProperties properties) throws Exception {
         JSONObject root = graphql(oapUrl, QUERY_SERVICES, properties.getForwardTimeoutMs());
         JSONArray result = JSONUtil.createArray();
@@ -202,7 +223,14 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return result;
     }
 
-    /** /dependencies */
+    /**
+     * 翻译 /dependencies 接口：查询拓扑调用边。
+     *
+     * @param oapUrl     OAP 地址
+     * @param properties 监控配置
+     * @return 依赖边数组
+     * @throws Exception 上游调用异常
+     */
     private JSONArray buildDependencies(String oapUrl, SystemMetricProperties properties) throws Exception {
         JSONObject root = graphql(oapUrl, QUERY_TOPOLOGY, properties.getForwardTimeoutMs());
         JSONArray result = JSONUtil.createArray();
@@ -236,7 +264,16 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return result;
     }
 
-    /** /trace/{id}[/waterfall] @param legacy 返回旧传输记录数组还是瀑布结构 */
+    /**
+     * 翻译 /trace/{id}[/waterfall] 接口。
+     *
+     * @param oapUrl     OAP 地址
+     * @param traceId    Trace ID
+     * @param legacy     返回旧传输记录数组还是瀑布结构
+     * @param properties 监控配置
+     * @return 传输记录数组或瀑布结构；traceId 为空返回空数组
+     * @throws Exception 上游调用异常
+     */
     private Object buildTraceWaterfall(String oapUrl, String traceId, boolean legacy,
                                        SystemMetricProperties properties) throws Exception {
         if (StrUtil.isBlank(traceId)) {
@@ -326,7 +363,12 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return waterfall;
     }
 
-    /** 计算最大结束时间 */
+    /**
+     * 计算最大的 span 结束时间。
+     *
+     * @param spans span 列表
+     * @return 最大结束时间；无有效数据返回 0
+     */
     private long maxEnd(List<JSONObject> spans) {
         long value = 0;
         for (JSONObject span : spans) {
@@ -344,7 +386,14 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
 
     // ---- GraphQL 公共逻辑 ----
 
-    /** 获取服务 ID 集合 */
+    /**
+     * 获取服务 ID 集合。
+     *
+     * @param oapUrl     OAP 地址
+     * @param properties 监控配置
+     * @return 服务 ID 集合
+     * @throws Exception 上游调用异常
+     */
     private Set<String> serviceIds(String oapUrl, SystemMetricProperties properties) throws Exception {
         JSONObject root = graphql(oapUrl, QUERY_SERVICES, properties.getForwardTimeoutMs());
         JSONArray services = safeArray(root, "data", "queryServices");
@@ -358,7 +407,16 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return ids;
     }
 
-    /** 读取某个服务指标的最近值 */
+    /**
+     * 读取某个服务指标的最近值。
+     *
+     * @param oapUrl     OAP 地址
+     * @param serviceId  服务 ID
+     * @param metric     指标名
+     * @param properties 监控配置
+     * @return 最近指标值；无数据或解析失败返回 null
+     * @throws Exception 上游调用异常
+     */
     private Double lastMetric(String oapUrl, String serviceId, String metric, SystemMetricProperties properties) throws Exception {
         JSONObject root = graphql(oapUrl, String.format(QUERY_SERVICE_METRIC, escape(serviceId), metric),
                 properties.getForwardTimeoutMs());
@@ -417,7 +475,12 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
 
     // ---- 工具 ----
 
-    /** traceIdFromPath 方法 */
+    /**
+     * 从请求路径提取 Trace ID。
+     *
+     * @param path 请求路径
+     * @return Trace ID（去掉 /trace/ 前缀与 /waterfall 后缀）
+     */
     private String traceIdFromPath(String path) {
         int start = "/trace/".length();
         String tail = path.substring(start);
@@ -427,7 +490,12 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return tail;
     }
 
-    /** escape 方法 */
+    /**
+     * 转义 GraphQL 字符串字面量（反斜杠与双引号）。
+     *
+     * @param value 原始值
+     * @return 转义后的值
+     */
     private String escape(String value) {
         if (value == null) {
             return "";
@@ -435,25 +503,49 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
-    /** 沿路径逐级取对象；支持数字下标（JSONArray 下标） */
+    /**
+     * 沿路径逐级取对象；支持数字下标（JSONArray 下标）。
+     *
+     * @param root 根对象
+     * @param path 路径段
+     * @return 命中对象；不存在返回空对象
+     */
     private JSONObject safeObject(JSONObject root, String... path) {
         Object current = resolve(root, path);
         return current instanceof JSONObject ? (JSONObject) current : new JSONObject(new LinkedHashMap<>());
     }
 
-    /** 沿路径逐级取数组；支持数字下标 */
+    /**
+     * 沿路径逐级取数组；支持数字下标。
+     *
+     * @param root 根对象
+     * @param path 路径段
+     * @return 命中数组；不存在返回空数组
+     */
     private JSONArray safeArray(JSONObject root, String... path) {
         Object current = resolve(root, path);
         return current instanceof JSONArray ? (JSONArray) current : JSONUtil.createArray();
     }
 
-    /** 沿路径逐级取值并转字符串 */
+    /**
+     * 沿路径逐级取值并转字符串。
+     *
+     * @param root 根对象
+     * @param path 路径段
+     * @return 命中值字符串；不存在返回空串
+     */
     private String resolveString(JSONObject root, String... path) {
         Object current = resolve(root, path);
         return current == null ? "" : String.valueOf(current);
     }
 
-    /** 通用路径解析：数字路径段按 JSONArray 下标处理，其余按 JSONObject 键 */
+    /**
+     * 通用路径解析：数字路径段按 JSONArray 下标处理，其余按 JSONObject 键。
+     *
+     * @param current 当前节点
+     * @param path    路径段
+     * @return 命中的值；不存在返回 null
+     */
     private Object resolve(Object current, String... path) {
         if (current == null) {
             return null;
@@ -475,6 +567,12 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return current;
     }
 
+    /**
+     * 判断字符串是否为纯数字。
+     *
+     * @param value 待判断字符串
+     * @return true 表示全为数字字符
+     */
     private boolean isInteger(String value) {
         if (value == null || value.isEmpty()) {
             return false;
@@ -488,7 +586,12 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         return true;
     }
 
-    /** json 方法 */
+    /**
+     * 包装为标准指标响应。
+     *
+     * @param data 响应数据
+     * @return 标准响应
+     */
     private SystemMetricResponse json(Object data) {
         JSONObject wrapper = new JSONObject(new LinkedHashMap<>());
         wrapper.set("code", 200);
@@ -498,7 +601,12 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
                 wrapper.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    /** jsonEmpty 方法 */
+    /**
+     * 组装空 JSON 响应。
+     *
+     * @param request 指标请求
+     * @return 空数据响应
+     */
     private SystemMetricResponse jsonEmpty(SystemMetricRequest request) {
         Object data = "GET".equalsIgnoreCase(request.getMethod().name())
                 ? JSONUtil.createArray()

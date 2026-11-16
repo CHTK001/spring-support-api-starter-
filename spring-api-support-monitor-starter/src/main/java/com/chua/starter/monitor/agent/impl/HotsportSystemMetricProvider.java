@@ -156,12 +156,22 @@ public class HotsportSystemMetricProvider implements SystemMetricProvider {
         return result;
     }
 
-    /** 是否为 SSE 流式接口 */
+    /**
+     * 判断是否为 SSE 流式接口。
+     *
+     * @param path 接口路径
+     * @return true 表示流式接口
+     */
     private boolean isStream(String path) {
         return path != null && path.startsWith("/stream");
     }
 
-    /** 探测用短超时客户端 */
+/**
+     * 创建探测用短超时客户端。
+     *
+     * @param properties 系统指标属性
+     * @return HTTP 客户端
+     */
     private HttpClient shortClient(SystemMetricProperties properties) {
         return HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(properties.getProbeTimeoutMs()))

@@ -148,12 +148,20 @@ public class SystemMetricRegistry {
 
     // ---- 内部实现 ----
 
-    /** isAutoMode 方法 */
+    /**
+     * 是否自动模式。
+     *
+     * @return true 表示 provider 配置为 auto
+     */
     private boolean isAutoMode() {
         return "auto".equalsIgnoreCase(String.valueOf(properties.getProvider()));
     }
 
-    /** 无缓存决策：显式模式按配置探测，自动模式按候选顺序探测 */
+    /**
+     * 无缓存决策：显式模式按配置探测，自动模式按候选顺序探测。
+     *
+     * @return 决策结果
+     */
     private ProviderDecision decideNoCache() {
         String configured = String.valueOf(properties.getProvider()).trim().toLowerCase(Locale.ROOT);
         if ("none".equals(configured)) {
@@ -183,7 +191,12 @@ public class SystemMetricRegistry {
         return ProviderDecision.unavailable("none", "未检测到可用的观测后端");
     }
 
-    /** 懒加载并缓存数据源实例 */
+    /**
+     * 懒加载并缓存数据源实例。
+     *
+     * @param name 数据源名
+     * @return 数据源实例；未注册返回 null
+     */
     private SystemMetricProvider provider(String name) {
         String key = name == null ? "" : name.toLowerCase(Locale.ROOT);
         if (providers.isEmpty()) {
@@ -192,6 +205,9 @@ public class SystemMetricRegistry {
         return providers.get(key);
     }
 
+    /**
+     * 初始化数据源：SPI 收集 + Spring Bean 兜底。
+     */
     private synchronized void initProviders() {
         if (!providers.isEmpty()) {
             return;
@@ -217,7 +233,12 @@ public class SystemMetricRegistry {
         log.info("[system-metric] 可用数据源: {}", providers.keySet());
     }
 
-    /** probe 方法 */
+    /**
+     * 探测数据源可用性。
+     *
+     * @param provider 数据源实例
+     * @return true 表示可用
+     */
     private boolean probe(SystemMetricProvider provider) {
         try {
             return provider.probe(properties);
@@ -227,7 +248,13 @@ public class SystemMetricRegistry {
         }
     }
 
-    /** 标准错误响应 */
+    /**
+     * 标准错误响应。
+     *
+     * @param status HTTP 状态码
+     * @param msg    错误信息
+     * @return 错误响应
+     */
     private SystemMetricResponse error(int status, String msg) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("code", status);
@@ -244,6 +271,13 @@ public class SystemMetricRegistry {
         private boolean available;
         private String reason;
 
+        /**
+         * 构造可用决策。
+         *
+         * @param name   数据源名
+         * @param reason 原因说明
+         * @return 可用决策
+         */
         public static ProviderDecision available(String name, String reason) {
             ProviderDecision decision = new ProviderDecision();
             decision.setName(name);
@@ -252,6 +286,13 @@ public class SystemMetricRegistry {
             return decision;
         }
 
+        /**
+         * 构造不可用决策。
+         *
+         * @param name   数据源名
+         * @param reason 原因说明
+         * @return 不可用决策
+         */
         public static ProviderDecision unavailable(String name, String reason) {
             ProviderDecision decision = new ProviderDecision();
             decision.setName(name);
@@ -269,6 +310,14 @@ public class SystemMetricRegistry {
         private long latencyMs;
         private String description;
 
+        /**
+         * 构造候选数据源。
+         *
+         * @param name        数据源名
+         * @param available   是否可用
+         * @param latencyMs   探测延迟毫秒
+         * @param description 描述
+         */
         public Candidate(String name, boolean available, long latencyMs, String description) {
             this.name = name;
             this.available = available;

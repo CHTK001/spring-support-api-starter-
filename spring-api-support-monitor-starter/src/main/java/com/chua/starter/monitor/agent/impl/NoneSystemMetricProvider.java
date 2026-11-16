@@ -142,7 +142,11 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         return null;
     }
 
-    /** 零值概览统计 */
+    /**
+     * 零值概览统计。
+     *
+     * @return 全零统计 JSON
+     */
     private JSONObject zeroStats() {
         JSONObject stats = new JSONObject(new LinkedHashMap<>());
         stats.set("agentActive", false);
@@ -160,7 +164,11 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         return stats;
     }
 
-    /** 零值健康状态 */
+    /**
+     * 零值健康状态。
+     *
+     * @return 全零健康 JSON
+     */
     private JSONObject zeroHealth() {
         JSONObject health = new JSONObject(new LinkedHashMap<>());
         health.set("health", "DEGRADED");
@@ -171,7 +179,11 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         return health;
     }
 
-    /** 零值 SLA 统计 */
+    /**
+     * 零值 SLA 统计。
+     *
+     * @return 全零 SLA JSON
+     */
     private JSONObject zeroSla() {
         JSONObject sla = new JSONObject(new LinkedHashMap<>());
         sla.set("totalCount", 0);
@@ -183,7 +195,11 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         return sla;
     }
 
-    /** 零值系统拓扑 */
+    /**
+     * 零值系统拓扑。
+     *
+     * @return 全零拓扑 JSON
+     */
     private JSONObject zeroTopology() {
         JSONObject topology = new JSONObject(new LinkedHashMap<>());
         topology.set("center", "");
@@ -196,7 +212,11 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         return topology;
     }
 
-    /** 零值 JVM 快照 */
+    /**
+     * 零值 JVM 快照。
+     *
+     * @return 全零 JVM 快照 JSON
+     */
     private JSONObject zeroJvmSnapshot() {
         JSONObject snapshot = new JSONObject(new LinkedHashMap<>());
         snapshot.set("ts", 0);
@@ -229,7 +249,11 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         return snapshot;
     }
 
-    /** 零值 JVM 内存池快照 */
+    /**
+     * 零值 JVM 内存池快照。
+     *
+     * @return 全零内存池快照 JSON
+     */
     private JSONObject zeroMemoryPools() {
         JSONObject snapshot = new JSONObject(new LinkedHashMap<>());
         snapshot.set("ts", 0);
@@ -251,7 +275,11 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         return snapshot;
     }
 
-    /** 零值类加载统计 */
+    /**
+     * 零值类加载统计。
+     *
+     * @return 全零类加载统计 JSON
+     */
     private JSONObject zeroClassLoading() {
         JSONObject loading = new JSONObject(new LinkedHashMap<>());
         loading.set("loadedClassCount", 0);
@@ -262,7 +290,11 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         return loading;
     }
 
-    /** 写一帧空 SSE after 立即关闭 */
+    /**
+     * 写一帧空 SSE after 立即关闭。
+     *
+     * @param out 输出流
+     */
     private void writeEmptyStream(OutputStream out) {
         try {
             JSONObject frame = new JSONObject(new LinkedHashMap<>());
@@ -276,7 +308,12 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
         }
     }
 
-    /** 组装统一 JSON 响应 */
+    /**
+     * 组装统一 JSON 响应。
+     *
+     * @param data 响应数据
+     * @return 标准响应
+     */
     private SystemMetricResponse json(Object data) {
         JSONObject wrapper = new JSONObject(new LinkedHashMap<>());
         wrapper.set("code", 200);

@@ -177,6 +177,12 @@ public class SystemMetricController {
         return metricRequest;
     }
 
+    /**
+     * 提取去掉 context-path 与 API 前缀后的接口路径。
+     *
+     * @param request HTTP 请求
+     * @return 接口路径
+     */
     private String extractPath(HttpServletRequest request) {
         String uri = request.getRequestURI();
         String context = request.getContextPath();
@@ -190,10 +196,23 @@ public class SystemMetricController {
         return uri;
     }
 
+    /**
+     * 读取请求体字节。
+     *
+     * @param request HTTP 请求
+     * @return 请求体字节数组
+     * @throws IOException 读取失败
+     */
     private byte[] readBody(HttpServletRequest request) throws IOException {
         return request.getInputStream().readAllBytes();
     }
 
+    /**
+     * 读取白名单请求头（键名统一小写）。
+     *
+     * @param request HTTP 请求
+     * @return 白名单请求头映射
+     */
     private Map<String, String> readAllowedHeaders(HttpServletRequest request) {
         Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         java.util.Enumeration<String> names = request.getHeaderNames();
@@ -207,6 +226,12 @@ public class SystemMetricController {
         return headers;
     }
 
+    /**
+     * 将上游响应转换为 Spring 响应实体。
+     *
+     * @param response 上游响应
+     * @return Spring 响应实体
+     */
     private ResponseEntity<Object> toResponseEntity(SystemMetricResponse response) {
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(response.getStatus());
         for (Map.Entry<String, String> header : response.getHeaders().entrySet()) {

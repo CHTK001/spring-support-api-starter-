@@ -624,6 +624,9 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
 
     /**
      * 解析 PEM 格式的证书链，返回证书列表（首个为叶子证书）。
+     *
+     * @param pem PEM 格式证书链文本
+     * @return 证书列表（首个为叶子证书），解析失败或入参为空时返回 null
      */
     private List<java.security.cert.X509Certificate> parsePemCertificates(String pem) {
         if (StringUtils.isEmpty(pem)) {
@@ -651,6 +654,9 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
 
     /**
      * 解析 PEM 格式的私钥（支持 PKCS#8 / PKCS#1 RSA / EC）。
+     *
+     * @param pem PEM 格式私钥文本
+     * @return 私钥对象，解析失败或入参为空时返回 null
      */
     private java.security.PrivateKey parsePrivateKey(String pem) {
         try {
@@ -705,6 +711,10 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
      * 校验私钥对应公钥与证书公钥是否匹配：用私钥对固定消息签名、再由证书公钥验签。
      * <p>对 RSA / EC 都成立（SHA256withRSA / SHA256withECDSA），避免解析 EC 公钥点时的
      * 编解码脆弱性。</p>
+     *
+     * @param privateKey    私钥
+     * @param certPublicKey 证书公钥
+     * @return true 表示私钥与证书公钥匹配
      */
     private boolean publicKeysMatch(java.security.PrivateKey privateKey, java.security.PublicKey certPublicKey) {
         try {
@@ -728,6 +738,9 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
 
     /**
      * 提取证书 CN。
+     *
+     * @param dn 证书主体 DN 文本（逗号分隔的 RDN 列表）
+     * @return CN 值，未找到或入参为空时返回 null
      */
     private String extractCn(String dn) {
         if (StringUtils.isEmpty(dn)) {
@@ -744,6 +757,9 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
 
     /**
      * 去除通配符前缀（*.example.com -> example.com），用于域名匹配。
+     *
+     * @param domain 原始域名
+     * @return 去除通配符前缀后的域名
      */
     private String stripWildcard(String domain) {
         return domain != null && domain.startsWith("*.") ? domain.substring(2) : domain;
@@ -751,6 +767,11 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
 
     /**
      * 从 PEM 文本中提取 Base64 DER 块。
+     *
+     * @param pem   PEM 文本
+     * @param begin 块开始标记（如 -----BEGIN CERTIFICATE-----）
+     * @param end   块结束标记（如 -----END CERTIFICATE-----）
+     * @return Base64 解码后的 DER 字节，块缺失时返回 null
      */
     private byte[] pemToDer(String pem, String begin, String end) {
         int b = pem.indexOf(begin);
