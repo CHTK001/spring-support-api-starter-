@@ -1,10 +1,11 @@
 package com.chua.starter.system.support.verify;
 
-import com.chua.starter.service.setting.SmtpSetting;
+import com.chua.common.support.utils.StringUtils;
+import com.chua.starter.account.mail.MailProbeTarget;
+import jakarta.mail.Folder;
 import jakarta.mail.Session;
 import jakarta.mail.Store;
 import jakarta.mail.Transport;
-import jakarta.mail.Folder;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Properties;
@@ -12,8 +13,13 @@ import java.util.Properties;
 /**
  * 邮箱服务器连通性探测
  *
- * <p>系统配置里的 SMTP/IMAP 只有真正握手一次才算生效，否则管理员面对的是"填了但没人用"的假配置。
- * 本类分别用 SMTP(SMTPS) 与 IMAPS 完成连接+认证，并把失败原因原样带回，供配置页直接展示。</p>
+ * <p>邮箱配置只有真正握手一次才算生效，否则管理员面对的是"填了但没人用"的假配置。
+ * 本类分别用 SMTP(SMTPS) 与 IMAP(IMAPS) 完成连接+认证，并把失败原因原样带回，
+ * 供配置页直接展示。</p>
+ *
+ * <p><b>配置来源</b>：主机、端口、加密方式与明文授权码全部来自
+ * {@link MailProbeTarget}（由账号模块按「账号管理的 EMAIL 账号」解析），
+ * 本类不再读 {@code sys_setting} 的 smtp 分组，也不自行推导主机 / 端口。</p>
  *
  * @since 4.0.0.50
  * @author CH
@@ -32,6 +38,11 @@ public final class EmailProbe {
     private static final String READ_TIMEOUT = "8000";
 
     /**
+     * 未配置账号时的统一说明
+     */
+    private static final String NO_ACCOUNT = "未配置邮件账号（请在账号管理里添加 EMAIL 账号并设为默认）";
+
+    /**
      * 探测结果
      *
      * @param success 是否握手并认证成功
@@ -47,80 +58,113 @@ public final class EmailProbe {
     /**
      * 探测发信通道：连接 SMTP 并提交认证
      *
-     * @param setting 邮箱配置
-     * @return 探测结果，配置缺失时直接返回未配置
+     * @param target 邮箱探测目标
+     * @return 探测结果，目标为空（未配置账号）时直接返回未配置
      */
-    public static ProbeResult probeSmtp(SmtpSetting setting) {
-        if (null == setting || !setting.isValid()) {
-            return new ProbeResult(false, "SMTP 未配置（主机/账号/授权码需齐备）", 0);
+    public static ProbeResult probeSmtp(MailProbeTarget target) {
+        if (null == target || StringUtils.isBlank(target.getHost())) {
+            return new ProbeResult(false, NO_ACCOUNT + "，SMTP 主机未填写", 0);
         }
         long start = System.currentTimeMillis();
         Properties props = new Properties();
-        props.setProperty("mail.smtp.host", setting.getHost());
-        props.setProperty("mail.smtp.port", String.valueOf(setting.getPort()));
-        props.setProperty("mail.smtp.auth", String.valueOf(setting.isAuth()));
+        props.setProperty("mail.smtp.host", target.getHost());
+        props.setProperty("mail.smtp.port", String.valueOf(target.getPort()));
+        props.setProperty("mail.smtp.auth", "true");
         props.setProperty("mail.smtp.connectiontimeout", CONNECT_TIMEOUT);
         props.setProperty("mail.smtp.timeout", READ_TIMEOUT);
-        if (setting.isSslEnable()) {
+        if (target.isSsl()) {
             props.setProperty("mail.smtp.ssl.enable", "true");
-        } else if (setting.isStarttls()) {
+        } else if (target.isStarttls()) {
             props.setProperty("mail.smtp.starttls.enable", "true");
         }
+        String address = target.getHost() + ":" + target.getPort();
         try {
-            Transport transport = Session.getInstance(props).getTransport(setting.isSslEnable() ? "smtps" : "smtp");
-            transport.connect(setting.getHost(), setting.getPort(), setting.resolveUsername(), setting.getPassword());
+            Transport transport = Session.getInstance(props).getTransport(target.isSsl() ? "smtps" : "smtp");
+            transport.connect(target.getHost(), target.getPort(), target.getUsername(), target.getPassword());
             transport.close();
-            return new ProbeResult(true, "SMTP " + setting.getHost() + ":" + setting.getPort() + " 认证通过",
-                    System.currentTimeMillis() - start);
+            return new ProbeResult(true, "SMTP " + address + " 认证通过", System.currentTimeMillis() - start);
         } catch (Exception e) {
-            log.warn("SMTP 探测失败: {}:{}, 原因: {}", setting.getHost(), setting.getPort(), e.getMessage());
-            return new ProbeResult(false, "SMTP " + setting.getHost() + ":" + setting.getPort() + " 失败: " + e.getMessage(),
+            log.warn("SMTP 探测失败: {}, 原因: {}", address, e.getMessage());
+            return new ProbeResult(false, "SMTP " + address + " 失败: " + e.getMessage(),
                     System.currentTimeMillis() - start);
         }
     }
 
     /**
-     * 探测收信通道：连接 IMAPS、打开收件箱并读取邮件总数
+     * 探测收信通道：连接 IMAP、打开收件箱并读取邮件总数
      *
-     * @param setting 邮箱配置
-     * @return 探测结果，配置缺失时直接返回未配置
+     * @param target 邮箱探测目标
+     * @return 探测结果，目标为空（未配置账号）时直接返回未配置
      */
-    public static ProbeResult probeImap(SmtpSetting setting) {
-        if (null == setting || !setting.isImapValid()) {
-            return new ProbeResult(false, "IMAP 未配置（主机需填写，账号与发信共用）", 0);
+    public static ProbeResult probeImap(MailProbeTarget target) {
+        if (null == target || StringUtils.isBlank(target.getImapHost())) {
+            return new ProbeResult(false, NO_ACCOUNT + "，IMAP 主机未填写", 0);
         }
+        // 与账号模块的收信实现同一口径：ssl 为真走 IMAPS，否则走 IMAP
+        String protocol = target.isSsl() ? "imaps" : "imap";
+        String host = target.getImapHost();
+        int port = target.getImapPort();
+        String prefix = "mail." + protocol + ".";
         long start = System.currentTimeMillis();
         Properties props = new Properties();
-        props.setProperty("mail.store.protocol", "imaps");
-        props.setProperty("mail.imaps.host", setting.getImapHost());
-        props.setProperty("mail.imaps.port", String.valueOf(setting.getImapPort()));
-        props.setProperty("mail.imaps.ssl.enable", "true");
-        props.setProperty("mail.imaps.connectiontimeout", CONNECT_TIMEOUT);
-        props.setProperty("mail.imaps.timeout", READ_TIMEOUT);
+        props.setProperty(prefix + "host", host);
+        props.setProperty(prefix + "port", String.valueOf(port));
+        props.setProperty(prefix + "connectiontimeout", CONNECT_TIMEOUT);
+        props.setProperty(prefix + "timeout", READ_TIMEOUT);
+        if (target.isSsl()) {
+            props.setProperty(prefix + "ssl.enable", "true");
+        }
         Store store = null;
+        Folder inbox = null;
+        String address = host + ":" + port;
         try {
             Session session = Session.getInstance(props);
-            store = session.getStore("imaps");
-            store.connect(setting.getImapHost(), setting.getImapPort(),
-                    setting.resolveUsername(), setting.getPassword());
-            Folder inbox = store.getFolder("INBOX");
+            store = session.getStore(protocol);
+            store.connect(host, port, target.getUsername(), target.getPassword());
+            inbox = store.getFolder("INBOX");
             inbox.open(Folder.READ_ONLY);
             int total = inbox.getMessageCount();
-            inbox.close(false);
-            return new ProbeResult(true, "IMAP " + setting.getImapHost() + ":" + setting.getImapPort()
-                    + " 认证通过，收件箱邮件数 " + total, System.currentTimeMillis() - start);
+            return new ProbeResult(true, "IMAP " + address + " 认证通过，收件箱邮件数 " + total,
+                    System.currentTimeMillis() - start);
         } catch (Exception e) {
-            log.warn("IMAP 探测失败: {}:{}, 原因: {}", setting.getImapHost(), setting.getImapPort(), e.getMessage());
-            return new ProbeResult(false, "IMAP " + setting.getImapHost() + ":" + setting.getImapPort()
-                    + " 失败: " + e.getMessage(), System.currentTimeMillis() - start);
+            log.warn("IMAP 探测失败: {}, 原因: {}", address, e.getMessage());
+            return new ProbeResult(false, "IMAP " + address + " 失败: " + e.getMessage(),
+                    System.currentTimeMillis() - start);
         } finally {
-            if (null != store) {
-                try {
-                    store.close();
-                } catch (Exception e) {
-                    log.debug("[email] 关闭存储失败，已忽略: {}", e.getMessage());
-                }
-            }
+            close(inbox);
+            close(store);
+        }
+    }
+
+    /**
+     * 关闭收件箱（忽略异常）。
+     *
+     * @param folder 收件箱
+     */
+    private static void close(Folder folder) {
+        if (null == folder) {
+            return;
+        }
+        try {
+            folder.close(false);
+        } catch (Exception e) {
+            log.debug("[email] 关闭收件箱失败，已忽略: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 关闭存储（忽略异常）。
+     *
+     * @param store 存储
+     */
+    private static void close(Store store) {
+        if (null == store) {
+            return;
+        }
+        try {
+            store.close();
+        } catch (Exception e) {
+            log.debug("[email] 关闭存储失败，已忽略: {}", e.getMessage());
         }
     }
 }

@@ -4,7 +4,6 @@ import com.chua.starter.common.support.annotations.SysLog;
 
 import com.chua.common.support.base.validator.group.AddGroup;
 import com.chua.common.support.base.validator.group.UpdateGroup;
-import com.chua.common.support.application.GlobalSettingFactory;
 import com.chua.common.support.spi.annotations.SpiIgnore;
 import com.chua.common.support.utils.BeanUtils;
 import com.chua.common.support.lang.algorithm.crypto.Codec;
@@ -23,7 +22,7 @@ import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.service.SysSettingHistory;
 import com.chua.starter.service.pojo.setting.SysSettingUpdate;
 import com.chua.starter.service.pojo.setting.SysSettingVO;
-import com.chua.starter.service.setting.SmtpSetting;
+import com.chua.starter.service.support.MailDeliveryCapability;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chua.starter.service.impl.SysSettingServiceImpl;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,6 +31,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.env.Environment;
@@ -144,6 +144,11 @@ public class SysSettingController {
      * 运行环境配置（下发 API 基础路径与文件服务器地址等运行期派生项）
      */
     private final Environment environment;
+
+    /**
+     * 服务器邮件发信能力（引入账号模块的宿主提供实现；缺失时视为未具备）
+     */
+    private final ObjectProvider<MailDeliveryCapability> mailDeliveryCapabilityProvider;
 
 
     /**
@@ -445,15 +450,15 @@ public class SysSettingController {
      * @return 能力开关配置项
      */
     private SysSettingVO emailVerifyCapability() {
-        SmtpSetting smtpSetting = GlobalSettingFactory.getInstance().get("smtp", SmtpSetting.class);
-        SysSettingVO capability = new SysSettingVO();
-        capability.setSysSettingName("EmailVerifyOpen");
-        capability.setSysSettingCode("other.emailVerify.enable");
-        capability.setSysSettingValue(String.valueOf(null != smtpSetting && smtpSetting.isValid()));
-        capability.setSysSettingValueType("Boolean");
-        capability.setSysSettingGroup("default");
-        capability.setSysSettingRemark("服务器邮箱发信通道是否已配置");
-        return capability;
+        MailDeliveryCapability capability = mailDeliveryCapabilityProvider.getIfAvailable(() -> MailDeliveryCapability.NONE);
+        SysSettingVO derived = new SysSettingVO();
+        derived.setSysSettingName("EmailVerifyOpen");
+        derived.setSysSettingCode("other.emailVerify.enable");
+        derived.setSysSettingValue(String.valueOf(capability.available()));
+        derived.setSysSettingValueType("Boolean");
+        derived.setSysSettingGroup("default");
+        derived.setSysSettingRemark("服务器邮箱发信通道是否已配置");
+        return derived;
     }
 
     /**

@@ -2,15 +2,13 @@
 package com.chua.starter.system.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.chua.common.support.application.GlobalSettingFactory;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.lang.json.Json;
-import com.chua.common.support.spi.ServiceProvider;
-import com.chua.common.support.task.message.MessageEnvironment;
 import com.chua.common.support.task.message.MessagePush;
 import com.chua.common.support.task.message.MessageRequest;
 import com.chua.common.support.task.message.MessageResponse;
 import com.chua.common.support.task.message.TemplateInfo;
+import com.chua.starter.account.mail.MailboxService;
 import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import com.chua.starter.entity.service.SysMessage;
@@ -20,8 +18,6 @@ import com.chua.starter.entity.system.SysMessageTemplate;
 import com.chua.starter.entity.system.SysRole;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserRole;
-import com.chua.starter.service.setting.SmsSetting;
-import com.chua.starter.service.setting.SmtpSetting;
 import com.chua.starter.system.mapper.SysMessageLogMapper;
 import com.chua.starter.system.mapper.SysMessageRecipientMapper;
 import com.chua.starter.system.mapper.SysMessageTemplateMapper;
@@ -55,8 +51,9 @@ import java.util.regex.Pattern;
 /**
  * 消息推送服务实现
  *
- * <p>模板自带渠道(EMAIL/SMS)，账号凭据统一从 sys_setting 读取：
- * EMAIL 取 {@code smtp} 分组，SMS 取 {@code sms} 分组并按 appType 选择运营商 SPI。
+ * <p>模板自带渠道(EMAIL/SMS)，账号凭据统一从账号管理读取：
+ * EMAIL 取 kind={@code EMAIL} 的默认账号，SMS 取 kind={@code SMS} 的默认账号并按厂商选运营商 SPI，
+ * 二者都由 {@link MailboxService} 统一解析（本类不再读 sys_setting 的 smtp / sms 分组）。
  * 发送结果落到 {@code sys_message_log}，并在站内消息中心 {@code sys_message} 留痕。</p>
  *
  * @since 4.0.0.50
@@ -171,6 +168,11 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
      * 消息接收人送达记录 Mapper
      */
     private final SysMessageRecipientMapper sysMessageRecipientMapper;
+
+    /**
+     * 账号模块的发信门面：邮件 / 短信通道与账号由它统一维护
+     */
+    private final MailboxService mailboxService;
 
     /**
      * 内置模板变量清单(供前端 tip 展示)
@@ -311,20 +313,14 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
     }
 
     /**
-     * 同步短信模板：读 SmsSetting -> 选 SPI -> listTemplates -> upsert(channel=SMS)
+     * 同步短信模板：取短信默认账号的通道 -> listTemplates -> upsert(channel=SMS)
      */
     private ReturnResult<Integer> syncSmsTemplates() {
-        SmsSetting sms = GlobalSettingFactory.getInstance().get("sms", SmsSetting.class);
-        if (null == sms || !sms.isValid()) {
-            return ReturnResult.error("短信服务未配置，请先在系统设置中配置短信分组");
-        }
-        String spiChannel = resolveSmsSpiChannel(sms.getAppType());
-        if (null == spiChannel) {
-            return ReturnResult.error("不支持的短信服务商类型: " + sms.getAppType());
-        }
-        MessagePush push = buildSmsPush(sms, spiChannel);
-        if (null == push) {
-            return ReturnResult.error("短信渠道初始化失败: " + spiChannel);
+        MessagePush push;
+        try {
+            push = mailboxService.smsPush(null);
+        } catch (RuntimeException e) {
+            return ReturnResult.error("短信账号未配置，请先在账号管理中添加短信账号并设为默认：" + e.getMessage());
         }
         List<TemplateInfo> templates;
         try {
@@ -337,17 +333,15 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
     }
 
     /**
-     * 同步邮件模板：读 SmtpSetting -> 构建 email SPI -> listTemplates -> upsert(channel=EMAIL)。
+     * 同步邮件模板：取邮件默认账号的通道 -> listTemplates -> upsert(channel=EMAIL)。
      * 当前邮件 SPI 返回空列表即返回 0，未来支持模板列表时自动生效。
      */
     private ReturnResult<Integer> syncEmailTemplates() {
-        SmtpSetting smtp = GlobalSettingFactory.getInstance().get("smtp", SmtpSetting.class);
-        if (null == smtp || !smtp.isValid()) {
-            return ReturnResult.error("邮件发信未配置，请先在系统设置中配置 smtp 分组");
-        }
-        MessagePush push = buildEmailPush(smtp);
-        if (null == push) {
-            return ReturnResult.error("邮件渠道初始化失败: " + CHANNEL_EMAIL);
+        MessagePush push;
+        try {
+            push = mailboxService.mailPush(null);
+        } catch (RuntimeException e) {
+            return ReturnResult.error("邮件账号未配置，请先在账号管理中添加邮件账号并设为默认：" + e.getMessage());
         }
         List<TemplateInfo> templates;
         try {
@@ -446,49 +440,29 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
         if (null == channel) {
             return ReturnResult.error("模板未配置渠道");
         }
-        MessageEnvironment environment = new MessageEnvironment();
-        String spiChannel;
-        String externalTemplateId;
+        MessagePush messagePush;
+        String externalTemplateId = null;
         if (CHANNEL_EMAIL.equalsIgnoreCase(channel)) {
-            spiChannel = CHANNEL_EMAIL;
-            SmtpSetting smtp = GlobalSettingFactory.getInstance().get("smtp", SmtpSetting.class);
-            if (null == smtp || !smtp.isValid()) {
-                return ReturnResult.error("邮件发信未配置，请先在系统设置中配置 smtp 分组");
+            try {
+                messagePush = mailboxService.mailPush(null);
+            } catch (RuntimeException e) {
+                return ReturnResult.error("邮件发信未配置，请先在账号管理中添加邮件账号并设为默认：" + e.getMessage());
             }
-            set(environment, "smtp.host", smtp.getHost());
-            set(environment, "smtp.port", String.valueOf(smtp.getPort()));
-            set(environment, "smtp.username", smtp.resolveUsername());
-            set(environment, "smtp.password", smtp.getPassword());
-            set(environment, "smtp.from", StringUtils.isNotBlank(smtp.getFrom()) ? smtp.getFrom() : smtp.resolveUsername());
-            set(environment, "smtp.auth", String.valueOf(smtp.isAuth()));
-            set(environment, "smtp.starttls", String.valueOf(smtp.isStarttls()));
-            set(environment, "smtp.ssl.enable", String.valueOf(smtp.isSslEnable()));
-            externalTemplateId = null;
         } else if (CHANNEL_SMS.equalsIgnoreCase(channel)) {
-            SmsSetting sms = GlobalSettingFactory.getInstance().get("sms", SmsSetting.class);
-            if (null == sms || !sms.isValid()) {
-                return ReturnResult.error("短信服务未配置，请先在系统设置中配置 sms 分组");
-            }
-            spiChannel = resolveSmsSpiChannel(sms.getAppType());
-            if (null == spiChannel) {
-                return ReturnResult.error("不支持的短信服务商类型: " + sms.getAppType());
-            }
             externalTemplateId = trimToNull(template.getSysMessageExternalCode());
             if (null == externalTemplateId) {
                 return ReturnResult.error("短信模板必须配置外部运营商模板码");
             }
-            fillSmsEnvironment(environment, sms, spiChannel);
+            try {
+                messagePush = mailboxService.smsPush(null);
+            } catch (RuntimeException e) {
+                return ReturnResult.error("短信发信未配置，请先在账号管理中添加短信账号并设为默认：" + e.getMessage());
+            }
         } else {
             return ReturnResult.error("不支持的消息渠道: " + channel);
         }
-
-        ServiceProvider<MessagePush> serviceProvider = ServiceProvider.of(MessagePush.class);
-        if (!serviceProvider.getExtensions().contains(spiChannel)) {
-            return ReturnResult.error("暂不支持的消息渠道: " + spiChannel);
-        }
-        MessagePush messagePush = serviceProvider.getNewExtension(spiChannel, environment);
         if (null == messagePush) {
-            return ReturnResult.error("消息渠道初始化失败: " + spiChannel);
+            return ReturnResult.error("消息渠道初始化失败: " + channel);
         }
 
         String subject = StringUtils.isNotBlank(overrideSubject) ? overrideSubject : template.getSysMessageTemplateTitle();
@@ -506,87 +480,6 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
         return doSend(messagePush, template.getSysMessageTemplateId(), sysMessageId, recipientType,
                 externalTemplateId, subject, template.getSysMessageTemplateContent(),
                 template.getSysMessageTemplateType(), renderParams, targets);
-    }
-
-    /**
-     * 构造短信 SPI 实例(同步模板用)
-     *
-     * @param sms        短信配置
-     * @param spiChannel SPI 渠道名(大写)
-     * @return SPI 实例，初始化失败返回空
-     */
-    private MessagePush buildSmsPush(SmsSetting sms, String spiChannel) {
-        MessageEnvironment environment = new MessageEnvironment();
-        fillSmsEnvironment(environment, sms, spiChannel);
-        ServiceProvider<MessagePush> serviceProvider = ServiceProvider.of(MessagePush.class);
-        if (!serviceProvider.getExtensions().contains(spiChannel)) {
-            return null;
-        }
-        return serviceProvider.getNewExtension(spiChannel, environment);
-    }
-
-    /**
-     * 构造邮件 SPI 实例(同步模板用)
-     *
-     * @param smtp 邮件配置
-     * @return SPI 实例，初始化失败返回空
-     */
-    private MessagePush buildEmailPush(SmtpSetting smtp) {
-        MessageEnvironment environment = new MessageEnvironment();
-        set(environment, "smtp.host", smtp.getHost());
-        set(environment, "smtp.port", String.valueOf(smtp.getPort()));
-        set(environment, "smtp.username", smtp.resolveUsername());
-        set(environment, "smtp.password", smtp.getPassword());
-        set(environment, "smtp.from", StringUtils.isNotBlank(smtp.getFrom()) ? smtp.getFrom() : smtp.resolveUsername());
-        set(environment, "smtp.auth", String.valueOf(smtp.isAuth()));
-        set(environment, "smtp.starttls", String.valueOf(smtp.isStarttls()));
-        set(environment, "smtp.ssl.enable", String.valueOf(smtp.isSslEnable()));
-        ServiceProvider<MessagePush> serviceProvider = ServiceProvider.of(MessagePush.class);
-        if (!serviceProvider.getExtensions().contains(CHANNEL_EMAIL)) {
-            return null;
-        }
-        return serviceProvider.getNewExtension(CHANNEL_EMAIL, environment);
-    }
-
-    /**
-     * 把短信凭据翻译成各运营商 SPI 读取的环境参数
-     *
-     * @param environment 环境参数
-     * @param sms         短信配置
-     * @param spiChannel  SPI 渠道名(大写)
-     */
-    private void fillSmsEnvironment(MessageEnvironment environment, SmsSetting sms, String spiChannel) {
-        if ("TENCENT-SMS".equals(spiChannel)) {
-            // 腾讯云：SecretId/SecretKey/SdkAppId/签名
-            set(environment, "sms.secretId", trimToNull(sms.getAppId()));
-            set(environment, "sms.secretKey", trimToNull(sms.getAppSecret()));
-            set(environment, "sms.appId", trimToNull(sms.getAppId()));
-            set(environment, "sms.signName", trimToNull(sms.getAppSign()));
-        } else {
-            // 阿里云 / 百度云：AccessKey/SecretKey/签名
-            set(environment, "sms.accessKey", trimToNull(sms.getAppId()));
-            set(environment, "sms.secretKey", trimToNull(sms.getAppSecret()));
-            set(environment, "sms.signName", trimToNull(sms.getAppSign()));
-        }
-    }
-
-    /**
-     * 按 appType 解析短信 SPI 渠道名(大写，对齐 SPI 注册键)
-     *
-     * @param appType 短信服务商类型
-     * @return SPI 渠道名，不支持返回空
-     */
-    private String resolveSmsSpiChannel(String appType) {
-        String type = trimToNull(appType);
-        if (null == type) {
-            return null;
-        }
-        return switch (type.toLowerCase()) {
-            case "aliyun", "alibaba" -> "ALIBABA-SMS";
-            case "tencent", "tencentcloud" -> "TENCENT-SMS";
-            case "baidu", "bce" -> "BAIDU-SMS";
-            default -> null;
-        };
     }
 
     /**
@@ -713,19 +606,6 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
             merged.putAll(params);
         }
         return merged;
-    }
-
-    /**
-     * 写入环境参数，空值跳过
-     *
-     * @param environment 环境参数
-     * @param key         配置键
-     * @param value       配置值，可为空
-     */
-    private void set(MessageEnvironment environment, String key, String value) {
-        if (null != value) {
-            environment.set(key, value);
-        }
     }
 
     /**

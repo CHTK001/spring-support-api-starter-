@@ -2,21 +2,24 @@
 
 package com.chua.starter.system.support.verify;
 
-import com.chua.common.support.application.GlobalSettingFactory;
-import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.spi.annotations.Spi;
-import com.chua.common.support.task.message.MessageEnvironment;
-import com.chua.common.support.task.message.MessagePush;
-import com.chua.common.support.task.message.MessageRequest;
-import com.chua.common.support.task.message.MessageResponse;
-import com.chua.starter.service.setting.SmtpSetting;
+import com.chua.spring.support.configuration.SpringBeanUtils;
+import com.chua.starter.account.mail.MailboxSendRequest;
+import com.chua.starter.account.mail.MailboxService;
+import com.chua.starter.account.manage.store.AccountKind;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.Map;
 
 /**
  * 邮箱验证码渠道
  *
- * <p>发信参数取系统配置里的 smtp 分组（sys_setting 中 group=smtp 的行），
- * 投递复用邮件 SPI 实现 {@code EmailPush}，本类只负责把配置翻译成渠道环境并校验投递结果。</p>
+ * <p>发信参数不再取系统配置里的 smtp 分组，而是交给账号管理的邮件账号
+ * （账号管理中 kind={@code EMAIL} 的默认账号）统一维护：本类只把「收件人 + 验证码正文」
+ * 交给 {@link MailboxService}，SMTP 环境、渠道选择与投递结果校验都由账号模块的发信门面负责。</p>
+ *
+ * <p>SPI 以公共无参构造实例化，无法构造器注入，因此发信门面通过
+ * {@link SpringBeanUtils} 延迟取用。</p>
  *
  * @since 4.0.0.50
  * @author CH
@@ -31,6 +34,11 @@ public class EmailVerifyCodeChannel implements VerifyCodeChannel {
     public static final String PROVIDER = "EMAIL";
 
     /**
+     * 账号种类：邮件
+     */
+    private static final String KIND = AccountKind.EMAIL;
+
+    /**
      * 邮件主题
      */
     private static final String SUBJECT = "邮箱验证码";
@@ -40,8 +48,8 @@ public class EmailVerifyCodeChannel implements VerifyCodeChannel {
      * 配置好的
     */
     public boolean configured() {
-        SmtpSetting setting = setting();
-        return null != setting && setting.isValid();
+        MailboxService mailbox = mailbox();
+        return null != mailbox && mailbox.sendable(KIND);
     }
 
     @Override
@@ -50,70 +58,36 @@ public class EmailVerifyCodeChannel implements VerifyCodeChannel {
      * @param message 消息
      */
     public void send(VerifyCodeMessage message) throws Exception {
-        SmtpSetting setting = setting();
-        if (null == setting || !setting.isValid()) {
-            throw new IllegalStateException("服务器未配置邮箱发信通道，请联系管理员在系统配置中填写 smtp 分组");
+        MailboxService mailbox = mailbox();
+        if (null == mailbox) {
+            throw new IllegalStateException("账号模块不可用，无法下发邮件验证码");
         }
-        ServiceProvider<MessagePush> serviceProvider = ServiceProvider.of(MessagePush.class);
-        if (!serviceProvider.getExtensions().contains(PROVIDER)) {
-            throw new IllegalStateException("邮件渠道未安装，当前可用渠道: "
-                    + String.join(",", serviceProvider.getExtensions()));
+        if (!mailbox.sendable(KIND)) {
+            throw new IllegalStateException("服务器未配置邮箱发信通道，请联系管理员在账号管理中添加邮件账号并设为默认");
         }
-        MessagePush messagePush = serviceProvider.getNewExtension(PROVIDER, buildEnvironment(setting));
-        if (null == messagePush) {
-            throw new IllegalStateException("邮件渠道初始化失败");
-        }
-        MessageResponse response = messagePush.send(MessageRequest.builder()
-                .to(message.target())
-                .subject(SUBJECT)
-                .content(buildContent(message))
-                .build());
-        if (null == response) {
-            throw new IllegalStateException("邮件渠道无返回");
-        }
-        if (!response.isSuccess()) {
-            throw new IllegalStateException(null == response.getErrorMessage() ? "邮件投递失败" : response.getErrorMessage());
+        MailboxSendRequest request = new MailboxSendRequest();
+        request.setTo(message.target());
+        request.setSubject(SUBJECT);
+        request.setContent(buildContent(message));
+        request.setContentType("text");
+        Map<String, Object> result = mailbox.sendByKind(KIND, request);
+        if (!Boolean.TRUE.equals(result.get("success"))) {
+            Object reason = result.get("message");
+            throw new IllegalStateException(null == reason ? "邮件投递失败" : String.valueOf(reason));
         }
     }
 
     /**
-     * 读取 smtp 分组配置
+     * 取账号模块的发信门面
      *
-     * @return 配置，未注册时为空
+     * @return 门面实例；容器未就绪时返回 {@code null}
      */
-    private SmtpSetting setting() {
-        return GlobalSettingFactory.getInstance().get("smtp", SmtpSetting.class);
-    }
-
-    /**
-     * 把系统配置翻译成邮件渠道环境参数
-     *
-     * @param setting smtp 配置
-     * @return 渠道环境
-     */
-    private MessageEnvironment buildEnvironment(SmtpSetting setting) {
-        MessageEnvironment environment = new MessageEnvironment();
-        set(environment, "smtp.host", setting.getHost());
-        set(environment, "smtp.port", String.valueOf(setting.getPort()));
-        set(environment, "smtp.username", setting.resolveUsername());
-        set(environment, "smtp.password", setting.getPassword());
-        set(environment, "smtp.from", null == setting.getFrom() ? setting.resolveUsername() : setting.getFrom());
-        set(environment, "smtp.auth", String.valueOf(setting.isAuth()));
-        set(environment, "smtp.starttls", String.valueOf(setting.isStarttls()));
-        set(environment, "smtp.ssl.enable", String.valueOf(setting.isSslEnable()));
-        return environment;
-    }
-
-    /**
-     * 写入环境参数，空值跳过
-     *
-     * @param environment 环境参数
-     * @param key         配置键
-     * @param value       配置值，可为空
-     */
-    private void set(MessageEnvironment environment, String key, String value) {
-        if (null != value) {
-            environment.set(key, value);
+    private MailboxService mailbox() {
+        try {
+            return SpringBeanUtils.getBean(MailboxService.class);
+        } catch (RuntimeException e) {
+            log.debug("[system-verify] 获取账号发信门面失败: {}", e.getMessage());
+            return null;
         }
     }
 

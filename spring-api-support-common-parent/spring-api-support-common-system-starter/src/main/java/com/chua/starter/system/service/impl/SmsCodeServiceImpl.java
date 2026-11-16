@@ -5,11 +5,11 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.lang.json.JsonObject;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.system.support.message.MessagePush;
-import com.chua.starter.system.support.message.MessageRequest;
-import com.chua.starter.system.support.message.MessageResponse;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.common.support.application.GlobalSettingFactory;
+import com.chua.starter.account.mail.MailboxSendRequest;
+import com.chua.starter.account.mail.MailboxService;
+import com.chua.starter.account.manage.store.AccountKind;
+import com.chua.starter.account.manage.store.SysAccount;
 import com.chua.starter.common.support.utils.CookieUtil;
 import com.chua.starter.common.support.utils.RequestUtils;
 import com.chua.starter.entity.project.SysSmsLog;
@@ -20,7 +20,6 @@ import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
-import com.chua.starter.service.setting.SmsSetting;
 import com.chua.starter.system.pojo.LoginResult;
 import com.chua.starter.system.pojo.SmsCodeRequest;
 import com.chua.starter.system.pojo.SmsLoginRequest;
@@ -40,7 +39,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 短信验证码服务实现
- * <p>使用 Redis 存储验证码，通过 SmsSetting 配置的 MessagePush 发送短信</p>
+ * <p>使用 Redis 存储验证码；发信通道取账号管理中 kind={@code SMS} 的默认账号，
+ * 由 {@link MailboxService} 统一选厂商并注入密钥 / 签名 / 模板，本类不再读取 sms 分组。</p>
  *
  * @since 2024/12/11
  * @author CH
@@ -100,6 +100,11 @@ public class SmsCodeServiceImpl implements SmsCodeService {
     */
     private final AuthClientProperties authClientProperties;
 
+    /**
+     * 账号模块的发信门面：短信通道与账号由它统一维护
+     */
+    private final MailboxService mailboxService;
+
     @Override
     /**
      * 发送编码
@@ -116,12 +121,12 @@ public class SmsCodeServiceImpl implements SmsCodeService {
             return ReturnResult.error("验证码发送过于频繁，请稍后再试");
         }
 
-        // 获取短信配置
-        SmsSetting smsSetting = GlobalSettingFactory.getInstance().get("sms", SmsSetting.class);
-        if (smsSetting == null || !smsSetting.isValid()) {
-            log.error("短信配置未设置或无效");
-            return ReturnResult.error("短信服务未配置，请联系管理员");
+        // 短信发信账号由账号管理统一维护（kind=SMS 的默认账号）
+        if (!mailboxService.sendable(AccountKind.SMS)) {
+            log.error("短信账号未配置或不可用");
+            return ReturnResult.error("短信服务未配置，请联系管理员在账号管理中添加短信账号并设为默认");
         }
+        SysAccount account = mailboxService.defaultAccount(AccountKind.SMS);
 
         // 登录业务需要验证手机号是否已注册
         if ("login".equals(bizType)) {
@@ -140,23 +145,24 @@ public class SmsCodeServiceImpl implements SmsCodeService {
         String code = String.format("%0" + CODE_LENGTH + "d", (int) (Math.random() * Math.pow(10, CODE_LENGTH)));
         log.info("生成短信验证码: phone={}, bizType={}", phone, bizType);
 
-        // 发送短信
+        // 发送短信：模板码与签名取账号配置，验证码作为模板变量传入
+        Map<String, Object> result = null;
         try {
-            MessagePush messagePush = MessagePush.create(smsSetting.getAppType());
-            MessageResponse result = messagePush.send(MessageRequest.builder()
-                    .to(phone)
-                    .content("您的验证码是：" + code + "，5分钟内有效。")
-                    .build());
-            saveSmsLog(phone, code, bizType, smsSetting, result);
-            if (!result.success()) {
-                log.error("短信发送失败: phone={}, msg={}", phone, result.errorMessage());
-                return ReturnResult.error("短信发送失败: " + result.errorMessage());
+            MailboxSendRequest sendRequest = new MailboxSendRequest();
+            sendRequest.setTo(phone);
+            sendRequest.setContent("您的验证码是：" + code + "，5分钟内有效。");
+            sendRequest.setTemplateParams(Map.of("code", code));
+            result = mailboxService.sendByKind(AccountKind.SMS, sendRequest);
+            saveSmsLog(phone, code, bizType, account, result);
+            if (!isSuccess(result)) {
+                log.error("短信发送失败: phone={}, msg={}", phone, messageOf(result));
+                return ReturnResult.error("短信发送失败: " + messageOf(result));
             }
 
             log.info("短信发送成功: phone={}", phone);
         } catch (Exception e) {
             log.error("短信发送异常: phone={}", phone, e);
-            saveSmsLog(phone, code, bizType, smsSetting, null);
+            saveSmsLog(phone, code, bizType, account, result);
             return ReturnResult.error("短信发送失败: " + e.getMessage());
         }
 
@@ -266,14 +272,14 @@ public class SmsCodeServiceImpl implements SmsCodeService {
      * @param phone phone
      * @param code 编码
      * @param bizType biz类型
-     * @param smsSetting smssetting
-     * @param result 结果
+     * @param account 发信账号（可为空）
+     * @param result 发送结果
      */
     private void saveSmsLog(String phone,
                             String code,
                             String bizType,
-                            SmsSetting smsSetting,
-                            MessageResponse result) {
+                            SysAccount account,
+                            Map<String, Object> result) {
         try {
             SysSmsLog sysSmsLog = new SysSmsLog();
             sysSmsLog.setSysSmsLogTarget(phone);
@@ -281,20 +287,57 @@ public class SmsCodeServiceImpl implements SmsCodeService {
             sysSmsLog.setSysSmsLogParam(truncate(Json.toJson(JsonObject.create()
                     .fluentPut("bizType", bizType)
                     .fluentPut("code", code)), LOG_PARAM_MAX_LENGTH));
-            sysSmsLog.setSysSmsAppType(smsSetting.getAppType());
-            sysSmsLog.setSysSmsAppId(smsSetting.getAppId());
-            sysSmsLog.setSysSmsAppSign(smsSetting.getAppSign());
-            if (result != null) {
-                sysSmsLog.setSysSmsCode(result.success() ? "SUCCESS" : "FAILURE");
-                sysSmsLog.setSysSmsMessage(truncate(result.errorMessage(), LOG_MESSAGE_MAX_LENGTH));
-            } else {
-                sysSmsLog.setSysSmsCode("FAILURE");
-                sysSmsLog.setSysSmsMessage("短信发送失败");
-            }
+            // 账号上的厂商 / 签名 / 应用 ID 回填到日志列（列名沿用历史口径）
+            sysSmsLog.setSysSmsAppType(account == null ? null : account.getVendor());
+            sysSmsLog.setSysSmsAppId(account == null ? null : configString(account, "appId"));
+            sysSmsLog.setSysSmsAppSign(account == null ? null : configString(account, "signName"));
+            sysSmsLog.setSysSmsCode(isSuccess(result) ? "SUCCESS" : "FAILURE");
+            sysSmsLog.setSysSmsMessage(truncate(isSuccess(result) ? "发送成功" : messageOf(result), LOG_MESSAGE_MAX_LENGTH));
             sysSmsLogMapper.insert(sysSmsLog);
         } catch (Exception e) {
             log.warn("保存短信发送日志失败: phone={}, error={}", phone, e.getMessage());
         }
+    }
+
+    /**
+     * 发送结果是否成功
+     *
+     * @param result 发信门面返回的结果
+     * @return 成功返回 {@code true}
+     */
+    private boolean isSuccess(Map<String, Object> result) {
+        return result != null && Boolean.TRUE.equals(result.get("success"));
+    }
+
+    /**
+     * 取发信结果里的失败原因
+     *
+     * @param result 发信门面返回的结果
+     * @return 原因文本；无返回时为默认文案
+     */
+    private String messageOf(Map<String, Object> result) {
+        Object message = result == null ? null : result.get("message");
+        if (message == null) {
+            return "短信发送失败";
+        }
+        String text = String.valueOf(message).trim();
+        return text.isEmpty() ? "短信发送失败" : text;
+    }
+
+    /**
+     * 读取账号配置字符串
+     *
+     * @param account 账号
+     * @param key     配置键
+     * @return 配置值；不存在返回 {@code null}
+     */
+    private String configString(SysAccount account, String key) {
+        Object value = account == null || account.getConfig() == null ? null : account.getConfig().get(key);
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
     }
 
     /**

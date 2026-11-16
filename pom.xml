@@ -251,6 +251,15 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- 账号管理模块（账号资产 / 密钥库 / 邮件短信发送能力）。
+                 邮件的 SMTP 发信、IMAP 收信与短信厂商发送统一由它管理，
+                 api 侧只注入它的 Bean，不再自己维护一套 smtp / sms 发送实现 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-account-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-configcenter-starter</artifactId>

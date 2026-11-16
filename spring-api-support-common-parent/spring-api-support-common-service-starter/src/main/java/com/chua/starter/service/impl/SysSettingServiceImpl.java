@@ -25,8 +25,6 @@ import com.chua.starter.service.SysSettingHistoryService;
 import com.chua.starter.service.SysSettingService;
 import com.chua.starter.service.mapper.SysSettingMapper;
 import com.chua.starter.service.setting.GuestDefaultSetting;
-import com.chua.starter.service.setting.SmsSetting;
-import com.chua.starter.service.setting.SmtpSetting;
 import com.chua.starter.service.setting.VersionSetting;
 import com.chua.starter.service.dto.setting.AuthOidcRequest;
 import com.chua.starter.service.dto.setting.AuthRequestFactory;
@@ -346,9 +344,9 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         Integer runtimeStatus = ObjectUtils.defaultIfNull(sysSetting.getSysSettingStatus(), sysSetting1.getSysSettingStatus());
         if (null != runtimeStatus && runtimeStatus == 1) {
             GlobalSettingFactory.getInstance().set(sysSetting.getSysSettingGroup(), sysSetting.getSysSettingName(), sysSetting.getSysSettingValue());
-            // 逐键 set 只改散表，不刷新启动时注册的强类型实例（SmtpSetting / SmsSetting …）：
-            // get(group, Class) 拿到的仍是旧字段值，表现为「系统设置里改完邮件账号，
-            // 任务失败告警仍报未配置」，必须整组重绑一次。
+            // 逐键 set 只改散表，不刷新启动时注册的强类型实例（config / default / expire …）：
+            // get(group, Class) 拿到的仍是旧字段值，表现为「系统设置里改完配置，
+            // 相关功能仍按旧值运行」，必须整组重绑一次。
             refreshGroupBinding(sysSetting.getSysSettingGroup());
             if (null != version) {
                 upgradeVersion(version);
@@ -430,11 +428,11 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
     /**
      * 重新绑定某个分组的强类型配置对象。
      *
-     * <p>系统配置启动时用 {@code register(group, new SmtpSetting())} 把分组绑成强类型 Bean，
+     * <p>系统配置启动时用 {@code register(group, new XxxSetting())} 把分组绑成强类型 Bean，
      * 之后在设置页改单个键走的是 {@code set(group, name, value)}——它只更新散表，
-     * 不会把新值写回那个已注册的 Bean。于是 {@code get("smtp", SmtpSetting.class)}
-     * 仍返回旧字段值：改了邮件账号，任务失败告警却继续报「未配置」。
-     * 保存后按分组重读一遍并重新注册，强类型 Bean 才会拿到新值，改配置立即生效、无需重启。</p>
+     * 不会把新值写回那个已注册的 Bean。于是 {@code get(group, XxxSetting.class)}
+     * 仍返回旧字段值，改配置不生效。保存后按分组重读一遍并重新注册，
+     * 强类型 Bean 才会拿到新值，改配置立即生效、无需重启。</p>
      *
      * @param group 配置分组名
      */
@@ -963,8 +961,8 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         globalSettingFactory.register("config", new ApiRequestDecodeSetting());
         globalSettingFactory.register("config", new VersionSetting());
         globalSettingFactory.register("default", new GuestDefaultSetting());
-        globalSettingFactory.register("smtp", new SmtpSetting());
-        globalSettingFactory.register("sms", new SmsSetting());
+        // 邮件 / 短信配置已收口到账号管理（spring-support-account-starter），
+        // 不再把 smtp / sms 分组注册成强类型配置对象，避免出现第二套配置来源。
         if (ClassUtils.isPresent("com.chua.report.client.starter.setting.ReportExpireSetting")) {
             globalSettingFactory.register("expire", ClassUtils.forObject("com.chua.report.client.starter.setting.ReportExpireSetting"));
         }

@@ -2,12 +2,12 @@
 
 package com.chua.starter.system.service.impl;
 
-import com.chua.common.support.application.GlobalSettingFactory;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.utils.StringUtils;
+import com.chua.starter.account.mail.MailProbeTarget;
+import com.chua.starter.account.mail.MailboxService;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.system.mapper.SysUserMapper;
-import com.chua.starter.service.setting.SmtpSetting;
 import com.chua.starter.system.pojo.verify.EmailConnectivityVO;
 import com.chua.starter.system.pojo.verify.VerifyCodeSentVO;
 import com.chua.starter.system.service.UserVerifyService;
@@ -51,6 +51,10 @@ public class UserVerifyServiceImpl implements UserVerifyService {
      * SYS用户映射器
     */
     private final SysUserMapper sysUserMapper;
+    /**
+     * 信箱编排服务：邮箱连通性探测目标统一由账号管理的 EMAIL 账号解析
+     */
+    private final MailboxService mailboxService;
 
     @Override
     /**
@@ -102,10 +106,11 @@ public class UserVerifyServiceImpl implements UserVerifyService {
      * 检查邮箱连通性
     */
     public ReturnResult<EmailConnectivityVO> checkEmailConnectivity() {
-        SmtpSetting setting = GlobalSettingFactory.getInstance().get("smtp", SmtpSetting.class);
-        EmailProbe.ProbeResult smtp = EmailProbe.probeSmtp(setting);
-        EmailProbe.ProbeResult imap = EmailProbe.probeImap(setting);
+        // 探测目标来自账号管理的 EMAIL 默认账号；没有可用账号时返回未配置，而不是去读已停用的 smtp 分组
+        MailProbeTarget target = mailboxService.mailProbeTarget();
+        EmailProbe.ProbeResult smtp = EmailProbe.probeSmtp(target);
+        EmailProbe.ProbeResult imap = EmailProbe.probeImap(target);
         return ReturnResult.ok(new EmailConnectivityVO(smtp.success(), smtp.message(), smtp.cost(),
-                imap.success(), imap.message(), imap.cost(), null != setting && setting.isValid()));
+                imap.success(), imap.message(), imap.cost(), null != target));
     }
 }

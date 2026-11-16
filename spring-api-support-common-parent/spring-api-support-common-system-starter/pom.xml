@@ -86,6 +86,17 @@
             <artifactId>utils-support-email-starter</artifactId>
             <version>${utils.version}</version>
         </dependency>
+        <!--
+          账号管理模块：邮件（SMTP/IMAP）与短信的发送能力统一归它管理。
+          本模块的验证码 / 通知 / 模板推送 / 调度告警不再自己读 smtp / sms 分组、
+          也不再用自研的 MessagePush 抽象，直接注入账号模块的发送 Bean。
+          该模块自带 MyBatis Mapper 与控制器（/api/accounts、/api/mailbox），
+          引入后宿主需同时带上账号相关建表脚本（sys_account*）。
+        -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-account-starter</artifactId>
+        </dependency>
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-socket-starter</artifactId>
