@@ -98,6 +98,23 @@ plugin:
       scope:
         enable: true
   # ===========================================
+  # 调度（job-starter）：system 宿主自带调度工作台（@pages/job 的 /job/console），
+  # 菜单按 show_type=CLASS + com.chua.starter.job.JobSchedulerApplication 显隐。
+  # manage.enable 默认 false（sys_job 是全局资源、整组接口要求管理员），
+  # 本宿主是平台管理端，必须显式打开，否则 /v2/job/** 根本不会注册 ——
+  # 前端拿到的是「资源不存在」，页面看起来像功能缺失。
+  # log.enabled 打开「每次执行一个文件」的正文日志，供工作台「查看日志」读取；
+  # 关闭时日志行 filePath 为空，页面只能看到 4000 字的截断说明。
+  # ===========================================
+  job:
+    enable: true
+    role: SINGLE
+    log:
+      enabled: true
+      base-path: ./logs/job
+    manage:
+      enable: true
+  # ===========================================
   # 三方登录「系统回调地址」白名单（开放重定向防护）
   # callback 参数为绝对地址时，其 scheme://host[:port] 前缀必须命中本列表，
   # 否则回调重定向被拒绝；默认空 = fail-closed（绝对地址一律拒绝）。
