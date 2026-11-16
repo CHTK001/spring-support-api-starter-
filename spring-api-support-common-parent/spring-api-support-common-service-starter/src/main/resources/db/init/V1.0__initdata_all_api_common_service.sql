@@ -248,3 +248,13 @@ INSERT IGNORE INTO `sys_setting` (`sys_setting_name`, `sys_setting_code`, `sys_s
 INSERT IGNORE INTO `sys_setting` (`sys_setting_name`, `sys_setting_code`, `sys_setting_value`, `sys_setting_value_type`, `sys_setting_group`, `sys_setting_status`, `sys_setting_sort`, `sys_setting_collect`, `sys_setting_in_system`, `sys_setting_app_inner`, `sys_setting_admin`, `sys_setting_version`, `sys_setting_config`, `sys_setting_remark`, `create_name`, `create_by`, `create_time`, `update_time`, `update_name`, `update_by`) VALUES ('appSign', 'sms.appSign', '', 'String', 'sms', 1, 4, 0, 0, 0, 0, 1, NULL, '短信签名内容', 'sa', 1, NOW(), NOW(), 'sa', 1);
 
 -- live_patch_smtp_sms.sql 的更新/补齐语义已由本文件中的规范化 SMTP/SMS 种子覆盖，按幂等语义去重。
+
+-- =====================================================
+-- 内置凭据类配置一律按敏感处理（列表/详情返回掩码，明文需走解密接口）
+-- 用 UPDATE 而不是逐条改上面的 INSERT IGNORE：既覆盖以后新增的渠道，也不必改 19 行长 INSERT。
+-- =====================================================
+UPDATE `sys_setting` SET `sys_setting_is_sensitive` = 1
+ WHERE `sys_setting_name` = 'clientSecret'
+    OR (`sys_setting_code` = 'sms.appSecret' AND `sys_setting_name` = 'appSecret')
+    OR (`sys_setting_code` = 'smtp.password' AND `sys_setting_name` = 'password')
+    OR (`sys_setting_name` = 'CodecRequestKey' AND `sys_setting_group` = 'config');
