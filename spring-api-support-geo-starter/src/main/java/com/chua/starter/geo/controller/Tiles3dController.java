@@ -3,6 +3,7 @@ package com.chua.starter.geo.controller;
 import com.chua.starter.geo.model.TilesetSummary;
 import com.chua.starter.geo.model.Tiles3dSource;
 import com.chua.starter.geo.model.Tiles3dTaskRequest;
+import com.chua.starter.geo.pojo.Tiles3dDownloadVO;
 import com.chua.starter.geo.service.Tiles3dService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -66,21 +67,18 @@ public class Tiles3dController {
      */
     @PostMapping("/download")
     @Operation(summary = "下载3D Tiles资产")
-    public ResponseEntity<Map<String, Object>> download(
+    public ResponseEntity<Tiles3dDownloadVO> download(
             @RequestBody @Valid Tiles3dTaskRequest request) {
         try {
             Tiles3dService.Download3dResult result = tiles3dService.download(
                     request.source(), request.polygon(),
                     request.proxy(), request.savePath());
-            Map<String, Object> resp = new java.util.LinkedHashMap<>();
-            resp.put("savePath", result.savePath());
-            resp.put("contentCount", result.contentCount());
-            resp.put("totalTiles", result.totalTiles());
-            return ResponseEntity.ok(resp);
+            return ResponseEntity.ok(new Tiles3dDownloadVO(
+                    result.savePath(), result.contentCount(), result.totalTiles(), null));
         } catch (Exception e) {
             log.error("3D Tiles 下载失败: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError()
-                    .body(Map.of("error", e.getMessage()));
+                    .body(new Tiles3dDownloadVO(null, null, null, e.getMessage()));
         }
     }
 

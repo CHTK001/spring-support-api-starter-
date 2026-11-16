@@ -2,13 +2,12 @@ package com.chua.starter.geo.controller;
 
 import com.chua.starter.geo.config.GeoProperties;
 import com.chua.starter.geo.model.AppSettings;
+import com.chua.starter.geo.pojo.OperationMessageVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 /**
  * 全局设置控制器，提供应用配置读写接口。
@@ -57,7 +56,7 @@ public class SettingsController {
      */
     @PostMapping
     @Operation(summary = "保存全局设置")
-    public Map<String, String> saveSettings(@RequestBody AppSettings settings) {
+    public OperationMessageVO saveSettings(@RequestBody AppSettings settings) {
         if (settings != null) {
             if (settings.getTiandituToken() != null) {
                 geoProperties.setTiandituToken(settings.getTiandituToken());
@@ -79,6 +78,6 @@ public class SettingsController {
             }
         }
         log.info("全局设置已更新");
-        return Map.of("message", "Settings saved");
+        return new OperationMessageVO("Settings saved");
     }
 }

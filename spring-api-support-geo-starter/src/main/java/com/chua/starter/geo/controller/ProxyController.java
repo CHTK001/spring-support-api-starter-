@@ -1,5 +1,6 @@
 package com.chua.starter.geo.controller;
 
+import com.chua.starter.geo.pojo.ProxyStartVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -29,8 +30,8 @@ public class ProxyController {
      */
     @PostMapping("/start")
     @Operation(summary = "启动瓦片代理")
-    public ResponseEntity<Map<String, Object>> startProxy(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<ProxyStartVO> startProxy(@RequestBody Map<String, Object> body) {
         log.info("[Proxy] 启动代理请求（Web版跳过）: {}", body);
-        return ResponseEntity.ok(Map.of("proxyUrl", "", "status", "not_supported"));
+        return ResponseEntity.ok(new ProxyStartVO("", "not_supported"));
     }
 }

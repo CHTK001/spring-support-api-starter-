@@ -1,5 +1,7 @@
 package com.chua.starter.geo.controller;
 
+import com.chua.starter.geo.pojo.OperationMessageVO;
+import com.chua.starter.geo.pojo.UpdateInfoVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -32,15 +34,13 @@ public class UpdateController {
      */
     @GetMapping("/info")
     @Operation(summary = "获取更新信息")
-    public ResponseEntity<Map<String, Object>> getInfo(@RequestParam(defaultValue = "false") boolean prerelease) {
-        Map<String, Object> info = Map.of(
-                "currentVersion", CURRENT_VERSION,
-                "latestVersion", CURRENT_VERSION,
-                "hasUpdate", false,
-                "downloadUrl", "",
-                "releaseNotes", ""
-        );
-        return ResponseEntity.ok(info);
+    public ResponseEntity<UpdateInfoVO> getInfo(@RequestParam(defaultValue = "false") boolean prerelease) {
+        return ResponseEntity.ok(new UpdateInfoVO(
+                CURRENT_VERSION,
+                CURRENT_VERSION,
+                false,
+                "",
+                ""));
     }
 
     /**
@@ -51,8 +51,8 @@ public class UpdateController {
      */
     @PostMapping("/install")
     @Operation(summary = "下载安装更新")
-    public ResponseEntity<Map<String, String>> install(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<OperationMessageVO> install(@RequestBody Map<String, Object> body) {
         log.info("[Update] 安装更新请求（Web版不支持）: {}", body);
-        return ResponseEntity.ok(Map.of("message", "Update install not supported in web mode"));
+        return ResponseEntity.ok(new OperationMessageVO("Update install not supported in web mode"));
     }
 }

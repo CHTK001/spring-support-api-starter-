@@ -1,5 +1,6 @@
 package com.chua.starter.geo.controller;
 
+import com.chua.starter.geo.pojo.TilesServeVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -29,8 +30,8 @@ public class TilesServeController {
      */
     @PostMapping("/serve")
     @Operation(summary = "启动本地瓦片服务")
-    public ResponseEntity<Map<String, Object>> serve(@RequestBody Map<String, Object> body) {
+    public ResponseEntity<TilesServeVO> serve(@RequestBody Map<String, Object> body) {
         log.info("[Tiles] 本地服务请求（Web版跳过）: {}", body);
-        return ResponseEntity.ok(Map.of("baseUrl", "", "status", "not_supported"));
+        return ResponseEntity.ok(new TilesServeVO("", "not_supported"));
     }
 }
