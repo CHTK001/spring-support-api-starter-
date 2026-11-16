@@ -40,6 +40,9 @@ public final class HeaderRulePresets {
                 "OpenAPI", "Java-http-client", "axios", "node-fetch", "undici"));
     }
 
+    /**
+     * 私有构造器，禁止实例化。
+     */
     private HeaderRulePresets() {
     }
 

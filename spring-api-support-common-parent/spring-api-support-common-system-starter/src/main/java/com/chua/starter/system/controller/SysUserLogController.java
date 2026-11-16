@@ -50,7 +50,11 @@ public class SysUserLogController {
     /**
      * 操作日志分页列表
      *
+     * @param query 分页查询对象
      * @param sysUserLogQuery 条件
+     * @param sysUserId 当前用户标识（自动注入）
+     * @param username 当前用户账号（自动注入）
+     * @param roles 当前用户角色集合（自动注入）
      * @return 操作日志分页列表
      */
     @Operation(summary = "操作日志分页列表")
@@ -66,7 +70,11 @@ public class SysUserLogController {
     /**
      * 操作日志分页列表
      *
+     * @param query 分页查询对象
      * @param sysUserLogQuery 条件
+     * @param sysUserId 当前用户标识（自动注入）
+     * @param roles 当前用户角色集合（自动注入）
+     * @param managedDeptTreeIds 当前用户负责部门树（自动注入）
      * @return 操作日志分页列表
      */
     @Operation(summary = "操作日志分页列表")

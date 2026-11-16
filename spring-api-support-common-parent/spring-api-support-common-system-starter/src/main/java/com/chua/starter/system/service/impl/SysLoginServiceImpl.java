@@ -459,11 +459,22 @@ public class SysLoginServiceImpl implements SysLoginService {
     public static class LoginRejectException extends RuntimeException {
         private final int code;
 
+        /**
+         * 构造登录拒绝异常。
+         *
+         * @param code 错误码
+         * @param message 面向用户的提示
+         */
         public LoginRejectException(int code, String message) {
             super(message);
             this.code = code;
         }
 
+        /**
+         * 获取错误码。
+         *
+         * @return 错误码
+         */
         public int getCode() {
             return code;
         }
@@ -472,6 +483,7 @@ public class SysLoginServiceImpl implements SysLoginService {
     /**
      * 仅校验本地账号（存在 / 启用 / 口令正确），返回已认证用户；不签发令牌。
      *
+     * @param loginData 登录入参
      * @return 已认证用户；用户不存在或口令错误返回 null；账号禁用抛 {@link LoginRejectException}
      */
     public SysUser verifyLocalUser(LoginData loginData) {
@@ -625,6 +637,8 @@ public class SysLoginServiceImpl implements SysLoginService {
     /**
      * 口令校验通过后，对“已绑定 TOTP”的用户校验动态码。
      *
+     * @param user 已认证的本地用户
+     * @param loginData 登录入参（含动态码）
      * @return null 表示通过或无需校验；否则返回错误（缺少动态码时消息为“请输入动态验证码”）
      */
     public ReturnResult<LoginResult> verifyBoundTotp(SysUser user, LoginData loginData) {

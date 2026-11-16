@@ -40,6 +40,9 @@ public class SysMessagePushController {
 
     /**
      * 按模板ID发送消息
+     *
+     * @param request 消息发送请求
+     * @return 各接收者发送结果
      */
     @Operation(summary = "按模板ID发送消息")
     @PostMapping("/send")
@@ -51,6 +54,9 @@ public class SysMessagePushController {
 
     /**
      * 按模板编码发送消息(前端发送弹窗使用)
+     *
+     * @param request 消息发送请求
+     * @return 各接收者发送结果
      */
     @Operation(summary = "按模板编码发送消息")
     @PostMapping("/send/by-code")
@@ -62,6 +68,9 @@ public class SysMessagePushController {
 
     /**
      * 按内容发送消息(不经模板，用于补发与连通性测试)
+     *
+     * @param request 消息发送请求
+     * @return 各接收者发送结果
      */
     @Operation(summary = "按内容发送消息")
     @PostMapping("/send/content")
@@ -73,6 +82,9 @@ public class SysMessagePushController {
 
     /**
      * 查询某条消息的送达/已读统计
+     *
+     * @param sysMessageId 消息ID
+     * @return 送达/已读统计结果
      */
     @Operation(summary = "消息送达/已读统计")
     @PostMapping("/recipient/stats")

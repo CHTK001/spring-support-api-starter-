@@ -98,6 +98,11 @@ public class SystemRateLimitManager {
      *                    {@code tryAcquire()} 只在 {@link #isActive()} 为 {@code true}（此时必然非 {@code null}）时调用它
      */
     private record State(boolean enabled, int qps, int burstSize, String dimension, RateLimiter rateLimiter) {
+        /**
+         * 限流是否生效（开关开启且速率合法）。
+         *
+         * @return true 表示真正限流
+         */
         private boolean isActive() {
             return enabled && qps > 0;
         }

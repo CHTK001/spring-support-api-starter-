@@ -148,6 +148,12 @@ public class RegisteredRouteIndex {
      */
     private static final class MappingAccess extends ApiVersionRequestMappingHandlerMapping {
 
+        /**
+         * 构造映射壳。
+         *
+         * @param apiProperties API 属性
+         * @param environment 环境
+         */
         private MappingAccess(ApiProperties apiProperties, Environment environment) {
             super(apiProperties, environment);
         }

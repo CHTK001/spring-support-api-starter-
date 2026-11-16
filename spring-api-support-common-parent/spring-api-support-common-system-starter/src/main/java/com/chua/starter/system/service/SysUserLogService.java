@@ -25,7 +25,9 @@ public interface SysUserLogService extends IService<SysUserLog> {
      *
      * @param query 查询对象，用于分页和排序设置
      * @param sysUserLogQuery 查询条件对象，用于筛选日志
+     * @param sysUserId 当前用户标识
      * @param roles 用户角色集合，用于根据角色筛选日志
+     * @param managedDeptTreeIds 负责的部门树ID列表
      * @return 返回包含用户日志的分页数据对象
      */
     IPage<SysUserLog> pageForUserLog(Query<SysUserLog> query,

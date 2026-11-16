@@ -78,8 +78,9 @@ public class SysUserController {
      *
      * @param sysUserQuery 查询条件
      * @param roles        当前用户角色集合
+     * @param currentUserId 当前用户标识
+     * @param currentDeptId 当前部门标识
      * @return 用户分页结果
-     * @param true true
      */
     @Operation(summary = "用户分页列表")
     @GetMapping("/page")
@@ -234,6 +235,7 @@ public class SysUserController {
      * 管理员重置指定用户密码。
      *
      * @param userId 目标用户标识
+     * @param password 自定义密码（可选，不传则自动生成）
      * @return 重置结果提示
      */
     @Operation(summary = "重置用户密码")
@@ -259,6 +261,7 @@ public class SysUserController {
      *
      * @param roles                 当前用户角色集合
      * @param userId                当前用户标识
+     * @param token                 当前用户令牌（用于更新成功后刷新用户缓存）
      * @param sysUserPasswordUpdate 密码更新参数（含原密码和新密码）
      * @param bindingResult         校验结果
      * @return 更新后的用户信息
@@ -293,6 +296,7 @@ public class SysUserController {
      * @param roles       当前用户角色集合
      * @param callerUsername 当前操作人账号
      * @param userId      当前管理员用户标识
+     * @param token       当前操作人令牌（用于更新成功后刷新用户缓存）
      * @param sysUser     用户更新参数
      * @param bindingResult 校验结果
      * @return 更新后的用户信息

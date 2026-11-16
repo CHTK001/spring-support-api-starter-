@@ -236,6 +236,12 @@ public final class PolicyHitCollector {
          */
         private final Deque<MinutePoint> minutes = new ArrayDeque<>();
 
+        /**
+         * 构造命中累加器。
+         *
+         * @param type 命中类型
+         * @param key 命中键
+         */
         HitAccum(String type, String key) {
             this.type = type;
             this.key = key;
@@ -322,6 +328,11 @@ public final class PolicyHitCollector {
          */
         long count;
 
+        /**
+         * 构造分钟级趋势点。
+         *
+         * @param minute 分钟时间戳（毫秒 / 60000）
+         */
         MinutePoint(long minute) {
             this.minute = minute;
         }

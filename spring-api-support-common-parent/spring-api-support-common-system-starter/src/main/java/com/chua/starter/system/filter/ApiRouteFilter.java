@@ -93,6 +93,14 @@ public class ApiRouteFilter extends OncePerRequestFilter {
         }
     }
 
+    /**
+     * 写入接口停用响应。
+     *
+     * @param response HTTP 响应
+     * @param status HTTP 状态码
+     * @param message 提示消息
+     * @throws IOException 输出流写入失败
+     */
     private void writeDisabled(HttpServletResponse response, int status, String message) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");
@@ -101,6 +109,12 @@ public class ApiRouteFilter extends OncePerRequestFilter {
         response.getOutputStream().flush();
     }
 
+    /**
+     * 将消息中的双引号替换为单引号，避免破坏 JSON 响应体。
+     *
+     * @param message 原始消息
+     * @return 安全的消息（空值返回默认提示）
+     */
     private String safe(String message) {
         if (StringUtils.isBlank(message)) {
             return ApiRouteRuleMessage.DEFAULT;
@@ -126,6 +140,12 @@ public class ApiRouteFilter extends OncePerRequestFilter {
          */
         private final String targetUri;
 
+        /**
+         * 构造转发请求包装器。
+         *
+         * @param request 原始请求
+         * @param targetPath 目标路径（应用内路径，不含 context-path）
+         */
         private ForwardedRequestWrapper(HttpServletRequest request, String targetPath) {
             super(request);
             String contextPath = null == request.getContextPath() ? "" : request.getContextPath();

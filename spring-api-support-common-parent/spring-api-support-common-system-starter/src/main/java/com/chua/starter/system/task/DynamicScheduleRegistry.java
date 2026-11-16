@@ -356,6 +356,13 @@ public class DynamicScheduleRegistry {
          */
         volatile String lastStatus = "";
 
+        /**
+         * 构造托管任务。
+         *
+         * @param key 任务键
+         * @param label 任务标签
+         * @param runnable 任务体
+         */
         ManagedTask(String key, String label, Runnable runnable) {
             this.key = key;
             this.label = label;
@@ -383,6 +390,11 @@ public class DynamicScheduleRegistry {
          */
         private final ManagedTask task;
 
+        /**
+         * 构造委托运行器。
+         *
+         * @param task 被托管的任务
+         */
         DelegatingRunnable(ManagedTask task) {
             this.task = task;
         }

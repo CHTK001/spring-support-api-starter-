@@ -42,6 +42,10 @@ public class SysMessageLogController {
 
     /**
      * 推送日志分页列表
+     *
+     * @param query 分页查询对象
+     * @param log 日志查询条件
+     * @return 推送日志分页结果
      */
     @Operation(summary = "消息推送日志分页列表")
     @GetMapping("/page")

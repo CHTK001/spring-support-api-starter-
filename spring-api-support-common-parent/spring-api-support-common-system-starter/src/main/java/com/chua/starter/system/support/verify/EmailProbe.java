@@ -52,6 +52,9 @@ public final class EmailProbe {
     public record ProbeResult(boolean success, String message, long cost) {
     }
 
+    /**
+     * 私有构造器，禁止实例化（纯静态工具类）。
+     */
     private EmailProbe() {
     }
 

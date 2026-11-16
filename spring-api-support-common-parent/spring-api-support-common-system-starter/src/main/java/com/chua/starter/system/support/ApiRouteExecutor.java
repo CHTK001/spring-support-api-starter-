@@ -235,6 +235,12 @@ public class ApiRouteExecutor {
         return ApiRouteRule.toJson(action, status, message, targetKey);
     }
 
+    /**
+     * 解析策略配置 JSON。
+     *
+     * @param config 配置字符串，可能为空
+     * @return 解析后的配置映射；空或解析失败返回空映射
+     */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parseConfig(String config) {
         if (StringUtils.isBlank(config)) {

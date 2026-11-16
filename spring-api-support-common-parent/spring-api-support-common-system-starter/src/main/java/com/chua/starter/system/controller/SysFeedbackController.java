@@ -52,6 +52,8 @@ public class SysFeedbackController {
      * 处理反馈问题
      *
      * @param request 反馈请求
+     * @param userResume 当前用户信息
+     * @param bindingResult 参数校验结果
      * @return 反馈结果
      */
     @PutMapping("/issue")

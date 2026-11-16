@@ -213,6 +213,12 @@ public class TokenSocketAuthFactory implements SocketAuthFactory {
         return false;
     }
 
+    /**
+     * 取列表/标量中的第一个非空字符串值。
+     *
+     * @param value 原始值（可能是列表或标量）
+     * @return 第一个非空值，无则返回 null
+     */
     private String firstValue(Object value) {
         if (value instanceof List<?> list) {
             for (Object item : list) {
@@ -226,6 +232,12 @@ public class TokenSocketAuthFactory implements SocketAuthFactory {
         return stringValue(value);
     }
 
+    /**
+     * 将对象转为首尾去空的字符串。
+     *
+     * @param value 原始值
+     * @return 去空后的字符串；null 返回 null
+     */
     private String stringValue(Object value) {
         return value == null ? null : String.valueOf(value).trim();
     }

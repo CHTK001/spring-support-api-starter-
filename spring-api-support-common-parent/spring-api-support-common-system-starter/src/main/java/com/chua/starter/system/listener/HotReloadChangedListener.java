@@ -27,6 +27,11 @@ public class HotReloadChangedListener {
     private final SysSettingService sysSettingService;
     private final List<HotReloadRuntimeConsumer> runtimeConsumers;
 
+    /**
+     * 接收热更新配置变更事件。
+     *
+     * @param event 热更新配置变更事件
+     */
     @EventListener
     public void onHotReloadChanged(HotReloadChangedEvent event) {
         try {

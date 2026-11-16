@@ -470,6 +470,7 @@ public class SysJvmController {
      * 获取线程详情列表
      *
      * @param topN 返回前 N 个线程
+     * @param includeStack 是否附带线程堆栈信息
      * @return 线程详情列表
      */
     @GetMapping("/threads")
@@ -563,6 +564,8 @@ public class SysJvmController {
      * @param sampleCount 采样次数
      * @param interval 采样间隔(毫秒)
      * @param topN 返回前 N 个热点
+     * @param excludeIdle 是否排除空闲线程
+     * @param packageFilter 包名过滤条件（可选）
      * @return CPU 热点分析结果
      */
     @GetMapping("/hotspots")
@@ -1345,6 +1348,12 @@ public class SysJvmController {
     
     /**
      * 分析单个调用栈
+     *
+     * @param stackTrace 调用栈
+     * @param businessPackage 业务包名前缀
+     * @param businessMethodStats 业务方法命中统计
+     * @param callChainStats 调用链统计
+     * @param entryPointStats 入口点统计
      */
     private void analyzeStackTrace(StackTraceElement[] stackTrace, String businessPackage,
             Map<String, BusinessMethodStats> businessMethodStats,
@@ -1485,6 +1494,10 @@ public class SysJvmController {
     
     /**
      * 检测可能的内存分配操作
+     *
+     * @param stackTrace 调用栈
+     * @param businessMethodIndex 业务方法在栈中的下标
+     * @param stats 业务方法统计
      */
     private void detectMemoryAllocation(StackTraceElement[] stackTrace, int businessMethodIndex,
             BusinessMethodStats stats) {

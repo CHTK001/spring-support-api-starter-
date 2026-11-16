@@ -114,6 +114,7 @@ public class SysMessageController {
      * 管理员发送消息
      *
      * @param sysUserId 当前管理员用户标识(自动注入)
+     * @param templateCode 消息模板编码（可选，指定后用模板渲染标题/内容）
      * @param message   消息体(标题/内容/类型/级别/接收者/跳转链接)
      * @return 发送后的消息
      */

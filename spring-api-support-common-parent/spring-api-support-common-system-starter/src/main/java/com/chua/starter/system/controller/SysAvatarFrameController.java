@@ -86,6 +86,7 @@ public class SysAvatarFrameController {
     /**
      * 用户帧
      * @param userId 用户id
+     * @return 用户已获取的头像框列表
      */
     public ReturnResult<List<SysUserAvatarFrame>> userFrames(
             @UserValue("sysUserId") Long userId) {
@@ -101,6 +102,7 @@ public class SysAvatarFrameController {
      * 获取
      * @param userId 用户id
      * @param frameId 帧id
+     * @return 获取结果（是否成功）
      */
     public ReturnResult<Boolean> acquire(
             @UserValue("sysUserId") Long userId,

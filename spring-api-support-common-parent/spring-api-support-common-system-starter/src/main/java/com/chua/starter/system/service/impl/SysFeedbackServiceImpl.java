@@ -96,6 +96,9 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
 
     /**
      * 构造完整 ORDER BY：用户点击的列排序（白名单）优先，默认业务排序兜底
+     *
+     * @param request 反馈查询请求
+     * @return 排序子句
      */
     private String buildOrderBy(FeedbackV1Request request) {
         StringBuilder userOrder = new StringBuilder();
@@ -189,6 +192,12 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
     }
 
     /** 解析 yyyy-MM-dd 为当天起始 00:00:00 */
+    /**
+     * 解析日期字符串为当天起始时刻。
+     *
+     * @param day yyyy-MM-dd 格式日期
+     * @return 当天 00:00:00；空值返回 null
+     */
     private static LocalDateTime dayStart(String day) {
         if (StringUtils.isBlank(day)) {
             return null;
@@ -197,6 +206,12 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
     }
 
     /** 解析 yyyy-MM-dd 为当天结束 23:59:59 */
+    /**
+     * 解析日期字符串为当天结束时刻。
+     *
+     * @param day yyyy-MM-dd 格式日期
+     * @return 当天 23:59:59；空值返回 null
+     */
     private static LocalDateTime dayEnd(String day) {
         if (StringUtils.isBlank(day)) {
             return null;

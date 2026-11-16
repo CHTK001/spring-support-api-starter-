@@ -107,6 +107,11 @@ public record ServerMonitorVO(
         private static final long serialVersionUID = 1L;
 
         /** 兼容旧前端：剩余空间 = available */
+        /**
+         * 获取剩余空间（兼容旧前端）。
+         *
+         * @return 剩余空间字节数
+         */
         public long free() {
             return available;
         }

@@ -105,6 +105,9 @@ public class SysRoleController {
     /**
      * 给角色添加菜单
      *
+     * @param roles 当前用户角色集合
+     * @param roleMenuUpdate 角色菜单更新参数
+     * @param bindingResult 参数校验结果
      * @return 更新角色
      */
     @Operation(summary = "给角色添加菜单")
@@ -130,6 +133,7 @@ public class SysRoleController {
      * @param roles 角色
      * @param roleMenuUpdate 角色menu更新
      * @param bindingResult binding结果
+     * @return 角色已分配的菜单ID集合
      */
     public ReturnResult<Set<Integer>> getMenu(
             @Parameter(hidden = true) @UserValue("roles") Set<String> roles,
@@ -144,6 +148,9 @@ public class SysRoleController {
     /**
      * 更新角色
      *
+     * @param roles 当前用户角色集合
+     * @param sysRole 待更新的角色数据
+     * @param bindingResult 参数校验结果
      * @return 更新角色
      */
     @Operation(summary = "更新角色")

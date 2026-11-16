@@ -36,6 +36,17 @@ public class SysLoginLogEvent extends ApplicationEvent {
     /** 本次登录耗时（毫秒） */
     private final long cost;
 
+    /**
+     * 登录日志事件构造器。
+     *
+     * @param source 事件源
+     * @param loginData 登录入参（用户名、登录方式等）
+     * @param request 当前请求（用于取 IP、UA）
+     * @param fingerprint 浏览器指纹
+     * @param authResult 认证结果（成功时携带，null 表示未通过）
+     * @param message 失败原因（成功时为 null）
+     * @param cost 本次登录耗时（毫秒）
+     */
     public SysLoginLogEvent(Object source, LoginData loginData, HttpServletRequest request,
                             String fingerprint, LoginAuthResult authResult, String message, long cost) {
         super(source);

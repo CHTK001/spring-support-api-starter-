@@ -94,6 +94,9 @@ public class SysDeptController {
     /**
      * 更新组织机构
      *
+     * @param roles 当前用户角色集合
+     * @param sysDept 待更新的组织机构数据
+     * @param bindingResult 参数校验结果
      * @return 更新组织机构
      */
     @Operation(summary = "更新组织机构")
@@ -115,6 +118,9 @@ public class SysDeptController {
     /**
      * 新增组织机构
      *
+     * @param roles 当前用户角色集合
+     * @param sysDept 待新增的组织机构数据
+     * @param bindingResult 参数校验结果
      * @return 新增组织机构
      */
     @Operation(summary = "新增组织机构")

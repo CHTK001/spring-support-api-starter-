@@ -133,7 +133,10 @@ public class SysMenuController {
     /**
      * 更新菜单
      *
-     * @return 更新菜单
+     * @param roles 当前用户角色集合
+     * @param sysMenu 待更新的菜单数据
+     * @param bindingResult 参数校验结果
+     * @return 更新结果
      */
     @Operation(summary = "更新菜单")
     @PutMapping("/update")
@@ -155,6 +158,9 @@ public class SysMenuController {
     /**
      * 新增菜单
      *
+     * @param roles 当前用户角色集合
+     * @param sysMenu 待新增的菜单数据
+     * @param bindingResult 参数校验结果
      * @return 新增菜单
      */
     @Operation(summary = "新增菜单")

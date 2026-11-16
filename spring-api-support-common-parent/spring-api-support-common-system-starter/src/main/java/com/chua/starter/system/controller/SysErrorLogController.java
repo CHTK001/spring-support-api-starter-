@@ -41,6 +41,10 @@ public class SysErrorLogController {
 
     /**
      * 前端异常上报
+     *
+     * @param request 异常上报请求
+     * @param bindingResult 参数校验结果
+     * @return 上报是否成功
      */
     @Ignore
     @PostMapping("/report")
@@ -55,6 +59,10 @@ public class SysErrorLogController {
 
     /**
      * 异常日志分页列表
+     *
+     * @param query 分页查询对象
+     * @param sysErrorLog 查询条件
+     * @return 异常日志分页列表
      */
     @Operation(summary = "异常日志分页列表")
     @GetMapping("/error-page")
@@ -92,6 +100,10 @@ public class SysErrorLogController {
 
     /**
      * 按异常类型统计数量(时间范围)
+     *
+     * @param startTime 开始时间戳（毫秒）
+     * @param endTime 结束时间戳（毫秒）
+     * @return 各异常类型统计列表
      */
     @Operation(summary = "按异常类型统计")
     @GetMapping("/error-source-statistic")

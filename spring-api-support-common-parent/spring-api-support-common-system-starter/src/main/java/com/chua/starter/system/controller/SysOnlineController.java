@@ -39,6 +39,10 @@ public class SysOnlineController {
     /**
      * 获取在线用户列表
      *
+     * @param username 用户名（可选）
+     * @param ip IP地址（可选）
+     * @param roleCode 角色编码（可选）
+     * @param deptId 部门ID（可选）
      * @return 在线用户列表
      */
     @Operation(summary = "获取在线用户列表")
