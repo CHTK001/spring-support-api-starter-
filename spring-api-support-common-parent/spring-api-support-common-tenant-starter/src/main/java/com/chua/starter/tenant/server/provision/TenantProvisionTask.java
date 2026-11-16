@@ -1,5 +1,8 @@
 package com.chua.starter.tenant.server.provision;
 
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionStepVO;
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionTaskVO;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 一次租户创建任务的运行快照。
  *
  * <p>任务由后台虚拟线程推进，前端随时可能来取快照（套接字断线兜底）或请求取消，
- * 因此所有写操作都加锁，读操作走 {@link #toMap()} 生成不可变快照——直接把字段暴露出去，
+ * 因此所有写操作都加锁，读操作走 {@link #toVo()} 生成不可变快照——直接把字段暴露出去，
  * 前端序列化时正好撞上后台线程改值，会读到「步骤已完成、百分比还是上一步」这种自相矛盾的状态。</p>
  *
  * @since 4.0.0.51
@@ -183,29 +186,28 @@ public class TenantProvisionTask {
      *
      * @return 可直接序列化的快照
      */
-    public synchronized Map<String, Object> toMap() {
-        Map<String, Object> map = new LinkedHashMap<>(DEFAULT_CAPACITY);
-        map.put("taskId", taskId);
-        map.put("tenantId", tenantId);
-        map.put("tenantName", tenantName);
-        map.put("tenantUsername", tenantUsername);
-        map.put("status", status == null ? Status.RUNNING.name() : status.name());
-        map.put("percentage", percentage);
-        map.put("currentKey", currentKey);
-        map.put("currentTitle", currentTitle);
-        map.put("currentDescription", currentDescription);
-        map.put("message", message);
-        map.put("cancellable", !isFinished() && !cancelRequested.get());
-        map.put("finished", isFinished());
-        map.put("createTime", createTime);
-        map.put("finishTime", finishTime);
-        List<Map<String, Object>> stepMaps = new ArrayList<>(steps.size());
+    public synchronized TenantProvisionTaskVO toVo() {
+        List<TenantProvisionStepVO> stepVos = new ArrayList<>(steps.size());
         for (Step step : steps) {
-            stepMaps.add(step.toMap());
+            stepVos.add(step.toVo());
         }
-        map.put("steps", stepMaps);
-        map.put("details", new ArrayList<>(details));
-        return map;
+        return new TenantProvisionTaskVO(
+                taskId,
+                tenantId,
+                tenantName,
+                tenantUsername,
+                status == null ? Status.RUNNING.name() : status.name(),
+                percentage,
+                currentKey,
+                currentTitle,
+                currentDescription,
+                message,
+                !isFinished() && !cancelRequested.get(),
+                isFinished(),
+                createTime,
+                finishTime,
+                stepVos,
+                new ArrayList<>(details));
     }
 
     /**
@@ -540,17 +542,16 @@ public class TenantProvisionTask {
          *
          * @return 步骤快照
          */
-        public Map<String, Object> toMap() {
-            Map<String, Object> map = new LinkedHashMap<>(8);
-            map.put("key", key);
-            map.put("title", title);
-            map.put("description", description);
-            map.put("status", status == null ? StepStatus.WAIT.name() : status.name());
-            map.put("statusLabel", label(status));
-            map.put("detail", detail);
-            map.put("startTime", startTime);
-            map.put("endTime", endTime);
-            return map;
+        public TenantProvisionStepVO toVo() {
+            return new TenantProvisionStepVO(
+                    key,
+                    title,
+                    description,
+                    status == null ? StepStatus.WAIT.name() : status.name(),
+                    label(status),
+                    detail,
+                    startTime,
+                    endTime);
         }
 
         /**

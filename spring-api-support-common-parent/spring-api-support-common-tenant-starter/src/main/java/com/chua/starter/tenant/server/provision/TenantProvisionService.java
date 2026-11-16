@@ -15,6 +15,10 @@ import com.chua.starter.tenant.server.support.TenantDatabaseInitializer;
 import com.chua.starter.tenant.server.support.TenantDatabaseProvisioner;
 import com.chua.starter.tenant.server.support.TenantPasswordCipher;
 import com.chua.starter.tenant.server.sync.TenantServerSyncPublisher;
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionCapabilitiesVO;
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionStartVO;
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionStepDefinitionVO;
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionTaskVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -172,20 +176,26 @@ public class TenantProvisionService {
      *
      * @return 能力说明
      */
-    public Map<String, Object> capabilities() {
-        Map<String, Object> map = new LinkedHashMap<>(8);
+    public TenantProvisionCapabilitiesVO capabilities() {
         boolean socketReady = socketSessionTemplate != null && socketSessionTemplate.isReady();
-        map.put("socket", socketReady);
-        map.put("socketProtocol", socketReady ? socketSessionTemplate.protocol() : null);
-        map.put("socketModule", SOCKET_MODULE);
-        map.put("socketTopic", SOCKET_TOPIC);
-        map.put("taskPersistence", taskStore.isPersistent() ? "redis" : "memory");
-        map.put("socketCluster", progressBus.isClusterReady());
-        map.put("cancellable", true);
-        map.put("statusApi", "/v2/tenant/provision/status");
-        map.put("cancelApi", "/v2/tenant/provision/cancel");
-        map.put("steps", stepDefinitions());
-        return map;
+        List<TenantProvisionStepDefinitionVO> stepVos = new ArrayList<>(4);
+        for (Map<String, Object> definition : stepDefinitions()) {
+            stepVos.add(new TenantProvisionStepDefinitionVO(
+                    String.valueOf(definition.get("key")),
+                    String.valueOf(definition.get("title")),
+                    String.valueOf(definition.get("description"))));
+        }
+        return new TenantProvisionCapabilitiesVO(
+                socketReady,
+                socketReady ? socketSessionTemplate.protocol() : null,
+                SOCKET_MODULE,
+                SOCKET_TOPIC,
+                taskStore.isPersistent() ? "redis" : "memory",
+                progressBus.isClusterReady(),
+                true,
+                "/v2/tenant/provision/status",
+                "/v2/tenant/provision/cancel",
+                stepVos);
     }
 
     /**
@@ -194,7 +204,7 @@ public class TenantProvisionService {
      * @param sysTenant 租户信息
      * @return 任务快照，含 {@code taskId}
      */
-    public Map<String, Object> start(SysTenant sysTenant) {
+    public TenantProvisionStartVO start(SysTenant sysTenant) {
         cleanExpired();
         TenantProvisionTask task = new TenantProvisionTask(IdUtils.createSimpleUuid());
         task.setTenantName(sysTenant.getSysTenantName());
@@ -225,11 +235,7 @@ public class TenantProvisionService {
                 });
         workers.put(task.getTaskId(), worker);
         worker.start();
-        Map<String, Object> result = new LinkedHashMap<>(4);
-        result.put("taskId", task.getTaskId());
-        result.put("status", task.getStatus().name());
-        result.put("steps", task.toMap().get("steps"));
-        return result;
+        return new TenantProvisionStartVO(task.getTaskId(), task.getStatus().name(), task.toVo().steps());
     }
 
     /**
@@ -273,7 +279,7 @@ public class TenantProvisionService {
      * @param taskId 任务标识
      * @return 快照；任务不存在或已过期返回 null
      */
-    public Map<String, Object> statusOf(String taskId) {
+    public TenantProvisionTaskVO statusOf(String taskId) {
         TenantProvisionTask task = tasks.get(taskId);
         if (task != null) {
             // 任务已被其它节点判定为执行节点失联：Redis 里的 FAILED 是最终状态，
@@ -281,7 +287,7 @@ public class TenantProvisionService {
             if (taskStore.isReaped(taskId)) {
                 Map<String, Object> reaped = taskStore.find(taskId);
                 if (reaped != null) {
-                    return reaped;
+                    return TenantProvisionTaskVO.fromMap(reaped);
                 }
             }
             // 执行节点被判定失联后，Redis 里可能已经是 FAILED；本机快照可能还没来得及收尾，
@@ -289,17 +295,17 @@ public class TenantProvisionService {
             Map<String, Object> persisted = taskStore.find(taskId);
             if (persisted != null && Boolean.TRUE.equals(persisted.get("finished"))
                     && !task.isFinished()) {
-                return persisted;
+                return TenantProvisionTaskVO.fromMap(persisted);
             }
             Map<String, Object> snapshot = snapshot(task);
             // 另一个节点写入的取消标记可能尚未被执行节点消费，状态接口先按标记修正。
             if (taskStore.isCancelRequested(taskId)) {
                 snapshot.put("cancellable", false);
             }
-            return snapshot;
+            return TenantProvisionTaskVO.fromMap(snapshot);
         }
         // 本节点没有执行这个任务：从 Redis 读取其它节点写的快照。
-        return taskStore.find(taskId);
+        return TenantProvisionTaskVO.fromMap(taskStore.find(taskId));
     }
 
     /**
@@ -686,7 +692,7 @@ public class TenantProvisionService {
      * @return 带节点元数据的快照
      */
     private Map<String, Object> snapshot(TenantProvisionTask task) {
-        Map<String, Object> snapshot = task.toMap();
+        Map<String, Object> snapshot = task.toVo().toMap();
         snapshot.put("ownerNode", progressBus.nodeId());
         snapshot.put("heartbeatTime", System.currentTimeMillis());
         return snapshot;

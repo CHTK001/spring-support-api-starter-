@@ -16,7 +16,7 @@ import java.util.Map;
  *
  * <p>任务本身由后台虚拟线程推进，不能只放在当前 JVM 的 Map 里：多节点部署时
  * 状态查询与取消可能落到另一台机器，进程重启也会把内存快照清空。这里把
- * {@link TenantProvisionTask#toMap()} 的 JSON 写入统一 KV 引擎（生产环境为 Redis），
+ * {@link TenantProvisionTask#toVo()} 的 JSON 写入统一 KV 引擎（生产环境为 Redis），
  * 并给取消请求单独放一个带 TTL 的标记，供执行节点在步骤边界读取。</p>
  *
  * <p>没有 Redis（例如本地 H2 验证环境）时，KV 引擎为空，本类自动退化为无操作；
@@ -86,11 +86,11 @@ public class TenantProvisionTaskStore {
         if (task == null) {
             return;
         }
-        save(task.toMap());
+        save(task.toVo().toMap());
     }
 
     /**
-     * 保存已经生成的任务快照，避免重复调用 {@link TenantProvisionTask#toMap()}。
+     * 保存已经生成的任务快照，避免重复调用 {@link TenantProvisionTask#toVo()}。
      *
      * @param snapshot 任务快照
      */

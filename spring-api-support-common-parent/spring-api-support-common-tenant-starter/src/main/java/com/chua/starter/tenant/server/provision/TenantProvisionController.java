@@ -4,6 +4,9 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.SysLog;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.tenant.entity.SysTenant;
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionCapabilitiesVO;
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionStartVO;
+import com.chua.starter.tenant.server.provision.vo.TenantProvisionTaskVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -51,7 +54,7 @@ public class TenantProvisionController {
      */
     @GetMapping("/capabilities")
     @Operation(summary = "租户创建进度能力说明")
-    public ReturnResult<Map<String, Object>> capabilities() {
+    public ReturnResult<TenantProvisionCapabilitiesVO> capabilities() {
         return ReturnResult.ok(tenantProvisionService.capabilities());
     }
 
@@ -65,7 +68,7 @@ public class TenantProvisionController {
     @SysLog(module = "创建")
     @Permission("sys:tenant:save")
     @Operation(summary = "启动租户创建")
-    public ReturnResult<Map<String, Object>> create(@RequestBody SysTenant sysTenant) {
+    public ReturnResult<TenantProvisionStartVO> create(@RequestBody SysTenant sysTenant) {
         return ReturnResult.ok(tenantProvisionService.start(sysTenant));
     }
 
@@ -78,7 +81,7 @@ public class TenantProvisionController {
     @GetMapping("/status")
     @Permission({"sys:tenant:save", "sys:tenant:get"})
     @Operation(summary = "查询租户创建进度")
-    public ReturnResult<Map<String, Object>> status(@RequestParam String taskId) {
+    public ReturnResult<TenantProvisionTaskVO> status(@RequestParam String taskId) {
         return ReturnResult.ok(tenantProvisionService.statusOf(taskId));
     }
 
