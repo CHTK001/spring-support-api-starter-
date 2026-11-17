@@ -1,11 +1,10 @@
 package com.chua.starter.oauth.sso.support.admin;
 
+import com.chua.starter.oauth.sso.support.vo.RateLimitStatusVO;
 import com.google.common.util.concurrent.RateLimiter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -70,13 +69,8 @@ public class RateLimitManager {
      * 获取当前限流状态
      * @return 获取状态的结果
      */
-    public Map<String, Object> getStatus() {
-        Map<String, Object> status = new LinkedHashMap<>();
-        status.put("enabled", enabled.get());
-        status.put("qps", qps.get());
-        status.put("burstSize", burstSize.get());
-        status.put("dimension", dimension);
-        return status;
+    public RateLimitStatusVO getStatus() {
+        return new RateLimitStatusVO(enabled.get(), qps.get(), burstSize.get(), dimension);
     }
 
     /**

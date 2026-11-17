@@ -2,15 +2,14 @@ package com.chua.starter.oauth.sso.support.admin;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.oauth.sso.support.properties.AuthServerProperties;
+import com.chua.starter.oauth.sso.support.vo.AdminMetricsVO;
+import com.chua.starter.oauth.sso.support.vo.AdminServerStatusVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * OAuth 服务端热控制管理页面，提供运行时配置查看与动态更新能力。
@@ -72,18 +71,17 @@ public class AdminController {
      */
     @GetMapping("/status")
     @Operation(summary = "获取当前配置状态")
-    public ReturnResult<Map<String, Object>> getStatus() {
-        Map<String, Object> status = new LinkedHashMap<>();
-        status.put("signVerify", authServerProperties.isSignVerify());
-        status.put("online", authServerProperties.getOnline().name());
-        status.put("maxOnlineCount", authServerProperties.getMaxOnlineCount());
-        status.put("expire", authServerProperties.getExpire());
-        status.put("refreshExpire", authServerProperties.getRefreshExpire());
-        status.put("renew", authServerProperties.isRenew());
-        status.put("refreshTokenRotation", authServerProperties.isRefreshTokenRotation());
-        status.put("protocols", authServerProperties.resolveEnabledProtocols());
-        status.put("rateLimit", rateLimitManager.getStatus());
-        return ReturnResult.ok(status);
+    public ReturnResult<AdminServerStatusVO> getStatus() {
+        return ReturnResult.ok(new AdminServerStatusVO(
+                authServerProperties.isSignVerify(),
+                authServerProperties.getOnline().name(),
+                authServerProperties.getMaxOnlineCount(),
+                authServerProperties.getExpire(),
+                authServerProperties.getRefreshExpire(),
+                authServerProperties.isRenew(),
+                authServerProperties.isRefreshTokenRotation(),
+                authServerProperties.resolveEnabledProtocols(),
+                rateLimitManager.getStatus()));
     }
 
     /**
@@ -93,17 +91,16 @@ public class AdminController {
      */
     @GetMapping("/metrics")
     @Operation(summary = "获取请求统计")
-    public ReturnResult<Map<String, Object>> getMetrics() {
-        Map<String, Object> m = new LinkedHashMap<>();
+    public ReturnResult<AdminMetricsVO> getMetrics() {
         Runtime rt = Runtime.getRuntime();
         // [P3C A20 豁免]
-        m.put("availableMemory", rt.freeMemory() / 1024 / 1024 + "MB");
+        String availableMemory = rt.freeMemory() / 1024 / 1024 + "MB";
         // [P3C A20 豁免]
-        m.put("totalMemory", rt.totalMemory() / 1024 / 1024 + "MB");
+        String totalMemory = rt.totalMemory() / 1024 / 1024 + "MB";
         // [P3C A20 豁免]
-        m.put("maxMemory", rt.maxMemory() / 1024 / 1024 + "MB");
-        m.put("processors", rt.availableProcessors());
-        return ReturnResult.ok(m);
+        String maxMemory = rt.maxMemory() / 1024 / 1024 + "MB";
+        return ReturnResult.ok(new AdminMetricsVO(availableMemory, totalMemory, maxMemory,
+                rt.availableProcessors()));
     }
 
     /**

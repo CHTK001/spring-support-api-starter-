@@ -5,6 +5,7 @@ import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.oauth.sso.support.entity.SysFingerprint;
 import com.chua.starter.oauth.sso.support.mapper.SysFingerprintMapper;
+import com.chua.starter.oauth.sso.support.vo.SysFingerprintVO;
 import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -159,9 +160,9 @@ public class FingerprintStorageService {
      * <p>优先从 Redis 缓存读取，未命中则查 MySQL</p>
      *
      * @param fingerprint 浏览器指纹
-     * @return 用户信息 映射，不存在返回 空
+     * @return 用户信息视图，不存在返回 null
      */
-    public Map<String, Object> findByFingerprint(String fingerprint) {
+    public SysFingerprintVO findByFingerprint(String fingerprint) {
         if (StringUtils.isBlank(fingerprint)) {
             return null;
         }
@@ -170,8 +171,7 @@ public class FingerprintStorageService {
         String cached = stringRedisTemplate.opsForValue().get(redisKey);
         if (StringUtils.isNotBlank(cached)) {
             try {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> result = Json.fromJson(cached, Map.class);
+                SysFingerprintVO result = Json.fromJson(cached, SysFingerprintVO.class);
                 if (result != null) {
                     return result;
                 }
@@ -186,7 +186,7 @@ public class FingerprintStorageService {
                         new LambdaQueryWrapper<SysFingerprint>()
                                 .eq(SysFingerprint::getFingerprint, fingerprint));
                 if (fp != null) {
-                    Map<String, Object> result = toMap(fp);
+                    SysFingerprintVO result = toVO(fp);
                     stringRedisTemplate.opsForValue().set(redisKey, Json.toJson(result),
                             CACHE_TTL_SECONDS, TimeUnit.SECONDS);
                     return result;
@@ -205,7 +205,7 @@ public class FingerprintStorageService {
      * @param ip 客户端IP
      * @return 用户信息列表，不存在返回空列表
      */
-    public List<Map<String, Object>> findByIp(String ip) {
+    public List<SysFingerprintVO> findByIp(String ip) {
         if (StringUtils.isBlank(ip)) {
             return List.of();
         }
@@ -214,9 +214,9 @@ public class FingerprintStorageService {
         String cached = stringRedisTemplate.opsForValue().get(redisKey);
         if (StringUtils.isNotBlank(cached)) {
             try {
-                @SuppressWarnings("unchecked")
-                List<Map<String, Object>> result =
-                        Json.fromJson(cached, new TypeReference<List<Map<String, Object>>>() {});
+                List<SysFingerprintVO> result =
+                        Json.fromJson(cached, new TypeReference<List<SysFingerprintVO>>() {
+                        });
                 if (result != null) {
                     return result;
                 }
@@ -232,8 +232,8 @@ public class FingerprintStorageService {
                                 .eq(SysFingerprint::getIp, ip)
                                 .orderByDesc(SysFingerprint::getLastLoginTime));
                 if (!list.isEmpty()) {
-                    List<Map<String, Object>> results = list.stream()
-                            .map(this::toMap)
+                    List<SysFingerprintVO> results = list.stream()
+                            .map(this::toVO)
                             .collect(Collectors.toList());
                     stringRedisTemplate.opsForValue().set(redisKey, Json.toJson(results),
                             CACHE_TTL_SECONDS, TimeUnit.SECONDS);
@@ -271,25 +271,25 @@ public class FingerprintStorageService {
     // ==================== 内部方法 ====================
 
     /**
-     * 转为映射。
-     * @param fp fp
-     * @return 转为映射的结果
+     * 转为指纹视图。
+     *
+     * @param fp 指纹实体
+     * @return 指纹视图
      */
-    private Map<String, Object> toMap(SysFingerprint fp) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("id", fp.getId());
-        map.put("fingerprint", fp.getFingerprint());
-        map.put("userId", fp.getUserId());
-        map.put("username", fp.getUsername());
-        map.put("ip", fp.getIp());
-        map.put("loginType", fp.getLoginType());
-        map.put("browser", fp.getBrowser());
-        map.put("os", fp.getOs());
-        map.put("loginTime", fp.getLoginTime());
-        map.put("lastLoginTime", fp.getLastLoginTime());
-        map.put("tokenCount", fp.getTokenCount());
-        map.put("status", fp.getStatus());
-        return map;
+    private SysFingerprintVO toVO(SysFingerprint fp) {
+        return new SysFingerprintVO(
+                fp.getId(),
+                fp.getFingerprint(),
+                fp.getUserId(),
+                fp.getUsername(),
+                fp.getIp(),
+                fp.getLoginType(),
+                fp.getBrowser(),
+                fp.getOs(),
+                fp.getLoginTime(),
+                fp.getLastLoginTime(),
+                fp.getTokenCount(),
+                fp.getStatus());
     }
 
     /**
