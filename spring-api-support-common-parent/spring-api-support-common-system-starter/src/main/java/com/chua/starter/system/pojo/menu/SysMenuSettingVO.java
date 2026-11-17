@@ -197,6 +197,18 @@ public class SysMenuSettingVO {
     */
     private Integer sysMenuEngine;
 
+    @Schema(description = "动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY/ENDPOINT")
+    /**
+     * sysmenu动态显示条件类型
+     */
+    private String sysMenuShowType;
+
+    @Schema(description = "动态显示条件值")
+    /**
+     * sysmenu动态显示条件值，含义随条件类型变化
+     */
+    private String sysMenuShowValue;
+
     @Schema(description = "子菜单")
     /**
      * Children
