@@ -8,6 +8,7 @@ import com.chua.starter.system.constant.MenuShowType;
 import com.chua.starter.system.mapper.SysPolicyConfigMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
@@ -58,6 +59,50 @@ public class MenuVisibilityEvaluator {
     private final Map<String, Object> expressionCache = new ConcurrentHashMap<>();
 
     /**
+     * Spring 上下文，用于 ENDPOINT 条件的端点 Bean 探测
+     */
+    private final ApplicationContext applicationContext;
+
+    /**
+     * ENDPOINT 条件探测缓存：端点 Bean 集合在容器刷新后不再变化，按端点标识记一次即可
+     */
+    private final Map<String, Boolean> endpointVisibilityCache = new ConcurrentHashMap<>();
+
+    /**
+     * ENDPOINT 条件的默认端点：health 是 Actuator「已装配」的最低存在标志
+     */
+    private static final String DEFAULT_ENDPOINT_ID = "health";
+
+    /**
+     * 端点标识 → Endpoint Bean 名。多数端点 Bean 名就是「标识 + Endpoint」，
+     * 少数历史命名特殊的在这里显式给出；映射不到的按「标识 + Endpoint」兜底。
+     */
+    private static final Map<String, String> ENDPOINT_BEAN_NAMES = Map.ofEntries(
+            Map.entry("health", "healthEndpoint"),
+            Map.entry("info", "infoEndpoint"),
+            Map.entry("metrics", "metricsEndpoint"),
+            Map.entry("env", "envEndpoint"),
+            Map.entry("beans", "beansEndpoint"),
+            Map.entry("loggers", "loggersEndpoint"),
+            Map.entry("mappings", "mappingsEndpoint"),
+            Map.entry("configprops", "configPropsEndpoint"),
+            Map.entry("conditions", "conditionsReportEndpoint"),
+            Map.entry("scheduledtasks", "scheduledTasksEndpoint"),
+            Map.entry("threaddump", "threadDumpEndpoint"),
+            Map.entry("heapdump", "heapDumpEndpoint"),
+            Map.entry("shutdown", "shutdownEndpoint"),
+            Map.entry("caches", "cachesEndpoint"),
+            Map.entry("startup", "startupEndpoint"),
+            Map.entry("httpexchanges", "httpExchangeEndpoint"),
+            Map.entry("prometheus", "prometheusScrapeEndpoint"),
+            Map.entry("quartz", "quartzEndpoint"),
+            Map.entry("sessions", "sessionEndpoint"),
+            Map.entry("auditevents", "auditEventsEndpoint"),
+            Map.entry("integrationgraph", "integrationGraphEndpoint"),
+            Map.entry("flyway", "flywayEndpoint"),
+            Map.entry("liquibase", "liquibaseEndpoint"));
+
+    /**
      * 判定单条菜单是否可见。
      *
      * @param menu 菜单
@@ -76,6 +121,7 @@ public class MenuVisibilityEvaluator {
             case SPEL -> visibleBySpel(menu.getSysMenuShowValue());
             case SWITCH -> visibleBySwitch(menu);
             case PROPERTY -> visibleByProperty(menu.getSysMenuShowValue());
+            case ENDPOINT -> visibleByEndpoint(menu.getSysMenuShowValue());
             default -> true;
         };
     }
@@ -186,6 +232,40 @@ public class MenuVisibilityEvaluator {
             return !"false".equalsIgnoreCase(value);
         } catch (Exception e) {
             log.warn("菜单 PROPERTY 条件求值失败，按放行处理: key={}", propertyKey, e);
+            return true;
+        }
+    }
+
+    /**
+     * ENDPOINT 条件：Actuator 端点在本进程已装配才显示。
+     *
+     * <p>条件值填端点标识（如 {@code health}、{@code metrics}、{@code env}），
+     * 留空默认 {@code health}。判定方式是查容器里有没有该端点的 Endpoint Bean：
+     * 宿主没引 actuator 依赖、或端点被关闭（{@code management.endpoint.xx.enabled=false}）
+     * 时 Bean 不存在，菜单隐藏；探测本身出错仍按放行处理。</p>
+     *
+     * <p>结果按端点标识缓存 —— Bean 集合在容器刷新后是静态的，不必每次菜单查询都探测。</p>
+     *
+     * @param endpointId 端点标识
+     * @return 是否可见
+     */
+    private boolean visibleByEndpoint(String endpointId) {
+        String id = StringUtils.isBlank(endpointId) ? DEFAULT_ENDPOINT_ID : endpointId.trim().toLowerCase();
+        return endpointVisibilityCache.computeIfAbsent(id, this::probeEndpointBean);
+    }
+
+    /**
+     * 探测端点 Bean 是否已装配。
+     *
+     * @param endpointId 端点标识（已转小写）
+     * @return Bean 存在返回 true；不存在返回 false；探测异常按放行返回 true
+     */
+    private boolean probeEndpointBean(String endpointId) {
+        try {
+            String beanName = ENDPOINT_BEAN_NAMES.getOrDefault(endpointId, endpointId + "Endpoint");
+            return applicationContext.containsBean(beanName);
+        } catch (Exception e) {
+            log.warn("菜单 ENDPOINT 条件探测失败，按放行处理: endpoint={}", endpointId, e);
             return true;
         }
     }

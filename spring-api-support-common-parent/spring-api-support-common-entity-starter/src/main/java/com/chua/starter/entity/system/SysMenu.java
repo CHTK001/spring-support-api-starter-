@@ -349,15 +349,15 @@ public class SysMenu extends SysBase implements Serializable {
     private String sysMenuPosition;
 
     /**
-     * 动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY
+     * 动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY/ENDPOINT
      */
     @TableField(value = "sys_menu_show_type")
-    @Schema(description = "动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY")
+    @Schema(description = "动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY/ENDPOINT")
     @Size(max = 20, message = "条件类型最大长度需小于20")
     private String sysMenuShowType;
 
     /**
-     * 动态显示条件值，含义随条件类型变化（类全名/SpEL/功能开关键/配置键）
+     * 动态显示条件值，含义随条件类型变化（类全名/SpEL/功能开关键/配置键/Actuator端点标识）
      */
     @TableField(value = "sys_menu_show_value")
     @Schema(description = "动态显示条件值")

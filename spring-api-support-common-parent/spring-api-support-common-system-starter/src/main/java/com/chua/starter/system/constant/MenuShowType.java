@@ -37,7 +37,17 @@ public enum MenuShowType {
     /**
      * 配置属性为真才显示：条件值填 Spring 配置键，如 {@code plugin.job.console.enable}
      */
-    PROPERTY;
+    PROPERTY,
+
+    /**
+     * Actuator 端点已装配才显示：条件值填 Actuator 端点标识（如 {@code health}、{@code metrics}），
+     * 留空默认 {@code health}。判定「该端点的 Endpoint Bean 是否已在本进程装配」——
+     * 宿主没引 actuator 依赖、或该端点被显式关闭时，菜单从用户菜单树隐藏。
+     *
+     * <p>按 Bean 名而不是类全名判定：Boot 4.x 起 actuator 拆成独立模块，端点实现类的
+     * 全限定名可能随模块化调整，而端点 Bean 名（healthEndpoint 等）是稳定契约。</p>
+     */
+    ENDPOINT;
 
     /**
      * 按名称解析，空值或未匹配一律退化为 {@link #ALWAYS}。
