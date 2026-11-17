@@ -2,11 +2,17 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.chua.starter.tenant.server.mapper.SysTenantServiceMapper">
 
-    <!-- 根据租户ID获取菜单ID列表 -->
+    <!-- 根据租户ID获取菜单ID列表：模块口径与菜单/按钮配置口径取并集 -->
     <select id="getMenuByTenantId" resultType="java.lang.Integer">
         SELECT DISTINCT smi.sys_menu_id
         FROM sys_tenant_service ts
         INNER JOIN sys_service_module_item smi ON ts.sys_service_id = smi.sys_service_id
+        WHERE ts.sys_tenant_id = #{tenantId}
+        AND (ts.sys_tenant_service_valid_time IS NULL OR ts.sys_tenant_service_valid_time > CURDATE())
+        UNION
+        SELECT DISTINCT smm.sys_menu_id
+        FROM sys_tenant_service ts
+        INNER JOIN sys_service_menu smm ON ts.sys_service_id = smm.sys_service_id
         WHERE ts.sys_tenant_id = #{tenantId}
         AND (ts.sys_tenant_service_valid_time IS NULL OR ts.sys_tenant_service_valid_time > CURDATE())
     </select>
@@ -15,11 +21,16 @@
     <select id="findTenantIdsByMenuId" resultType="java.lang.String">
         SELECT DISTINCT ts.sys_tenant_id
         FROM sys_tenant_service ts
-        INNER JOIN sys_service_module_item smi ON ts.sys_service_id = smi.sys_service_id
         INNER JOIN sys_tenant t ON t.sys_tenant_id = ts.sys_tenant_id
-        WHERE smi.sys_menu_id = #{menuId}
+        WHERE (ts.sys_tenant_service_valid_time IS NULL OR ts.sys_tenant_service_valid_time > CURDATE())
         AND t.sys_tenant_delete = 0
-        AND (ts.sys_tenant_service_valid_time IS NULL OR ts.sys_tenant_service_valid_time > CURDATE())
+        AND (
+            EXISTS (SELECT 1 FROM sys_service_module_item smi
+                    WHERE smi.sys_service_id = ts.sys_service_id AND smi.sys_menu_id = #{menuId})
+            OR
+            EXISTS (SELECT 1 FROM sys_service_menu smm
+                    WHERE smm.sys_service_id = ts.sys_service_id AND smm.sys_menu_id = #{menuId})
+        )
     </select>
 
     <!-- 统计有订阅服务的租户数（去重） -->

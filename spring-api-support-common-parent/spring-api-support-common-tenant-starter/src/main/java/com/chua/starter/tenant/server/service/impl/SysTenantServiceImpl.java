@@ -9,10 +9,12 @@ import com.chua.common.support.utils.CollectionUtils;
 import com.chua.common.support.utils.IdUtils;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.tenant.entity.SysService;
+import com.chua.starter.tenant.entity.SysServicePlan;
 import com.chua.starter.tenant.entity.SysTenant;
 import com.chua.starter.tenant.entity.SysTenantService;
 import com.chua.starter.tenant.entity.SysTenantStats;
 import com.chua.starter.tenant.server.mapper.SysServiceMapper;
+import com.chua.starter.tenant.server.mapper.SysServicePlanMapper;
 import com.chua.starter.tenant.server.mapper.SysTenantMapper;
 import com.chua.starter.tenant.server.mapper.SysTenantServiceMapper;
 import com.chua.starter.tenant.server.pojo.SysTenantBindServiceV1Request;
@@ -32,6 +34,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -79,6 +84,11 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
      * 服务目录查询：绑定前校验服务是否真实存在，避免留下悬空绑定
      */
     private final SysServiceMapper sysServiceMapper;
+
+    /**
+     * 服务价格规格：绑定订阅时取规格价并推算到期日
+     */
+    private final SysServicePlanMapper sysServicePlanMapper;
 
     /**
      * 租户口令落库加解密
@@ -782,6 +792,44 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
             }
         }
 
+        // 续费是「叠加」：先取本租户每个服务当前的到期日，规格推算到期日时作为起点
+        Map<Integer, LocalDate> existingExpire = sysTenantServiceMapper.selectList(
+                        Wrappers.<SysTenantService>lambdaQuery()
+                                .eq(SysTenantService::getSysTenantId, request.sysTenantId()))
+                .stream()
+                .filter(item -> item.getSysServiceId() != null && item.getSysTenantServiceValidTime() != null)
+                .collect(Collectors.toMap(SysTenantService::getSysServiceId,
+                        SysTenantService::getSysTenantServiceValidTime,
+                        (left, right) -> left.isAfter(right) ? left : right));
+
+        // 规格一次性装载：下单要取规格名与价格做快照，逐行回查会 N+1
+        List<Integer> planIds = request.serviceBindItems() == null
+                ? List.of()
+                : request.serviceBindItems().stream()
+                        .filter(Objects::nonNull)
+                        .map(SysTenantBindServiceV1Request.ServiceBindItem::sysServicePlanId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Integer, SysServicePlan> planMap = planIds.isEmpty()
+                ? Map.of()
+                : sysServicePlanMapper.selectBatchIds(planIds).stream()
+                        .collect(Collectors.toMap(SysServicePlan::getSysServicePlanId, plan -> plan));
+        if (planMap.size() != planIds.size()) {
+            return ReturnResult.error("订阅规格不存在或已下架，请刷新后重试");
+        }
+        if (request.serviceBindItems() != null) {
+            for (SysTenantBindServiceV1Request.ServiceBindItem item : request.serviceBindItems()) {
+                if (item == null || item.sysServicePlanId() == null) {
+                    continue;
+                }
+                SysServicePlan plan = planMap.get(item.sysServicePlanId());
+                if (plan != null && !Objects.equals(plan.getSysServiceId(), item.sysServiceId())) {
+                    return ReturnResult.error("规格与服务不匹配: " + plan.getSysServicePlanName());
+                }
+            }
+        }
+
         ReturnResult<Boolean> result = transactionTemplate.execute(status -> {
             sysTenantServiceMapper.delete(Wrappers.<SysTenantService>lambdaQuery()
                     .eq(SysTenantService::getSysTenantId, request.sysTenantId()));
@@ -793,7 +841,30 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
                             SysTenantService tenantService = new SysTenantService();
                             tenantService.setSysTenantId(request.sysTenantId());
                             tenantService.setSysServiceId(item.sysServiceId());
-                            tenantService.setSysTenantServiceValidTime(item.validTime());
+                            SysServicePlan plan = item.sysServicePlanId() == null
+                                    ? null
+                                    : planMap.get(item.sysServicePlanId());
+                            if (plan != null) {
+                                // 快照规格：之后调价/改名都不影响这一单
+                                tenantService.setSysTenantServicePlanId(plan.getSysServicePlanId());
+                                tenantService.setSysTenantServicePlanName(plan.getSysServicePlanName());
+                                tenantService.setSysTenantServicePrice(plan.getSysServicePlanPrice());
+                                tenantService.setSysTenantServiceValidTime(item.validTime() != null
+                                        ? item.validTime()
+                                        : plan.resolveExpireDate(existingExpire.get(item.sysServiceId())));
+                            } else {
+                                tenantService.setSysTenantServiceValidTime(item.validTime());
+                            }
+                            // 线下收款只记账：没填实收就按规格价记，方便事后对账
+                            BigDecimal payAmount = item.payAmount() != null
+                                    ? item.payAmount()
+                                    : (plan == null ? null : plan.getSysServicePlanPrice());
+                            tenantService.setSysTenantServicePayAmount(payAmount);
+                            tenantService.setSysTenantServicePayChannel(StringUtils.isBlank(item.payChannel())
+                                    ? "OFFLINE"
+                                    : item.payChannel().trim().toUpperCase());
+                            tenantService.setSysTenantServicePayTime(LocalDateTime.now());
+                            tenantService.setSysTenantServicePayRemark(item.payRemark());
                             return tenantService;
                         })
                         .toList();

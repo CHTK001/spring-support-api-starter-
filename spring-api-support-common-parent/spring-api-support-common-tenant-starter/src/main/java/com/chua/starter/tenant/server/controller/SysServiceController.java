@@ -13,10 +13,14 @@ import com.chua.common.support.base.validator.group.UpdateGroup;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import com.chua.starter.tenant.entity.SysService;
+import com.chua.starter.tenant.entity.SysServiceMenu;
+import com.chua.starter.tenant.entity.SysServicePlan;
 import com.chua.starter.tenant.entity.SysServiceModule;
 import com.chua.starter.tenant.entity.SysServiceModuleItem;
 import com.chua.starter.tenant.entity.SysTenantService;
 import com.chua.starter.tenant.server.mapper.SysServiceMapper;
+import com.chua.starter.tenant.server.mapper.SysServicePlanMapper;
+import com.chua.starter.tenant.server.mapper.SysServiceMenuMapper;
 import com.chua.starter.tenant.server.mapper.SysServiceModuleItemMapper;
 import com.chua.starter.tenant.server.mapper.SysServiceModuleMapper;
 import com.chua.starter.tenant.server.mapper.SysTenantServiceMapper;
@@ -69,6 +73,16 @@ public class SysServiceController {
     private final SysTenantServiceMapper sysTenantServiceMapper;
 
     /**
+     * 服务的菜单/按钮配置
+     */
+    private final SysServiceMenuMapper sysServiceMenuMapper;
+
+    /**
+     * 服务的价格规格：删服务时一并清理，避免留下卖不出去的孤儿规格
+     */
+    private final SysServicePlanMapper sysServicePlanMapper;
+
+    /**
      * 分页查询服务
      *
      * @param query      分页查询对象
@@ -83,6 +97,7 @@ public class SysServiceController {
         Page<SysService> page = sysServiceMapper.selectPage(query.createPage(), wrapper);
  // 填充关联的模块标识
         fillServiceTags(page.getRecords());
+        fillServiceMenuIds(page.getRecords());
         return PageResultUtils.ok(page);
     }
 
@@ -99,6 +114,7 @@ public class SysServiceController {
         List<SysService> list = sysServiceMapper.selectList(wrapper);
  // 填充关联的模块标识
         fillServiceTags(list);
+        fillServiceMenuIds(list);
         return ReturnResult.ok(list);
     }
 
@@ -118,6 +134,7 @@ public class SysServiceController {
         SysService sysService = sysServiceMapper.selectById(sysServiceId);
         if (sysService != null) {
             fillServiceTags(List.of(sysService));
+            fillServiceMenuIds(List.of(sysService));
         }
         return ReturnResult.ok(sysService);
     }
@@ -150,6 +167,7 @@ public class SysServiceController {
         sysServiceMapper.insert(sysService);
         // 保存关联的模块
         saveServiceModuleItems(sysService);
+        saveServiceMenus(sysService);
         return ReturnResult.ok(sysService);
     }
 
@@ -181,6 +199,7 @@ public class SysServiceController {
         sysServiceMapper.updateById(sysService);
         // 更新关联的模块
         saveServiceModuleItems(sysService);
+        saveServiceMenus(sysService);
         return ReturnResult.ok(true);
     }
 
@@ -212,6 +231,16 @@ public class SysServiceController {
                 Wrappers.<SysServiceModuleItem>lambdaQuery()
                         .eq(SysServiceModuleItem::getSysServiceId, sysServiceId)
         );
+        // 删除关联的菜单/按钮配置
+        sysServiceMenuMapper.delete(
+                Wrappers.<SysServiceMenu>lambdaQuery()
+                        .eq(SysServiceMenu::getSysServiceId, sysServiceId)
+        );
+        // 删除关联的价格规格：服务没了，规格也不能再被订阅
+        sysServicePlanMapper.delete(
+                Wrappers.<SysServicePlan>lambdaQuery()
+                        .eq(SysServicePlan::getSysServiceId, sysServiceId)
+        );
         sysServiceMapper.deleteById(sysServiceId);
         return ReturnResult.ok(true);
     }
@@ -236,6 +265,7 @@ public class SysServiceController {
             return ReturnResult.error(moduleError);
         }
         saveServiceModuleItems(sysService);
+        saveServiceMenus(sysService);
         return ReturnResult.ok(true);
     }
 
@@ -400,6 +430,63 @@ public class SysServiceController {
                 }
                 sysServiceModuleItemMapper.insert(item);
             }
+        }
+    }
+
+    /**
+     * 填充服务关联的菜单/按钮标识列表
+     *
+     * @param services 服务列表
+     */
+    private void fillServiceMenuIds(List<SysService> services) {
+        if (services == null || services.isEmpty()) {
+            return;
+        }
+        List<Integer> serviceIds = services.stream()
+                .map(SysService::getSysServiceId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (serviceIds.isEmpty()) {
+            return;
+        }
+        // 一次批量取回，避免逐个服务回查
+        java.util.Map<Integer, List<Integer>> menuIdMap = sysServiceMenuMapper.selectList(
+                        Wrappers.<SysServiceMenu>lambdaQuery()
+                                .in(SysServiceMenu::getSysServiceId, serviceIds))
+                .stream()
+                .collect(Collectors.groupingBy(SysServiceMenu::getSysServiceId,
+                        Collectors.mapping(SysServiceMenu::getSysMenuId, Collectors.toList())));
+        for (SysService service : services) {
+            service.setSysServiceMenuIds(menuIdMap.getOrDefault(service.getSysServiceId(), List.of()));
+        }
+    }
+
+    /**
+     * 保存服务的菜单/按钮配置。
+     *
+     * <p>传 {@code null} 视为「本次不改」，避免只更新名称时把已配的菜单清空；
+     * 传空数组才是明确的「全部取消」。</p>
+     *
+     * @param sysService 服务对象
+     */
+    private void saveServiceMenus(SysService sysService) {
+        if (sysService.getSysServiceId() == null || sysService.getSysServiceMenuIds() == null) {
+            return;
+        }
+        sysServiceMenuMapper.delete(
+                Wrappers.<SysServiceMenu>lambdaQuery()
+                        .eq(SysServiceMenu::getSysServiceId, sysService.getSysServiceId())
+        );
+        List<Integer> menuIds = sysService.getSysServiceMenuIds().stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        for (Integer menuId : menuIds) {
+            SysServiceMenu serviceMenu = new SysServiceMenu();
+            serviceMenu.setSysServiceId(sysService.getSysServiceId());
+            serviceMenu.setSysMenuId(menuId);
+            sysServiceMenuMapper.insert(serviceMenu);
         }
     }
 }

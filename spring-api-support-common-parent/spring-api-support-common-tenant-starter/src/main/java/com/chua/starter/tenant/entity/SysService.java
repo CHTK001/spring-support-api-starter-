@@ -122,4 +122,13 @@ public class SysService extends SysBase {
      * SYS服务标签
     */
     private List<Integer> sysServiceTags;
+
+    /**
+     * 关联的菜单/按钮标识列表（可含按钮）
+     * 非数据库字段，落库到 sys_service_menu
+     */
+    @TableField(exist = false)
+    @ApiModelProperty(value = "关联的菜单/按钮ID列表")
+    @Schema(description = "关联的菜单/按钮ID列表: 可含按钮(sys_menu_type=3)")
+    private List<Integer> sysServiceMenuIds;
 }

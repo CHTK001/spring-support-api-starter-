@@ -1,15 +1,23 @@
 package com.chua.starter.tenant.server.controller;
 import com.chua.starter.common.support.annotations.SysLog;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.base.validator.group.AddGroup;
 import com.chua.common.support.base.validator.group.UpdateGroup;
+import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.mybatis.utils.PageResultUtils;
+import com.chua.starter.tenant.entity.SysService;
 import com.chua.starter.tenant.entity.SysTenant;
 import com.chua.starter.tenant.entity.SysTenantStats;
+import com.chua.starter.tenant.server.mapper.SysServiceMapper;
+import com.chua.starter.tenant.server.mapper.SysTenantMapper;
+import com.chua.starter.tenant.server.mapper.SysTenantServiceMapper;
 import com.chua.starter.tenant.server.pojo.SysTenantBindServiceV1Request;
 import com.chua.starter.tenant.server.service.SysTenantService;
 import com.chua.starter.tenant.server.support.TenantDataSourceResolver;
@@ -71,6 +79,86 @@ public class SysTenantController {
      * 存量引用型租户的专用账号补齐任务
      */
     private final TenantDedicatedAccountBackfill tenantDedicatedAccountBackfill;
+
+    /**
+     * 订阅（租户 - 服务绑定）查询
+     */
+    private final SysTenantServiceMapper sysTenantServiceMapper;
+
+    /**
+     * 服务目录：订阅列表展示服务名
+     */
+    private final SysServiceMapper sysServiceMapper;
+
+    /**
+     * 租户：订阅列表展示租户名
+     */
+    private final SysTenantMapper sysTenantMapper;
+
+    /**
+     * 分页查询租户订阅。
+     *
+     * <p>订阅列表是「谁买了什么、买到什么时候、收了多少钱」的账本视图，
+     * 因此按到期日升序（最快到期的排前面），并把服务名与租户名一次批量填好，
+     * 避免前端逐行回查。</p>
+     *
+     * @param query  分页参数
+     * @param filter 过滤条件：sysTenantId / sysServiceId
+     * @return 订阅分页结果
+     */
+    @GetMapping("subscription/page")
+    @Operation(summary = "分页查询租户订阅")
+    public ReturnPageResult<com.chua.starter.tenant.entity.SysTenantService> pageForSubscription(
+            @ParameterObject Query<com.chua.starter.tenant.entity.SysTenantService> query,
+            @ParameterObject com.chua.starter.tenant.entity.SysTenantService filter) {
+        LambdaQueryWrapper<com.chua.starter.tenant.entity.SysTenantService> wrapper = Wrappers.lambdaQuery();
+        if (filter != null) {
+            if (StringUtils.isNotBlank(filter.getSysTenantId())) {
+                wrapper.eq(com.chua.starter.tenant.entity.SysTenantService::getSysTenantId, filter.getSysTenantId());
+            }
+            if (filter.getSysServiceId() != null) {
+                wrapper.eq(com.chua.starter.tenant.entity.SysTenantService::getSysServiceId, filter.getSysServiceId());
+            }
+        }
+        wrapper.orderByAsc(com.chua.starter.tenant.entity.SysTenantService::getSysTenantServiceValidTime)
+                .orderByDesc(com.chua.starter.tenant.entity.SysTenantService::getSysTenantServiceId);
+        Page<com.chua.starter.tenant.entity.SysTenantService> page =
+                sysTenantServiceMapper.selectPage(query.createPage(), wrapper);
+        List<com.chua.starter.tenant.entity.SysTenantService> records = page.getRecords();
+        if (records != null && !records.isEmpty()) {
+            List<Integer> serviceIds = records.stream()
+                    .map(com.chua.starter.tenant.entity.SysTenantService::getSysServiceId)
+                    .filter(java.util.Objects::nonNull)
+                    .distinct()
+                    .toList();
+            java.util.Map<Integer, String> serviceNames = serviceIds.isEmpty()
+                    ? java.util.Map.of()
+                    : sysServiceMapper.selectList(Wrappers.<SysService>lambdaQuery()
+                            .select(SysService::getSysServiceId, SysService::getSysServiceName)
+                            .in(SysService::getSysServiceId, serviceIds))
+                    .stream()
+                    .collect(java.util.stream.Collectors.toMap(
+                            SysService::getSysServiceId, SysService::getSysServiceName, (a, b) -> a));
+            List<String> tenantIds = records.stream()
+                    .map(com.chua.starter.tenant.entity.SysTenantService::getSysTenantId)
+                    .filter(StringUtils::isNotBlank)
+                    .distinct()
+                    .toList();
+            java.util.Map<String, String> tenantNames = tenantIds.isEmpty()
+                    ? java.util.Map.of()
+                    : sysTenantMapper.selectList(Wrappers.<SysTenant>lambdaQuery()
+                            .select(SysTenant::getSysTenantId, SysTenant::getSysTenantName)
+                            .in(SysTenant::getSysTenantId, tenantIds))
+                    .stream()
+                    .collect(java.util.stream.Collectors.toMap(
+                            SysTenant::getSysTenantId, SysTenant::getSysTenantName, (a, b) -> a));
+            for (com.chua.starter.tenant.entity.SysTenantService record : records) {
+                record.setSysServiceName(serviceNames.get(record.getSysServiceId()));
+                record.setSysTenantName(tenantNames.get(record.getSysTenantId()));
+            }
+        }
+        return PageResultUtils.ok(page);
+    }
 
     /**
      * 查询租户列表

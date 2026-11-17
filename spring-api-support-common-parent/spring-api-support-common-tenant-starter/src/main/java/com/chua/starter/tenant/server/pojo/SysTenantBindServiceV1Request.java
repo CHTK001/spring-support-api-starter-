@@ -4,6 +4,7 @@ import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -61,7 +62,31 @@ public record SysTenantBindServiceV1Request(
             /**
              * 是否有效时间
              */
-            LocalDate validTime
+            LocalDate validTime,
+            /**
+             * 订阅规格标识。传了规格而没传到期时间时，后端按规格周期推算到期日。
+             */
+            @ApiModelProperty(value = "订阅规格ID")
+            @Schema(description = "订阅规格ID: 传了规格且 validTime 为空时按规格周期推算到期日")
+            Integer sysServicePlanId,
+            /**
+             * 实收金额（线下收款记账）
+             */
+            @ApiModelProperty(value = "实收金额")
+            @Schema(description = "实收金额")
+            BigDecimal payAmount,
+            /**
+             * 收款方式，默认 OFFLINE
+             */
+            @ApiModelProperty(value = "收款方式")
+            @Schema(description = "收款方式: OFFLINE(默认)/ONLINE/FREE")
+            String payChannel,
+            /**
+             * 收款备注
+             */
+            @ApiModelProperty(value = "收款备注")
+            @Schema(description = "收款备注: 流水号/发票号等")
+            String payRemark
     ) {
     }
 }
