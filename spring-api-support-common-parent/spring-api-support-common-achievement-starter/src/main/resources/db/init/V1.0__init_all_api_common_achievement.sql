@@ -1,6 +1,6 @@
 -- =====================================================================
 -- V1.0__init_all_api_common_achievement.sql - spring-api-support-common-achievement-starter 全量 DDL（合并自 1 个文件）
--- 通道: INIT 同步建表；老库缺列/缺表由 information_schema + PREPARE 段幂等补齐。
+-- 通道: INIT 同步建表；本文件只用通用 SQL，无动态 DDL。
 -- 种子数据见 V1.0__initdata_all.sql（虚拟线程异步，不阻塞启动）。
 -- =====================================================================
 

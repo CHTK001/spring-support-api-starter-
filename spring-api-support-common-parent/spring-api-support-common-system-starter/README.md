@@ -1,251 +1,196 @@
 # spring-api-support-common-system-starter
 
-## 📖 模块简介
+系统通用能力底座：提供用户、角色、菜单、部门、登录认证、三方登录、安全策略（限流/黑白名单/消息头拦截/接口停用转发）、消息公告、缓存与运行监控等系统管理域的完整实现。在 spring-support-api 体系中属于**基础层（Common 层）**——被 `spring-api-support-system-starter`、monitor 等应用模块依赖；自身不含启动类，不可独立运行。
 
-**系统服务模块** - 提供用户、角色、菜单、部门等基础系统服务，作为 Common 模块被其他应用模块依赖。
+## 1. 架构图
 
-## 🎯 模块定位
-
-- **Common 模块** - 被非 Common 模块依赖的基础服务
-- **职责** - 提供系统管理相关的服务和接口
-- **不包含** - 应用启动类和独立运行能力
-
-## ✨ 核心功能
-
-### 👥 用户服务
-
-- ✅ 用户信息管理
-- ✅ 用户权限查询
-- ✅ 用户角色关联
-- ✅ 用户部门关联
-- ✅ 用户状态管理
-
-### 🔐 角色服务
-
-- ✅ 角色信息管理
-- ✅ 角色权限分配
-- ✅ 角色菜单关联
-- ✅ 角色用户关联
-
-### 📋 菜单服务
-
-- ✅ 菜单树形结构
-- ✅ 菜单权限控制
-- ✅ 动态路由生成
-- ✅ 按钮权限管理
-
-### 🏢 部门服务
-
-- ✅ 部门树形结构
-- ✅ 部门层级管理
-- ✅ 部门用户关联
-
-## 📦 模块结构
-
-```
-spring-api-support-common-system-starter/
-├── service/
-│   ├── SysUserService.java                # 用户服务接口
-│   ├── SysRoleService.java                # 角色服务接口
-│   ├── SysMenuService.java                # 菜单服务接口
-│   ├── SysDeptService.java                # 部门服务接口
-│   └── impl/                              # 服务实现
-│       ├── SysUserServiceImpl.java
-│       ├── SysRoleServiceImpl.java
-│       ├── SysMenuServiceImpl.java
-│       └── SysDeptServiceImpl.java
-├── mapper/
-│   ├── SysUserMapper.java                 # 用户Mapper
-│   ├── SysRoleMapper.java                 # 角色Mapper
-│   ├── SysMenuMapper.java                 # 菜单Mapper
-│   └── SysDeptMapper.java                 # 部门Mapper
-└── pojo/
-    ├── SysUserVO.java                     # 用户视图对象
-    ├── SysRoleVO.java                     # 角色视图对象
-    ├── SysMenuVO.java                     # 菜单视图对象
-    └── SysDeptVO.java                     # 部门视图对象
+```mermaid
+flowchart TB
+    MOD["spring-api-support-common-system-starter"]
+    subgraph LAYERS["模块内部分层"]
+        direction TB
+        CFG["configuration：SystemAutoConfiguration、AsyncConfiguration、DefaultCacheManagerConfiguration、EduAuthDataSourceConfiguration、RestfulStatsWebMvcConfiguration 等"]
+        FILTER["filter / interceptor：ApiRouteFilter、HeaderPolicyFilter、PolicyRateLimitFilter、UserStateGuardInterceptor、RestfulStatsInterceptor"]
+        CTRL["controller：40 个 @RequestMapping 端点前缀"]
+        SVC["service / service.impl：SysUserService、SysLoginService、SysMenuService 等 36 个服务接口"]
+        SUPPORT["support：PolicyCacheService、ApiRouteExecutor、UserStateCache、OnlineStatusManager、TokenSocketAuthFactory"]
+        LOGIN["login / handler：LoginHandler、AbstractUserLoginService 登录 SPI"]
+        MAPPER["mapper：MyBatis-Plus，16 个 XML"]
+        CFG --> FILTER --> CTRL --> SVC
+        SVC --> SUPPORT
+        SVC --> LOGIN
+        SVC --> MAPPER
+    end
+    ENT["spring-api-support-common-entity-starter"]
+    CSVC["spring-api-support-common-service-starter"]
+    CCFG["spring-api-support-common-configuration-starter"]
+    OAUTH["spring-support-oauth-client-starter"]
+    MB["spring-support-mybatis-starter"]
+    REDIS["spring-support-redis-starter"]
+    DS["spring-support-datasource-starter（optional）"]
+    SW["spring-support-swagger-starter"]
+    ACC["spring-support-account-starter"]
+    SOCK["spring-support-socket-starter"]
+    UTL["utils-support-geoip2-starter / utils-support-email-starter"]
+    MOD --> ENT
+    MOD --> CSVC
+    MOD --> CCFG
+    MOD --> OAUTH
+    MOD --> MB
+    MOD --> REDIS
+    MOD -.-> DS
+    MOD --> SW
+    MOD --> ACC
+    MOD --> SOCK
+    MOD --> UTL
 ```
 
-## 🔗 依赖关系
+## 2. 核心流程图
 
+以「一次 /v2/** 请求」为主线：三个 Servlet Filter 组成策略前置链，登录请求经 LoginHandler SPI 分发到具体登录方式。
+
+```mermaid
+flowchart TD
+    A["客户端请求 /v2/**"] --> B["ApiRouteFilter（HIGHEST+20）<br/>接口停用 / 转发改写"]
+    B --> C["HeaderPolicyFilter（HIGHEST+30）<br/>消息头规则校验"]
+    C --> D["AuthFilter（oauth-client 提供，认证鉴权）"]
+    D --> E["PolicyRateLimitFilter（LOWEST-1）<br/>IP/账号黑白名单 → 403 / 限流 → 429"]
+    E --> F["UserStateGuardInterceptor<br/>账号禁用状态校验"]
+    F --> G["Controller /v2/**"]
+    G --> H{"登录类请求？"}
+    H -- "是" --> I["SysLoginServiceImpl<br/>→ LoginHandler SPI 分发<br/>→ AbstractUserLoginService 认证"]
+    I --> J["签发 LoginResult（token/refresh-token）"]
+    H -- "否" --> K["Service 业务层"]
+    K --> L["Mapper（MyBatis-Plus）<br/>PrivilegedVisibilityInterceptor 数据权限"]
+    L --> M[("MySQL sys_* 表")]
+    K --> N[("Redis：缓存 / 会话 / 限流 / 在线状态")]
 ```
-应用模块 (system-starter, monitor-starter等)
-    ↓ 依赖
-spring-api-support-common-system-starter (系统服务模块)
-    ↓ 依赖
-spring-api-support-common-oauth-starter (OAuth认证模块)
-    ↓ 依赖
-spring-api-support-common-entity-starter (实体定义)
-spring-api-support-common-configuration-starter (配置定义)
-```
 
-## 💡 使用方式
+## 3. 能力清单
 
-### 1. 添加依赖
+| 能力域 | 关键类 | 入口/端点 |
+|---|---|---|
+| 登录认证 | LoginController、SysLoginServiceImpl、LoginHandler | POST /v2/user/login、/v2/user/refresh-token |
+| 用户管理 | SysUserController、SysUserServiceImpl、UserVerifyService | /v2/user/page 等用户 CRUD、导入导出、密码管理 |
+| 角色与岗位 | SysRoleController、SysPostController | /v2/role、/v2/post |
+| 菜单权限 | SysMenuController、SysMiniMenuController、MenuVisibilityEvaluator | /v2/menu、/v2/mini-menu |
+| 部门与数据权限 | SysDeptController、PrivilegedVisibilityInterceptor | /v2/dept；MyBatis-Plus InnerInterceptor |
+| 三方登录 | ThirdLoginController、ThirdPartyLoginService、Gitee/Github/Google/Oidc/Wechat CallbackController | /v2/third/login/{gitee,github,google,oidc,wechat,{platform}} |
+| 验证码 | CaptchaController、SmsLoginController、VerifyCodeServiceImpl、EmailCodeService、SmsCodeService | /v2/captcha、/v2/sms |
+| 消息中心 | SysMessageController、SysMessagePushController、SysMessageTemplateController、SysMessageLogController | /v2/message、/v2/message/admin、/v2/message/template、/v2/message/log |
+| 公告与动态调度 | SysAnnouncementController、SysAnnouncementScheduleTask、DynamicScheduleRegistry | /v2/announcement、/v2/schedule |
+| 安全策略 | SysPolicyController、PolicyCacheService、PolicyRateLimitFilter、HeaderPolicyFilter | /v2/policy |
+| IP 黑白名单 | SysIpController、IpCidrMatcher、ClientIpResolver | /v2/ip |
+| 缓存管理 | CacheController、SysCacheController、SysRedisController | /v2/cache、/v2/redis |
+| 运行监控 | SysServerController、SysJvmController、SysOnlineController、RestfulStatsInterceptor | /v2/server、/v2/jvm、/v2/online |
+| 日志审计 | SysUserLogController、SysErrorLogController、SysLoginLogListener | /v2/user/log、/v2/log |
+| 个人装扮 | SysOrnamentController、SysWallpaperController、SysAvatarFrameController | /v2/ornament、/v2/wallpaper、/v2/avatar-frame |
+| 邮件与 TOTP | SysEmailController、TotpController、AccountMailDeliveryCapability | /v2/email、/v2/user/totp |
+| 反馈与协议 | SysFeedbackController、UserAgreementController | /v2/feedback、/v2/user |
+| Socket 鉴权 | TokenSocketAuthFactory | 供 spring-support-socket-starter 握手鉴权调用 |
 
-在应用模块的 `pom.xml` 中添加：
+## 4. Bean 能力矩阵
+
+装配方式：`SystemAutoConfiguration`（经 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 注册）+ `@ComponentScan("com.chua.starter.system")` + `@MapperScan("com.chua.starter.system.mapper")`；显式 `@Bean` 11 个，另有 34 个 `@RestController`（另有 6 个回调 `@Controller`，合计 40 个端点前缀）与 60+ 个 `@Service`/`@Component`。关键 Bean：
+
+| Bean 名 | 类型 | 装配条件 | 可否覆盖 | 典型用途 |
+|---|---|---|---|---|
+| privilegedVisibilityInnerInterceptor | InnerInterceptor | 无条件 | 可（同类型替换） | 特权可见性数据权限（MyBatis-Plus） |
+| authClientPropertiesBridge | ApplicationRunner | 无条件 | 不建议 | 启动后把 plugin.oauth.* 桥接进 AuthClientProperties |
+| systemServiceInfoContributor | ServiceInfoContributor | 无条件 | 可 | 登记「认证授权 /v2/user/**」端点信息 |
+| taskExecutor | Executor | @EnableAsync | 可 | 异步线程池：core=4、max=16、queue=500、CallerRunsPolicy |
+| aiCacheManager | CacheManager | @ConditionalOnMissingBean(name="aiCacheManager") | 可（条件即让位） | AI 缓存兜底，避免 ai-starter 关闭缓存后启动失败 |
+| primaryCacheManager | CacheManager | @Profile("h2") | 可 | h2 档 NoOpCacheManager，避免无 Redis 启动失败 |
+| defaultCacheManager / cacheWithRedis | CacheManager | @Profile("!h2") | 可 | redis-cache-3600 的别称 Bean |
+| eduAuthDataSource / eduAuthJdbcTemplate | DataSource / JdbcTemplate | @ConditionalOnProperty plugin.edu-auth.datasource.url | 可 | 学生档案库（eduai）只读通道 |
+| SystemSecurityProperties / HeaderPolicyProperties | @ConfigurationProperties | @EnableConfigurationProperties | 配置可覆盖 | 登录安全与消息头策略参数 |
+| ApiRouteFilter / HeaderPolicyFilter / PolicyRateLimitFilter | Filter | @Component | 不建议 | 策略执行链（停用转发 / 消息头 / 限流黑白名单） |
+| UserStateGuardInterceptor | HandlerInterceptor | @Component，由 UserStateGuardConfiguration 注册到 /** | 不建议 | 账号禁用状态守卫（L1 本地 + L2 Redis 缓存） |
+
+## 5. 完整配置
+
+本模块是库模块，`src/main/resources` 下**没有 application*.yml**：端口、主数据源、Redis 连接等运行参数由宿主应用的 application.yml 决定（本模块不含 `server.port`、`spring.datasource.*` 配置）。模块自身声明以下属性（Kebab-Case 松散绑定）：
+
+| 配置路径 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| plugin.system.security.max-login-attempts | int | 6 | 登录失败最大尝试次数，超过即锁定 |
+| plugin.system.security.lockout-duration-minutes | int | 5 | 账户锁定时长（分钟） |
+| plugin.system.security.login-error-expire-hours | int | 24 | 登录错误计数过期时间（小时） |
+| plugin.system.security.salt-length | int | 14 | 密码盐值长度 |
+| plugin.system.security.default-import-password | String | ""（空） | 用户导入默认密码，建议部署时显式配置 |
+| plugin.system.security.max-export-count | int | 10000 | 用户导出最大数量限制 |
+| plugin.system.security.third-party-callback-key | String | 1234567890Oil#@1 | 三方登录回调加密密钥，长度必须 16 位 |
+| plugin.system.security.allowed-system-callback-hosts | List&lt;String&gt; | []（fail-closed） | 系统回调地址白名单（scheme://host[:port] 前缀） |
+| plugin.system.security.tenant-password-cipher-key | String | ChuaTenantPwdCipherKey2026AbCdEf | 租户口令 AES 密钥，长度必须 16/24/32 字节 |
+| plugin.system.security.user-state-local-ttl-seconds | int | 5 | 账号状态 L1 本地缓存 TTL（秒），0=关闭 L1 |
+| plugin.system.security.user-state-redis-ttl-seconds | int | 30 | 账号状态 Redis 缓存 TTL（秒） |
+| plugin.system.header-policy.first-party-enabled | boolean | true | 第一方豁免硬闸，与热重载开关取「与」 |
+| plugin.system.header-policy.first-party-header-a | String | X-Trace-Id | 第一方判定请求头一 |
+| plugin.system.header-policy.first-party-header-b | String | X-Requested-With | 第一方判定请求头二 |
+| plugin.system.header-policy.first-party-marker | String | -7f3a | 第一方标记，两个头的取值都得以它结尾 |
+| plugin.edu-auth.datasource.url / username / password / driver-class-name | String | 未配置 | 学生档案库连接；配置后才装配 StudentLoginService |
+| plugin.system.feedback.menu.enabled | boolean | true | 是否初始化反馈菜单（matchIfMissing=true） |
+| plugin.user-agreement.enable | boolean | true | 是否初始化用户协议设置（matchIfMissing=true） |
+| plugin.oauth.address / login-address / auth-address | String | 未配置 | 由 authClientPropertiesBridge 桥接给 AuthClientProperties |
+| policy.header.first-party-enabled | boolean | — | 热重载运行期开关（策略管理页面），与硬闸取「与」 |
+
+## 6. 使用方式
+
+Maven 坐标（版本随父 POM `spring-api-support-common-parent` 管理）：
 
 ```xml
 <dependency>
     <groupId>com.chua</groupId>
     <artifactId>spring-api-support-common-system-starter</artifactId>
+    <version>4.0.0.51</version>
 </dependency>
 ```
 
-### 2. 注入服务
+接入步骤：
 
-```java
-@RestController
-@RequestMapping("/api/user")
-public class UserController {
+1. 宿主须为 Servlet Web 应用：本模块的 `spring-web`/`spring-webmvc` 是 provided，运行时由宿主提供 MVC 环境。
+2. 准备 MySQL（InnoDB / utf8mb4），执行 `src/main/resources/db/init/` 下脚本：`V1.2__init_all_api_common_system.sql`（幂等 DDL，含 sys_user、sys_role、sys_menu、sys_dept、sys_error_log、sys_user_tripartite_bind 等表；原 `V1.1__initdata_monitor_endpoint_condition.sql` 对 sys_menu 的补列已内联进建表）、`V1.2__initdata_all_api_common_system.sql`（种子数据，已并入原 V1.0 initdata 与 V1.1 的端点条件种子）。
+3. 准备 Redis（jedis 客户端）：缓存、会话、限流、在线状态均依赖。
+4. 按需配置第 5 节 `plugin.*` 属性；生产环境必须显式设置 `allowed-system-callback-hosts`、`third-party-callback-key`、`tenant-password-cipher-key`。
+5. 启动即自动装配，无需额外注解：AutoConfiguration.imports 指向 SystemAutoConfiguration，自动完成组件扫描、Mapper 扫描与属性绑定。
 
-    @Autowired
-    private SysUserService sysUserService;
+依赖的数据库/中间件：MySQL（必须）、Redis（必须）、SMTP/IMAP 邮件与短信通道（经 `spring-support-account-starter`，由 AccountMailDeliveryCapability / AccountSmsDeliveryCapability 桥接）、可选第二个 MySQL 库 eduai（学生登录，见 `plugin.edu-auth.datasource.url`）。
 
-    @GetMapping("/{id}")
-    public ReturnResult<SysUserVO> getUser(@PathVariable Long id) {
-        return sysUserService.getUserById(id);
-    }
-}
-```
+## 7. 使用场景
 
-### 3. 使用示例
+**适用**：
 
-#### 查询用户信息
+- 平台端 / 租户端等需要完整系统管理域（用户-角色-菜单-部门-岗位）能力的服务端应用；
+- 需要登录认证、三方登录、验证码、限流黑白名单、消息头拦截、接口停用转发等安全治理能力的中台应用；
+- 作为 system-starter、monitor-starter 等应用模块的公共底座（Common 层被非 Common 模块依赖）。
 
-```java
-// 根据ID查询用户
-ReturnResult<SysUserVO> result = sysUserService.getUserById(1L);
+**不适用**：
 
-// 分页查询用户
-Page<SysUserVO> page = sysUserService.getUserPage(pageNum, pageSize, query);
+- 非 Web 的纯后台任务进程（MVC 相关能力不可用）；
+- 只需契约、不需实现的 pure API 上层模块（那是 spring-support-api 上层模块的职责，本模块向下提供实现）。
 
-// 根据用户名查询
-SysUserVO user = sysUserService.getUserByUsername("admin");
-```
+**与相邻模块取舍**：
 
-#### 角色权限管理
+- 认证协议、token、AuthClient 细节归 `spring-support-oauth-client-starter`；本模块只做系统侧登录编排与账号数据落地；
+- 邮件 / 短信发送通道归 `spring-support-account-starter`；本模块经 Account*Capability 调用，不再自研 MessagePush 发送实现；
+- 实体与跨模块契约在 `spring-api-support-common-entity-starter` / `spring-api-support-common-service-starter`；本模块专注系统业务规则与编排。
 
-```java
-// 查询用户角色
-List<SysRoleVO> roles = sysRoleService.getUserRoles(userId);
+## 8. 扩展点
 
-// 分配角色权限
-sysRoleService.assignPerms(roleId, menuIds);
+| 扩展点 | 机制 | 说明 |
+|---|---|---|
+| LoginHandler | META-INF/extensions SPI | 自定义登录方式；已有 DefaultLoginHandler、WeixinMiniLoginHandler、TenantLoginHandler |
+| AbstractUserLoginService | META-INF/extensions SPI | 登录身份实现；已有 UserLoginService、TenantUserLoginService（StudentLoginService 属 UserInfoService SPI） |
+| UserInfoService | META-INF/extensions SPI（oauth-client 契约） | 10 个实现，按登录类型加载用户信息（含 Dingtalk/Gitee/Github/Google/企业微信/微信小程序/临时令牌） |
+| VerifyCodeChannel | META-INF/extensions SPI | 验证码通道；默认 EmailVerifyCodeChannel，可扩展短信等 |
+| MessagePush | META-INF/extensions SPI | 推送通道；AliyunSmsMessagePush、TencentSmsMessagePush、LogMessagePush |
+| HotReloadRuntimeConsumer | Spring 事件 | 订阅 HotReloadChangedEvent 实现配置热更新（分发见 HotReloadChangedListener） |
+| ServiceInfoContributor | Spring Bean | 向服务信息面板登记端点与标志位 |
+| InnerInterceptor | MyBatis-Plus | 数据权限拦截器可按宿主替换 |
 
-// 查询角色菜单
-List<SysMenuVO> menus = sysMenuService.getRoleMenus(roleId);
-```
+## 9. 常见问题
 
-#### 菜单树查询
-
-```java
-// 获取完整菜单树
-List<SysMenuVO> menuTree = sysMenuService.getMenuTree();
-
-// 获取用户菜单树（权限过滤）
-List<SysMenuVO> userMenus = sysMenuService.getUserMenuTree(userId);
-```
-
-## 🎨 设计原则
-
-### 1. 职责单一
-
-- ✅ 只提供系统管理相关服务
-- ✅ 不包含业务逻辑
-- ✅ 不包含应用启动类
-
-### 2. 依赖清晰
-
-- ✅ 依赖 common-oauth-starter 获取认证信息
-- ✅ 依赖 common-entity-starter 使用实体定义
-- ✅ 不依赖具体应用模块
-
-### 3. 易于扩展
-
-- ✅ 接口与实现分离
-- ✅ 支持自定义实现
-- ✅ 灵活的配置选项
-
-## 🔒 权限控制
-
-### 数据权限
-
-系统支持多种数据权限范围：
-
-- **全部数据** - 查看所有数据
-- **本部门及以下** - 查看本部门及下级部门数据
-- **本部门** - 仅查看本部门数据
-- **仅本人** - 仅查看自己的数据
-- **自定义** - 自定义数据范围
-
-### 使用示例
-
-```java
-@DataScope(deptAlias = "d", userAlias = "u")
-public List<SysUser> getUserList(SysUserQuery query) {
-    // 自动根据用户权限过滤数据
-    return sysUserMapper.selectList(query);
-}
-```
-
-## 📝 开发规范
-
-### 服务层规范
-
-```java
-/**
- * 用户服务接口
- *
- * @author CH
- * @since 2024/12/11
- */
-public interface SysUserService {
-
-    /**
-     * 根据ID查询用户
-     *
-     * @param userId 用户ID
-     * @return 用户信息
-     */
-    ReturnResult<SysUserVO> getUserById(Long userId);
-}
-```
-
-### Mapper 层规范
-
-```java
-/**
- * 用户Mapper
- *
- * @author CH
- * @since 2024/12/11
- */
-@Mapper
-public interface SysUserMapper extends BaseMapper<SysUser> {
-
-    /**
-     * 根据用户名查询用户
-     *
-     * @param username 用户名
-     * @return 用户信息
-     */
-    SysUser selectByUsername(@Param("username") String username);
-}
-```
-
-## 🔗 相关模块
-
-- [spring-api-support-common-oauth-starter](../spring-api-support-common-oauth-starter) - OAuth 认证模块
-- [spring-api-support-common-entity-starter](../spring-api-support-common-entity-starter) - 实体定义模块
-- [spring-api-support-system-starter](../spring-api-support-system-starter) - 系统应用模块
-
-## 📄 许可证
-
-本项目采用 Apache License 2.0 许可证。
-
----
-
-**作者**: CH  
-**版本**: 4.0.0  
-**更新时间**: 2024/12/11
+1. **启动报 more than one 'primary' CacheManager / expected single matching bean but found 8**：redis-starter 注册了多个无 @Primary 的 CacheManager，本模块 DefaultCacheManagerConfiguration 已做兜底；若再引入 AI 模块自带 @Primary 的 Caffeine 管理器会二次冲突——h2 本地档不要同时启用 AI 缓存。
+2. **学生登录不可用，或 /actuator/health 报 HikariPool jdbcUrl is required**：学生库走条件装配，未配 `plugin.edu-auth.datasource.url` 时不创建 eduAuthDataSource；本模块已显式 setJdbcUrl 规避 Spring Boot 4.1 的 setUrl 缺失问题，出现报错先检查该前缀拼写。
+3. **三方登录回跳被拒**：`allowed-system-callback-hosts` 默认为空即 fail-closed，绝对地址一律拒绝；生产与开发都必须把前端 origin（如 http://localhost:8096）显式加入白名单。
+4. **租户写接口 500：Invalid AES key length**：`tenant-password-cipher-key` 长度不是 16/24/32 字节；注意换密钥后旧密文不可解，需同步重置租户口令。

@@ -1,261 +1,225 @@
 # spring-api-support-common-tenant-starter
 
-多租户管理模块，提供租户、服务、菜单的管理和同步功能。
+多租户管理模块：提供租户/服务/服务模块/服务套餐的管理、MyBatis-Plus 行级租户隔离、按租户独立库路由，以及平台端与租户端之间的数据同步。本模块位于 `spring-support-api-starter/spring-api-support-common-parent` 下，是 API 体系的公共业务 starter（核心层）：向上供各 API 应用按需引入，向下依赖 `spring-support-*` 与 `utils-*` 底层模块，只做租户域的契约与装配，不侵入宿主业务。
 
-## 文档入口
+深入文档：[租户同步接入指南](./docs/TENANT_SYNC_ACCESS_GUIDE.md)、[租户同步测试指南](./docs/TENANT_SYNC_TEST_GUIDE.md)。
 
-- [租户同步接入文档](./docs/TENANT_SYNC_ACCESS_GUIDE.md)
-- [租户同步测试文档](./docs/TENANT_SYNC_TEST_GUIDE.md)
+## 1. 架构图
 
-## 功能特性
+```mermaid
+flowchart TB
+    subgraph host[宿主应用]
+        AC[TenantAutoConfiguration<br/>AutoConfiguration.imports]
+        EPP[TenantEnvironmentPostProcessor<br/>spring.factories]
+    end
 
-- **租户管理**: 租户的增删改查、状态管理
-- **服务管理**: 服务模块的定义和菜单关联
-- **租户服务绑定**: 为租户分配服务权限
-- **数据同步**: 服务端与客户端之间的租户数据同步
-- **MyBatis-Plus 租户拦截器**: 自动添加租户条件
+    subgraph deps[依赖的底层模块]
+        SYS[spring-api-support-common-system-starter<br/>系统用户/菜单实体与安全配置]
+        MB[spring-support-mybatis-starter]
+        SYNC[spring-support-sync-starter<br/>RSocket/WebSocket 同步通道]
+        DS[spring-support-datasource-starter<br/>DynamicDataSource 动态数据源]
+        SW[spring-support-swagger-starter]
+        UDS[utils-support-datasource-starter / utils-support-mysql-starter]
+    end
 
-## 模块结构
+    subgraph inner[模块内部分层]
+        CFG[configuration<br/>5 个装配配置类]
+        SRV[server<br/>controller / service / mapper / sync / support / provision]
+        CLI[client<br/>TenantClientSyncHandler 等]
+        SPI[spi<br/>TenantDataSyncProvider]
+        MISC[entity / properties / constant]
+    end
 
-```
-com.chua.starter.tenant
-├── entity/                    # 实体类
-│   ├── SysTenant             # 租户实体
-│   ├── SysService            # 服务实体
-│   ├── SysServiceModule      # 服务模块实体
-│   ├── SysServiceModuleItem  # 服务模块关联项
-│   └── SysTenantService      # 租户服务关联
-├── properties/
-│   └── TenantProperties      # 租户配置属性
-├── configuration/            # 配置类
-│   ├── TenantAutoConfiguration
-│   ├── TenantMybatisConfiguration
-│   ├── TenantServerConfiguration
-│   └── TenantClientConfiguration
-├── spi/                       # SPI 接口
-│   ├── TenantDataSyncProvider        # 同步提供者接口
-│   └── DefaultTenantDataSyncProvider # 默认 JDBC 实现
-├── client/                    # 客户端模块
-│   └── TenantClientSyncHandler      # 客户端同步处理器
-└── server/                    # 服务端模块
-    ├── controller/
-    ├── service/
-    ├── mapper/
-    ├── pojo/
-    └── sync/
-        └── TenantServerSyncPublisher # 同步消息发布器
+    AC --> CFG
+    EPP -->|"串联 plugin.sync.* 配置"| SYNC
+    CFG --> SRV
+    CFG --> CLI
+    CLI --> SPI
+    SRV --> MISC
+    AC --> SYS
+    AC --> MB
+    AC --> SYNC
+    AC --> DS
+    AC --> SW
+    AC --> UDS
 ```
 
-## 配置说明
+## 2. 核心流程图：按租户切库的请求处理流程
 
-```yaml
-plugin:
-  mybatis-plus:
-    tenant:
-      # 通用配置
-      tenant-id-column: sys_tenant_id    # 租户ID字段名
-      ignore-table:                       # 忽略租户过滤的表
-        - sys_tenant
-        - sys_service
-        - sys_service_module
-      
-      # 服务端配置
-      server:
-        enable: true                      # 启用服务端模式
-        sync-enable: true                 # 启用同步功能
-        sync-module: rsocket-sync         # 同步模块类型
-      
-      # 客户端配置
-      client:
-        enable: false                     # 启用客户端模式
-        sync-enable: true                 # 启用同步功能
-        sync-module: rsocket-sync         # 同步模块类型
+```mermaid
+flowchart TD
+    REQ["HTTP 请求"] --> AF["AuthFilter（LOWEST_PRECEDENCE - 10）<br/>认证成功后把 tenantId 写入会话"]
+    AF --> F["TenantDataSourceFilter<br/>（LOWEST_PRECEDENCE - 5，永远在认证之后）"]
+    F -->|无租户身份：放行| MAIN["主库"]
+    F -->|"解析租户标识<br/>datasource-routing-tenant-source"| REG{"该租户是否登记了独立库？"}
+    REG -->|否（存量共享库租户）| MAIN
+    REG -->|是| POOL{"TenantDataSourceRegistry<br/>连接池可用？"}
+    POOL -->|是| SW["按前缀注册名切换数据源<br/>如 tenant-123456"]
+    POOL -->|否且 fail-closed=true| REJ["返回 503<br/>绝不静默回退主库"]
+    SW --> BIZ["业务 SQL 落租户独立库"]
+    MAIN --> BIZ2["业务 SQL 落主库"]
 ```
 
-## 使用方式
+## 3. 能力清单
 
-### 1. 添加依赖
+| 能力域 | 关键类 | 入口/端点 |
+| --- | --- | --- |
+| 租户管理（增删改查/状态/绑定服务/重置口令/初始化与删库） | `SysTenantController`、`SysTenantServiceImpl` | `/v2/tenant/**` |
+| 带进度的租户创建（建库、建账号、初始化脚本分步上报） | `TenantProvisionController`、`TenantProvisionService`、`TenantProvisionTaskStore` | `/v2/tenant/provision/**` |
+| 服务管理 | `SysServiceController` | `/v2/service/**` |
+| 服务模块管理 | `SysServiceModuleController` | `/v2/service/module/**` |
+| 服务套餐管理 | `SysServicePlanController` | `/v2/service/plan/**` |
+| 行级租户隔离（可选） | `TenantMybatisConfiguration`、`TenantLineHandlerImpl` | MyBatis-Plus 拦截器 |
+| 按租户切换数据源 | `TenantDataSourceFilter`、`TenantDataSourceRegistry`、`TenantDataSourceResolver` | Servlet 过滤器 `/*` |
+| 租户库自动开通 | `TenantDatabaseProvisioner`、`TenantDatabaseInitializer`、`TenantJdbcUrlBuilder` | 建租户/`PUT /v2/tenant/init-database` |
+| 服务器地址解析 | `TenantEndpointResolver`、`TenantClientDirectory` | `GET /v2/tenant/endpoint` |
+| 同步下发（平台端） | `TenantServerSyncPublisher`、`TenantSyncServerRegistrar`、`TenantSyncAckTracker` | 同步通道（RSocket/WebSocket） |
+| 同步接收（租户端） | `TenantClientSyncHandler`、`DefaultTenantDataSyncProvider` | SPI `SyncMessageHandler` |
+| 租户库口令加解密 | `TenantPasswordCipher` | 内部支撑 |
+| 服务到期处理 | `TenantServiceExpiryJob` | `PUT /v2/tenant/services/expire` |
+| 配置串联 | `TenantEnvironmentPostProcessor` | `spring.factories` |
+
+## 4. Bean 能力矩阵
+
+| Bean 名 | 类型 | 装配条件 | 可否覆盖 | 典型用途 |
+| --- | --- | --- | --- | --- |
+| `tenantClientMybatisPlusInterceptor` | `MybatisPlusInterceptor` | `plugin.mybatis-plus.tenant.client.tenant-line-enable=true` | 否（同名冲突；可关开关不装配） | 租户端可选行级过滤 |
+| `tenantServerMybatisPlusInterceptor` | `MybatisPlusInterceptor` | `plugin.mybatis-plus.tenant.server.tenant-line-enable=true` | 否（同名冲突；可关开关不装配） | 平台端可选行级过滤 |
+| `tenantPasswordCipher` | `TenantPasswordCipher` | `client.enable=true` 且无同类型 Bean | 是（`@ConditionalOnMissingBean`） | 下发口令前解密 |
+| `tenantDataSourceFilterRegistration` | `FilterRegistrationBean<TenantDataSourceFilter>` | `server.enable=true` 且无同名 Bean | 是（按名覆盖） | 注册 `/*` 切库过滤器 |
+| `tenantClientDirectory` | `TenantClientDirectory` | `server.enable=true` 且无同类型 Bean | 是（`@ConditionalOnMissingBean`） | 在线租户端目录，默认 `SyncServerTenantClientDirectory` |
+| `TenantProperties` | `TenantProperties` | 始终装配（`@EnableConfigurationProperties`） | — | 绑定 `plugin.mybatis-plus.tenant.*` |
+| `TenantEnvironmentPostProcessor` | `EnvironmentPostProcessor` | `spring.factories` 注册 | — | 向 `plugin.sync.*` 补默认值 |
+
+除上表外，`TenantServerConfiguration` 还会组件扫描 `server.controller/service/sync/support/provision` 五个包并 `@MapperScan("com.chua.starter.tenant.server.mapper")`；`TenantClientConfiguration` 扫描 `client` 与 `spi` 包。这些扫描出的 Bean 不逐个列出。
+
+## 5. 完整配置
+
+配置前缀：`plugin.mybatis-plus.tenant`（见 `TenantProperties.PRE`）。本模块是 starter，**不提供 application*.yml，也不定义 Web 端口**；下表 `server.port`/`client.server-port` 是同步通道监听/连接端口，Web 服务端口以宿主应用自身的 Spring 配置为准。
+
+通用配置：
+
+| 配置路径 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `plugin.mybatis-plus.tenant.ignore-table` | `Set<String>` | 空 | 不追加租户条件的表（各模式还会合并自己的 ignore-table） |
+
+`plugin.mybatis-plus.tenant.server.*`：
+
+| 配置路径 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `server.enable` | `boolean` | `false` | 启用平台端（服务端）模式，控制管理接口与切库过滤器装配 |
+| `server.sync-enable` | `boolean` | `false` | 启用租户数据同步下发 |
+| `server.sync-full-push-on-register` | `boolean` | `true` | 客户端注册后立即全量下发 |
+| `server.sync-full-push-interval-seconds` | `long` | `300` | 定时全量校正间隔，≤0 关闭 |
+| `server.sync-broadcast-fallback` | `boolean` | `false` | 定向失败时是否退化为广播 |
+| `server.sync-skip-unchanged-full-push` | `boolean` | `true` | 数据未变化时跳过全量下发 |
+| `server.sync-sign-secret` | `String` | 空 | 同步消息签名密钥，非空即启用签名 |
+| `server.sync-sign-allowed-clock-skew-seconds` | `long` | `300` | 签名校验允许的时钟偏移 |
+| `server.sync-ack-enabled` | `boolean` | `true` | 启用业务 ACK 跟踪 |
+| `server.sync-ack-timeout-seconds` | `long` | `45` | ACK 等待超时 |
+| `server.sync-ack-check-interval-seconds` | `long` | `15` | ACK 超时检查周期 |
+| `server.sync-ack-compensation-cooldown-seconds` | `long` | `60` | ACK 超时后全量补偿冷却 |
+| `server.sync-ack-max-pending` | `int` | `8192` | ACK 跟踪缓存上限 |
+| `server.ignore-table` | `Set<String>` | 空 | 追加到通用 ignore-table |
+| `server.protocol` | `String` | `rsocket-sync` | 同步协议（rsocket/WebSocket） |
+| `server.host` | `String` | `0.0.0.0` | 同步服务端绑定地址 |
+| `server.port` | `int` | `19380` | 同步服务端监听端口（非 Web 端口） |
+| `server.tenant-line-enable` | `boolean` | `false` | 平台端是否启用行级租户拦截器（见 `TenantMybatisConfiguration`） |
+| `server.datasource-routing-enable` | `boolean` | `true` | 按租户切库总开关（是否切库最终由租户记录决定） |
+| `server.datasource-routing-prefix` | `String` | `tenant-` | 数据源注册名前缀，勿用下划线（会被识别为负载均衡分组） |
+| `server.datasource-routing-max-pool-size` | `int` | `10` | 租户池最大连接数 |
+| `server.datasource-routing-min-idle` | `int` | `1` | 租户池最小空闲连接 |
+| `server.datasource-routing-connection-timeout-millis` | `long` | `30000` | 建池/取连接超时 |
+| `server.datasource-routing-failure-cooldown-millis` | `long` | `30000` | 建池失败冷却期，期内回落主库 |
+| `server.datasource-routing-driver-class-name` | `String` | 空 | 租户库驱动，留空按 URL 自动识别 |
+| `server.datasource-routing-url-template` | `String` | `jdbc:mysql://{host}{port}/{dbname}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai` | 租户库 JDBC URL 模板 |
+| `server.datasource-routing-tenant-source` | `String` | `session` | 租户标识来源：`session` / `header` / `session-or-header` |
+| `server.datasource-routing-fail-closed` | `boolean` | `true` | 有租户身份但租户库不可用时返回 503，而非回退主库 |
+| `server.datasource-routing-auto-provision` | `boolean` | `true` | 建租户时自动建库建账号 |
+| `server.datasource-routing-admin-url` | `String` | 空 | 建库管理连接（连实例，如 `jdbc:mysql://127.0.0.1:3306/mysql`） |
+| `server.datasource-routing-admin-username` | `String` | 空 | 建库管理账号 |
+| `server.datasource-routing-admin-password` | `String` | 空 | 建库管理口令，支持 `ENC:` 密文 |
+| `server.datasource-routing-auto-init-scripts` | `boolean` | `true` | 建库后用 `db/init` 脚本初始化表结构 |
+| `server.datasource-routing-init-script-locations` | `String` | `classpath*:db/init/*.sql,classpath*:db/migration/*.sql` | 初始化脚本位置 |
+| `server.datasource-routing-init-data-enable` | `boolean` | `true` | 初始化时是否执行 `__initdata_` 种子脚本 |
+
+`plugin.mybatis-plus.tenant.client.*`：
+
+| 配置路径 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `client.enable` | `boolean` | `false` | 启用租户端（客户端）模式 |
+| `client.sync-enable` | `boolean` | `false` | 启用同步接收 |
+| `client.tenant-id` | `String` | 空 | 当前租户标识 |
+| `client.tenant-base-url` | `String` | 空 | 本租户端对外基地址，留空按本机 IP + `server.port` 推导 |
+| `client.sync-sign-secret` | `String` | 空 | 校验平台签名密钥 |
+| `client.sync-sign-allowed-clock-skew-seconds` | `long` | `300` | 签名校验时钟偏移 |
+| `client.sync-ack-enabled` | `boolean` | `true` | 启用业务 ACK 回执 |
+| `client.sync-deduplicate-messages` | `boolean` | `true` | 启用消息去重 |
+| `client.sync-deduplicate-window-seconds` | `long` | `3600` | 去重窗口 |
+| `client.sync-deduplicate-max-size` | `int` | `4096` | 去重缓存上限 |
+| `client.sync-auto-subscribe-topics` | `boolean` | `true` | 自动注册同步主题 |
+| `client.sync-request-full-push-on-connect` | `boolean` | `false` | 连接后是否主动请求全量补偿 |
+| `client.sync-request-full-push-delay-millis` | `long` | `3000` | 主动补偿延迟 |
+| `client.sync-ignore-out-of-order-messages` | `boolean` | `true` | 忽略乱序旧消息 |
+| `client.ignore-table` | `Set<String>` | 空 | 追加到通用 ignore-table |
+| `client.auto-add-column` | `boolean` | `false` | 是否自动为表补租户字段（`TenantAutoAddColumnInitializer`） |
+| `client.protocol` | `String` | `rsocket-sync` | 同步协议 |
+| `client.server-host` | `String` | `localhost` | 平台同步服务端地址 |
+| `client.server-port` | `int` | `19380` | 平台同步服务端端口 |
+| `client.tenant-line-enable` | `boolean` | `false` | 租户端是否启用行级租户拦截器（见 `TenantMybatisConfiguration`） |
+
+## 6. 使用方式
+
+Maven 坐标（随 `spring-api-support-common-parent` 版本管理，当前 `4.0.0.51`）：
 
 ```xml
 <dependency>
     <groupId>com.chua</groupId>
     <artifactId>spring-api-support-common-tenant-starter</artifactId>
-    <version>4.0.0</version>
+    <version>4.0.0.51</version>
 </dependency>
 ```
 
-### 2. 服务端模式
+接入步骤：
 
-服务端负责租户数据的管理和同步推送：
+1. 引入依赖；模块经 `AutoConfiguration.imports` 自动装配 `TenantAutoConfiguration`，无需 `@ComponentScan`。
+2. 平台端：`plugin.mybatis-plus.tenant.server.enable=true`。需要同步下发时再开 `server.sync-enable=true`（`TenantEnvironmentPostProcessor` 会自动把 host/port/protocol 串联到 `plugin.sync.*`，无需重复配置）。
+3. 租户端：`plugin.mybatis-plus.tenant.client.enable=true`，并配置 `client.tenant-id`、`client.server-host/server-port` 指向平台。
+4. 按租户切库：平台端默认开启路由，但**切库是否生效由租户记录决定**（前端配置实例来源 + 库名）。需在容器中具备 `DynamicDataSource`（已随 `spring-support-datasource-starter` 引入）。
+5. 建库账号：`datasource-routing-auto-provision=true` 时按需配置 `datasource-routing-admin-url/username/password`（需 CREATE DATABASE 权限）；口令支持 `ENC:` 密文，加解密见 `TenantPasswordCipher`。
 
-```yaml
-plugin:
-  mybatis-plus:
-    tenant:
-      server:
-        enable: true
-        sync-enable: true
-```
+依赖的数据库与中间件：
 
-### 3. 客户端模式
+- **MySQL 主库**：存放 `sys_tenant`、`sys_service`、`sys_service_module`、`sys_service_module_item`、`sys_tenant_service`、`sys_service_plan`、`sys_service_menu`；建表脚本在 `src/main/resources/db/init/`（`V1.4__init_all_api_common_tenant.sql`，已并入原 V1.3 的 plan 建表），种子数据 `V1.4__initdata_all_api_common_tenant.sql`。
+- **租户独立库（可选）**：每个租户可登记一套独立 MySQL 库，脚本由 `TenantDatabaseInitializer` 以 Flyway 方式执行，版本记录写在租户库自己的 `sys_database_version`。
+- **同步通道（可选）**：RSocket/WebSocket，由 `spring-support-sync-starter` 提供，仅同步功能需要。
 
-客户端接收服务端的同步消息并更新本地数据：
+## 7. 使用场景
 
-```yaml
-plugin:
-  mybatis-plus:
-    tenant:
-      client:
-        enable: true
-        sync-enable: true
-```
+**适用**：
 
-### 4. 自定义同步实现
+- 平台需要多租户开户、套餐/服务/菜单分配、到期管理的 SaaS 管理端。
+- 租户数据需要物理隔离（一租户一库）的中大型部署。
+- 多个租户端应用需要从平台接收租户、服务、菜单数据的分布式部署。
 
-实现 `TenantDataSyncProvider` 接口可自定义同步逻辑：
+**不适用**：
 
-```java
-@Component
-public class CustomTenantDataSyncProvider implements TenantDataSyncProvider {
-    
-    @Override
-    public int getOrder() {
-        return 0; // 优先级，值越小优先级越高
-    }
-    
-    @Override
-    public boolean syncTenantUser(SysTenant tenant, String operation) {
-        // 自定义用户同步逻辑
-        return true;
-    }
-    
-    @Override
-    public boolean syncTenantMenu(Integer tenantId, List<Integer> menuIds) {
-        // 自定义菜单同步逻辑
-        return true;
-    }
-}
-```
+- 单体应用、无租户概念的业务——引入只会增加 `sys_tenant*` 表与管理接口。
+- 只需要 ORM 层字段隔离、不需要租户开户与切库的场景，直接使用 MyBatis-Plus 的 `TenantLineInnerInterceptor` 更轻。
 
-## API 接口
+**与相邻模块取舍**：本模块在 `spring-api-support-common-parent` 内，与 `spring-api-support-common-system-starter`（用户/菜单/角色等系统基础数据）是协作关系：租户同步会写入系统模块的 `sys_user`/`sys_menu`。平台侧同步通道能力来自 `spring-support-sync-starter`，本模块只做租户语义的消息封装，不重复实现通信。
 
-### 租户管理接口
+## 8. 扩展点
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/v2/tenant/page` | 分页查询租户 |
-| GET | `/v2/tenant/list` | 查询租户列表 |
-| GET | `/v2/tenant/get` | 获取租户详情 |
-| POST | `/v2/tenant/save` | 保存租户 |
-| PUT | `/v2/tenant/update` | 更新租户 |
-| DELETE | `/v2/tenant/delete` | 删除租户 |
-| PUT | `/v2/tenant/bind/service` | 绑定租户服务 |
-| PUT | `/v2/tenant/status` | 更新租户状态 |
-| GET | `/v2/tenant/endpoint` | 查询租户服务器地址 |
-| PUT | `/v2/tenant/init-database` | 初始化/补齐租户库业务表（幂等） |
-| PUT | `/v2/tenant/drop-database` | 物理删除租户独立数据库（不可逆，需 confirmCode） |
+- **`TenantDataSyncProvider`（SPI 接口）**：自定义租户/用户/菜单/服务数据的落库逻辑；默认实现 `DefaultTenantDataSyncProvider`（JDBC 写入租户库），按 `getOrder()` 优先级择一生效。
+- **`SyncMessageHandler` SPI**：`META-INF/extensions/com.chua.sync.support.spi.SyncMessageHandler` 注册了 `TenantClientSyncHandler`，接入 `spring-support-sync-starter` 的消息分发。
+- **可覆盖 Bean**：`tenantPasswordCipher`、`tenantClientDirectory`、`tenantDataSourceFilterRegistration` 均带 `@ConditionalOnMissingBean`，可直接定义同类型 Bean 替换默认行为。
+- **JDBC URL 模板与初始化脚本**：`datasource-routing-url-template`、`datasource-routing-init-script-locations` 均可配置，适配 PostgreSQL/H2 等其它主库或自定义脚本目录。
+- **同步协议**：`server.protocol` / `client.protocol` 可在 `rsocket-sync` 与 WebSocket 之间切换，取决于 `spring-support-sync-starter` 提供的通道。
 
-### 按租户切库
+## 9. 常见问题
 
-平台可以为每个租户登记一套独立数据库（`sys_tenant_host/port/ip/dbname/sql_username/sql_password`），
-请求命中租户时整条链路路由到该库。租户是否使用独立库由租户记录（前端「实例来源 + 库名」）决定，默认开启；显式设为 `false` 可整体关闭。
-
-```yaml
-plugin:
-  mybatis-plus:
-    tenant:
-      server:
-        enable: true
-        datasource-routing-enable: true          # 总开关
-        datasource-routing-tenant-source: session # session / header / session-or-header
-        datasource-routing-fail-closed: true     # 有租户身份但拿不到租户库时拒绝（默认 true）
-        datasource-routing-prefix: "tenant-"     # 注册名前缀，不能带下划线数字（会被当作负载均衡组）
-        datasource-routing-url-template: "jdbc:mysql://{host}{port}/{dbname}?useUnicode=true"
-        datasource-routing-auto-provision: true   # 建租户时自动建库建账号（仅 MySQL，默认开启）
-        datasource-routing-auto-init-scripts: true # 建库后用同一批 db/init 脚本初始化业务表
-        datasource-routing-init-data-enable: true  # 初始化时一并执行 __initdata_ 种子脚本
-        # datasource-routing-init-script-locations: "classpath*:db/init/*.sql,classpath*:db/migration/*.sql"
-```
-
-要点：
-
-- **租户标识来源默认 `session`**，只认登录会话里的 `tenantId`。`X-Tenant-Id` 请求头可被客户端伪造，
-  默认不生效；只有确需跨租户查询时才改成 `header` 或 `session-or-header`，并在接口上自行校验归属。
-  登录成功与令牌校验都会把 `tenantId` 单独写进会话（`AuthSessionUtils.setTenantId`），
-  过滤器不依赖认证服务能否从 `userInfo` 反解。
-- **过滤器排在 `AuthFilter` 之后**（`LOWEST_PRECEDENCE - 5`）。租户标识由认证结果写入会话，
-  排在认证之前会导致新会话的第一个请求读不到租户而回落主库（表现为「有时切、有时不切」）。
-- **三种情形分开处理**，不要混成「一律回退主库」：
-
-  | 情形 | 行为 |
-  | --- | --- |
-  | 无租户身份（登录、未登录页、健康检查） | 走主库 |
-  | 有租户身份，但未登记库地址（存量共享库租户） | 走主库 |
-  | 有租户身份，已登记库但连不上 / 口令错 / 建池超时 | **返回 503**（`fail-closed`） |
-  | 有租户身份，但租户记录已被删除 | **返回 503** |
-
-  最后两种若静默回退主库，租户用户的查询会读到平台共享库的数据、写操作直接落主库，
-  属于数据越权而非可用性降级。`datasource-routing-fail-closed: false` 可恢复旧的回退行为，
-  仅用于「部分租户已切库」的迁移期。
-- `/v2/tenant/**`、`/v2/service/**` 等平台管理接口永不切库，否则会去租户库读 `sys_tenant`。
-- `datasource-routing-auto-provision` 开启后需配 `admin-url/username/password`（需 CREATE DATABASE 权限），
-  `admin-url` 要连实例而非某个库，例如 `jdbc:mysql://127.0.0.1:3306/mysql`。
-- **建库只建库和账号，业务表由 `TenantDatabaseInitializer` 紧接着初始化**：拿租户自己的账号连上刚建好的库，
-  执行与平台主库同一批 `db/init` 迁移脚本（`Flyway` SPI）。版本记录写在**租户库自己的**
-  `sys_database_version`，因此：
-
-  | 场景 | 结果 |
-  | --- | --- |
-  | 首次建租户库 | 建表 + 基础数据（`sys_role`/`sys_user` 等） |
-  | 重复调用 `PUT /v2/tenant/init-database` | 只跑未执行过的脚本，已跑过的跳过 |
-  | 存量租户库升级后补跑新增 `V1.x__alter_xxx.sql` | 增量脚本会执行 |
-
-  `datasource-routing-auto-init-scripts: false` 可关掉这一步（只建库不建表，交给租户应用自行迁移）；
-  `datasource-routing-init-data-enable: false` 只跳过种子数据。脚本位置默认与平台
-  `plugin.datasource.script.script-path` 同源，改一边即可，不必维护两份表结构。
-  建表失败不会让建租户接口报错（库已建好、租户记录已落库），改为记 WARN 并由
-  `PUT /v2/tenant/init-database` 补做。
-- **`/v2/setting` 的缓存键带租户维度**：切库后它会读租户库的 `sys_setting`，
-  若缓存键不含租户，先访问的租户会把配置写进全局键，其它租户读到别人的配置。
-  因此配置变更时该 cacheName 整体失效（`allEntries`），而不是按 key 精确清理。
-
-- **删除租户只做逻辑删除**：`DELETE /v2/tenant/delete` 不碰数据库与库账号，记录可恢复；
-  物理删库是独立接口 `PUT /v2/tenant/drop-database?sysTenantId=&confirmCode=<租户编码>`，
-  前端做三次确认（最后一次要求输入租户编码）。删库成功后清空该租户的独立库登记，请求回落主库；
-  只回收平台生成的 `t_` 前缀账号，自填/台账账号保留。
-
-### 租户服务器地址解析
-
-租户库解决「数据在哪」，服务器地址解决「服务在哪」。`GET /v2/tenant/endpoint?sysTenantId=xxx`
-按可信度返回：
-
-1. `source=sync`、`online=true`——租户端进程连上平台的同步服务端后自报的地址，有连接为证；
-2. `source=config`、`online=false`——退回 `sys_tenant_home_url` 人工登记值，仅代表「填了这个地址」。
-
-租户端用 `client.tenant-base-url` 上报自己的对外地址；留空时按「首选非回环 IPv4 + server.port +
-context-path」推导，容器或反向代理环境下通常不准，生产环境建议显式配置。只接受 `http(s)`，
-其它 scheme 会被拒收，避免下游消费时变成任意协议访问。
-
-## 数据库表
-
-- `sys_tenant` - 租户表
-- `sys_service` - 服务表
-- `sys_service_module` - 服务模块表
-- `sys_service_module_item` - 服务模块关联项表
-- `sys_tenant_service` - 租户服务关联表
-
-初始化 SQL 位于: `resources/db/init/V1.0__init_tenant.sql`
-
-## 依赖模块
-
-- `spring-api-support-common-system-starter` - 系统用户、菜单实体
-- `spring-support-mybatis-starter` - MyBatis-Plus 基础支持
-- `spring-support-sync-starter` - 同步通信模块（可选）
-
-## 版本历史
-
-### 4.0.0
-- 从 `spring-support-mybatis-tenant-starter` 迁移
-- 新增 SPI 机制支持自定义同步实现
-- 优化配置结构，统一 tenantIdColumn 和 ignoreTable
-- 集成服务端同步消息发布功能
+1. **开了切库却不生效、也无报错？** 容器里没有 `DynamicDataSource`（未装 `spring-support-datasource-starter`，或主数据源被其它 `@Primary DataSource` 覆盖）。装配时会打 WARN（见 `TenantDataSourceFilterConfiguration`），请按日志修复依赖。
+2. **为什么有时切库、有时不切？** `TenantDataSourceFilter` 排在 `AuthFilter`（`LOWEST_PRECEDENCE - 10`）之后（自身 `LOWEST_PRECEDENCE - 5`）：租户标识由认证结果写入会话，过滤器排在认证前或会话尚未写入时，首个请求会回落主库。
+3. **租户端启动报 `No qualifying bean of type SysServiceMapper`？** 客户端模式下 `DefaultTenantDataSyncProvider` 依赖服务端 mapper 包，`client.enable=true` 时会一并 `@MapperScan("com.chua.starter.tenant.server.mapper")`；若自行排除了 `TenantClientConfiguration` 就会缺失。
+4. **切库后读到别的租户的数据？** 检查是否设置了 `datasource-routing-fail-closed=false`（迁移期开关，会静默回退主库）；以及是否有接口用 `header` 来源却未做租户归属校验——`X-Tenant-Id` 可被客户端伪造，默认只信任会话中的 `tenantId`。

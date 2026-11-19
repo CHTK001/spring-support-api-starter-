@@ -1,7 +1,13 @@
 -- =====================================================================
--- V1.0__init_all_api_common_service.sql - spring-api-support-common-service-starter 全量 DDL（合并自 1 个文件）
--- 通道: INIT 同步建表；老库缺列/缺表由 INFORMATION_SCHEMA + PREPARE 段幂等补齐。
--- 种子数据见 V1.0__initdata_all.sql（虚拟线程异步，不阻塞启动）。
+-- V1.2__init_all_api_common_service.sql - spring-api-support-common-service-starter 全量表结构
+-- 通道: INIT 同步建表（表结构先于种子数据就位）
+-- 版本递进原因: 随本模块 init/initdata 两文件制收敛同步递进版本号；
+--   FlywayLike 按「脚本名 + 版本」记账，命中成功记录即跳过。
+-- 迁移口径: 本文件只用通用 SQL（CREATE TABLE IF NOT EXISTS + 内联列定义），
+--   无数据字典判存、无动态 SQL 执行段；
+--   正文全部为 CREATE TABLE IF NOT EXISTS，可反复执行。
+-- @author CH
+-- @since 4.0.0
 -- =====================================================================
 
 -- ---------------------------------------------------------------------

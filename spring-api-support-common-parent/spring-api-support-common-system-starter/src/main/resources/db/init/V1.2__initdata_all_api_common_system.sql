@@ -1,6 +1,12 @@
 -- =====================================================================
--- V1.0__initdata_all_api_common_system.sql - spring-api-support-common-system-starter 全量种子（合并自 initdata 文件 + init 内嵌种子）
--- 通道: INITDATA 虚拟线程异步；全部幂等（INSERT IGNORE / WHERE NOT EXISTS）。
+-- V1.2__initdata_all_api_common_system.sql - spring-api-support-common-system-starter 全量种子
+-- 通道: INITDATA 虚拟线程异步；全部幂等（INSERT IGNORE / WHERE NOT EXISTS / 带 WHERE 的 UPDATE）。
+-- 版本递进原因: 合并 V1.1__initdata_monitor_endpoint_condition.sql 的
+--   监控大盘菜单显示条件 UPDATE（带 WHERE，幂等）后同步递进版本号；
+--   FlywayLike 按「文件名 + 版本」记账，无成功记录即执行。
+-- 口径: 本文件只含幂等 DML 与注释，不含任何 DDL；
+--   旧版末尾对三张 firewall 遗留表的销毁语句已移除（DDL 不允许出现在
+--   initdata，遗留空表由 init 的 CREATE TABLE 保留，不影响唯一策略来源 sys_firewall_config）。
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -51,9 +57,10 @@ INSERT IGNORE INTO `sys_user_role` (`sys_user_role_id`, `sys_user_id`, `sys_role
 -- 说明：
 -- 1) 迁移与建表分属 init / initdata 两个 Flyway 通道，init 仍会建这三张空表，
 --    以保证下面的 INSERT..SELECT 在全新库中也不会因表不存在而报错。
--- 2) 迁移完成后由本文件末尾统一 DROP，全新库最终不残留这三张表。
+-- 2) 旧版在本文件末尾 DROP 这三张遗留表；按「initdata 禁止 DDL」的口径，
+--    DROP 已移除，遗留空表保留，sys_firewall_config 是唯一的策略配置来源。
 -- 3) 开发期数据库截断重建，本段等价于「一次性搬迁」；不需要、也不应为此
---    新增 V1.x 增量脚本。改表结构一律改 V1.0__init_all 的 CREATE TABLE。
+--    新增 V1.x 增量脚本。改表结构一律改 V1.2__init_all 的 CREATE TABLE。
 -- ---------------------------------------------------------------------
 
 -- IP 黑白名单 → type='IP'（type/status 需反向归一）
@@ -84,10 +91,32 @@ SELECT 'ACCOUNT', '', COALESCE(`type`, 1), `account`, COALESCE(`status`, 1), 0, 
 FROM `sys_firewall_account_blackwhite`
 WHERE `account` IS NOT NULL;
 
--- 数据搬运完成后销毁遗留表。此后 sys_firewall_config 是唯一的策略配置来源。
-DROP TABLE IF EXISTS `sys_firewall_ip_blackwhite`;
-DROP TABLE IF EXISTS `sys_firewall_rate_limit_rule`;
-DROP TABLE IF EXISTS `sys_firewall_account_blackwhite`;
+-- 数据搬运完成；sys_firewall_config 是唯一的策略配置来源。
+-- （旧版在此处 DROP 三张遗留表，按 initdata 禁止 DDL 口径已移除。）
+
+-- ---------------------------------------------------------------------
+-- 监控大盘（sys_menu_id = 103，system/monitor/server/index）改为
+-- 「Actuator 端点已装配才显示」（合并自 V1.1__initdata_monitor_endpoint_condition.sql）：
+--   sys_menu_show_type  = ENDPOINT
+--   sys_menu_show_value = health（Spring Boot Actuator 的 HealthEndpoint Bean）
+--
+-- 宿主未引入 actuator 依赖（或 health 端点被显式关闭）时，该菜单从用户
+-- 菜单树里隐藏；判定逻辑见本模块 MenuVisibilityEvaluator#visibleByEndpoint
+-- （按端点 Bean 名探测并缓存）。
+-- Redis监控 / 缓存监控 / 策略任务不依赖 actuator，保持 ALWAYS。
+--
+-- 放置说明：菜单域（SysMenuController/Service/MenuVisibilityEvaluator）
+-- 在 common-system-starter，且本模块在 monitor/system 等宿主的 classpath 上，
+-- 迁移放在这里才能被所有宿主的迁移器扫到。
+-- 幂等：带 WHERE 的 UPDATE，重复执行结果不变。
+-- 对应的列定义（sys_menu_show_type / sys_menu_show_value）已内联进
+-- V1.2__init_all_api_common_system.sql 的 CREATE TABLE sys_menu。
+-- ---------------------------------------------------------------------
+
+UPDATE sys_menu
+SET sys_menu_show_type  = 'ENDPOINT',
+    sys_menu_show_value = 'health'
+WHERE sys_menu_id = 103;
 
 -- ============================================================
 -- V6.3 壁纸目录种子数据（内置 6 套）

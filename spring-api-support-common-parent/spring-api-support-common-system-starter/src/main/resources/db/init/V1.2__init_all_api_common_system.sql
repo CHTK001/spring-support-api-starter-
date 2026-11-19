@@ -1,7 +1,16 @@
 -- =====================================================================
--- V1.0__init_all_api_common_system.sql - spring-api-support-common-system-starter 全量 DDL（合并自 1 个文件）
--- 通道: INIT 同步建表；老库缺列/缺表由 information_schema + PREPARE 段幂等补齐。
--- 种子数据见 V1.0__initdata_all.sql（虚拟线程异步，不阻塞启动）。
+-- V1.2__init_all_api_common_system.sql - spring-api-support-common-system-starter 全量表结构
+-- 通道: INIT 同步建表（表结构先于种子数据就位）
+-- 版本递进原因: FlywayLike 按「脚本名 + 版本」记账，命中成功记录即跳过，
+--   故本次把 sys_menu 动态显示条件两列的定义对齐到 ENDPOINT 语义后必须递进版本号，
+--   否则存量库不会重跑、列注释不会刷新。
+-- 迁移口径: 本文件只用通用 SQL（CREATE TABLE IF NOT EXISTS + 内联列定义），
+--   无数据字典判存、无动态 SQL 执行段；
+--   原 V1.1__initdata_monitor_endpoint_condition.sql 里的
+--   sys_menu 两列 MODIFY 改表语句已内联进下面的 CREATE TABLE sys_menu。
+-- 幂等: 建表 IF NOT EXISTS，可反复执行。
+-- @author CH
+-- @since 4.0.0
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -311,8 +320,9 @@ CREATE TABLE IF NOT EXISTS `sys_firewall_config` (
 -- 「删表」之前。若 init 不建这三张表，initdata 里的 INSERT..SELECT 会因表不存在而报错，
 -- 且无法在纯 SQL 里做条件执行。
 --
--- 因此：init 建空表 → initdata 搬数据 → initdata 末尾 DROP TABLE IF EXISTS。
--- 全新库最终不会残留这三张表；历史库数据会被完整搬进 sys_firewall_config。
+-- 因此：init 建空表 → initdata 搬数据；旧版在 initdata 末尾销毁这三张遗留表，
+-- 该销毁语句已按「initdata 禁止 DDL」口径移除，遗留空表保留。
+-- 历史库数据会被完整搬进 sys_firewall_config。
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `sys_firewall_ip_blackwhite` (
     `sys_ip_id` int NOT NULL AUTO_INCREMENT,
@@ -498,8 +508,8 @@ CREATE TABLE IF NOT EXISTS `sys_menu` (
     -- 菜单接口直接 500。以 init 脚本为唯一建表来源后必须补上。
     `sys_menu_remind` INT NULL DEFAULT 0 COMMENT '是否脱离菜单控制 - 0:作为菜单处理, 1:只注册路由不作菜单',
     `sys_menu_position` varchar(20) NOT NULL DEFAULT 'standard' COMMENT '菜单位置 - standard:标准(侧边栏) top:顶部(顶栏按钮, 强制 remind=1)',
-    `sys_menu_show_type` varchar(20) NOT NULL DEFAULT 'ALWAYS' COMMENT '动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY',
-    `sys_menu_show_value` varchar(500) NULL DEFAULT NULL COMMENT '条件值: 类全名/SpEL表达式/配置键',
+    `sys_menu_show_type` varchar(20) NOT NULL DEFAULT 'ALWAYS' COMMENT '动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY/ENDPOINT',
+    `sys_menu_show_value` varchar(500) NULL DEFAULT NULL COMMENT '条件值: 类全名/SpEL表达式/配置键/Actuator端点标识',
     `sys_menu_show_switch` INT NULL DEFAULT 1 COMMENT '开关型条件放行值: 0否 1是',
     `sys_menu_show_key` varchar(255) NULL DEFAULT NULL COMMENT '开关型条件联动的功能键(sys_firewall_config type=FEATURE 的 biz_key)',
     `create_name` varchar(255)  NULL DEFAULT NULL COMMENT '创建人姓名',
@@ -516,7 +526,7 @@ CREATE TABLE IF NOT EXISTS `sys_menu` (
 -- ---------------------------------------------------------------------
 -- 动态显示条件四列（sys_menu_show_type / _value / _switch / _key）由上面的
 -- CREATE TABLE IF NOT EXISTS `sys_menu` 一次性建出，本文件不写任何
--- ALTER TABLE ... ADD COLUMN。
+-- 增量补列语句。
 --
 -- 为什么没有兼容 ALTER：开发期数据库是截断重建的，initdata 跑完即全新态，
 -- Flyway 也按 sys_database_version 跳过已应用的 V1.0，写 ALTER 只会成为

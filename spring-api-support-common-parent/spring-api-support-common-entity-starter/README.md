@@ -1,79 +1,89 @@
 # spring-api-support-common-entity-starter
 
-## 📖 模块简介
+统一实体契约模块：集中定义 spring-support-api 对外 API 体系使用的全部 MyBatis-Plus 实体与配套建表 SQL，自身不含业务逻辑、不含 Controller/Service、不向 Spring 容器注册任何 Bean。在 `spring-support-api` 体系中属于**基础层**：挂在 `spring-api-support-common-parent` 之下，是 `spring-api-support-common-system-starter`、`spring-api-support-common-service-starter` 等兄弟模块共同依赖的最底层实体契约，只负责「数据库表 ↔ Java 实体」的映射，不做任何业务编排。
 
-**实体定义模块** - 统一定义所有业务实体类，按业务域分包管理，作为最基础的 Common 模块被所有其他模块依赖。
+## 1. 架构图
 
-## 🎯 模块定位
+```mermaid
+flowchart TD
+    subgraph host["宿主 / 兄弟模块（依赖本模块）"]
+        SYS["spring-api-support-common-system-starter"]
+        SVC["spring-api-support-common-service-starter"]
+        APP["其他业务宿主应用"]
+    end
 
-- **基础层模块** - 最底层的模块，不依赖其他业务模块
-- **职责** - 提供统一的实体定义和数据库映射
-- **原则** - 按业务域分包，保持实体的独立性
+    subgraph self["spring-api-support-common-entity-starter（本模块，纯实体 jar）"]
+        direction TB
+        subgraph pkg["com.chua.starter.entity 按业务域分包"]
+            SYSTEM["system（37 类）<br/>SysUser / SysRole / SysMenu / SysDept / SysAccount ..."]
+            SERVICE["service（19 类）<br/>SysDict / SysFileSystem / SysMessage / SysSetting ..."]
+            PROJECT["project（8 类）<br/>SysProject / SysEmailTemplate / SysSmsTemplate ..."]
+            DEVICE["device（6 类）<br/>SysDevice / SysDeviceChannel / SysDeviceOrg ..."]
+        end
+        SQL["src/main/resources/db/init<br/>V1.0__init_all_api_common_entity.sql（23 张表）<br/>V1.0__initdata_all_api_common_entity.sql（空脚本）"]
+    end
 
-## 📦 模块结构
+    MYBATIS["spring-support-mybatis-starter<br/>（SysBase 公共字段基类、字段自动填充）"]
+    SWAGGER["spring-support-swagger-starter<br/>（springdoc @Schema 文档注解）"]
+    UTILS["utils-support-common-starter<br/>（校验分组 AddGroup / UpdateGroup / IgnoreGroup）"]
 
-```
-spring-api-support-common-entity-starter/
-├── entity/
-│   ├── oauth/                           # OAuth认证域
-│   │   ├── SysUser.java                 # 用户实体
-│   │   ├── SysRole.java                 # 角色实体
-│   │   ├── SysMenu.java                 # 菜单实体
-│   │   ├── SysDept.java                 # 部门实体
-│   │   ├── SysUserRole.java             # 用户角色关联
-│   │   └── SysRoleMenu.java             # 角色菜单关联
-│   │
-│   ├── service/                         # 通用服务域
-│   │   ├── SysDict.java                 # 字典实体
-│   │   ├── SysFile.java                 # 文件实体
-│   │   ├── SysMessage.java              # 消息实体
-│   │   ├── SysSetting.java              # 设置实体
-│   │   └── SysHoliday.java              # 节假日实体
-│   │
-│   ├── project/                         # 项目管理域
-│   │   ├── ProjectAi.java               # AI项目实体
-│   │   ├── ProjectEmail.java            # 邮件项目实体
-│   │   ├── ProjectSms.java              # 短信项目实体
-│   │   ├── ProjectDevice.java           # 设备项目实体
-│   │   └── ProjectLog.java              # 项目日志实体
-│   │
-│   └── monitor/                         # 监控域
-│       ├── MonitorApp.java              # 应用实体
-│       ├── MonitorServer.java           # 服务器实体
-│       ├── MonitorMetrics.java          # 指标实体
-│       └── MonitorAlert.java            # 告警实体
-│
-└── enums/                               # 枚举定义
-    ├── UserStatus.java                  # 用户状态枚举
-    ├── RoleType.java                    # 角色类型枚举
-    └── MenuType.java                    # 菜单类型枚举
+    SYS --> self
+    SVC --> self
+    APP --> self
+    pkg --> MYBATIS
+    self --> SWAGGER
+    self --> UTILS
+    SQL -.表结构对应实体注解.-> pkg
 ```
 
-## ✨ 核心特性
+## 2. 核心流程图
 
-### 1. 统一实体定义
+实体模块无请求处理流程，最贴切的是「建表 → 实体映射 → CRUD」的启动装配与数据访问流程：
 
-- ✅ 所有实体类统一管理
-- ✅ 使用 MyBatis Plus 注解
-- ✅ 支持自动填充和逻辑删除
-- ✅ 完整的字段注释
+```mermaid
+flowchart TD
+    A["宿主引入本模块依赖"] --> B["类路径获得 entity 实体与 db/init 建表脚本"]
+    B --> C["宿主准备数据源<br/>（MySQL 8 或 H2 MySQL 模式）"]
+    C --> D["执行 V1.0__init_all_api_common_entity.sql<br/>23 条 CREATE TABLE IF NOT EXISTS，可重复执行"]
+    B --> E["MyBatis-Plus 解析实体注解<br/>@TableName / @TableId(AUTO) / @TableField / @TableLogic"]
+    E --> F["SysBase 公共字段自动填充<br/>create_by/create_time（INSERT）、update_by/update_time（UPDATE）"]
+    D --> G["业务模块 Mapper 基于实体 CRUD"]
+    F --> G
+    G --> H["逻辑删除：墓碑行<br/>如 sys_user.sys_user_delete = sys_user_id"]
+```
 
-### 2. 按业务域分包
+## 3. 能力清单
 
-- ✅ oauth - OAuth 认证相关实体
-- ✅ service - 通用服务相关实体
-- ✅ project - 项目管理相关实体
-- ✅ monitor - 监控运维相关实体
+| 能力域 | 关键类 | 入口/端点 |
+|---|---|---|
+| 系统管理实体（37 类） | `SysUser`、`SysRole`、`SysMenu`、`SysDept`、`SysUserRole`、`SysRoleMenu`、`SysPost`、`SysUserPost`、`SysAccount`（表 `sys_user_account`）、`SysAnnouncement`、`SysAnnouncementRead`、`SysPolicyConfig`（表 `sys_firewall_config`）、`SysOrnament`、`SysUserOrnament`、`SysAvatarFrame`、`SysWallpaper`、`SysWechatUser`、`SysErrorLog`、`SysFeedback`、`SysAppId`（表 `app_id`）、`SysAppKey` 等 | 无（纯实体契约，无 Controller） |
+| 通用服务实体（19 类） | `SysDict`、`SysDictItem`、`SysDictItemProperty`、`SysCity`、`SysBankBins`、`SysFileSystem`、`SysFileSystemGroup`、`SysFileSystemPart`、`SysFileSystemSetting`、`SysMessage`、`SysMessageHistory`、`SysSetting`、`SysSettingGroup`、`SysSettingHistory`、`SysRequestTraceRaw`、`SysRequestTraceBehavior`、`SysRequestStatistics`、`SysLog`、`SysHoliday` | 无 |
+| 项目与消息触达实体（8 类） | `SysProject`、`SysProjectDefault`、`SysDevopsProject`、`SysEmailTemplate`、`SysEmailLog`、`SysSmsTemplate`、`SysSmsLog`、`SysSecret` | 无 |
+| 设备接入实体（6 类） | `SysDevice`、`SysDeviceChannel`、`SysDeviceOrg`、`SysDeviceCameraRecord`、`SysDeviceCardEvent`、`SysDeviceMessageEvent` | 无 |
+| 策略/日志传输结构（无 `@TableName`） | `SysRateLimitRule`、`SysIpBlackwhite`、`SysAccountBlackwhite`、`SysUserLog` | 无 |
+| 建表与初始化数据脚本 | `V1.0__init_all_api_common_entity.sql`（23 张表）、`V1.0__initdata_all_api_common_entity.sql`（暂无数据） | 无 |
 
-### 3. 规范的命名
+## 4. Bean 能力矩阵
 
-- ✅ 表名：sys_user、project_ai 等
-- ✅ 字段名：sys_user_id、sys_user_username 等
-- ✅ 类名：SysUser、ProjectAi 等
+本模块**不注册任何 Spring Bean**：源码中无 `@Configuration`、`@Bean`、`@Component`、`@Service`，`src/main/resources` 下无 `META-INF` 装配文件。实体类由宿主侧的 MyBatis-Plus 按注解映射（Mapper 扫描、`SqlSessionFactory` 等由宿主与 `spring-support-mybatis-starter` 提供），不走 Bean 装配，因此也没有装配条件与覆盖语义。
 
-## 💡 使用方式
+| Bean 名 | 类型 | 装配条件 | 可否覆盖 | 典型用途 |
+|---|---|---|---|---|
+| 无 | — | — | — | 纯实体 jar；ORM 装配能力见 `spring-support-mybatis-starter` |
 
-### 1. 添加依赖
+## 5. 完整配置
+
+本模块**没有任何配置项**：无 `@ConfigurationProperties` 类，`src/main/resources` 下没有 `application*.yml`，因此没有端口、数据源、中间件等配置。数据源、MyBatis-Plus、接口文档等运行参数全部由宿主应用提供（见 `spring-support-mybatis-starter`、`spring-support-swagger-starter`）。本模块仅携带两个 SQL 资源：
+
+| 配置路径 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| （无） | — | — | 无 `@ConfigurationProperties`、无 `application*.yml`、无端口 |
+| `db/init/V1.0__init_all_api_common_entity.sql` | SQL 资源 | 23 条 `CREATE TABLE IF NOT EXISTS` | 表结构初始化；MySQL 8 / H2 MySQL 模式通用子集，可重复执行；列定义由实体注解生成 |
+| `db/init/V1.0__initdata_all_api_common_entity.sql` | SQL 资源 | 空脚本 | 预留初始化数据通道，当前无数据 |
+
+## 6. 使用方式
+
+Maven 坐标（版本由父 POM `spring-api-support-common-parent` 管理，当前 `4.0.0.51`）：
 
 ```xml
 <dependency>
@@ -82,199 +92,51 @@ spring-api-support-common-entity-starter/
 </dependency>
 ```
 
-### 2. 使用实体
+接入步骤：
+
+1. 宿主应用加入上述依赖（`spring-api-support-common-system-starter`、`spring-api-support-common-service-starter` 已传递引入，无需重复声明）。
+2. 提供关系型数据库：MySQL 8 或 H2 MySQL 模式；建表脚本方言为两者通用子集。本模块不依赖 Redis、MQ 等任何中间件。
+3. 由宿主的数据库初始化机制执行 `db/init/V1.0__init_all_api_common_entity.sql` 建表（全部为 `CREATE TABLE IF NOT EXISTS`，可重复执行）；该脚本覆盖本模块 23 张表，其余实体表（如 `sys_user`、`sys_role`、`sys_dict`）的 DDL 由兄弟模块脚本提供（`common-system-starter` 的 `V1.2__init_all_api_common_system.sql`、`common-service-starter` 的 `V1.2__init_all_api_common_service.sql`）。
+4. 宿主启用 MyBatis-Plus 的 Mapper 扫描后，业务代码即可直接使用本模块实体进行 CRUD。
+
+实体约定示例（均来自真实代码 `SysUser`）：
 
 ```java
-import com.chua.starter.entity.oauth.SysUser;
-
-@Service
-public class UserService {
-
-    @Autowired
-    private SysUserMapper sysUserMapper;
-
-    public SysUser getUserById(Long id) {
-        return sysUserMapper.selectById(id);
-    }
-}
+// 类：@TableName(value = "sys_user") + @Schema(description = "用户表") + @Data
+// 主键：@TableId(value = "sys_user_id", type = IdType.AUTO)
+// 字段：@TableField(value = "sys_user_username") + jakarta validation（@NotEmpty(groups = {AddGroup.class}) 等）
+// 逻辑删除：@TableLogic(value = "0", delval = "sys_user_id")，墓碑行取本行主键
+// 公共字段：继承 com.chua.starter.mybatis.pojo.SysBase，
+//          create_by/create_time（INSERT 填充）、update_by/update_time（UPDATE 填充）
 ```
 
-### 3. 实体示例
+## 7. 使用场景
 
-```java
-/**
- * 用户实体
- *
- * @author CH
- * @since 2024/12/11
- */
-@Data
-@TableName("sys_user")
-public class SysUser implements Serializable {
+适用：
 
-    /**
-     * 用户ID
-     */
-    @TableId(value = "sys_user_id", type = IdType.AUTO)
-    private Long sysUserId;
+- spring-support-api 体系内的宿主应用，需要与 `common-system-starter`、`common-service-starter` 等兄弟模块共享同一套表结构契约。
+- 需要统一实体风格（`sys_user_id`、`sys_user_username` 式命名）、Swagger 文档注解与 `AddGroup`/`UpdateGroup` 校验分组的团队。
 
-    /**
-     * 用户名
-     */
-    @TableField("sys_user_username")
-    private String sysUserUsername;
+不适用：
 
-    /**
-     * 密码
-     */
-    @TableField("sys_user_password")
-    private String sysUserPassword;
+- 非 spring-support-api 体系的项目单独复用：实体强绑定 `SysBase` 基类与全模块统一命名规范，剥离成本高。
+- 需要业务规则、事务编排、接口实现的场景：本模块只有实体，没有任何业务代码。
 
-    /**
-     * 状态：0-禁用，1-启用
-     */
-    @TableField("sys_user_status")
-    private Integer sysUserStatus;
+与相邻模块取舍：
 
-    /**
-     * 创建时间
-     */
-    @TableField(value = "sys_user_create_time", fill = FieldFill.INSERT)
-    private LocalDateTime sysUserCreateTime;
+- 要「表 ↔ 实体」映射与建表 SQL → 用本模块；要业务服务实现 → 用 `common-service-starter` 等兄弟模块。
+- 实体字段变更必须同步修改对应的建表脚本（本模块脚本覆盖的 23 张表改 `db/init`，其余表改所属兄弟模块的脚本），避免出现「实体有列、库里无列」。
 
-    /**
-     * 更新时间
-     */
-    @TableField(value = "sys_user_update_time", fill = FieldFill.INSERT_UPDATE)
-    private LocalDateTime sysUserUpdateTime;
-}
-```
+## 8. 扩展点
 
-## 🎨 设计规范
+- 新增实体：按业务域放入 `system` / `service` / `project` / `device` 包；继承 `com.chua.starter.mybatis.pojo.SysBase`；类上加 `@TableName` + `@Schema`，主键用 `@TableId(type = IdType.AUTO)`，字段用 `@TableField`，删除标记用 `@TableLogic`（参考 `SysUser.sysUserDelete` 的墓碑行写法），并同步更新建表脚本。
+- 校验分组：复用 `com.chua.common.support.base.validator.group` 下的 `AddGroup` / `UpdateGroup` / `IgnoreGroup`（来自 `utils-support-common-starter`）。
+- 内嵌常量类/枚举：部分实体以内嵌静态常量类约束取值，如 `SysFileSystem.Status`、`SysFileSystemPart.Status`、`SysFileSystemGroup.Status` / `SysFileSystemGroup.DefaultGroupType`；`SysUserThirdParty.Type` 是内嵌枚举。`SysMessage` 的消息类型/级别/渠道是字符串字段，取值靠 `@Schema` 说明约束（如 `system` / `notice`、`low` / `urgent`、`PLATFORM` / `EMAIL` / `SMS`），不提供内嵌枚举。
+- 无 SPI、无预留扩展接口：本模块不定义任何接口或抽象扩展点；扩展方式就是「新增实体类 + 同步建表 SQL」。
 
-### 实体类规范
+## 9. 常见问题
 
-1. **使用 Lombok 简化代码**
-
-```java
-@Data
-@TableName("sys_user")
-public class SysUser {
-    // 字段定义
-}
-```
-
-2. **字段命名规范**
-
-```java
-// 表名：sys_user
-// 字段名：sys_user_id, sys_user_username
-// 实体字段：sysUserId, sysUserUsername
-```
-
-3. **必要的注解**
-
-```java
-@TableId(value = "sys_user_id", type = IdType.AUTO)  // 主键
-@TableField("sys_user_username")                      // 字段映射
-@TableLogic                                           // 逻辑删除
-```
-
-### 枚举类规范
-
-```java
-/**
- * 用户状态枚举
- *
- * @author CH
- * @since 2024/12/11
- */
-@Getter
-public enum UserStatus {
-
-    /**
-     * 禁用
-     */
-    DISABLED(0, "禁用"),
-
-    /**
-     * 启用
-     */
-    ENABLED(1, "启用");
-
-    private final Integer code;
-    private final String desc;
-
-    UserStatus(Integer code, String desc) {
-        this.code = code;
-        this.desc = desc;
-    }
-}
-```
-
-## 🔗 依赖关系
-
-```
-所有业务模块
-    ↓ 依赖
-spring-api-support-common-entity-starter (实体定义)
-    ↓ 依赖
-MyBatis Plus (ORM框架)
-Lombok (代码简化)
-```
-
-## 📝 开发规范
-
-### 1. 新增实体
-
-创建新实体时遵循以下步骤：
-
-1. 确定业务域（oauth/service/project/monitor）
-2. 创建实体类并添加注释
-3. 使用 Lombok 注解
-4. 添加 MyBatis Plus 注解
-5. 定义字段并添加注释
-
-### 2. 字段注释规范
-
-```java
-/**
- * 用户ID
- * <p>
- * 主键，自增
- * </p>
- */
-@TableId(value = "sys_user_id", type = IdType.AUTO)
-private Long sysUserId;
-```
-
-### 3. 时间字段自动填充
-
-```java
-/**
- * 创建时间
- */
-@TableField(value = "sys_user_create_time", fill = FieldFill.INSERT)
-private LocalDateTime sysUserCreateTime;
-
-/**
- * 更新时间
- */
-@TableField(value = "sys_user_update_time", fill = FieldFill.INSERT_UPDATE)
-private LocalDateTime sysUserUpdateTime;
-```
-
-## 🔗 相关模块
-
-- [spring-api-support-common-configuration-starter](../spring-api-support-common-configuration-starter) - 配置定义模块
-- [spring-support-mybatis-starter](../../spring-support-parent-starter/spring-support-mybatis-starter) - MyBatis 支持模块
-
-## 📄 许可证
-
-本项目采用 Apache License 2.0 许可证。
-
----
-
-**作者**: CH  
-**版本**: 4.0.0  
-**更新时间**: 2024/12/11
+- 为什么这个 starter 里没有 Controller、Service，也没有 `application.yml`？——它是纯实体契约模块，只提供「表 ↔ 实体」映射和建表脚本；接口、编排、运行配置都在上层模块与宿主应用。
+- 新加了实体字段，数据库里为什么没有这一列？——建表脚本与实体注解需同步维护（脚本注释明确「列定义由实体注解生成」）；注意 `V1.0__init_all_api_common_entity.sql` 只覆盖 23 张表，其余表的 DDL 在兄弟模块脚本里，改实体后必须改对应脚本并重放初始化。
+- `SysRateLimitRule`、`SysIpBlackwhite`、`SysAccountBlackwhite` 为什么没有 `@TableName`？——它们不再是数据库实体：对应能力已并入统一策略配置表 `sys_firewall_config`（如 `type='RATE_LIMIT'`、`type='IP'`），这些类仅作为策略接口的传输结构，由 `com.chua.starter.system.support.PolicyConfigConverter` 与统一表行互转。
+- 删除数据是物理删除吗？——带 `@TableLogic` 的实体（如 `SysUser`）为逻辑删除：未删除标记为 `0`，删除后该列写入本行主键（墓碑行），保证墓碑行之间不互相冲突；未标注 `@TableLogic` 的实体由各自业务决定删除语义。

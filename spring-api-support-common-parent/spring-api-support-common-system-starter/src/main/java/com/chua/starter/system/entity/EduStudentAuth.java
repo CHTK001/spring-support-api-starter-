@@ -19,8 +19,8 @@ import lombok.Data;
  *
  * <p><b>只读</b>：登录流程只查不改。</p>
  *
- * <p><b>字段来源</b>：{@code eduai} 模块的 {@code V1.2__init_all_eduai.sql}，
- * 该校验脚本是全仓学生表的唯一事实来源。</p>
+ * <p><b>字段来源</b>：{@code eduai} 模块的 {@code V3.1__init_all_eduai.sql}，
+ * 该建表脚本是全仓学生表的唯一事实来源。</p>
  *
  * @author CH
  * @since 4.0.0.43

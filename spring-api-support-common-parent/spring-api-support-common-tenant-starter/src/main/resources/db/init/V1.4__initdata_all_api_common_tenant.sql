@@ -1,0 +1,6 @@
+-- =====================================================================
+-- V1.4__initdata_all_api_common_tenant.sql - spring-api-support-common-tenant-starter 全量种子
+-- 通道: INITDATA 虚拟线程异步；全部幂等（INSERT IGNORE / WHERE NOT EXISTS）。
+-- 版本递进原因: 随 V1.4 init 收敛（动态 DDL 内联）同步递进版本号；
+--   FlywayLike 按「文件名 + 版本」记账，无成功记录即执行，本文件当前无种子数据。
+-- =====================================================================
