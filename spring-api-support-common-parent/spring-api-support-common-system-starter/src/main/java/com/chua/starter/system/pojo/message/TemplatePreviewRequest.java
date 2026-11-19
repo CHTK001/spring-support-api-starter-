@@ -16,7 +16,7 @@ public record TemplatePreviewRequest(
          * 模板标识
          */
         @Schema(description = "模板标识")
-        Long sysMessageTemplateId,
+        String sysMessageTemplateId,
         /**
          * 模板变量
          */

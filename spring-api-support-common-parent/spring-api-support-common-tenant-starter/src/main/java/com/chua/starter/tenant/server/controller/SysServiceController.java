@@ -24,6 +24,7 @@ import com.chua.starter.tenant.server.mapper.SysServiceMenuMapper;
 import com.chua.starter.tenant.server.mapper.SysServiceModuleItemMapper;
 import com.chua.starter.tenant.server.mapper.SysServiceModuleMapper;
 import com.chua.starter.tenant.server.mapper.SysTenantServiceMapper;
+import com.chua.starter.tenant.server.pojo.ServiceStatsVO;
 import io.swagger.annotations.Api;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -300,8 +301,7 @@ public class SysServiceController {
      */
     @GetMapping("stats")
     @Operation(summary = "获取服务统计数据")
-    public ReturnResult<java.util.Map<String, Object>> statsForSysService() {
-        java.util.Map<String, Object> stats = new java.util.HashMap<>();
+    public ReturnResult<ServiceStatsVO> statsForSysService() {
         // 总数
         Long total = sysServiceMapper.selectCount(Wrappers.emptyWrapper());
         // 启用数 (status = 0 表示启用)
@@ -312,10 +312,7 @@ public class SysServiceController {
         Long disabled = sysServiceMapper.selectCount(
                 Wrappers.<SysService>lambdaQuery().eq(SysService::getSysServiceStatus, 1)
         );
-        stats.put("total", total);
-        stats.put("enabled", enabled);
-        stats.put("disabled", disabled);
-        return ReturnResult.ok(stats);
+        return ReturnResult.ok(new ServiceStatsVO(total, enabled, disabled));
     }
 
     /**

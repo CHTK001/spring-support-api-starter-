@@ -1,222 +1,264 @@
 package com.chua.starter.system.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.StringUtils;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.common.support.utils.CollectionUtils;
-import com.chua.starter.entity.system.SysMessageTemplate;
+import com.chua.starter.account.common.ApiException;
+import com.chua.starter.account.template.MessageTemplateService;
+import com.chua.starter.account.template.store.SysAiChannelMessageTemplate;
 import com.chua.starter.mybatis.entity.Query;
-import com.chua.starter.system.mapper.SysMessageTemplateMapper;
+import com.chua.starter.system.pojo.message.MessageTemplateVO;
 import com.chua.starter.system.pojo.message.TemplatePreviewRequest;
 import com.chua.starter.system.pojo.message.TemplatePreviewResponse;
 import com.chua.starter.system.service.SysMessageTemplateService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
- * 消息模板服务实现
+ * 消息模板服务实现 —— 账号侧统一模板库的代理门面。
  *
- * <p>本类是 {@code {key}} / {@code ${key}} 占位符语义的唯一实现者，
- * 发送服务需要渲染模板时统一调用 {@link #render(String, Map)}。</p>
+ * <p>模板的存储、判重、默认模板维护由账号侧 {@link MessageTemplateService} 统一负责，
+ * 本类只做契约转换：对外保持 {@code /v2/message/template} 的历史端点与字段名，
+ * 模板标识为模板库字符串 UUID；渲染统一走模板库的 {@code {{var}}} 占位语义。</p>
  *
  * @since 4.0.0.50
  * @author CH
  */
 @Service
 @RequiredArgsConstructor
-public class SysMessageTemplateServiceImpl extends ServiceImpl<SysMessageTemplateMapper, SysMessageTemplate>
-        implements SysMessageTemplateService {
+public class SysMessageTemplateServiceImpl implements SysMessageTemplateService {
 
     /**
-     * 占位符：${key} 与 {key} 两种写法等价，键名允许字母、数字、下划线与点
+     * 内置变量：日期
      */
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\$?\\{([\\w.]+)}");
+    private static final String VAR_DATE = "date";
 
-    @Override
     /**
-     * 分页模板
-    */
-    public IPage<SysMessageTemplate> pageForTemplate(Query<SysMessageTemplate> query, SysMessageTemplate template) {
-        SysMessageTemplate c = template == null ? new SysMessageTemplate() : template;
-        return page(query.createPage(), Wrappers.<SysMessageTemplate>lambdaQuery()
-                .like(StringUtils.isNotBlank(c.getSysMessageTemplateName()), SysMessageTemplate::getSysMessageTemplateName, c.getSysMessageTemplateName())
-                .like(StringUtils.isNotBlank(c.getSysMessageTemplateCode()), SysMessageTemplate::getSysMessageTemplateCode, c.getSysMessageTemplateCode())
-                .eq(StringUtils.isNotBlank(c.getSysMessageTemplateType()), SysMessageTemplate::getSysMessageTemplateType, c.getSysMessageTemplateType())
-                .eq(StringUtils.isNotBlank(c.getSysMessageChannel()), SysMessageTemplate::getSysMessageChannel, c.getSysMessageChannel())
-                .eq(null != c.getSysMessageTemplateStatus(), SysMessageTemplate::getSysMessageTemplateStatus, c.getSysMessageTemplateStatus())
-                .orderByAsc(SysMessageTemplate::getSysMessageTemplateSort)
-                .orderByDesc(SysMessageTemplate::getSysMessageTemplateId)
-        );
-    }
-
-    @Override
-    /**
-     * 列表模板
+     * 内置变量：时间
      */
-    public List<SysMessageTemplate> listForTemplate() {
-        return list(Wrappers.<SysMessageTemplate>lambdaQuery()
-                .eq(SysMessageTemplate::getSysMessageTemplateStatus, 1)
-                .orderByAsc(SysMessageTemplate::getSysMessageTemplateSort)
-                .orderByDesc(SysMessageTemplate::getSysMessageTemplateId));
+    private static final String VAR_TIME = "time";
+
+    /**
+     * 账号侧统一模板库服务
+     */
+    private final MessageTemplateService accountMessageTemplateService;
+
+    @Override
+    public IPage<MessageTemplateVO> pageForTemplate(Query<MessageTemplateVO> query, MessageTemplateVO template) {
+        MessageTemplateVO condition = template == null ? emptyCondition() : template;
+        List<MessageTemplateVO> filtered = new ArrayList<>(filter(listAll(), condition));
+        filtered.sort(Comparator
+                .comparing(MessageTemplateVO::sysMessageTemplateSort, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(MessageTemplateVO::sysMessageTemplateId, Comparator.nullsLast(Comparator.reverseOrder())));
+        Page<MessageTemplateVO> page = query.createPage();
+        page.setTotal(filtered.size());
+        page.setRecords(slice(filtered, page));
+        return page;
     }
 
     @Override
-    /**
-     * 保存模板
-    */
-    public ReturnResult<SysMessageTemplate> saveTemplate(SysMessageTemplate template) {
-        SysMessageTemplate exist = getOne(Wrappers.<SysMessageTemplate>lambdaQuery()
-                .eq(SysMessageTemplate::getSysMessageTemplateCode, template.getSysMessageTemplateCode()));
-        if (null != exist) {
-            return ReturnResult.error("模板编码已存在");
-        }
-        if (null == template.getSysMessageTemplateStatus()) {
-            template.setSysMessageTemplateStatus(1);
-        }
-        if (baseMapper.insert(template) > 0) {
-            return ReturnResult.ok(template);
-        }
-        return ReturnResult.error("新增模板失败");
+    public List<MessageTemplateVO> listForTemplate() {
+        return listAll().stream()
+                .filter(item -> item.sysMessageTemplateStatus() != null && item.sysMessageTemplateStatus() == 1)
+                .collect(Collectors.toList());
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    /**
-     * 更新模板
-    */
-    public ReturnResult<Boolean> updateTemplate(SysMessageTemplate template) {
-        if (null == template.getSysMessageTemplateId()) {
+    public ReturnResult<MessageTemplateVO> saveTemplate(MessageTemplateVO template) {
+        if (null == template) {
+            return ReturnResult.illegal("模板内容不能为空");
+        }
+        if (isTextPresent(template.sysMessageTemplateId())) {
+            return ReturnResult.illegal("新增模板不能携带模板ID");
+        }
+        try {
+            SysAiChannelMessageTemplate saved = accountMessageTemplateService.save(template.toAccountTemplate());
+            return ReturnResult.ok(MessageTemplateVO.from(saved));
+        } catch (ApiException e) {
+            return ReturnResult.error(e.getMessage());
+        }
+    }
+
+    @Override
+    public ReturnResult<Boolean> updateTemplate(MessageTemplateVO template) {
+        if (null == template || !isTextPresent(template.sysMessageTemplateId())) {
             return ReturnResult.error("模板ID不能为空");
         }
-        // 模板编码唯一性校验 (排除自身)
-        if (StringUtils.isNotBlank(template.getSysMessageTemplateCode())) {
-            SysMessageTemplate exist = getOne(Wrappers.<SysMessageTemplate>lambdaQuery()
-                    .eq(SysMessageTemplate::getSysMessageTemplateCode, template.getSysMessageTemplateCode())
-                    .ne(SysMessageTemplate::getSysMessageTemplateId, template.getSysMessageTemplateId()));
-            if (null != exist) {
-                return ReturnResult.error("模板编码已存在");
-            }
+        try {
+            accountMessageTemplateService.save(template.toAccountTemplate());
+            return ReturnResult.ok(Boolean.TRUE);
+        } catch (ApiException e) {
+            return ReturnResult.error(e.getMessage());
         }
-        return ReturnResult.of(baseMapper.updateById(template) > 0);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    /**
-     * 删除模板
-    */
-    public ReturnResult<Boolean> deleteTemplate(List<Long> ids) {
-        if (CollectionUtils.isEmpty(ids)) {
+    public ReturnResult<Boolean> deleteTemplate(List<String> ids) {
+        if (null == ids || ids.isEmpty()) {
             return ReturnResult.illegal("模板ID不能为空");
         }
-        if (baseMapper.selectByIds(ids).isEmpty()) {
-            return ReturnResult.error("模板不存在");
+        boolean removed = false;
+        for (String id : ids) {
+            removed |= accountMessageTemplateService.delete(id);
         }
-        return ReturnResult.of(baseMapper.deleteBatchIds(ids) > 0);
+        return ReturnResult.of(removed);
     }
 
     @Override
-    /**
-     * 预览模板
-     */
     public ReturnResult<TemplatePreviewResponse> previewTemplate(TemplatePreviewRequest request) {
-        if (null == request || null == request.sysMessageTemplateId()) {
+        if (null == request || !isTextPresent(request.sysMessageTemplateId())) {
             return ReturnResult.illegal("模板ID不能为空");
         }
-        SysMessageTemplate template = getById(request.sysMessageTemplateId());
+        SysAiChannelMessageTemplate template = accountMessageTemplateService.getById(request.sysMessageTemplateId());
         if (null == template) {
             return ReturnResult.error("模板不存在");
         }
-        Map<String, Object> renderParams = new java.util.LinkedHashMap<>();
-        renderParams.put("date", java.time.LocalDateTime.now()
-                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-        renderParams.put("time", java.time.LocalDateTime.now()
-                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
-        if (null != request.params()) {
-            renderParams.putAll(request.params());
-        }
-        List<String> unresolvedParams = findUnresolved(renderParams, template.getSysMessageTemplateTitle(),
-                template.getSysMessageTemplateContent());
+        Map<String, Object> rendered = accountMessageTemplateService.render(template.getTemplateKind(),
+                template.getTemplateSubject(), template.getTemplateContent(), withBuiltInVars(request.params()));
+        @SuppressWarnings("unchecked")
+        List<String> unresolvedParams = (List<String>) rendered.get("missing");
         TemplatePreviewResponse response = new TemplatePreviewResponse(
-                template.getSysMessageTemplateId(),
-                render(template.getSysMessageTemplateTitle(), renderParams),
-                render(template.getSysMessageTemplateContent(), renderParams),
+                template.getTemplateId(),
+                (String) rendered.get("subject"),
+                (String) rendered.get("content"),
                 unresolvedParams,
-                unresolvedParams.isEmpty(),
-                List.of("date", "time"));
+                unresolvedParams == null || unresolvedParams.isEmpty(),
+                List.of(VAR_DATE, VAR_TIME));
         return ReturnResult.ok(response);
     }
 
     @Override
-    /**
-     * 渲染模板
-    */
     public String[] renderByCode(String templateCode, Map<String, String> variables) {
-        if (StringUtils.isBlank(templateCode)) {
+        if (null == templateCode || templateCode.isBlank()) {
             return null;
         }
-        SysMessageTemplate template = getOne(Wrappers.<SysMessageTemplate>lambdaQuery()
-                .eq(SysMessageTemplate::getSysMessageTemplateCode, templateCode)
-                .eq(SysMessageTemplate::getSysMessageTemplateStatus, 1));
+        SysAiChannelMessageTemplate template = accountMessageTemplateService.findByCode(templateCode.trim());
         if (null == template) {
             return null;
         }
-        String title = render(template.getSysMessageTemplateTitle(), variables);
-        String content = render(template.getSysMessageTemplateContent(), variables);
-        return new String[]{title, content};
-    }
-
-    @Override
-    /**
-     * 渲染占位符
-     */
-    public String render(String text, Map<String, ?> params) {
-        if (StringUtils.isBlank(text) || null == params || params.isEmpty()) {
-            return text;
+        Map<String, Object> vars = new LinkedHashMap<>();
+        if (null != variables) {
+            vars.putAll(variables);
         }
-        String result = text;
-        for (Map.Entry<String, ?> entry : params.entrySet()) {
-            String value = null == entry.getValue() ? "" : String.valueOf(entry.getValue());
-            // 先替换 ${key}，再替换 {key}，避免残留美元符号
-            String left = new StringBuilder().append("${").append(entry.getKey()).append("}").toString();
-            String right = new StringBuilder().append("{").append(entry.getKey()).append("}").toString();
-            result = result.replace(left, value)
-                    .replace(right, value);
-        }
-        return result;
+        Map<String, Object> rendered = accountMessageTemplateService.render(template.getTemplateKind(),
+                template.getTemplateSubject(), template.getTemplateContent(), vars);
+        return new String[]{String.valueOf(rendered.get("subject")), String.valueOf(rendered.get("content"))};
     }
 
     /**
-     * 找出标题与内容中未被参数填充的占位符
+     * 读取模板库全量模板并转为视图对象。
      *
-     * @param texts   待扫描文本
-     * @param params  模板变量
-     * @return 未填充的占位符键名(去重、保持出现顺序)
+     * @return 模板视图列表
      */
-    private List<String> findUnresolved(Map<String, ?> params, String... texts) {
-        List<String> unresolved = new ArrayList<>();
-        for (String text : texts) {
-            if (StringUtils.isBlank(text)) {
-                continue;
-            }
-            Matcher matcher = PLACEHOLDER.matcher(text);
-            while (matcher.find()) {
-                String key = matcher.group(1);
-                boolean filled = null != params && params.containsKey(key) && null != params.get(key);
-                if (!filled && !unresolved.contains(key)) {
-                    unresolved.add(key);
-                }
-            }
+    private List<MessageTemplateVO> listAll() {
+        return accountMessageTemplateService.list(null).stream()
+                .map(MessageTemplateVO::from)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 按条件过滤模板（名称/编码模糊匹配，渠道/类型/状态精确匹配）。
+     *
+     * @param all       全量模板
+     * @param condition 查询条件
+     * @return 过滤结果
+     */
+    private List<MessageTemplateVO> filter(List<MessageTemplateVO> all, MessageTemplateVO condition) {
+        String name = trimToEmpty(condition.sysMessageTemplateName());
+        String code = trimToEmpty(condition.sysMessageTemplateCode());
+        String channel = trimToEmpty(condition.sysMessageChannel());
+        String type = trimToEmpty(condition.sysMessageTemplateType());
+        Integer status = condition.sysMessageTemplateStatus();
+        return all.stream()
+                .filter(item -> name.isEmpty() || contains(item.sysMessageTemplateName(), name))
+                .filter(item -> code.isEmpty() || contains(item.sysMessageTemplateCode(), code))
+                .filter(item -> channel.isEmpty() || channel.equalsIgnoreCase(item.sysMessageChannel()))
+                .filter(item -> type.isEmpty() || type.equalsIgnoreCase(item.sysMessageTemplateType()))
+                .filter(item -> null == status || status.equals(item.sysMessageTemplateStatus()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 内存分页切片（pageSize 为 -1 时返回全量）。
+     *
+     * @param records 全量记录
+     * @param page    分页参数
+     * @return 当前页记录
+     */
+    private List<MessageTemplateVO> slice(List<MessageTemplateVO> records, Page<MessageTemplateVO> page) {
+        long size = page.getSize();
+        if (size < 0) {
+            return records;
         }
-        return unresolved;
+        int from = (int) Math.min((page.getCurrent() - 1) * size, records.size());
+        int to = (int) Math.min(from + size, records.size());
+        return records.subList(from, to);
+    }
+
+    /**
+     * 注入内置渲染变量(日期/时间)。
+     *
+     * @param params 调用方变量
+     * @return 合并内置变量后的副本
+     */
+    private Map<String, Object> withBuiltInVars(Map<String, Object> params) {
+        Map<String, Object> merged = new LinkedHashMap<>();
+        merged.put(VAR_DATE, LocalDate.now().toString());
+        merged.put(VAR_TIME, LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+        if (null != params) {
+            merged.putAll(params);
+        }
+        return merged;
+    }
+
+    /**
+     * 空查询条件。
+     *
+     * @return 全字段为空的视图对象
+     */
+    private MessageTemplateVO emptyCondition() {
+        return new MessageTemplateVO(null, null, null, null, null, null, null,
+                null, null, null, null, null, null);
+    }
+
+    /**
+     * 忽略大小写的包含判断。
+     *
+     * @param source  原文
+     * @param keyword 关键字(已小写)
+     * @return 是否包含
+     */
+    private static boolean contains(String source, String keyword) {
+        return null != source && source.toLowerCase().contains(keyword);
+    }
+
+    /**
+     * 转小写去空格。
+     *
+     * @param value 原值
+     * @return 归一化后的值
+     */
+    private static String trimToEmpty(String value) {
+        return null == value ? "" : value.trim().toLowerCase();
+    }
+
+    /**
+     * 判断文本是否有值。
+     *
+     * @param value 文本
+     * @return 非空且非空白返回 {@code true}
+     */
+    private static boolean isTextPresent(String value) {
+        return null != value && !value.isBlank();
     }
 }

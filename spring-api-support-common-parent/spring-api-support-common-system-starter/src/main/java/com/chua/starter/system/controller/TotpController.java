@@ -1,4 +1,5 @@
 package com.chua.starter.system.controller;
+import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.annotations.SysLog;
 
 import com.chua.common.support.lang.code.ReturnResult;
@@ -13,7 +14,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import static com.chua.starter.oauth.client.support.contants.AuthConstant.ADMIN;
+import static com.chua.starter.oauth.client.support.contants.AuthConstant.SUPER_ADMIN;
 
 /**
  * 2fa密钥管理
@@ -54,6 +59,23 @@ public class TotpController {
     @PutMapping("/unbind")
     @SysLog(module = "解绑")
     public ReturnResult<Boolean> unbind(@Parameter(hidden = true) @UserValue("sysUserId") Integer sysUserId) {
+        return simpleSysUserService.unbind(sysUserId);
+    }
+
+    /**
+     * 管理员强制解绑指定用户的 2FA 密钥
+     * <p>与 {@link #unbind(Integer)} 不同：本接口按参数操作目标用户，仅限管理员调用，
+     * 避免管理员代用户解绑时误伤自己的密钥。</p>
+     *
+     * @param sysUserId 目标用户 id
+     * @return ReturnResult
+     */
+    @Operation(summary = "管理员强制解绑2fa密钥")
+    @PutMapping("/admin/unbind")
+    @SysLog(module = "解绑")
+    @Permission(role = {ADMIN, SUPER_ADMIN})
+    public ReturnResult<Boolean> unbindForUser(
+            @Parameter(description = "目标用户id") @RequestParam("sysUserId") Integer sysUserId) {
         return simpleSysUserService.unbind(sysUserId);
     }
 

@@ -1,459 +1,197 @@
 # spring-api-support-system-starter
 
-## 📖 模块简介
+平台端系统管理应用宿主：以可运行 Spring Boot 应用的形式，聚合用户/角色/菜单/部门/字典/设置/公告/消息/反馈/租户等系统管理能力，并内嵌调度工作台、AI 提供商管理、文件存储、数据源中心与系统指标。在 spring-support-api 体系中处于**应用层**：向下装配 `spring-api-support-common-*` 能力模块与 `spring-support-*` / `utils-support-*` 底座，自身只做宿主编排与少量平台端入口（pom `<description>`：平台端）。
 
-**系统管理应用** - 提供完整的系统管理功能，包括用户管理、角色管理、菜单管理、部门管理等基础系统服务。
+## 1. 架构图
 
-## ✨ 核心功能
+```mermaid
+flowchart TB
+    subgraph APP["spring-api-support-system-starter（平台端应用宿主，:18170 /system/api）"]
+        MAIN["SystemApplication<br/>@SpringBootApplication + @MapperScan + @Import"]
+        CTL["controller/<br/>SystemAdminController · WechatMiniQrLoginController"]
+        CFG["configuration/ + config/<br/>EnableSystemServerConfiguration · OAuthClientFallbackConfiguration<br/>H2DataInitializer · DataSeeder · FileSystemBeanRemover"]
+        FIX["fix/（H2 档位兜底）<br/>MockRedisConfiguration · MockRedisTemplateConfiguration<br/>EarlyH2DdlRunner · H2TableEnsure · CaptchaPropertiesFix"]
+        JOB["job/<br/>SystemJobWebhookAlarmNotifier · SystemJobEmailAlarmNotifier"]
+        HEALTH["health/<br/>SystemServerHealthIndicator"]
+        PROPS["properties/<br/>SystemProperties（plugin.system.server）"]
+        MAIN --> CTL
+        MAIN --> CFG
+        MAIN --> PROPS
+        CFG --> FIX
+        CFG --> JOB
+        CFG --> HEALTH
+    end
 
-### 👥 用户管理
+    subgraph COMMON["spring-api-support-common-*（系统能力装配）"]
+        CS["common-system-starter<br/>用户/角色/菜单/部门/设置"]
+        CSE["common-service-starter"]
+        CT["common-tenant-starter<br/>租户 + 同步"]
+        CA["common-achievement-starter<br/>成就系统"]
+        CSI["common-signin-starter<br/>签到"]
+        MON["spring-api-support-monitor-starter<br/>/api/apm/** 系统指标"]
+    end
 
-- ✅ 用户增删改查
-- ✅ 用户状态管理（启用/禁用）
-- ✅ 用户密码重置
-- ✅ 用户角色分配
-- ✅ 用户部门管理
+    subgraph BASE["spring-support-* / utils-support-*（底座）"]
+        JOBST["job-starter（调度 /v2/job/**）"]
+        AIS["ai-starter（/v2/ai/** · /v2/models）"]
+        FSY["filesystem-starter（文件存储 + 文件服务器 :18080）"]
+        DSH["datasource-hub-starter（/ms/monitor/db/**）"]
+        DSS["datasource-starter（FlywayLike 脚本）"]
+        RDS["redis-starter · socket-io-starter（:18171）"]
+        UTL["email-starter · webhook-starter · aspose-starter<br/>groovy-starter（optional）· datasearch-starter"]
+    end
 
-### 🔐 角色管理
+    subgraph INFRA["外部依赖"]
+        MYSQL[("MySQL / H2")]
+        REDIS[("Redis / 进程内 Mock")]
+    end
 
-- ✅ 角色增删改查
-- ✅ 角色权限分配
-- ✅ 角色菜单关联
-- ✅ 角色数据权限
-
-### 📋 菜单管理
-
-- ✅ 菜单树形结构
-- ✅ 菜单权限控制
-- ✅ 动态路由生成
-- ✅ 按钮权限管理
-
-### 🏢 部门管理
-
-- ✅ 部门树形结构
-- ✅ 部门层级管理
-- ✅ 部门用户关联
-
-### 🎖️ 成就系统
-
-- ✅ 多分组段位成就体系（登录/签到/菜单/消息/头像框）
-- ✅ JSON 结构化规则引擎（and/or 逻辑组合 + 数值比较算子）
-- ✅ KV 存储抽象层（FileKvEngine / RedisKvEngine 可切换）
-- ✅ Spring Event 事件驱动（业务模块上报行为，成就模块消费判定）
-- ✅ 异步事件监听（@Async 不阻塞调用方）
-- ✅ REST API（已解锁列表/统计概览/段位定义/未解锁段位）
-- ✅ 成就推送（日志默认 / WebSocket 可扩展）
-
-## 🚀 快速开始
-
-### 1. 环境要求
-
-- JDK 21+
-- Maven 3.8+
-- MySQL 8.0+
-- Redis 6.0+
-
-### 2. 数据库初始化
-
-```sql
--- 创建数据库
-CREATE DATABASE system DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
--- 执行系统初始化脚本
--- 位于 src/main/resources/db/init/V1.0__init_system.sql
-
--- 执行成就模块表脚本
--- 位于 src/main/resources/sql/achievement.sql
+    APP --> COMMON
+    APP --> BASE
+    DSS --> MYSQL
+    RDS --> REDIS
 ```
 
-### 3. 配置文件
+## 2. 核心流程图（启动装配流程）
 
-**主配置文件**：`application.yml`
-
-```yaml
-spring:
-  application:
-    name: system
-  profiles:
-    active: dev
-    include: common,mybatis,swagger,api,ip,actuator
-
-server:
-  port: 18170
-  servlet:
-    context-path: /system/api
+```mermaid
+flowchart TD
+    A["SystemApplication.main()<br/>未设置时默认 mybatis-plus.encryptor.mode=PLAIN"] --> B["@SpringBootApplication 扫描<br/>com.chua.starter.system / service / oauth.sso.support.*"]
+    B --> C["@MapperScan：system / service / achievement /<br/>job.support.store / oauth.sso.support 的 mapper 包"]
+    B --> D["@Import：AuthServerConfigValidator · OAuthTraceConfiguration<br/>SsoRedisConfiguration · DefaultAuthService"]
+    B --> E["@EnableConfigurationProperties(SystemProperties)<br/>FileSystemBeanRemover 移除 sysFileSystem* 循环依赖 Bean"]
+    E --> F{"激活 profile"}
+    F -->|"dev / dev-static"| G["MySQL(P6Spy) + Redis<br/>datasource-starter FlywayLike 扫 classpath*:db/init/*.sql"]
+    F -->|"h2"| H["EarlyH2DdlRunner（BeanPostProcessor 建 AI 最小表）<br/>→ H2DataInitializer（ApplicationRunner：data-h2.sql 建表 + 种子）<br/>→ DataSeeder（ApplicationReadyEvent 补演示数据）<br/>→ H2TableEnsure（兜底执行 ddl-h2.sql）<br/>→ MockRedisConfiguration（进程内 Redis）"]
+    G --> I["EnableSystemServerConfiguration.run()<br/>向 ServiceInfoRegistry 注册 system-server 服务标志"]
+    H --> I
+    I --> J["服务就绪：HTTP :18170 /system/api<br/>健康检查 /actuator/health · Socket.IO :18171 · 文件服务器 :18080"]
 ```
 
-**插件配置文件**：`config/application-common.yml`
+## 3. 能力清单
 
-```yaml
-plugin:
-  system:
-    server:
-      # 启用系统服务（默认true）
-      enable: true
-      # 缓存配置
-      cache:
-        enable: true
-        expire: 3600
-      # 日志配置
-       log:
-         enable: true
-         async: true
+| 能力域 | 关键类 | 入口/端点 |
+|---|---|---|
+| 系统运维管理（调试开关/状态/JVM/日志级别/临时文件清理） | `SystemAdminController` | `GET /system/admin/status`、`/system/admin/info`、`/system/admin/metrics/jvm`、`/system/admin/properties`、`/system/admin/debug/status`；`POST /system/admin/debug/enable`、`/system/admin/debug/disable`、`/system/admin/gc`、`/system/admin/temp/clear`、`/system/admin/log/{level}` |
+| 微信小程序扫码登录 | `WechatMiniQrLoginController` | `GET /v2/user/third/wechat_mini/qrcode`、`/v2/user/third/wechat_mini/qrcode/state`；`POST /v2/user/third/wechat_mini/qrcode/confirm`、`.../qrcode/exchange`、`.../login`（均 `@TokenForIgnore` 免鉴权） |
+| 用户/角色/菜单/部门/字典/设置/公告/消息/反馈/租户 | `spring-api-support-common-system-starter`、`spring-api-support-common-service-starter`（scanBasePackages 装配） | `/v2/**`（完整清单见 spring-api-support-common-system-starter） |
+| 调度工作台与任务告警 | `spring-support-job-starter`；`SystemJobWebhookAlarmNotifier`、`SystemJobEmailAlarmNotifier` | `/v2/job/**`（`plugin.job.manage.enable=true` 时注册） |
+| AI 提供商管理 | `spring-support-ai-starter` | `/v2/ai/**`、`/v2/models`（context-path 下即 `/system/api/v2/ai/**`） |
+| 文件存储/预览/Office→PDF | `spring-support-filesystem-starter`、`utils-support-aspose-starter` | `/v2/file/**`；独立文件服务器 `0.0.0.0:18080` |
+| 数据源中心 | `spring-support-datasource-hub-starter`（`DbConsoleController`） | `/ms/monitor/db/**` |
+| 系统指标 | `spring-api-support-monitor-starter`（`SystemMetricAutoConfiguration` 自动装配） | `/api/apm/**` |
+| 成就系统（事件驱动） | `spring-api-support-common-achievement-starter` | REST + `UserActionEvent` 事件（见 docs/架构图.md） |
+| 签到 | `spring-api-support-common-signin-starter` | 见 spring-api-support-common-signin-starter |
+| 租户管理/同步（平台端） | `spring-api-support-common-tenant-starter` | `/v2/tenant/**`；同步通道 WebSocket `:19380`（dev） |
+| OAuth SSO（登录/验证码/设置拉取） | `oauth.sso.support.*`（@Import + 扫描装配） | `/captcha`、`/v2/setting/default`、`/v2/sms/*`、`/v2/email/*` 等（见 `plugin.oauth.whitelist`） |
+| 健康检查 | `SystemServerHealthIndicator`（bean 名 `systemServerHealth`） | `/actuator/health` |
+| 实时推送 | `spring-support-socket-io-starter` | Socket.IO `:18171` `/socket.io` |
+| API 文档 | Knife4j（分组见 config/application-swagger.yml） | `/doc.html` |
 
-  kvstore:
-    type: file          # 开发环境使用文件存储
-    file-dir: data/kvstore
+## 4. Bean 能力矩阵
+
+| Bean 名 | 类型 | 装配条件 | 可否覆盖 | 典型用途 |
+|---|---|---|---|---|
+| `systemProperties` | `SystemProperties` | `@EnableConfigurationProperties`（SystemApplication、EnableSystemServerConfiguration），前缀 `plugin.system.server` | 可（配置绑定覆盖） | 系统服务开关/缓存/日志参数 |
+| `enableSystemServerConfiguration` | `EnableSystemServerConfiguration`（WebMvcConfigurer + CommandLineRunner） | 无条件（组件扫描） | 否 | 启动后向 `ServiceInfoRegistry` 注册 `system-server` 标志 |
+| `authClientProperties` | `AuthClientProperties`（`@Bean @Primary`） | `@ConditionalOnMissingBean`：容器缺该类型时（OAuthClientFallbackConfiguration） | 可（已有同类型 Bean 时让位） | OAuth 客户端 static 协议回退配置 |
+| `mockRedisConnectionFactory` | `RedisConnectionFactory`（`@Primary`，JDK 动态代理） | `@Profile("h2")`（MockRedisConfiguration） | 可 | H2 档位进程内内存 Redis（Map 存储 + 过期） |
+| `mockStringRedisTemplate` / `mockRedisTemplate` | `StringRedisTemplate` / `RedisTemplate` | `@Profile("h2")` | 可 | H2 档位 Redis 模板 |
+| `redisTemplate` | `RedisTemplate<String,Object>` | `@Profile("h2")`（MockRedisTemplateConfiguration） | 可 | H2 档位补齐缺失的 redisTemplate |
+| `earlyH2DdlRunner` | `EarlyH2DdlRunner`（BeanPostProcessor） | `@Profile("h2")` | 否 | mapper Bean 初始化前在所有 DataSource 建 `sys_ai_*` 最小表 |
+| `h2TableEnsure` | `H2TableEnsure` | `@Profile("h2")`，监听 `ApplicationReadyEvent` | 否 | 兜底幂等执行 `ddl-h2.sql` |
+| `h2DataInitializer` | `H2DataInitializer`（ApplicationRunner） | `@Profile("h2")` | 否 | H2 建表 + 扩展表 + 种子数据 |
+| `dataSeeder` | `DataSeeder`（ApplicationListener&lt;ApplicationReadyEvent&gt;） | `@Profile("h2")` | 否 | ApplicationReady 后补演示数据（逐条容错） |
+| `fileSystemBeanRemover` | `FileSystemBeanRemover`（BeanFactoryPostProcessor） | 无条件 | 否 | 移除 `sysFileSystemController` 等 8 个循环依赖 Bean 定义 |
+| `captchaPropertiesFix` | `CaptchaPropertiesFix` | 无条件 | 否 | 注册 `CaptchaProperties`（验证码配置） |
+| `systemServerHealth` | `SystemServerHealthIndicator`（HealthIndicator） | 无条件 | 否 | Redis/数据源/配置健康检查 |
+| `systemJobWebhookAlarmNotifier` | `SystemJobWebhookAlarmNotifier`（JobAlarmNotifier） | `@ConditionalOnClass(JobAlarmNotifier.class)` | 可（注册同 SPI 新实现） | 调度失败 WEBHOOK 告警（JSON POST，2xx 视为成功） |
+| `systemJobEmailAlarmNotifier` | `SystemJobEmailAlarmNotifier`（JobAlarmNotifier） | `@ConditionalOnClass(JobAlarmNotifier.class)` | 可 | 调度失败 EMAIL 告警（经 `MailboxService`，凭据由账号管理维护） |
+| `demoJobConfiguration` | `DemoJobConfiguration`（`@Job("test")`） | 无条件（demo/JobConfiguration.java） | 否 | job-starter 任务注解用法演示 |
+
+## 5. 完整配置
+
+> 配置前缀以 `plugin.*` 为主，本模块自身前缀为 `plugin.system.server`；端口均为各 yml 实际值。
+
+| 配置路径 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `server.port` | int | `18170` | HTTP 端口（application.yml；verify-h2=4333、verify-mysql=3333） |
+| `server.servlet.context-path` | string | `/system/api` | 全部 REST 端点的公共前缀 |
+| `spring.profiles.active` / `spring.profiles.include` | string | `dev` / `common,mybatis,swagger,api,ip,actuator,socket` | 默认激活 profile / 公共配置模块（实际运行再叠加 h2 等） |
+| `plugin.system.server.enable` | boolean | `true` | 系统服务总开关（`matchIfMissing=true`，不配置也生效） |
+| `plugin.system.server.cache.enable` | boolean | `false`（application-common.yml） | 系统缓存开关 |
+| `plugin.system.server.cache.expire` | long | `3600`（application-common.yml，单位秒） | 系统缓存过期时间 |
+| `plugin.system.server.log.enable` / `log.async` | boolean | `true` / `true`（application-common.yml） | 系统日志开关 / 日志异步化 |
+| `plugin.filesystem.storage-server.port` | int | `18080` | 文件存储独立服务端口 |
+| `plugin.job.manage.enable` | boolean | `true`（application.yml；h2 / verify 档 `plugin.job.enable=false` 关闭整个调度） | 调度工作台开关，`true` 时才注册 `/v2/job/**` |
+| `plugin.socket.enable` / `protocol` | boolean / string | `true` / `socketio` | Socket.IO 推送开关与协议 |
+| `plugin.socket.auth-factory` | string | `com.chua.starter.system.support.socket.TokenSocketAuthFactory` | 握手鉴权工厂（校验 `x-oauth-token` / Bearer / `token` 参数） |
+| `plugin.socket.room[0].port` / `context-path` | int / string | `18171` / `/socket.io` | Socket.IO 监听端口与路径（HTTP 端口 +1） |
+| `plugin.socket.public-url` | string | 空（回退 `http://host:18171`） | HTTPS 反向代理时必须显式配置，如 `https://example.com` |
+| `plugin.sync.server.port` | int | `19380`（dev） | 租户数据同步 WebSocket 端口 |
+| `plugin.datasource.script.*` | - | `scan-mode`：dev=`ALWAYS`、h2 / verify=`ONCE`；`data-scan-mode=ONCE`；`migration-scan-mode=ALWAYS`（h2 / verify） | FlywayLike 脚本扫描/迁移（`classpath*:db/init/*.sql`） |
+| `plugin.oauth.protocol` | string | `static`（dev / dev-static / h2；verify-mysql=`http-lite`） | SSO 协议：`static` 本地静态登录 / `http-lite` 远程 OAuth |
+| `plugin.oauth.address` | string | 见 `application-dev.yml`（verify-mysql=`http://localhost:19180/oauth`） | OAuth 服务端地址 |
+| `plugin.oauth.whitelist` | list | 含 `/v2/setting/default` | 登录前可匿名访问的接口白名单 |
+| `chua.ai.cache.enabled` | boolean | `false` | AI 提供商/模型缓存开关 |
+| `plugin.report.client.enable` / `port` / `metrics.interval` | - | `true` / `29171` / `5` | 上报客户端（config/application-report.yml） |
+| `plugin.mybatis-plus.tenant.server.datasource-routing-*` | - | 见 application-common.yml | 多租户数据源路由 |
+| `plugin.nonce.sign.secret-key` | string | 见 application-common.yml | 防重放签名密钥 |
+
+外部依赖（dev 档，见 `application-dev.yml`）：MySQL `jdbc:p6spy:mysql://172.16.3.66:3306/system`，Redis `172.16.3.66:6379`（database 6）；`h2` 档位为 `jdbc:h2:file:./data/system_h2;MODE=MySQL` + 进程内 Mock Redis，无外部中间件。
+
+## 6. 使用方式
+
+**Maven 坐标**（本模块是可运行应用，通常直接启动而非作为依赖引入）：
+
+```xml
+<dependency>
+    <groupId>com.chua</groupId>
+    <artifactId>spring-api-support-system-starter</artifactId>
+    <version>4.0.0.51</version>
+</dependency>
 ```
 
-### 4. 启动服务
+**启动步骤**：
 
-#### IDE 启动
+1. 准备外部依赖：MySQL + Redis（dev 档）；或选 `h2` 档零外部依赖（自动建表 + 种子数据 + 进程内 Mock Redis）。
+2. 启动主类 `com.chua.starter.system.SystemApplication`，按需选 profile：
+   - 本地/演示：`--spring.profiles.active=dev,h2`；
+   - 联调/生产：`--spring.profiles.active=dev`（MySQL + Redis + FlywayLike 脚本迁移）；
+   - 验收：`verify-h2` / `verify-mysql`（独立端口，不复用 dev 数据源）。
+3. 验证就绪：`GET http://localhost:18170/system/api/actuator/health`；API 文档 `http://localhost:18170/system/api/doc.html`。
 
-运行 `com.chua.starter.system.SystemApplication`
+**打包形态**：pom 启用 Spring Boot repackage，产物为含 `lib/`（依赖 jar）与 `config/`（`application-common.yml` 等外置配置）的可执行 jar，可直接 `java -jar` 运行。
 
-#### 命令行启动
+## 7. 使用场景
 
-```bash
-cd spring-api-support-system-starter
-mvn spring-boot:run
-```
+**适用**：
 
-### 5. 静态登录联调模式
+- 平台端/管理端统一后端：账号、组织、权限、租户、设置、公告、消息一站式提供。
+- 本地开发与演示：`h2` 档位无需 MySQL/Redis，一键拉起带种子数据的完整系统。
+- 需要同时暴露调度工作台、AI 提供商管理、文件服务、数据源中心的中台型宿主。
 
-本模块支持 `dev-static` 静态登录模式，用于本地只启动系统服务和系统前端时联调，无需额外启动 OAuth 服务端。
+**不适用**：
 
-```bash
-mvn -pl spring-api-support-system-starter spring-boot:run -Dspring-boot.run.profiles=dev-static -Dspring-boot.run.arguments=--server.port=18175
-```
+- 作为业务 starter 被其它应用依赖——它是应用（有 main 类、独立端口），不是能力库。
+- 只需要单一能力（如仅文件存储、仅调度）：直接依赖对应 `spring-support-*-starter` 更轻。
 
-关键点：
+**与相邻模块取舍**：采集端/边缘端宿主用 `spring-api-support-collect-starter`；只想把「系统能力」当库用时依赖 `spring-api-support-common-system-starter` 由自己的应用装配；本模块适合作为平台端的最终交付物。
 
-- `application.yml` 默认激活 `dev-static`
-- `application-dev-static.yml` 将 `plugin.oauth.protocol` 设为 `static`
-- 本地联调脚本默认把 system 启到 `18175`，避免和现有 `18170` 实例冲突
-- 前端登录页会提供“静态登录测试”入口，适合开发/测试环境快速进入系统
-- 如需完整单点登录链路，请改用 `dev` 并同时启动 `spring-api-support-oauth-starter`
+## 8. 扩展点
 
-## 📦 模块结构
+| 扩展点 | 类型 | 本模块默认 | 说明 |
+|---|---|---|---|
+| `JobAlarmNotifier` | SPI 接口 | `SystemJobWebhookAlarmNotifier`、`SystemJobEmailAlarmNotifier` | 调度任务失败告警通道，可注册新实现接通钉钉/飞书等 |
+| `ScriptProvider` | SPI（groovy，optional 依赖） | 由 groovy-starter 提供脚本执行 | 动态脚本任务/规则的计算引擎 |
+| Office→PDF 转换 | SPI（aspose-starter） | 文件预览链路 | 文件中心预览能力扩展 |
+| OAuth `AuthClientProperties` | `@Bean @ConditionalOnMissingBean @Primary` | static 协议回退配置 | 容器已有同类型 Bean 时自动让位，可整体替换 OAuth 接入方式 |
+| `RedisConnectionFactory` / `RedisTemplate` | Spring Data 标准 Bean | Mock 内存实现（`@Profile("h2")`） | 可覆盖为真实 Redis 客户端做对比测试 |
+| `HealthIndicator` | Spring Boot Actuator | `systemServerHealth` | 可追加自定义健康项 |
 
-```
-spring-api-support-system-starter/
-├── src/main/java/com/chua/starter/system/
-│   ├── SystemApplication.java           # 启动类
-│   ├── controller/                      # 控制器层
-│       ├── service/                         # 服务层
-    │   └── achievement/                 # 成就系统子模块
-    │       ├── controller/              # 成就 REST 控制器
-    │       ├── service/                 # 成就核心业务（RuleEngine + AchievementService）
-    │       ├── listener/                # 事件监听（AchievementEventListener）
-    │       ├── kvstore/                 # KV 存储抽象层（FileKvEngine）
-    │       ├── mapper/                  # 成就数据访问
-    │       ├── model/                   # 成就实体（AchievementTier / UserAchievement）
-    │       ├── dto/                     # 成就响应 DTO
-    │       └── event/                   # Spring 事件（UserActionEvent）
-│   ├── mapper/                          # 数据访问层
-│   └── properties/                      # 配置属性
-│       └── SystemProperties.java        # 系统配置
-└── src/main/resources/
-    ├── application.yml                  # 主配置
-    ├── config/
-    │   ├── application-common.yml       # 通用配置
-    │   ├── application-mybatis.yml      # MyBatis配置
-    │   ├── application-swagger.yml      # Swagger配置
-    │   └── ...
-    └── mapper/                          # MyBatis XML
-```
+## 9. 常见问题
 
-## ⚙️ 配置说明
-
-### 功能开关配置
-
-**配置文件**：`config/application-common.yml`
-
-```yaml
-plugin:
-  system:
-    server:
-      # 是否启用系统服务
-      # 默认: true
-      # 说明: 设置为false时，整个系统服务不会启动
-      enable: true
-```
-
-### 依赖的其他配置
-
-系统服务依赖以下配置模块（通过 `spring.profiles.include` 引入）：
-
-- **common** - 通用功能开关配置
-- **mybatis** - MyBatis 数据库配置
-- **swagger** - API 文档配置
-- **api** - API 统一配置
-- **ip** - IP 地址解析配置
-- **actuator** - 监控端点配置
-
-## 📋 API 接口
-
-### 用户管理接口
-
-```
-GET    /v1/user/page              # 用户分页查询
-GET    /v1/user/{id}              # 获取用户详情
-POST   /v1/user                   # 创建用户
-PUT    /v1/user/{id}              # 更新用户
-DELETE /v1/user/{id}              # 删除用户
-POST   /v1/user/{id}/reset-pwd    # 重置密码
-PUT    /v1/user/{id}/status       # 修改用户状态
-```
-
-### 角色管理接口
-
-```
-GET    /v1/role/page              # 角色分页查询
-GET    /v1/role/{id}              # 获取角色详情
-POST   /v1/role                   # 创建角色
-PUT    /v1/role/{id}              # 更新角色
-DELETE /v1/role/{id}              # 删除角色
-POST   /v1/role/{id}/perms        # 分配权限
-```
-
-### 菜单管理接口
-
-```
-GET    /v1/menu/tree              # 获取菜单树
-GET    /v1/menu/{id}              # 获取菜单详情
-POST   /v1/menu                   # 创建菜单
-PUT    /v1/menu/{id}              # 更新菜单
-DELETE /v1/menu/{id}              # 删除菜单
-GET    /v1/menu/user/routes       # 获取用户路由
-```
-
-### 部门管理接口
-
-```
-GET    /v1/dept/tree              # 获取部门树
-GET    /v1/dept/{id}              # 获取部门详情
-POST   /v1/dept                   # 创建部门
-PUT    /v1/dept/{id}              # 更新部门
-DELETE /v1/dept/{id}              # 删除部门
-```
-
-### 成就系统接口
-
-```
-GET    /achievement/my/{userId}                   # 查询用户已解锁成就列表
-GET    /achievement/stats/{userId}                 # 查询用户成就统计概览
-GET    /achievement/tiers/{type}                   # 查询指定分组下的段位定义
-GET    /achievement/uncompleted/{userId}/{type}    # 查询用户尚未解锁的段位
-```
-
-## 🔧 使用示例
-
-### 创建用户
-
-```bash
-curl -X POST http://localhost:18170/system/api/v1/user \
-  -H "Content-Type: application/json" \
-  -H "x-oauth-token: your_token" \
-  -d '{
-    "username": "zhangsan",
-    "password": "123456",
-    "realName": "张三",
-    "email": "zhangsan@example.com",
-    "phone": "13800138000",
-    "deptId": 1,
-    "roleIds": [1, 2]
-  }'
-```
-
-### 分配角色权限
-
-```bash
-curl -X POST http://localhost:18170/system/api/v1/role/1/perms \
-  -H "Content-Type: application/json" \
-  -H "x-oauth-token: your_token" \
-  -d '{
-    "menuIds": [1, 2, 3, 4, 5]
-  }'
-```
-
-## 🏗️ 系统架构
-
-### 完整系统架构图
-
-[成就系统架构图](docs/架构图.md)
-
-### 模块依赖关系
-
-```
-spring-api-support-system-starter (系统应用)
-    ↓ 依赖
-spring-api-support-common-system-starter (系统服务模块)
-    ↓ 依赖
-spring-api-support-common-oauth-starter (OAuth认证模块)
-    ↓ 依赖
-spring-api-support-common-entity-starter (实体定义)
-spring-api-support-common-configuration-starter (配置定义)
-```
-
-### 租户同步架构
-
-系统支持多租户架构，通过同步机制实现租户数据的实时同步：
-
-![租户同步架构图](docs/tenant-sync-architecture.svg)
-
-### 租户同步流程
-
-1. **租户数据变更**：在平台端进行租户的创建、更新、删除或服务绑定操作
-2. **同步消息发布**：`TenantServerSyncPublisher` 监听到变更后，通过 WebSocket/RSocket 发布同步消息
-3. **消息传输**：同步消息通过长连接推送到所有连接的租户端
-4. **消息接收**：租户端的 `TenantClientSyncHandler` 接收同步消息
-5. **SPI 路由**：根据消息类型，路由到对应的 `TenantDataSyncProvider` 实现
-6. **数据同步**：同步提供者执行具体的同步逻辑（如 JDBC 操作、API 调用等）
-7. **数据持久化**：将同步的数据写入租户数据库
-
-### 同步消息类型
-
-| 消息主题 | 说明 | 触发时机 |
-|---------|------|---------|
-| `tenant/update` | 租户更新 | 租户信息修改时 |
-| `tenant/delete` | 租户删除 | 租户删除时 |
-| `tenant/service` | 服务绑定 | 租户服务绑定变更时 |
-| `tenant/menu` | 菜单同步 | 租户菜单权限变更时 |
-
-### 配置说明
-
-**平台端配置**（`application-common.yml`）：
-
-```yaml
-plugin:
-  mybatis-plus:
-    tenant:
-      server:
-        enable: true          # 启用服务端模式
-        sync-enable: true     # 启用同步功能
-        sync-module: rsocket-sync  # 同步模块类型
-```
-
-**租户端配置**（`application-common.yml`）：
-
-```yaml
-plugin:
-  mybatis-plus:
-    tenant:
-      client:
-        enable: true          # 启用客户端模式
-        sync-enable: true     # 启用同步功能
-        sync-module: rsocket-sync  # 同步模块类型
-      sync-protocol:
-        enable: true
-        protocol: rsocket
-        server-address: ws://platform-server:19280
-```
-
-## 📊 数据库表结构
-
-### sys_user - 用户表
-
-```sql
-CREATE TABLE `sys_user` (
-  `sys_user_id` bigint NOT NULL AUTO_INCREMENT COMMENT '用户ID',
-  `sys_user_username` varchar(50) NOT NULL COMMENT '用户名',
-  `sys_user_password` varchar(100) NOT NULL COMMENT '密码',
-  `sys_user_nickname` varchar(50) COMMENT '昵称',
-  `sys_user_email` varchar(100) COMMENT '邮箱',
-  `sys_user_phone` varchar(20) COMMENT '手机号',
-  `sys_user_status` tinyint DEFAULT 1 COMMENT '状态：0-禁用，1-启用',
-  PRIMARY KEY (`sys_user_id`)
-) COMMENT='用户表';
-```
-
-### sys_role - 角色表
-
-```sql
-CREATE TABLE `sys_role` (
-  `sys_role_id` bigint NOT NULL AUTO_INCREMENT COMMENT '角色ID',
-  `sys_role_name` varchar(50) NOT NULL COMMENT '角色名称',
-  `sys_role_code` varchar(50) NOT NULL COMMENT '角色编码',
-  `sys_role_status` tinyint DEFAULT 1 COMMENT '状态',
-  PRIMARY KEY (`sys_role_id`)
-) COMMENT='角色表';
-```
-
-### sys_menu - 菜单表
-
-```sql
-CREATE TABLE `sys_menu` (
-  `sys_menu_id` bigint NOT NULL AUTO_INCREMENT COMMENT '菜单ID',
-  `sys_menu_parent_id` bigint DEFAULT 0 COMMENT '父菜单ID',
-  `sys_menu_name` varchar(50) NOT NULL COMMENT '菜单名称',
-  `sys_menu_path` varchar(200) COMMENT '路由路径',
-  `sys_menu_type` varchar(20) COMMENT '菜单类型：MENU/BUTTON',
-  PRIMARY KEY (`sys_menu_id`)
-) COMMENT='菜单表';
-```
-
-## 🔗 相关文档
-
-- [成就系统架构文档](docs/架构图.md)
-- [OAuth 认证模块](../spring-api-support-common-oauth-starter/README.md)
-- [系统服务模块](../spring-api-support-common-system-starter/README.md)
-- [项目整体文档](../README.md)
-
-## 📝 API 文档
-
-启动服务后，访问 Swagger 文档：
-
-```
-http://localhost:18170/system/api/doc.html
-```
-
-## 🐛 故障排除
-
-### 常见问题
-
-#### 1. 服务无法启动
-
-检查配置：
-
-```yaml
-plugin:
-  system:
-    server:
-      enable: true # 确保已启用
-```
-
-#### 2. 数据库连接失败
-
-检查数据源配置：
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/system
-    username: root
-    password: your_password
-```
-
-#### 3. OAuth 认证失败
-
-检查 OAuth 客户端配置：
-
-```yaml
-spring:
-  oauth:
-    client:
-      server-url: http://localhost:19180
-      client-id: your-client-id
-      client-secret: your-client-secret
-```
-
-## 📄 许可证
-
-本项目采用 Apache License 2.0 许可证。
-
----
-
-**作者**: CH  
-**版本**: 4.0.0.42  
-**更新时间**: 2026/08/07
+1. **H2 档位启动报 AI 表不存在？** `EarlyH2DdlRunner` 会在 mapper 初始化前建 `sys_ai_*` 最小表，`H2TableEnsure` 在 `ApplicationReadyEvent` 兜底执行 `ddl-h2.sql`；自定义脚本请保持 `MODE=MySQL` 并避免删除 `sys_ai_` 前缀表。
+2. **`/v2/job/**` 返回 404？** 端点只在 `plugin.job.manage.enable=true` 时注册；本宿主 `application.yml` 已置 `true`，若被 profile 覆盖为 `false`，或使用会关闭整个调度模块的 h2 / verify 档（`plugin.job.enable=false`），端点就不存在。
+3. **H2 URL 报 P6Spy 驱动错误？** dev 档用 P6Spy 包装 MySQL 驱动，切 H2 时必须把 `driver-class-name` 换回 `org.h2.Driver`（见 `application-verify-h2.yml` 的兼容写法）。
+4. **Socket.IO 连接被拒？** `plugin.socket.auth-factory` 校验 `x-oauth-token` / Bearer / `token` 参数，无有效令牌的握手会被拒绝；HTTPS 反代场景还需设置 `plugin.socket.public-url`。

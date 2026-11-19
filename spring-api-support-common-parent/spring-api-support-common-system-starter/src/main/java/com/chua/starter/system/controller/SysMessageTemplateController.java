@@ -9,7 +9,7 @@ import com.chua.starter.common.support.annotations.SysLog;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import com.chua.starter.oauth.client.support.contants.AuthConstant;
-import com.chua.starter.entity.system.SysMessageTemplate;
+import com.chua.starter.system.pojo.message.MessageTemplateVO;
 import com.chua.starter.system.pojo.message.TemplatePreviewRequest;
 import com.chua.starter.system.pojo.message.TemplatePreviewResponse;
 import com.chua.starter.system.service.SysMessagePushService;
@@ -27,7 +27,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 消息模板接口
+ * 消息模板接口 —— 数据源为账号侧统一模板库
+ *
+ * <p>本控制器只做契约代理：端点路径与字段名保持历史形状，
+ * 模板标识为模板库字符串 UUID；存储与判重规则由账号模块统一实现。</p>
  *
  * @since 4.0.0.50
  * @author CH
@@ -39,13 +42,13 @@ import java.util.List;
 public class SysMessageTemplateController {
 
     /**
-     * 消息模板服务
-    */
+     * 消息模板服务（模板库代理）
+     */
     private final SysMessageTemplateService sysMessageTemplateService;
 
     /**
      * 消息推送服务，渠道侧模板同步由它执行
-    */
+     */
     private final SysMessagePushService sysMessagePushService;
 
     /**
@@ -58,8 +61,8 @@ public class SysMessageTemplateController {
     @Operation(summary = "消息模板分页列表")
     @GetMapping("/page")
     @Permission(value = "sys:message:template:page", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnPageResult<SysMessageTemplate> page(@ParameterObject Query<SysMessageTemplate> query,
-                                                     @ParameterObject SysMessageTemplate template) {
+    public ReturnPageResult<MessageTemplateVO> page(@ParameterObject Query<MessageTemplateVO> query,
+                                                    @ParameterObject MessageTemplateVO template) {
         return PageResultUtils.ok(sysMessageTemplateService.pageForTemplate(query, template));
     }
 
@@ -71,7 +74,7 @@ public class SysMessageTemplateController {
     @Operation(summary = "消息模板列表")
     @GetMapping("/list")
     @Permission(value = "sys:message:template:list", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<List<SysMessageTemplate>> list() {
+    public ReturnResult<List<MessageTemplateVO>> list() {
         return ReturnResult.ok(sysMessageTemplateService.listForTemplate());
     }
 
@@ -86,7 +89,7 @@ public class SysMessageTemplateController {
     @PostMapping("/save")
     @SysLog
     @Permission(value = "sys:message:template:add", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<SysMessageTemplate> save(@Validated(AddGroup.class) @RequestBody SysMessageTemplate template,
+    public ReturnResult<MessageTemplateVO> save(@Validated(AddGroup.class) @RequestBody MessageTemplateVO template,
                                                 BindingResult bindingResult) {
         if (bindingResult.hasErrors()) {
             return ReturnResult.illegal(bindingResult.getAllErrors().getFirst().getDefaultMessage());
@@ -105,7 +108,7 @@ public class SysMessageTemplateController {
     @PutMapping("/update")
     @SysLog
     @Permission(value = "sys:message:template:update", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Boolean> update(@Validated(UpdateGroup.class) @RequestBody SysMessageTemplate template,
+    public ReturnResult<Boolean> update(@Validated(UpdateGroup.class) @RequestBody MessageTemplateVO template,
                                         BindingResult bindingResult) {
         if (bindingResult.hasErrors()) {
             return ReturnResult.illegal(bindingResult.getAllErrors().getFirst().getDefaultMessage());
@@ -115,7 +118,7 @@ public class SysMessageTemplateController {
 
     /**
      * 删除模板(支持批量)
-     * @param sysMessageTemplateId 方法入参 sysMessageTemplateId，多个用逗号分隔
+     * @param sysMessageTemplateId 模板标识，多个用逗号分隔
      * @return Return结果 对象
      */
     @Operation(summary = "删除消息模板")
@@ -127,8 +130,8 @@ public class SysMessageTemplateController {
         if (null == sysMessageTemplateId || sysMessageTemplateId.trim().isEmpty()) {
             return ReturnResult.illegal("模板ID不能为空");
         }
-        List<Long> idList = Arrays.stream(sysMessageTemplateId.split(",")).map(String::trim)
-                .filter(s -> !s.isEmpty()).map(Long::valueOf).toList();
+        List<String> idList = Arrays.stream(sysMessageTemplateId.split(",")).map(String::trim)
+                .filter(s -> !s.isEmpty()).toList();
         return sysMessageTemplateService.deleteTemplate(idList);
     }
 

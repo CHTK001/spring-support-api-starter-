@@ -1,1 +1,2 @@
 com.chua.starter.monitor.configuration.apm.SystemMetricAutoConfiguration
+com.chua.starter.monitor.configuration.AcmeEmbeddedConfiguration

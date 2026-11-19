@@ -7,20 +7,21 @@ import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.task.message.MessagePush;
 import com.chua.common.support.task.message.MessageRequest;
 import com.chua.common.support.task.message.MessageResponse;
-import com.chua.common.support.task.message.TemplateInfo;
+import com.chua.starter.account.common.ApiException;
 import com.chua.starter.account.mail.MailboxService;
+import com.chua.starter.account.mail.SmsTemplateSyncService;
+import com.chua.starter.account.template.MessageTemplateService;
+import com.chua.starter.account.template.store.SysAiChannelMessageTemplate;
 import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import com.chua.starter.entity.service.SysMessage;
 import com.chua.starter.entity.system.SysMessageLog;
 import com.chua.starter.entity.system.SysMessageRecipient;
-import com.chua.starter.entity.system.SysMessageTemplate;
 import com.chua.starter.entity.system.SysRole;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserRole;
-import com.chua.starter.system.mapper.SysMessageLogMapper;
+import com.chua.starter.system.async.MessageLogAsyncWriter;
 import com.chua.starter.system.mapper.SysMessageRecipientMapper;
-import com.chua.starter.system.mapper.SysMessageTemplateMapper;
 import com.chua.starter.system.mapper.SysRoleMapper;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.system.mapper.SysUserRoleMapper;
@@ -30,7 +31,6 @@ import com.chua.starter.system.pojo.message.MessageSendRequest;
 import com.chua.starter.system.pojo.message.SendByCodeRequest;
 import com.chua.starter.system.service.SysMessagePushService;
 import com.chua.starter.system.service.SysMessageService;
-import com.chua.starter.system.service.SysMessageTemplateService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -46,8 +46,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 消息推送服务实现
@@ -121,24 +119,19 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
     private static final int MESSAGE_ID_MAX_LENGTH = 255;
 
     /**
-     * 模板变量占位符：${key} 与 {key}
+     * 消息日志/送达记录异步写入器
      */
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\$?\\{([\\w.]+)}");
+    private final MessageLogAsyncWriter messageLogAsyncWriter;
 
     /**
-     * SYS消息日志映射器
+     * 账号侧统一模板库服务：模板读取与 {{var}} 渲染
      */
-    private final SysMessageLogMapper sysMessageLogMapper;
+    private final MessageTemplateService accountTemplateService;
 
     /**
-     * SYS消息模板映射器
+     * 渠道模板同步服务（账号侧）
      */
-    private final SysMessageTemplateMapper sysMessageTemplateMapper;
-
-    /**
-     * 消息模板服务，占位符渲染口径由它统一持有
-     */
-    private final SysMessageTemplateService sysMessageTemplateService;
+    private final SmsTemplateSyncService smsTemplateSyncService;
 
     /**
      * 站内消息服务，发送邮件/短信后在消息中心留痕
@@ -185,17 +178,17 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
      * 按模板ID发送
      */
     public ReturnResult<List<MessageResponse>> send(MessageSendRequest request) {
-        if (null == request || null == request.sysMessageTemplateId()) {
+        if (null == request || StringUtils.isBlank(request.sysMessageTemplateId())) {
             return ReturnResult.illegal("模板ID不能为空");
         }
         if (CollectionUtils_isEmpty(request.target())) {
             return ReturnResult.illegal("接收人不能为空");
         }
-        SysMessageTemplate template = sysMessageTemplateMapper.selectById(request.sysMessageTemplateId());
+        SysAiChannelMessageTemplate template = accountTemplateService.getById(request.sysMessageTemplateId());
         if (null == template) {
             return ReturnResult.error("模板不存在");
         }
-        if (isDisabled(template.getSysMessageTemplateStatus())) {
+        if (!Boolean.TRUE.equals(template.getTemplateEnabled())) {
             return ReturnResult.error("模板已停用");
         }
         return doSendByTemplate(template, request.target(), request.subject(), request.params());
@@ -209,17 +202,15 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
         if (null == request || StringUtils.isBlank(request.templateCode())) {
             return ReturnResult.illegal("模板编码不能为空");
         }
-        SysMessageTemplate template = sysMessageTemplateMapper.selectOne(Wrappers.<SysMessageTemplate>lambdaQuery()
-                .eq(SysMessageTemplate::getSysMessageTemplateCode, request.templateCode().trim())
-                .last("limit 1"));
+        SysAiChannelMessageTemplate template = accountTemplateService.findByCode(request.templateCode().trim());
         if (null == template) {
             return ReturnResult.error("模板不存在");
         }
-        if (isDisabled(template.getSysMessageTemplateStatus())) {
+        if (!Boolean.TRUE.equals(template.getTemplateEnabled())) {
             return ReturnResult.error("模板已停用");
         }
         // 解析接收人：角色解析 + 手工兜底合并去重
-        String channel = trimToNull(template.getSysMessageChannel());
+        String channel = trimToNull(template.getTemplateKind());
         List<String> targets = resolveRecipients(channel, request.roleKeys(), request.targets(), request.target());
         if (CollectionUtils_isEmpty(targets)) {
             return ReturnResult.illegal("未解析到有效接收人(请选择角色或填写接收人)");
@@ -300,105 +291,21 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
 
     @Override
     /**
-     * 按渠道同步模板到本地模板表
+     * 按渠道同步运营商模板到账号侧统一模板库
      */
     public ReturnResult<Integer> syncTemplates(String channel) {
         String ch = StringUtils.isBlank(channel) ? CHANNEL_SMS : channel.trim();
-        if (CHANNEL_EMAIL.equalsIgnoreCase(ch)) {
-            return syncEmailTemplates();
+        if (!CHANNEL_EMAIL.equalsIgnoreCase(ch) && !CHANNEL_SMS.equalsIgnoreCase(ch)) {
+            return ReturnResult.error("不支持的同步渠道: " + ch + "(仅支持 EMAIL/SMS)");
         }
-        if (CHANNEL_SMS.equalsIgnoreCase(ch)) {
-            return syncSmsTemplates();
-        }
-        return ReturnResult.error("不支持的同步渠道: " + ch + "(仅支持 EMAIL/SMS)");
-    }
-
-    /**
-     * 同步短信模板：取短信默认账号的通道 -> listTemplates -> upsert(channel=SMS)
-     *
-     * @return 同步条数
-     */
-    private ReturnResult<Integer> syncSmsTemplates() {
-        MessagePush push;
         try {
-            push = mailboxService.smsPush(null);
-        } catch (RuntimeException e) {
-            return ReturnResult.error("短信账号未配置，请先在账号管理中添加短信账号并设为默认：" + e.getMessage());
+            Map<String, Object> result = smsTemplateSyncService.sync(null, ch);
+            int created = ((Number) result.getOrDefault("created", 0)).intValue();
+            int updated = ((Number) result.getOrDefault("updated", 0)).intValue();
+            return ReturnResult.ok(created + updated);
+        } catch (ApiException e) {
+            return ReturnResult.error(e.getMessage());
         }
-        List<TemplateInfo> templates;
-        try {
-            templates = push.listTemplates();
-        } catch (Exception e) {
-            log.warn("拉取运营商短信模板失败: {}", e.getMessage());
-            return ReturnResult.error("拉取运营商短信模板失败: " + e.getMessage());
-        }
-        return upsertTemplates(templates, CHANNEL_SMS);
-    }
-
-    /**
-     * 同步邮件模板：取邮件默认账号的通道 -> listTemplates -> upsert(channel=EMAIL)。
-     * 当前邮件 SPI 返回空列表即返回 0，未来支持模板列表时自动生效。
-     *
-     * @return 同步条数
-     */
-    private ReturnResult<Integer> syncEmailTemplates() {
-        MessagePush push;
-        try {
-            push = mailboxService.mailPush(null);
-        } catch (RuntimeException e) {
-            return ReturnResult.error("邮件账号未配置，请先在账号管理中添加邮件账号并设为默认：" + e.getMessage());
-        }
-        List<TemplateInfo> templates;
-        try {
-            templates = push.listTemplates();
-        } catch (Exception e) {
-            log.warn("拉取邮件模板列表失败: {}", e.getMessage());
-            return ReturnResult.error("拉取邮件模板列表失败: " + e.getMessage());
-        }
-        return upsertTemplates(templates, CHANNEL_EMAIL);
-    }
-
-    /**
-     * 把渠道返回的模板列表 upsert 到 sys_message_template
-     *
-     * @param templates 渠道返回的模板列表
-     * @param channel   渠道（EMAIL/SMS）
-     * @return 实际同步的模板条数
-     */
-    private ReturnResult<Integer> upsertTemplates(List<TemplateInfo> templates, String channel) {
-        if (null == templates || templates.isEmpty()) {
-            return ReturnResult.ok(0);
-        }
-        int synced = 0;
-        for (TemplateInfo item : templates) {
-            if (null == item || StringUtils.isBlank(item.id())) {
-                continue;
-            }
-            SysMessageTemplate exist = sysMessageTemplateMapper.selectOne(Wrappers.<SysMessageTemplate>lambdaQuery()
-                    .eq(SysMessageTemplate::getSysMessageTemplateCode, item.id())
-                    .last("limit 1"));
-            String paramSchema = extractParams(item.content());
-            if (null == exist) {
-                SysMessageTemplate template = new SysMessageTemplate();
-                template.setSysMessageTemplateCode(item.id());
-                template.setSysMessageTemplateName(item.name());
-                template.setSysMessageTemplateContent(item.content());
-                template.setSysMessageTemplateType(CONTENT_TYPE_TEXT);
-                template.setSysMessageChannel(channel);
-                template.setSysMessageExternalCode(item.id());
-                template.setSysMessageParamSchema(paramSchema);
-                template.setSysMessageTemplateStatus(1);
-                synced += sysMessageTemplateMapper.insert(template) > 0 ? 1 : 0;
-            } else {
-                exist.setSysMessageTemplateName(item.name());
-                exist.setSysMessageTemplateContent(item.content());
-                exist.setSysMessageChannel(channel);
-                exist.setSysMessageExternalCode(item.id());
-                exist.setSysMessageParamSchema(paramSchema);
-                synced += sysMessageTemplateMapper.updateById(exist) > 0 ? 1 : 0;
-            }
-        }
-        return ReturnResult.ok(synced);
     }
 
     @Override
@@ -426,19 +333,20 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
     }
 
     /**
-     * 按模板渠道加载凭据、构造 SPI 实例并逐接收人发送，同时落日志与站内消息
+     * 按模板渠道加载凭据、构造 SPI 实例并逐接收人发送，同时落日志与站内消息。
+     * 模板渲染使用账号侧模板库的 {@code {{var}}} 口径，整批只渲染一次。
      *
-     * @param template       模板
+     * @param template       模板库模板
      * @param targets        接收人
      * @param overrideSubject 覆盖主题(可为空，默认模板标题)
      * @param params         模板变量
      * @return 每个接收人的发送结果
      */
-    private ReturnResult<List<MessageResponse>> doSendByTemplate(SysMessageTemplate template,
+    private ReturnResult<List<MessageResponse>> doSendByTemplate(SysAiChannelMessageTemplate template,
                                                                   List<String> targets,
                                                                   String overrideSubject,
                                                                   Map<String, Object> params) {
-        String channel = trimToNull(template.getSysMessageChannel());
+        String channel = trimToNull(template.getTemplateKind());
         if (null == channel) {
             return ReturnResult.error("模板未配置渠道");
         }
@@ -451,7 +359,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
                 return ReturnResult.error("邮件发信未配置，请先在账号管理中添加邮件账号并设为默认：" + e.getMessage());
             }
         } else if (CHANNEL_SMS.equalsIgnoreCase(channel)) {
-            externalTemplateId = trimToNull(template.getSysMessageExternalCode());
+            // 运营商模板码即模板库编码（同步来源即运营商码）
+            externalTemplateId = trimToNull(template.getTemplateCode());
             if (null == externalTemplateId) {
                 return ReturnResult.error("短信模板必须配置外部运营商模板码");
             }
@@ -467,44 +376,43 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
             return ReturnResult.error("消息渠道初始化失败: " + channel);
         }
 
-        String subject = StringUtils.isNotBlank(overrideSubject) ? overrideSubject : template.getSysMessageTemplateTitle();
-        // 注入内置变量(日期/时间)
+        String subjectTemplate = StringUtils.isNotBlank(overrideSubject) ? overrideSubject : template.getTemplateSubject();
+        // 注入内置变量(日期/时间)后按模板库口径整体渲染一次
         Map<String, Object> renderParams = injectBuiltInVars(params);
+        Map<String, Object> rendered = accountTemplateService.render(channel, subjectTemplate,
+                template.getTemplateContent(), renderParams);
+        String subject = String.valueOf(rendered.get("subject"));
+        String content = String.valueOf(rendered.get("content"));
         // 先在站内消息中心留痕并取得消息ID，再逐接收人发送并写送达记录
-        SysMessage platformMessage = recordPlatformMessage(template, channel, subject,
-                template.getSysMessageTemplateContent(), renderParams);
+        SysMessage platformMessage = recordPlatformMessage(template, channel, subject, content);
         Long sysMessageId = null;
         if (null != platformMessage && null != platformMessage.getSysMessageId()) {
             sysMessageId = platformMessage.getSysMessageId().longValue();
         }
         String recipientType = CHANNEL_SMS.equalsIgnoreCase(channel)
                 ? SysMessageRecipient.TYPE_PHONE : SysMessageRecipient.TYPE_EMAIL;
-        return doSend(messagePush, template.getSysMessageTemplateId(), sysMessageId, recipientType,
-                externalTemplateId, subject, template.getSysMessageTemplateContent(),
-                template.getSysMessageTemplateType(), renderParams, targets);
+        return doSend(messagePush, sysMessageId, recipientType, externalTemplateId,
+                subject, content, renderParams, targets);
     }
 
     /**
-     * 逐接收人发送并落日志
+     * 逐接收人发送并落日志（主题/内容已按模板库口径渲染完成）
      *
      * @param messagePush       已注入配置的 SPI 实例
-     * @param templateId        模板ID，按内容发送时为空（仅用于日志）
      * @param sysMessageId      关联的站内消息 ID，可为空
      * @param recipientType     接收人类型（EMAIL/PHONE）
      * @param externalTemplateId 传给 SPI 的模板标识：短信为运营商模板码，邮件为空
-     * @param subject          主题模板(可为空)
-     * @param content           内容模板
-     * @param type              内容类型来源(模板类型)
-     * @param params            模板变量
+     * @param subject          渲染后主题(可为空)
+     * @param content           渲染后内容
+     * @param params            模板变量(含内置变量)
      * @param targets           接收人
      * @return 每个接收人的发送结果
      */
-    private ReturnResult<List<MessageResponse>> doSend(MessagePush messagePush, Long templateId,
+    private ReturnResult<List<MessageResponse>> doSend(MessagePush messagePush,
                                                        Long sysMessageId, String recipientType,
                                                        String externalTemplateId, String subject, String content,
-                                                       String type, Map<String, Object> params,
+                                                       Map<String, Object> params,
                                                        List<String> targets) {
-        String contentType = resolveContentType(type);
         String batchId = UUID.randomUUID().toString().replace("-", "");
         Map<String, Object> safeParams = null == params ? new LinkedHashMap<>() : params;
         List<MessageResponse> results = new ArrayList<>(targets.size());
@@ -513,15 +421,13 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
                 continue;
             }
             String to = target.trim();
-            String renderedContent = sysMessageTemplateService.render(content, safeParams);
-            String renderedSubject = sysMessageTemplateService.render(subject, safeParams);
             MessageResponse response;
             try {
                 response = messagePush.send(MessageRequest.builder()
                         .to(to)
-                        .subject(renderedSubject)
-                        .content(renderedContent)
-                        .contentType(contentType)
+                        .subject(subject)
+                        .content(content)
+                        .contentType(CONTENT_TYPE_TEXT)
                         .templateId(externalTemplateId)
                         .templateParams(toParamMap(safeParams))
                         .build());
@@ -530,8 +436,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
                 response = MessageResponse.failure(e.getMessage());
             }
             results.add(response);
-            saveLog(templateId, messagePush.getProvider(), to, renderedSubject,
-                    renderedContent, safeParams, response, batchId);
+            saveLog(messagePush.getProvider(), to, subject,
+                    content, safeParams, response, batchId);
             saveRecipient(sysMessageId, recipientType, to, response);
         }
         return ReturnResult.ok(results);
@@ -540,20 +446,17 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
     /**
      * 在站内消息中心留一条 EMAIL/SMS 记录
      *
-     * @param template   模板
+     * @param template 模板库模板
      * @param channel    渠道(EMAIL/SMS)
-     * @param subjectTpl 主题模板
-     * @param contentTpl 内容模板
-     * @param params     模板变量
+     * @param subject  渲染后主题
+     * @param content  渲染后内容
      * @return 站内消息记录，写入失败时返回 null
      */
-    private SysMessage recordPlatformMessage(SysMessageTemplate template, String channel,
-                                             String subjectTpl, String contentTpl, Map<String, Object> params) {
+    private SysMessage recordPlatformMessage(SysAiChannelMessageTemplate template, String channel,
+                                             String subject, String content) {
         try {
-            String title = sysMessageTemplateService.render(subjectTpl, params);
-            String content = sysMessageTemplateService.render(contentTpl, params);
             SysMessage message = new SysMessage();
-            message.setSysMessageTitle(truncate(title, 255));
+            message.setSysMessageTitle(truncate(subject, 255));
             message.setSysMessageContent(content);
             message.setSysMessageType(SysMessage.Type.NOTICE);
             message.setSysMessageLevel(SysMessage.Level.NORMAL);
@@ -565,7 +468,7 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
             message.setSysMessageSendTime(LocalDateTime.now());
             message.setSysMessageStatus(SysMessage.Status.SENT);
             message.setSysMessageBizType("message:" + channel.toLowerCase());
-            message.setSysMessageBizId(String.valueOf(template.getSysMessageTemplateId()));
+            message.setSysMessageBizId(template.getTemplateId());
             sysMessageService.save(message);
             return message;
         } catch (Exception e) {
@@ -591,7 +494,7 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
             r.setDeliveryStatus(null != response && response.isSuccess()
                     ? SysMessageRecipient.DELIVERY_SENT : SysMessageRecipient.DELIVERY_FAILED);
             r.setReadStatus(SysMessageRecipient.READ_UNREAD);
-            sysMessageRecipientMapper.insert(r);
+            messageLogAsyncWriter.writeRecipient(r);
         } catch (Exception e) {
             log.warn("写接收人送达记录失败: {}", e.getMessage());
         }
@@ -614,26 +517,12 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
     }
 
     /**
-     * 判定内容类型，仅放行 SPI 实现识别的取值
+     * 落一条发送日志，失败不影响发送结果返回。
      *
-     * @param type 模板类型
-     * @return 内容类型
-     */
-    private String resolveContentType(String type) {
-        if (StringUtils.isBlank(type)) {
-            return CONTENT_TYPE_TEXT;
-        }
-        return switch (type.trim().toLowerCase()) {
-            case "html", "richtext" -> "html";
-            case "text", "json", "raw" -> type.trim().toLowerCase();
-            default -> CONTENT_TYPE_TEXT;
-        };
-    }
-
-    /**
-     * 落一条发送日志，失败不影响发送结果返回
+     * <p>历史列 {@code sys_message_template_id} 为数值主键；模板统一收敛到账号侧
+     * 模板库（字符串 UUID）后，新日志不再回填该列，模板归因由账号侧发送日志的
+     * {@code template_code} 承担。</p>
      *
-     * @param templateId 模板ID，可为空
      * @param channel    渠道标识
      * @param target     接收人
      * @param subject    渲染后主题
@@ -642,13 +531,12 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
      * @param response   发送结果
      * @param batchId    批次号
      */
-    private void saveLog(Long templateId, String channel, String target,
+    private void saveLog(String channel, String target,
                          String subject, String content, Map<String, Object> params,
                          MessageResponse response, String batchId) {
         try {
             SysMessageLog entity = new SysMessageLog();
             entity.setSysMessageLogTarget(truncate(target, TARGET_MAX_LENGTH));
-            entity.setSysMessageTemplateId(templateId);
             entity.setSysMessageProviderId(null);
             entity.setSysMessageLogChannel(truncate(channel, CHANNEL_MAX_LENGTH));
             entity.setSysMessageLogContent(content);
@@ -667,7 +555,7 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
                 entity.setSysMessageCode(CODE_FAILURE);
                 entity.setSysMessageMessage("渠道无返回");
             }
-            sysMessageLogMapper.insert(entity);
+            messageLogAsyncWriter.writeLog(entity);
         } catch (Exception e) {
             log.warn("保存消息发送日志失败, 接收人: {}, 原因: {}", target, e.getMessage());
         }
@@ -683,24 +571,6 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
         Map<String, String> result = new LinkedHashMap<>();
         params.forEach((key, value) -> result.put(key, null == value ? "" : String.valueOf(value)));
         return result;
-    }
-
-    /**
-     * 从模板内容中提取 ${var}/{var} 变量名，逗号拼接为 param_schema
-     *
-     * @param content 模板内容
-     * @return 逗号分隔的变量名，无变量返回空
-     */
-    private String extractParams(String content) {
-        if (StringUtils.isBlank(content)) {
-            return null;
-        }
-        Set<String> names = new LinkedHashSet<>();
-        Matcher matcher = PLACEHOLDER.matcher(content);
-        while (matcher.find()) {
-            names.add(matcher.group(1));
-        }
-        return names.isEmpty() ? null : String.join(",", names);
     }
 
     /**
@@ -722,16 +592,6 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
         } catch (Exception e) {
             return 0;
         }
-    }
-
-    /**
-     * 状态是否为停用
-     *
-     * @param status 状态
-     * @return 是否停用
-     */
-    private boolean isDisabled(Integer status) {
-        return null != status && status == 0;
     }
 
     /**

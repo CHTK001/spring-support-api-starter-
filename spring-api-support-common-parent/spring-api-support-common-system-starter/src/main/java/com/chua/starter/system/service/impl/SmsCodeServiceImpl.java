@@ -14,7 +14,7 @@ import com.chua.starter.common.support.utils.CookieUtil;
 import com.chua.starter.common.support.utils.RequestUtils;
 import com.chua.starter.entity.project.SysSmsLog;
 import com.chua.starter.entity.system.SysUser;
-import com.chua.starter.system.mapper.SysSmsLogMapper;
+import com.chua.starter.system.async.SmsLogAsyncWriter;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
@@ -92,9 +92,9 @@ public class SmsCodeServiceImpl implements SmsCodeService {
     */
     private final SysLoginService sysLoginService;
     /**
-     * SYSSMS日志映射器
+     * 短信日志异步写入器
     */
-    private final SysSmsLogMapper sysSmsLogMapper;
+    private final SmsLogAsyncWriter smsLogAsyncWriter;
     /**
      * 认证客户端配置（用于判断 static / 远程协议）
     */
@@ -268,7 +268,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
     }
 
     /**
-     * 保存sms日志
+     * 保存sms日志（异步落库，不阻塞发送主流程）
      * @param phone phone
      * @param code 编码
      * @param bizType biz类型
@@ -293,7 +293,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
             sysSmsLog.setSysSmsAppSign(account == null ? null : configString(account, "signName"));
             sysSmsLog.setSysSmsCode(isSuccess(result) ? "SUCCESS" : "FAILURE");
             sysSmsLog.setSysSmsMessage(truncate(isSuccess(result) ? "发送成功" : messageOf(result), LOG_MESSAGE_MAX_LENGTH));
-            sysSmsLogMapper.insert(sysSmsLog);
+            smsLogAsyncWriter.write(sysSmsLog);
         } catch (Exception e) {
             log.warn("保存短信发送日志失败: phone={}, error={}", phone, e.getMessage());
         }

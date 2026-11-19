@@ -18,7 +18,7 @@ import java.util.List;
  */
 @Schema(description = "模板渲染预览响应")
 public record TemplatePreviewResponse(
-        @Schema(description = "模板标识") Long sysMessageTemplateId,
+        @Schema(description = "模板标识") String sysMessageTemplateId,
         @Schema(description = "渲染后的标题") String title,
         @Schema(description = "渲染后的内容") String content,
         @Schema(description = "未填充的占位符") List<String> unresolvedParams,

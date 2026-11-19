@@ -1,289 +1,197 @@
 # spring-api-support-common-configuration-starter
 
-## 📖 模块简介
+`spring-api-support-common-configuration-starter` 是 api 反应堆（`spring-support-api-starter`）的公共配置底座：以 Spring Boot 自动装配方式提供请求追踪策略、MyBatis-Plus 审计字段填充、MVC 响应式返回值支持、数据中台启停与 `sys_setting` 驱动的全局设置载体。它位于 `spring-api-support-common-parent` 聚合下，属于体系中的**基础层**：只放契约、装配与基础设施，不放业务实现，被所有 api 应用模块共享。
 
-**公共配置模块** - 提供全局配置类、拦截器、过滤器等基础设施，作为 Common 模块被所有应用模块共享。
+## 1. 架构图
 
-## 🎯 模块定位
+```mermaid
+flowchart TB
+    subgraph host["宿主 API 应用模块"]
+        A1["业务 Controller / Service"]
+    end
 
-- **基础层模块** - 提供公共配置和基础设施
-- **职责** - 统一管理全局配置、拦截器、过滤器等
-- **原则** - 保持配置的通用性和可复用性
+    subgraph mod["spring-api-support-common-configuration-starter"]
+        direction TB
+        subgraph auto["自动装配层"]
+            C1["ConfigurationServiceConfiguration<br/>包扫描装配入口"]
+            C2["ReactiveWebConfiguration<br/>MVC 响应式返回值"]
+            C3["DatalakeAutoConfiguration<br/>数据中台启停"]
+        end
+        subgraph rt["运行时组件层"]
+            B1["IbatisMetaObjectHandler<br/>审计字段自动填充"]
+            B2["SystemVersionArgumentResolver<br/>版本参数解析"]
+            B3["RequestTraceStrategyConfigService<br/>追踪策略配置服务"]
+            B4["RequestTraceStorageRouter<br/>存储 SPI 路由"]
+        end
+        subgraph domain["请求追踪域模型层"]
+            D1["RequestTraceEvent / RequestTraceBehaviorRecord"]
+            D2["RequestTraceAnalyzer 及 9 个实现"]
+            D3["RequestTraceSignal / RequestTraceStrategyConfig"]
+        end
+        subgraph spi["存储 SPI 层"]
+            S1["RequestTraceConfigStorage"]
+            S2["RequestTraceRawRecordStorage"]
+            S3["RequestTraceBehaviorStorage"]
+        end
+        subgraph setting["全局设置载体层"]
+            G1["GuestDefaultSetting / VersionSetting"]
+            G2["SmtpSetting / SmsSetting / UserAgreementSetting"]
+        end
+        auto --> rt
+        rt --> domain
+        domain --> spi
+    end
 
-## ✨ 核心功能
+    subgraph deps["依赖模块（pom.xml）"]
+        P1["spring-support-common-starter（compile）"]
+        P2["spring-support-mybatis-starter（provided）"]
+        P3["spring-support-oauth-client-starter（provided）"]
+        P4["spring-support-redis-starter（provided）"]
+        P5["utils-support-datalake-starter（optional）"]
+        P6["spring-support-datasource / socket / socket-io（provided）"]
+    end
 
-### 🔧 全局配置
-
-- ✅ 统一异常处理
-- ✅ 统一响应格式
-- ✅ 跨域配置
-- ✅ 日期格式化配置
-
-### 🛡️ 拦截器
-
-- ✅ 认证拦截器
-- ✅ 权限拦截器
-- ✅ 日志拦截器
-- ✅ 限流拦截器
-
-### 🔍 过滤器
-
-- ✅ 请求日志过滤器
-- ✅ XSS 防护过滤器
-- ✅ 跨域过滤器
-
-## 📦 模块结构
-
+    host --> mod
+    mod --> deps
 ```
-spring-api-support-common-configuration-starter/
-├── config/
-│   ├── GlobalExceptionHandler.java      # 全局异常处理
-│   ├── WebMvcConfig.java                # Web MVC配置
-│   ├── CorsConfig.java                  # 跨域配置
-│   └── JacksonConfig.java               # Jackson配置
-├── interceptor/
-│   ├── AuthInterceptor.java             # 认证拦截器
-│   ├── PermissionInterceptor.java       # 权限拦截器
-│   └── LogInterceptor.java              # 日志拦截器
-├── filter/
-│   ├── RequestLogFilter.java            # 请求日志过滤器
-│   └── XssFilter.java                   # XSS防护过滤器
-└── advice/
-    ├── ResponseBodyAdvice.java          # 响应体增强
-    └── RequestBodyAdvice.java           # 请求体增强
+
+## 2. 核心流程图：请求追踪数据流
+
+```mermaid
+flowchart LR
+    Req["宿主请求入口<br/>仅 @RequestTraceStrategy 标注的接口进入追踪"] --> Ev["RequestTraceEvent<br/>一次请求的完整快照"]
+    CfgSvc["RequestTraceStrategyConfigService<br/>currentConfig 缓存/刷新"] -- "提供策略配置" --> Ctx
+    Ev --> Ctx["RequestTraceAnalysisContext<br/>当前事件 + 历史窗口 + 配置"]
+    Ctx --> Ana["9 个 RequestTraceAnalyzer<br/>burst / hotspot / spam / crawler / slow_request<br/>error_burst / token_reuse / fingerprint_drift<br/>user_preference_drift"]
+    Ana --> Sig["RequestTraceSignal 命中信号集合"]
+    Sig --> Rec["RequestTraceBehaviorRecord<br/>风险等级 + 摘要，落 sys_request_trace_behavior"]
+    Rec --> Router["RequestTraceStorageRouter<br/>按 type 路由，未命中逐级回退"]
+    Router --> Raw["RequestTraceRawRecordStorage<br/>file → logs/request-trace/*.log"]
+    Router --> Beh["RequestTraceBehaviorStorage<br/>database / memory"]
+    CfgSvc --> CStore["RequestTraceConfigStorage<br/>database / redis / memory"]
 ```
 
-## 💡 使用方式
+## 3. 能力清单
 
-### 1. 添加依赖
+| 能力域 | 关键类 | 入口/端点 |
+|---|---|---|
+| 自动装配 | `ConfigurationServiceConfiguration`、`ReactiveWebConfiguration` | `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 注册；无 HTTP 端点 |
+| MVC 响应式返回值 | `ReactiveWebConfiguration`、`ReactiveWebConfiguration.ReactiveProperties` | `WebMvcConfigurer.configureAsyncSupport`；无 HTTP 端点 |
+| 数据中台 | `DatalakeAutoConfiguration`（构建 `DatalakeServer`） | `datalake.enabled=true` 时随容器启停；本装配不开设任何 HTTP 端口 |
+| MyBatis-Plus 审计填充 | `IbatisMetaObjectHandler` | `insertFill` / `updateFill`；无 HTTP 端点 |
+| 版本参数解析 | `SystemVersionArgumentResolver` | 实现 `VersionArgumentResolver#version`；无 HTTP 端点 |
+| 请求追踪策略 | `@RequestTraceStrategy`、`RequestTraceStrategyConfigService`、`RequestTraceStrategyRuntimeProperties` | 注解标记接口即接入；无 HTTP 端点 |
+| 行为信号分析 | `BurstRequestTraceAnalyzer` 等 9 个 `RequestTraceAnalyzer` 实现 | `RequestTraceAnalyzer#analyze`；无 HTTP 端点 |
+| 追踪存储 SPI | `RequestTraceConfigStorage` / `RequestTraceRawRecordStorage` / `RequestTraceBehaviorStorage` 及 3 个内置实现 | `META-INF/extensions/*` 注册；无 HTTP 端点 |
+| 全局设置载体 | `GuestDefaultSetting`、`VersionSetting`、`SmtpSetting`、`SmsSetting`、`UserAgreementSetting` | 经 `GlobalSettingFactory` 按 `@GlobalSettingGroup` 映射 `sys_setting` 表；无 HTTP 端点 |
+| 日志与 SQL 工具 | `TraceMessageConverter`（Logback）、`SqlLogMessageConfiguration`（p6spy）、`SystemConstant` | Logback 转换器 / SQL 日志格式化器；无 HTTP 端点 |
+
+> 本模块不含任何 Controller，也不对外暴露 HTTP 端点；追踪的采集入口、查询接口与展示页面均由宿主或上层模块实现，本模块不随包提供任何静态运行页面。
+
+## 4. Bean 能力矩阵
+
+| Bean 名 | 类型 | 装配条件 | 可否覆盖 | 典型用途 |
+|---|---|---|---|---|
+| `configurationServiceConfiguration` | `ConfigurationServiceConfiguration` | `AutoConfiguration.imports` 注册，始终生效 | 可用 `spring.autoconfigure.exclude` 排除 | 触发 `com.chua.starter.service.configuration` 包扫描 |
+| `reactiveWebConfiguration` | `ReactiveWebConfiguration` | `@ConditionalOnClass(Mono)` 且 `@ConditionalOnWebApplication(SERVLET)` | 同上可排除 | 注册响应式 MVC 定制器 |
+| `reactiveWebMvcConfigurer` | `WebMvcConfigurer` | 同上 | 是，可自定义同型 Bean | 为 `Mono`/`Flux` 返回值设置异步超时 |
+| `ReactiveProperties`（`@EnableConfigurationProperties` 注册） | `ReactiveWebConfiguration.ReactiveProperties` | 同上 | 属性可覆盖，Bean 可替换 | 绑定 `spring.reactive.async-timeout` |
+| `datalakeServer` | `DatalakeServer` | `@ConditionalOnClass(DatalakeServerBuilder)` 且 `datalake.enabled=true` | 是，同型 Bean 替换 | 数据中台服务端启动与 `@PreDestroy` 停止 |
+| `ibatisMetaObjectHandler` | `IbatisMetaObjectHandler` | `@Component` + `@ConditionalOnClass(MetaObjectHandler)` | 是，`@Primary`/同型 Bean | `createTime`/`createBy`/`tenantId` 等字段自动填充 |
+| `systemVersionArgumentResolver` | `SystemVersionArgumentResolver` | `@Configuration`，随包扫描注册 | 是 | 读取 `VersionSetting.version` 供版本参数解析 |
+| `requestTraceStrategyRuntimeProperties` | `RequestTraceStrategyRuntimeProperties` | `@Component` + `@ConfigurationProperties("request.trace.strategy")` | 属性可覆盖，Bean 可替换 | 承载追踪运行时默认值 |
+| `requestTraceStorageRouter` | `RequestTraceStorageRouter` | `@Component`，始终注册 | 是 | 按存储类型路由 SPI 实现，含降级回退 |
+| `requestTraceStrategyConfigService` | `RequestTraceStrategyConfigService` | `@Service`，始终注册 | 是 | 追踪策略配置加载/缓存/更新/校验 |
+
+> `SmtpSetting` 等 5 个 Setting POJO 不是 Spring Bean，由 `GlobalSettingFactory` 按 `@GlobalSettingGroup` 分组注册；`TraceMessageConverter` 是 Logback 转换器，亦非 Spring Bean。`SysSettingEnvironmentPostProcessor` 虽实现 `EnvironmentPostProcessor` 且被扫描，但当前 `postProcessEnvironment` 为空实现，仅作预留。
+>
+> 经 `AutoConfiguration.imports` 导入的两个自动装配类，其 Bean 名称为全限定类名（`com.chua.starter.service.configuration.ConfigurationServiceConfiguration`、`com.chua.starter.service.configuration.reactive.ReactiveWebConfiguration`）；上表为便于阅读只写简名。
+
+## 5. 完整配置
+
+本模块 `src/main/resources` 下**没有 application*.yml**，不定义 `server.port`、数据源或中间件连接；端口、数据源等一律以宿主应用的 `application*.yml` 为准。本模块自身定义的配置键如下（与 `additional-spring-configuration-metadata.json` 及代码逐一核对）：
+
+| 配置路径 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `request.trace.strategy.config-storage-type` | String | `database` | 追踪动态配置存储类型，可选 `database`/`redis`/`memory` |
+| `request.trace.strategy.ai-summary-enabled` | Boolean | `true` | 持久化配置缺失时是否默认启用 AI 摘要 |
+| `request.trace.strategy.ai-model` | String | 无（null） | 持久化配置缺失时的默认 AI 模型名 |
+| `request.trace.strategy.ai-rate-limit-enabled` | Boolean | `true` | 持久化配置缺失时是否启用 AI 调用限流 |
+| `request.trace.strategy.ai-rate-limit-window-seconds` | Integer | `60` | AI 限流窗口秒数 |
+| `request.trace.strategy.ai-rate-limit-max-requests` | Integer | `30` | 限流窗口内最大调用次数 |
+| `request.trace.strategy.ai-timeout-ms` | Long | `1500` | AI 模型调用超时（毫秒） |
+| `spring.reactive.async-timeout` | long | `30000` | MVC 异步请求超时（毫秒），见 `ReactiveProperties` |
+| `datalake.enabled` | Boolean | `false`（`matchIfMissing=false`） | 是否启动数据中台 `DatalakeServer` |
+
+另有两类「非 YAML 配置」：
+
+- **`sys_setting` 表分组**（经 `GlobalSettingFactory` 反射映射到 Setting Bean）：`config`（`VersionSetting.version`）、`userAgreement`（`version`/`updatedAt`）、`smtp`（`from`/`host`=smtp.qq.com/`username`/`password`/`port`=465/`auth`/`starttls`/`sslEnable`/`imapHost`/`imapPort`=993）、`sms`（`appType`/`appId`/`appSecret`/`appSign`）、`default`（`checkCodeOpen`/`slidingBlockOpen`/`systemName`/`openSmsLogin`/`brandName`/`welcome`/`description`/`logoUrl`/`imageUrl`/`avatarUrl`/`beiAnHao`/`featureTags`）。
+- **追踪策略持久化配置**（存于所选 `RequestTraceConfigStorage`，分组码 `request_trace_strategy`，见 `RequestTraceStrategyConfig`）：`rawStorageType`=file、`behaviorStorageType`=database、`fileStoragePath`=logs/request-trace、`retentionMinutes`=30、`maxEvents`=3000、`burstThreshold`=25、`hotspotThreshold`=50、`spamThreshold`=12、`crawlerRequestThreshold`=30、`slowRequestThresholdMs`=1500、`errorBurstThreshold`=6、`tokenReuseMinEvents`=3 等。
+
+## 6. 使用方式
+
+Maven 坐标（父 POM `spring-api-support-common-parent`，版本随体系 `4.0.0.51`）：
 
 ```xml
 <dependency>
     <groupId>com.chua</groupId>
     <artifactId>spring-api-support-common-configuration-starter</artifactId>
+    <version>4.0.0.51</version>
 </dependency>
 ```
 
-### 2. 自动配置
+接入步骤：
 
-添加依赖后，所有配置会自动生效，无需额外配置。
+1. 宿主应用引入依赖；Spring Boot 3 经 `AutoConfiguration.imports` 装配 `ConfigurationServiceConfiguration` 与 `ReactiveWebConfiguration`，前者再扫描装配包内其余组件（含 `DatalakeAutoConfiguration`）。
+2. 按需开启能力：classpath 放入 reactor-core 即启用响应式返回值；配置 `datalake.enabled=true` 启动数据中台；引入 `spring-support-mybatis-starter` 后审计字段填充自动生效。
+3. 启用请求追踪：在需要追踪的类/方法上加 `@RequestTraceStrategy`；按介质配置 `request.trace.strategy.config-storage-type`；数据库/Redis 存储需宿主具备相应依赖，行为记录落 `sys_request_trace_behavior` 表。
+4. 全局设置：在 `sys_setting` 表维护 `config`/`smtp`/`sms`/`default`/`userAgreement` 分组键值，`GlobalSettingFactory` 自动刷新到对应 Setting Bean。
 
-### 3. 自定义配置
+依赖的数据库/中间件（均可选，按启用能力而定）：
 
-如需自定义配置，可以覆盖默认 Bean：
+- 关系型数据库：追踪 `database` 存储、`sys_setting` 全局设置、`sys_request_trace_behavior` 行为记录。
+- Redis：`config-storage-type=redis` 仅为登记取值之一；本模块源码未内置 Redis 存储实现，实际由 classpath 上的 `RequestTraceConfigStorage` SPI 实现提供，缺失时按 `database`→`redis`→`memory` 逐级回退。
+- SMTP/IMAP 服务器：`SmtpSetting` 生效需 classpath 存在 `JavaMailSenderImpl`。
+- 数据中台：`utils-support-datalake-starter` + `datalake.enabled=true`。
 
-```java
-@Configuration
-public class CustomConfig {
+## 7. 使用场景
 
-    @Bean
-    @Primary
-    public GlobalExceptionHandler customExceptionHandler() {
-        return new CustomGlobalExceptionHandler();
-    }
-}
-```
+**适用**：
 
-## 🎨 功能说明
+- 作为所有 spring-support-api 应用模块的公共配置底座，统一审计字段填充、版本解析、响应式 MVC 与日志追踪。
+- 需要对标注 `@RequestTraceStrategy` 的接口做请求追踪、行为信号分析与多介质存储落盘。
+- 需要以 `sys_setting` 数据库配置驱动登录页、邮件、短信等运营参数。
 
-### 1. 统一异常处理
+**不适用**：
 
-自动捕获并处理所有异常，返回统一格式：
+- 不提供渠道管理、账号体系等业务能力——渠道管理整体属 `spring-support-account-starter`。
+- 不实现 AI 模型调用、路由与指标——那属 `spring-support-ai-starter`；本模块只承载追踪策略的 AI 分析参数。
+- 不是 API 网关，也不做鉴权放行逻辑；OAuth 能力来自 `spring-support-oauth-client-starter`（`IbatisMetaObjectHandler` 仅消费其登录用户信息）。
 
-```json
-{
-  "code": 500,
-  "msg": "系统异常",
-  "data": null,
-  "timestamp": 1701234567890
-}
-```
+**与相邻模块取舍**：
 
-### 2. 统一响应格式
+- `spring-api-support-common-entity-starter`：实体与表定义在此；本模块只做装配与基础设施。
+- `spring-api-support-common-service-starter`：业务服务层；数据库型追踪存储等平台实现应放服务侧，本模块仅保留 SPI 与内存/文件兜底。
+- `spring-support-common-starter`：跨体系共享工具与契约（如 `VersionArgumentResolver`）；本模块消费其接口而非重复实现。
 
-所有接口自动包装为统一格式：
+## 8. 扩展点
 
-```json
-{
-  "code": 200,
-  "msg": "成功",
-  "data": {
-    "userId": 1,
-    "username": "admin"
-  }
-}
-```
+- **存储 SPI**：`RequestTraceConfigStorage` / `RequestTraceRawRecordStorage` / `RequestTraceBehaviorStorage`，通过 `META-INF/extensions/*` 注册实现（`@Spi` 命名，`@SpiDefault` 标记默认）；`RequestTraceStorageRouter` 按 type 路由，未命中时按 FQN 反射尝试平台实现，最终回退 `file`/`memory` 兜底。
+- **分析器扩展**：实现 `RequestTraceAnalyzer` 接口即可新增行为信号分析；`RequestTraceSignal` 枚举与 `RequestTraceStrategyConfig` 的窗口/阈值字段预留扩展空间。
+- **注解接入**：`@RequestTraceStrategy`（类/方法级）显式标注才进入追踪链路，未标注接口零侵入。
+- **全局设置分组**：新增 `@GlobalSettingGroup` POJO 并实现 `Upgrade<T>`，即可由 `GlobalSettingFactory` 自动装载 `sys_setting` 值。
+- **环境后处理**：`SysSettingEnvironmentPostProcessor` 预留 `EnvironmentPostProcessor` 扩展位（当前为空实现）。
 
-### 3. 跨域配置
+## 9. 常见问题
 
-自动配置跨域支持，允许所有来源访问：
+**Q1：引入依赖后为什么没有新增任何接口或拦截器？**
+本模块只提供自动装配与请求追踪基础设施，不包含 Controller/Filter/Interceptor；请求采集入口由宿主或上层模块实现，接口标注 `@RequestTraceStrategy` 即参与追踪。
 
-```java
-@Configuration
-public class CorsConfig {
+**Q2：`config-storage-type=database` 启动后为什么读到的是内存配置？**
+数据库实现（`com.chua.starter.service.trace.storage.DatabaseRequestTraceConfigStorage` 等）不在本模块源码内，需由类路径上的平台构件提供；`RequestTraceStorageRouter` 未命中 SPI 且反射加载失败时按 `database`→`redis`→`memory` 逐级回退，最终使用 `InMemoryRequestTraceConfigStorage`。
 
-    @Bean
-    public CorsFilter corsFilter() {
-        CorsConfiguration config = new CorsConfiguration();
-        config.addAllowedOriginPattern("*");
-        config.addAllowedMethod("*");
-        config.addAllowedHeader("*");
-        config.setAllowCredentials(true);
-        // ...
-    }
-}
-```
+**Q3：修改 application.yml 里的 smtp/sms 配置为什么不生效？**
+`SmtpSetting`、`SmsSetting`、`GuestDefaultSetting`、`VersionSetting`、`UserAgreementSetting` 不是 `@ConfigurationProperties`，它们由 `GlobalSettingFactory` 按 `@GlobalSettingGroup` 从 `sys_setting` 表映射，需在系统设置管理中修改对应分组键值。
 
-### 4. Jackson 配置
-
-统一的 JSON 序列化配置：
-
-- 日期格式：`yyyy-MM-dd HH:mm:ss`
-- 忽略 null 值
-- 支持 Java 8 时间类型
-- Long 类型转 String（避免前端精度丢失）
-
-## 🔧 配置项说明
-
-虽然本模块主要提供自动配置，但仍支持部分配置项：
-
-```yaml
-spring:
-  jackson:
-    # 日期格式
-    date-format: yyyy-MM-dd HH:mm:ss
-    # 时区
-    time-zone: GMT+8
-    # 序列化配置
-    serialization:
-      write-dates-as-timestamps: false
-```
-
-## 📘 请求追踪策略文档
-
-当前仓库内的请求追踪策略模块文档已经单独收口，优先看下面两份：
-
-- [单元测试报告](./docs/请求追踪单元测试报告.md)
-- [集成手册](./docs/request-trace-integration-manual.md)
-
-如果要启用请求追踪策略模块，请重点关注：
-
-- `@RequestTraceStrategy` 只对显式标注的接口生效
-- `request.trace.strategy.config-storage-type` 控制运行时配置存储
-- `request.trace.strategy.ai-*` 控制持久化配置不存在时的 AI 默认值
-- 数据库型存储实现依赖 `spring-api-support-common-service-starter`
-
-推荐先在 Spring 配置中补齐这组默认值：
-
-```yaml
-request:
-  trace:
-    strategy:
-      config-storage-type: database
-      ai-summary-enabled: true
-      ai-model: deepseek-chat
-      ai-rate-limit-enabled: true
-      ai-rate-limit-window-seconds: 60
-      ai-rate-limit-max-requests: 30
-      ai-timeout-ms: 1500
-```
-
-运行时页面可直接访问：
-
-- `/request-trace-live.html`
-
-## 🎯 设计原则
-
-### 1. 约定优于配置
-
-- ✅ 提供合理的默认配置
-- ✅ 减少配置工作量
-- ✅ 保持配置的一致性
-
-### 2. 可扩展性
-
-- ✅ 支持自定义配置
-- ✅ 支持配置覆盖
-- ✅ 灵活的扩展点
-
-### 3. 最小依赖
-
-- ✅ 只依赖必要的框架
-- ✅ 不引入业务依赖
-- ✅ 保持模块的独立性
-
-## 🔗 依赖关系
-
-```
-所有业务模块
-    ↓ 依赖
-spring-api-support-common-configuration-starter (配置模块)
-    ↓ 依赖
-Spring Boot
-Spring Web
-Jackson
-```
-
-## 📝 开发规范
-
-### 添加新的配置类
-
-```java
-/**
- * 自定义配置
- *
- * @author CH
- * @since 2024/12/11
- */
-@Configuration
-public class CustomConfig {
-
-    /**
-     * 自定义Bean
-     *
-     * @return Bean实例
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    public CustomBean customBean() {
-        return new CustomBean();
-    }
-}
-```
-
-### 添加新的拦截器
-
-```java
-/**
- * 自定义拦截器
- *
- * @author CH
- * @since 2024/12/11
- */
-@Component
-public class CustomInterceptor implements HandlerInterceptor {
-
-    @Override
-    public boolean preHandle(HttpServletRequest request,
-                            HttpServletResponse response,
-                            Object handler) {
-        // 拦截逻辑
-        return true;
-    }
-}
-```
-
-## 🔗 相关模块
-
-- [spring-api-support-common-entity-starter](../spring-api-support-common-entity-starter) - 实体定义模块
-- [spring-support-common-starter](../../spring-support-parent-starter/spring-support-common-starter) - 公共基础模块
-
-## 📄 许可证
-
-本项目采用 Apache License 2.0 许可证。
-
----
-
-**作者**: CH  
-**版本**: 4.0.0  
-**更新时间**: 2024/12/11
+**Q4：Controller 返回 Mono/Flux 不生效或被同步执行？**
+需同时满足 reactor-core 在 classpath 且当前是 Servlet Web 应用（`@ConditionalOnClass(Mono)` + `@ConditionalOnWebApplication(SERVLET)`）；异步超时由 `spring.reactive.async-timeout` 控制，默认 30000 毫秒。

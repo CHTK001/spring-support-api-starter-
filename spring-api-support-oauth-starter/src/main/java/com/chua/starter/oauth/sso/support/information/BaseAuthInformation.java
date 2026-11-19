@@ -88,9 +88,9 @@ public abstract class BaseAuthInformation implements AuthInformation {
     */
     private final String accessKey;
     /**
-     * isencode
+     * 是否编码
     */
-    protected final boolean isEncode;
+    protected final boolean encode;
     protected final Map<String, Object> bodyData = new LinkedHashMap<>(); // 主体数据
     /**
      * 加密
@@ -131,7 +131,7 @@ public abstract class BaseAuthInformation implements AuthInformation {
         this.protocol = getRequestHeader(request, "x-oauth-protocol");
         this.sign = getRequestHeader(request, "x-oauth-sign");
         this.accessKey = getRequestHeader(request, "x-oauth-ak");
-        this.isEncode = Converter.convertIfNecessary(
+        this.encode = Converter.convertIfNecessary(
             StringUtils.defaultIfBlank(getRequestHeader(request, "x-oauth-encode"), "false"), 
             Boolean.class);
         
@@ -247,8 +247,8 @@ public abstract class BaseAuthInformation implements AuthInformation {
             traceContext.startSpan("server_decrypt");
         }
         
-        log.debug("[decodeData] uuid={}, isEncode={}, encryption={}, data长度={}, serial长度={}", 
-                uuid, isEncode, encryption, 
+        log.debug("[decodeData] uuid={}, encode={}, encryption={}, data长度={}, serial长度={}",
+                uuid, encode, encryption,
                 data != null ? data.length() : 0,
                 serial != null ? serial.length() : 0);
         
@@ -265,7 +265,7 @@ public abstract class BaseAuthInformation implements AuthInformation {
                 }
             }
             
-            if (!isEncode) {
+            if (!encode) {
                 log.debug("[decodeData] 未加密模式，直接解析JSON数据");
                 JsonObject jsonObject = Json.getJsonObject(data);
                 if (jsonObject != null) {
@@ -424,7 +424,7 @@ public abstract class BaseAuthInformation implements AuthInformation {
      */
     @Override
     public String encodeHex(String data) {
-        if (!isEncode) {
+        if (!encode) {
             return data;
         }
         String newKey = IdUtils.createSimpleUuid();
@@ -508,7 +508,7 @@ public abstract class BaseAuthInformation implements AuthInformation {
      * @return 是否encode的结果
      */
     public boolean isEncode() {
-        return isEncode;
+        return encode;
     }
 
     /**
