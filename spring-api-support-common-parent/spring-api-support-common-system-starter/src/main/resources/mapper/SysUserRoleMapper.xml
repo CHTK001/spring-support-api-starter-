@@ -7,7 +7,11 @@
   </insert>
 
   <select id="selectOneByTenant" resultType="com.chua.starter.entity.system.SysUserRole">
-    SELECT * FROM sys_user_role
+    SELECT
+      sys_user_role_id,
+      sys_user_id,
+      sys_role_id
+    FROM sys_user_role
     WHERE sys_user_id = #{sysUserId}
         AND sys_role_id = #{sysRoleId}
         AND sys_tenant_id = #{sysTenantId}

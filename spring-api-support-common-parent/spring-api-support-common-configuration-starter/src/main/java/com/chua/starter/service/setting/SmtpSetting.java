@@ -67,6 +67,7 @@ public class SmtpSetting implements Upgrade<SmtpSetting> {
     /**
      * 是否加载
      */
+    // [P3C A6 豁免] 数据库/序列化字段名契约固定，不改名
     private volatile boolean isLoaded;
 
     @Override

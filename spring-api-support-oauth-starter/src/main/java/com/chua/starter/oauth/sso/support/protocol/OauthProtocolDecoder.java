@@ -59,9 +59,9 @@ public class OauthProtocolDecoder {
     */
     private final String accessKey;
     /**
-     * isencode
+     * 是否编码
     */
-    private final boolean isEncode;
+    private final boolean encode;
     /**
      * 加密
     */
@@ -95,7 +95,7 @@ public class OauthProtocolDecoder {
         this.serial = serial;
         this.sign = sign;
         this.accessKey = accessKey;
-        this.isEncode = Boolean.parseBoolean(encodeHeader == null ? "false" : encodeHeader);
+        this.encode = Boolean.parseBoolean(encodeHeader == null ? "false" : encodeHeader);
         this.decodeData(data);
     }
 
@@ -120,7 +120,7 @@ public class OauthProtocolDecoder {
                 }
             }
 
-            if (!isEncode) {
+            if (!encode) {
                 var jsonObject = Json.getJsonObject(data);
                 if (jsonObject != null) {
                     this.bodyData.putAll(jsonObject);
@@ -188,7 +188,7 @@ public class OauthProtocolDecoder {
      * @return 是否encode的结果
      */
     public boolean isEncode() {
-        return isEncode;
+        return encode;
     }
 
     /**

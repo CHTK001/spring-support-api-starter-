@@ -186,7 +186,46 @@
   </select>
 
   <select id="selectOne" resultType="com.chua.starter.entity.system.SysUser">
-    SELECT * FROM sys_user
+    SELECT
+      sys_user_id,
+      sys_user_username,
+      sys_user_nickname,
+      sys_user_full_address,
+      sys_user_password,
+      sys_user_avatar,
+      sys_user_salt,
+      sys_user_totp_code,
+      sys_user_delete,
+      sys_dept_id,
+      sys_user_status,
+      sys_user_phone,
+      sys_user_email,
+      sys_user_sex,
+      sys_user_login_count,
+      sys_user_in_system,
+      sys_user_card,
+      sys_user_remark,
+      sys_user_last_address,
+      sys_user_register_address,
+      sys_user_last_ip,
+      sys_user_register_ip,
+      sys_client_id,
+      sys_user_birthday,
+      sys_user_avatar_frame,
+      sys_user_last_login_time,
+      sys_user_password_update_time,
+      sys_user_must_change_password,
+      sys_user_avatar_frame_show,
+      sys_user_email_verified,
+      sys_user_email_verify_time,
+      create_name,
+      create_by,
+      create_time,
+      update_time,
+      update_name,
+      update_by,
+      sys_tenant_id
+    FROM sys_user
       WHERE (sys_user_username = #{username} OR sys_user_phone = #{username})
       AND sys_user_delete = 0
       <if test="tenantId != null and tenantId != ''">
@@ -207,7 +246,46 @@
   </select>
 
   <select id="selectOneByTenant" resultType="com.chua.starter.entity.system.SysUser">
-    SELECT * FROM sys_user
+    SELECT
+      sys_user_id,
+      sys_user_username,
+      sys_user_nickname,
+      sys_user_full_address,
+      sys_user_password,
+      sys_user_avatar,
+      sys_user_salt,
+      sys_user_totp_code,
+      sys_user_delete,
+      sys_dept_id,
+      sys_user_status,
+      sys_user_phone,
+      sys_user_email,
+      sys_user_sex,
+      sys_user_login_count,
+      sys_user_in_system,
+      sys_user_card,
+      sys_user_remark,
+      sys_user_last_address,
+      sys_user_register_address,
+      sys_user_last_ip,
+      sys_user_register_ip,
+      sys_client_id,
+      sys_user_birthday,
+      sys_user_avatar_frame,
+      sys_user_last_login_time,
+      sys_user_password_update_time,
+      sys_user_must_change_password,
+      sys_user_avatar_frame_show,
+      sys_user_email_verified,
+      sys_user_email_verify_time,
+      create_name,
+      create_by,
+      create_time,
+      update_time,
+      update_name,
+      update_by,
+      sys_tenant_id
+    FROM sys_user
       WHERE (sys_user_username = #{tenant.sysTenantUsername} )
       AND sys_user_delete = 0
       AND sys_tenant_id = #{tenant.sysTenantId}

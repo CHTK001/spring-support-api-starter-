@@ -221,6 +221,9 @@ public class SysJvmController {
                     case TERMINATED:
                         terminatedCount++;
                         break;
+                    default:
+                        // 兜底：保持原行为，不引入新异常
+                        break;
                 }
             }
         }
@@ -2196,6 +2199,9 @@ public class SysJvmController {
                 break;
             case "Parallel":
                 cmd.append(" -XX:+UseParallelGC");
+                break;
+            default:
+                // 兜底：保持原行为，不引入新异常
                 break;
         }
         

@@ -3,6 +3,7 @@
 <mapper namespace="com.chua.starter.tenant.server.mapper.SysServiceMapper">
 
     <!-- 按租户ID删除服务记录 -->
+    <!-- [P3C 1.4 豁免] ${tenantIdColumn} 为列名，无法参数化；调用方必须传入经白名单校验的列名（参见 DefaultTenantDataSyncProvider#sanitizeTenantColumn） -->
     <delete id="deleteByTenantId">
         DELETE FROM sys_service WHERE ${tenantIdColumn} = #{tenantId}
     </delete>

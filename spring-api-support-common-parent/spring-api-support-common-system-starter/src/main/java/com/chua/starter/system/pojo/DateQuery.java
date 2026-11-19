@@ -24,6 +24,9 @@ import java.io.Serializable;
 @Schema(description = "日期查询")
 public class DateQuery implements Serializable {
 
+    /** 序列化版本号 */
+    private static final long serialVersionUID = 1L;
+
     /**
      * 开始日期
      */

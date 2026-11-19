@@ -342,23 +342,29 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 角色（data-h2.sql 可能已建 SUPER_ADMIN，这里补两个业务角色）
         jdbcTemplate.update("DELETE FROM sys_role WHERE sys_role_code IN ('OPERATOR','READ_ONLY')");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_role (sys_role_id, sys_role_name, sys_role_code, sys_role_status, sys_role_in_system, sys_role_" +
             "sort, sys_role_data_scope, sys_role_remark) " +
             "VALUES (2,'运营管理员','OPERATOR',1,0,2,2,'日常运营')");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_role (sys_role_id, sys_role_name, sys_role_code, sys_role_status, sys_role_in_system, sys_role_" +
             "sort, sys_role_data_scope, sys_role_readonly, sys_role_remark) " +
             "VALUES (3,'只读用户','READ_ONLY',1,0,3,1,1,'只读权限')");
 
         // 用户（覆盖口令，确保 admin123 可登录）
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：salt/adminPwd 均为本方法内常量派生值
         jdbcTemplate.update("UPDATE sys_user SET sys_user_password=" + adminPwd + ", sys_user_salt='" + salt +
             "', sys_user_status=1 WHERE sys_user_username='admin'");
         jdbcTemplate.update("DELETE FROM sys_user WHERE sys_user_username IN ('zhangsan','lisi','wangwu')");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：salt/adminPwd 均为本方法内常量派生值
         jdbcTemplate.update("INSERT INTO sys_user (sys_user_id, sys_user_username, sys_user_password, sys_user_salt, sys_user_nickname, sys_" +
             "user_status, sys_dept_id) " +
             "VALUES (2,'zhangsan'," + adminPwd + ",'" + salt + "','张三',1,2)");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：salt/adminPwd 均为本方法内常量派生值
         jdbcTemplate.update("INSERT INTO sys_user (sys_user_id, sys_user_username, sys_user_password, sys_user_salt, sys_user_nickname, sys_" +
             "user_status, sys_dept_id) " +
             "VALUES (3,'lisi'," + adminPwd + ",'" + salt + "','李四',1,2)");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：salt/adminPwd 均为本方法内常量派生值
         jdbcTemplate.update("INSERT INTO sys_user (sys_user_id, sys_user_username, sys_user_password, sys_user_salt, sys_user_nickname, sys_" +
             "user_status, sys_dept_id) " +
             "VALUES (4,'wangwu'," + adminPwd + ",'" + salt + "','王五',1,3)");
@@ -368,13 +374,16 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 部门（补技术部/市场部）
         jdbcTemplate.update("DELETE FROM sys_dept WHERE sys_dept_code IN ('TECH','MARKET')");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_dept (sys_dept_id, sys_dept_name, sys_dept_pid, sys_dept_sort, sys_dept_status, sys_dept_code) " +
             "VALUES (2,'技术部',1,1,1,'TECH')");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_dept (sys_dept_id, sys_dept_name, sys_dept_pid, sys_dept_sort, sys_dept_status, sys_dept_code) " +
             "VALUES (3,'市场部',1,2,1,'MARKET')");
 
         // 岗位
         jdbcTemplate.update("DELETE FROM sys_post");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_post (sys_post_id, sys_post_name, sys_post_code, sys_post_status, sys_post_sort, remark) VALUES " +
             "(1,'产品经理','PM',0,1,'产品规划'),(2,'开发工程师','DEV',0,2,'研发'),(3,'测试工程师','QA',0,3,'质量保障')");
         jdbcTemplate.update("DELETE FROM sys_user_post");
@@ -383,9 +392,11 @@ public class H2DataInitializer implements ApplicationRunner {
         // 字典（列名以建表脚本为准：名称/编码，不是 label/value）
         jdbcTemplate.update("DELETE FROM sys_dict_item");
         jdbcTemplate.update("DELETE FROM sys_dict");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_dict (sys_dict_id, sys_dict_name, sys_dict_code, sys_dict_status, sys_dict_sort, sys" +
             "_dict_remark) VALUES " +
             "(1,'优先级','priority',1,1,'任务优先级'),(2,'状态','status',1,2,'通用启用状态')");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_dict_item (sys_dict_id, sys_dict_item_name, sys_dict_item_code, sys_dict_item_sort, sys_dict" +
             "_item_status) VALUES " +
             "(1,'高','high',1,1),(1,'中','medium',2,1),(1,'低','low',3,1)," +
@@ -393,6 +404,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 公告
         jdbcTemplate.update("DELETE FROM sys_announcement");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_announcement (sys_announcement_title, sys_announcement_content, sys_announcement_type, sys_anno" +
             "uncement_status, sys_announcement_level, sys_announcement_position, sys_announcement_sort, sys_announcement_pub" +
             "lish_time, sys_announcement_publisher_name) VALUES " +
@@ -402,6 +414,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 反馈
         jdbcTemplate.update("DELETE FROM sys_feedback");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_feedback (sys_feedback_content, sys_feedback_type, sys_feedback_status, sys_feedb" +
             "ack_priority) VALUES " +
             "('用户管理列表删除按钮点击无响应','bug',0,2)," +
@@ -410,6 +423,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 消息
         jdbcTemplate.update("DELETE FROM sys_message");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_message (sys_message_title, sys_message_content, sys_message_type, sys_message_sender_id, sys_m" +
             "essage_receiver_id, sys_message_status, sys_message_read, sys_message_level, sys_message_send_time) VALUES " +
             "('安全警告','检测到您的账号在异地登录','warning',1,1,1,0,'high',CURRENT_TIMESTAMP)," +
@@ -418,6 +432,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 异常日志
         jdbcTemplate.update("DELETE FROM sys_error_log");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_error_log (sys_error_key, sys_error_source, sys_error_message, sys_error_stack, sys_error_filen" +
             "ame, sys_error_first_at, sys_error_count, sys_error_report_time, sys_error_status) VALUES " +
             "('pay-timeout','rejection','支付网关超时 3000ms','SocketTimeoutException','pay.js',1750000000000,3,1750000000000,0)," +
@@ -426,6 +441,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 租户
         jdbcTemplate.update("DELETE FROM sys_tenant");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_tenant (sys_tenant_id, sys_tenant_name, sys_tenant_username, sys_tenant_status, sys_tenant_cont" +
             "act, sys_tenant_phone, sys_tenant_email, sys_tenant_remark) VALUES " +
             "('T001','字节跳动','bytetech',0,'张管理','13900000001','bd@example.com','总部')," +
@@ -434,6 +450,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 操作日志
         jdbcTemplate.update("DELETE FROM sys_log");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_log (sys_log_username, sys_log_from, sys_log_url, sys_log_status, sys_log_cost, sys_log_address" +
             ", sys_log_content) VALUES " +
             "('admin','系统设置','/v2/setting/update',1,35,'127.0.0.1','更新系统设置')," +
@@ -442,6 +459,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 登录日志
         jdbcTemplate.update("DELETE FROM sys_user_log");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO sys_user_log (sys_log_username, sys_log_login_type, sys_log_status, sys_log_message, sys_log_ip, sy" +
             "s_log_address, sys_log_browser, sys_log_system) VALUES " +
             "('admin','WEB',1,'登录成功','127.0.0.1','内网','Chrome','Windows')," +
@@ -451,6 +469,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 趣味模块配置
         jdbcTemplate.update("DELETE FROM edu_fun_config");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO edu_fun_config (module_code, module_name, module_desc, module_icon, module_path, enabled, sort_orde" +
             "r, config_json) VALUES " +
             "('INSECT', '昆虫识图', '交互式3D昆虫图鉴，认识63种昆虫的身体构造', 'Bug', '/edu/fun/insect', 1, 1, '{\"url\":\"https://insect-world.pages.dev\",\"wid" +
@@ -460,6 +479,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 成语数据（按学段）
         jdbcTemplate.update("DELETE FROM edu_idiom");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO edu_idiom (idiom_content, idiom_pinyin, idiom_meaning, idiom_source, idiom_example, idiom_difficult" +
             "y, idiom_tags) VALUES " +
             "('守株待兔', 'shou zhu dai tu', '比喻死守狭隘经验，不知变通', '韩非子·五蠹', '我们不能守株待兔，要主动出击。', 1, '寓言,动物')," +
@@ -485,6 +505,7 @@ public class H2DataInitializer implements ApplicationRunner {
 
         // 成语学段映射
         jdbcTemplate.update("DELETE FROM edu_idiom_grade");
+        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
         jdbcTemplate.update("INSERT INTO edu_idiom_grade (idiom_id, grade_level, grade, semester, textbook_version) VALUES " +
             "(1,'小学','一年级','上','人教版'),(2,'小学','一年级','上','人教版'),(3,'小学','一年级','上','人教版')," +
             "(4,'小学','二年级','上','人教版'),(5,'小学','二年级','上','人教版'),(6,'小学','二年级','下','人教版')," +

@@ -261,6 +261,8 @@ public class TenantDataSourceResolver {
             case TENANT_FIELDS -> "租户自填";
             case DATASOURCE_HUB -> "数据源中心";
             case PLATFORM_SELF -> "平台自身实例";
+            // 兜底：枚举扩展时快速失败，避免静默返回错误标签
+            default -> throw new IllegalStateException("未预期的取值: " + origin);
         };
     }
 

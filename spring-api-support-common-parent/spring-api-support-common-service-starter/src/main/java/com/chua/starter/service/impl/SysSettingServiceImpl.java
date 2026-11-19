@@ -810,7 +810,7 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
             authStateCache.cache(state + AuthOidcRequest.ISSUER_CACHE_SUFFIX, oidcIssuerUri);
             authStateCache.cache(state + AuthOidcRequest.SCOPE_CACHE_SUFFIX, oidcScope);
         }
- // TODO: 迁移到 服务提供者（第三方 just认证 OAuth 实现需先建立 SPI 扩展点）
+ // TODO(CH): 迁移到 服务提供者（第三方 just认证 OAuth 实现需先建立 SPI 扩展点）
         AuthRequest authRequest = AuthRequestFactory.createAuthRequest(loginType, authConfig, authStateCache, oidcIssuerUri, oidcScope);
         return authRequest == null ? null : new SysSettingThirdPartyRequest<>(authRequest, authStateCache, state);
     }
