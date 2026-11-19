@@ -44,17 +44,17 @@
         <surefire.jvm.args></surefire.jvm.args>
         <spring.boot.version>4.1.2</spring.boot.version>
         <spring-support-webrtc.version>4.0.0.51</spring-support-webrtc.version>
-        <netty.version>4.2.18.Final</netty.version>
+        <netty.version>4.2.21.Final</netty.version>
         <mysql.connector.version>8.0.33</mysql.connector.version>
         <jedis.version>7.4.1</jedis.version>
         <justauth.version>1.16.7</justauth.version>
         <jjwt.version>0.13.0</jjwt.version>
-        <guava.version>33.7.2-jre</guava.version>
+        <guava.version>33.8.0-jre</guava.version>
         <commons.compress.version>1.28.0</commons.compress.version>
         <guacamole.version>1.6.0</guacamole.version>
-        <jsoup.version>1.23.2</jsoup.version>
-        <zookeeper.version>3.9.6</zookeeper.version>
-        <fastjson2.version>2.0.65</fastjson2.version>
+        <jsoup.version>1.24.1</jsoup.version>
+        <zookeeper.version>3.9.7</zookeeper.version>
+        <fastjson2.version>2.0.66</fastjson2.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <swagger.annotations.version>1.6.16</swagger.annotations.version>
         <jakarta.servlet.version>6.1.0</jakarta.servlet.version>
