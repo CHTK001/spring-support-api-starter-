@@ -13,6 +13,7 @@ import com.chua.starter.oauth.client.support.annotation.UserValue;
 import com.chua.starter.entity.system.SysMenu;
 import com.chua.starter.system.pojo.menu.SysMenuSettingVO;
 import com.chua.starter.system.service.SysMenuService;
+import com.chua.starter.system.support.MenuVisibilityEvaluator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -64,6 +65,11 @@ public class SysMenuController {
      * sysmenu服务
     */
     private final SysMenuService sysMenuService;
+
+    /**
+     * 菜单动态显示条件求值器：试算端点与菜单树过滤共用同一套判定
+     */
+    private final MenuVisibilityEvaluator menuVisibilityEvaluator;
     /**
      * 菜单列表
      *
@@ -252,5 +258,33 @@ public class SysMenuController {
     @Permission(value = "sys:menu:button:delete", role = {SUPER_ADMIN, ADMIN})
     public ReturnResult<Boolean> batchDeleteButtons(@RequestBody List<Integer> menuIds) {
         return sysMenuService.batchDeleteButtons(menuIds);
+    }
+
+    /**
+     * 菜单动态显示条件试算
+     *
+     * <p>管理员在菜单表单里配置 CLASS/SPEL/SWITCH/PROPERTY/ENDPOINT 条件后，
+     * 无法预知当前环境是否满足。该端点用与菜单树过滤完全相同的
+     * {@link MenuVisibilityEvaluator} 对给定条件做一次即时求值，
+     * 返回当前环境下按此条件配置的菜单是否可见。</p>
+     *
+     * @param showType   条件类型（ALWAYS/CLASS/SPEL/SWITCH/PROPERTY/ENDPOINT）
+     * @param showValue  条件值（类全名/SpEL/配置键/端点标识）
+     * @param showSwitch 开关型条件的放行值（0 隐藏 / 1 放行）
+     * @param showKey    开关型条件联动的功能键
+     * @return 当前环境下该菜单是否可见
+     */
+    @Operation(summary = "菜单显示条件试算")
+    @GetMapping("/evaluate")
+    public ReturnResult<Boolean> evaluate(@RequestParam(value = "showType", required = false) String showType,
+            @RequestParam(value = "showValue", required = false) String showValue,
+            @RequestParam(value = "showSwitch", required = false) Integer showSwitch,
+            @RequestParam(value = "showKey", required = false) String showKey) {
+        SysMenu probe = new SysMenu();
+        probe.setSysMenuShowType(showType);
+        probe.setSysMenuShowValue(showValue);
+        probe.setSysMenuShowSwitch(showSwitch);
+        probe.setSysMenuShowKey(showKey);
+        return ReturnResult.of(menuVisibilityEvaluator.visible(probe));
     }
 }
