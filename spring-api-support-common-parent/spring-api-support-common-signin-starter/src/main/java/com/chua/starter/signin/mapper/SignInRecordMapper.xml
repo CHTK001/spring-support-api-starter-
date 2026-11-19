@@ -3,7 +3,8 @@
 <mapper namespace="com.chua.starter.signin.mapper.SignInRecordMapper">
 
     <select id="selectByUserIdAndDate" resultType="com.chua.starter.signin.model.SignInRecord">
-        SELECT * FROM sign_in_record WHERE user_id = #{userId} AND sign_date = #{signDate}
+        SELECT id, user_id, sign_date, points, streak, create_time, update_time
+        FROM sign_in_record WHERE user_id = #{userId} AND sign_date = #{signDate}
     </select>
 
     <select id="selectDatesByUserIdAndMonth" resultType="java.time.LocalDate">
@@ -13,7 +14,8 @@
     </select>
 
     <select id="selectByUserIdOrderByDateDesc" resultType="com.chua.starter.signin.model.SignInRecord">
-        SELECT * FROM sign_in_record WHERE user_id = #{userId} ORDER BY sign_date DESC
+        SELECT id, user_id, sign_date, points, streak, create_time, update_time
+        FROM sign_in_record WHERE user_id = #{userId} ORDER BY sign_date DESC
     </select>
 
     <select id="selectMaxStreakByUserId" resultType="java.lang.Integer">

@@ -3,6 +3,7 @@
 <mapper namespace="com.chua.starter.signin.mapper.SignInPointsRuleMapper">
 
     <select id="selectByStatus" resultType="com.chua.starter.signin.model.SignInPointsRule">
-        SELECT * FROM sign_in_points_rule WHERE status = #{status} ORDER BY points DESC
+        SELECT id, type, points, description, status, create_time, update_time
+        FROM sign_in_points_rule WHERE status = #{status} ORDER BY points DESC
     </select>
 </mapper>
