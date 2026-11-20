@@ -75,6 +75,10 @@ public class SysOrnament extends SysBase {
     @Schema(description = "动效: none/pulse/spin/glow（减少动态时前端自动静止）")
     private String sysOrnamentEffect;
 
+    @TableField(value = "sys_ornament_anchor")
+    @Schema(description = "头像挂件锚点: top-right/top-left/bottom-right/bottom-left（空 = 前端默认右上）")
+    private String sysOrnamentAnchor;
+
     @TableField(value = "sys_ornament_expire")
     @Schema(description = "目录级过期时间；到点后不再允许新佩戴")
     private LocalDateTime sysOrnamentExpire;

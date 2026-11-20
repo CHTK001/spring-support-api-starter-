@@ -3,19 +3,28 @@ package com.chua.starter.system.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.annotation.Ignore;
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.common.support.lang.json.Json;
+import com.chua.socket.support.session.SocketSessionTemplate;
 import com.chua.starter.entity.system.SysOrnament;
+import com.chua.starter.entity.system.SysUserAvatarOutfit;
 import com.chua.starter.entity.system.SysUserOrnament;
 import com.chua.starter.entity.system.SysUserOrnamentGrant;
 import com.chua.starter.oauth.client.support.annotation.UserValue;
 import com.chua.starter.system.mapper.SysOrnamentMapper;
+import com.chua.starter.system.mapper.SysUserAvatarOutfitMapper;
 import com.chua.starter.system.mapper.SysUserOrnamentGrantMapper;
 import com.chua.starter.system.mapper.SysUserOrnamentMapper;
+import com.chua.starter.system.pojo.ornament.AvatarOutfitRequest;
 import com.chua.starter.system.pojo.ornament.OrnamentAcquireRequest;
 import com.chua.starter.system.pojo.ornament.OrnamentWearRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,6 +59,7 @@ import java.util.stream.Collectors;
  * @author CH
  * @since 4.0.0
  */
+@Slf4j
 @Tag(name = "饰品接口")
 @RestController
 @RequestMapping("/v2/ornament")
@@ -65,9 +76,28 @@ public class SysOrnamentController {
     /** 需要先领取的获取方式 */
     private static final String ACQUIRE_LIMITED = "limited";
 
+    /** 推送使用的协议事件名（前端订阅 message 事件后按 module/event 分发） */
+    private static final String PROTOCOL_EVENT = "message";
+
+    /** 饰品模块标识（前端 subscribe("ornament", ...)） */
+    private static final String ORNAMENT_MODULE = "ornament";
+
+    /** 新饰品上架事件名 */
+    private static final String RELEASE_EVENT = "release";
+
+    /** 每人最多保存的搭配方案数 */
+    private static final int MAX_OUTFITS = 20;
+
     private final SysOrnamentMapper ornamentMapper;
     private final SysUserOrnamentMapper userOrnamentMapper;
     private final SysUserOrnamentGrantMapper grantMapper;
+    private final SysUserAvatarOutfitMapper outfitMapper;
+
+    /**
+     * 套接字会话模板（未接入 socket 时为空，不影响饰品主流程）
+     */
+    @Autowired(required = false)
+    private SocketSessionTemplate socketSessionTemplate;
 
     /**
      * 饰品目录
@@ -232,6 +262,146 @@ public class SysOrnamentController {
     }
 
     /**
+     * 新增饰品目录项（管理端点）
+     *
+     * <p>上架一个新饰品：校验编码唯一、槽位合法后入库；成功后向全体在线用户
+     * 广播 {@code ornament/release} 事件，前端据此刷新目录并提示新上架。</p>
+     *
+     * @param request 饰品目录项（编码、名称、槽位必填）
+     * @return 新增后的目录项
+     */
+    @PostMapping
+    @Operation(summary = "新增饰品目录项（管理）")
+    public ReturnResult<SysOrnament> create(@RequestBody SysOrnament request) {
+        if (request == null) {
+            return ReturnResult.illegal("参数不能为空");
+        }
+        String code = trimToNull(request.getSysOrnamentCode());
+        String name = trimToNull(request.getSysOrnamentName());
+        String slot = trimToNull(request.getSysOrnamentSlot());
+        if (code == null || name == null || slot == null) {
+            return ReturnResult.illegal("饰品编码、名称、槽位不能为空");
+        }
+        if (!SLOTS.contains(slot)) {
+            return ReturnResult.illegal("不支持的饰品槽位");
+        }
+        SysOrnament exists = ornamentMapper.selectOne(
+                new LambdaQueryWrapper<SysOrnament>()
+                        .eq(SysOrnament::getSysOrnamentCode, code));
+        if (exists != null) {
+            return ReturnResult.illegal("饰品编码已存在");
+        }
+        if (request.getSysOrnamentStatus() == null) {
+            request.setSysOrnamentStatus(STATUS_ENABLED);
+        }
+        if (request.getSysOrnamentAcquire() == null) {
+            request.setSysOrnamentAcquire("default");
+        }
+        request.setSysOrnamentCode(code);
+        request.setSysOrnamentName(name);
+        request.setSysOrnamentSlot(slot);
+        ornamentMapper.insert(request);
+        broadcastRelease(request);
+        return ReturnResult.ok(request);
+    }
+
+    /**
+     * 我的搭配方案列表
+     *
+     * @param userId 当前用户
+     * @return 搭配方案（按保存时间倒序）
+     */
+    @GetMapping("/outfit/list")
+    @Operation(summary = "我的搭配方案列表")
+    public ReturnResult<List<SysUserAvatarOutfit>> outfitList(@UserValue("sysUserId") Long userId) {
+        if (userId == null) {
+            return ReturnResult.ok(Collections.emptyList());
+        }
+        return ReturnResult.ok(readOutfits(toUserId(userId)));
+    }
+
+    /**
+     * 保存搭配方案（新增或更新自己的方案）
+     *
+     * <p>{@code id} 为空新增（每人最多 20 套），非空更新本人方案。
+     * 方案内容：名称 + 头像框ID（0=不佩戴）+ 饰品编码列表（按佩戴顺序）。</p>
+     *
+     * @param userId  当前用户
+     * @param request 方案内容
+     * @return 保存后的方案列表（前端直接覆盖）
+     */
+    @PutMapping("/outfit")
+    @Operation(summary = "保存搭配方案")
+    public ReturnResult<List<SysUserAvatarOutfit>> outfitSave(
+            @UserValue("sysUserId") Long userId,
+            @RequestBody AvatarOutfitRequest request) {
+        if (userId == null) {
+            return ReturnResult.illegal("请先登录");
+        }
+        if (request == null) {
+            return ReturnResult.illegal("参数不能为空");
+        }
+        Integer uid = toUserId(userId);
+        String name = trimToNull(request.getName());
+        if (name == null) {
+            return ReturnResult.illegal("方案名称不能为空");
+        }
+        Integer frameId = request.getFrameId() == null ? Integer.valueOf(0) : request.getFrameId();
+        String codes = joinCodes(request.getOrnamentCodes());
+
+        if (request.getId() == null) {
+            Long count = outfitMapper.selectCount(
+                    new LambdaQueryWrapper<SysUserAvatarOutfit>()
+                            .eq(SysUserAvatarOutfit::getSysUserId, uid));
+            if (count != null && count >= MAX_OUTFITS) {
+                return ReturnResult.illegal("搭配方案最多保存 " + MAX_OUTFITS + " 套");
+            }
+            SysUserAvatarOutfit outfit = new SysUserAvatarOutfit();
+            outfit.setSysUserId(uid);
+            outfit.setOutfitName(name);
+            outfit.setFrameId(frameId);
+            outfit.setOrnamentCodes(codes);
+            outfitMapper.insert(outfit);
+        } else {
+            SysUserAvatarOutfit outfit = outfitMapper.selectById(request.getId());
+            if (outfit == null || !Objects.equals(outfit.getSysUserId(), uid)) {
+                return ReturnResult.illegal("搭配方案不存在");
+            }
+            outfit.setOutfitName(name);
+            outfit.setFrameId(frameId);
+            outfit.setOrnamentCodes(codes);
+            outfitMapper.updateById(outfit);
+        }
+        return ReturnResult.ok(readOutfits(uid));
+    }
+
+    /**
+     * 删除搭配方案（只能删自己的）
+     *
+     * @param userId 当前用户
+     * @param id     方案ID
+     * @return 删除后的方案列表
+     */
+    @DeleteMapping("/outfit/{id}")
+    @Operation(summary = "删除搭配方案")
+    public ReturnResult<List<SysUserAvatarOutfit>> outfitDelete(
+            @UserValue("sysUserId") Long userId,
+            @PathVariable("id") Integer id) {
+        if (userId == null) {
+            return ReturnResult.illegal("请先登录");
+        }
+        if (id == null) {
+            return ReturnResult.illegal("参数不能为空");
+        }
+        Integer uid = toUserId(userId);
+        SysUserAvatarOutfit outfit = outfitMapper.selectById(id);
+        if (outfit != null && Objects.equals(outfit.getSysUserId(), uid)) {
+            outfitMapper.deleteById(id);
+        }
+        return ReturnResult.ok(readOutfits(uid));
+    }
+
+    /**
      * 读取当前佩戴
      *
      * @param userId 用户ID，可为空
@@ -283,6 +453,67 @@ public class SysOrnamentController {
             worn.add(item);
         }
         return worn;
+    }
+
+    /**
+     * 读取用户的搭配方案（按保存时间倒序）
+     *
+     * @param userId 用户ID，可为空
+     * @return 方案列表
+     */
+    private List<SysUserAvatarOutfit> readOutfits(Integer userId) {
+        if (userId == null) {
+            return Collections.emptyList();
+        }
+        return outfitMapper.selectList(
+                new LambdaQueryWrapper<SysUserAvatarOutfit>()
+                        .eq(SysUserAvatarOutfit::getSysUserId, userId)
+                        .orderByDesc(SysUserAvatarOutfit::getSysUserAvatarOutfitId));
+    }
+
+    /**
+     * 饰品编码列表转库内存储格式（逗号分隔，去空白去重保序）
+     *
+     * @param codes 编码列表
+     * @return 逗号分隔字符串；空列表返回 null
+     */
+    private String joinCodes(List<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return null;
+        }
+        String joined = codes.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .distinct()
+                .collect(Collectors.joining(","));
+        return joined.isEmpty() ? null : joined;
+    }
+
+    /**
+     * 广播新饰品上架事件（socket 未接入时静默跳过）
+     *
+     * @param item 新上架的饰品
+     */
+    private void broadcastRelease(SysOrnament item) {
+        if (socketSessionTemplate == null) {
+            return;
+        }
+        try {
+            Map<String, Object> data = new HashMap<>();
+            data.put("id", item.getSysOrnamentId());
+            data.put("code", item.getSysOrnamentCode());
+            data.put("name", item.getSysOrnamentName());
+            data.put("slot", item.getSysOrnamentSlot());
+            data.put("createTime", item.getCreateTime());
+            String body = Json.toJson(Map.of(
+                    "module", ORNAMENT_MODULE,
+                    "event", RELEASE_EVENT,
+                    "data", data));
+            socketSessionTemplate.send(PROTOCOL_EVENT, body);
+        } catch (Exception e) {
+            log.warn("饰品上架广播失败: {}", e.getMessage());
+        }
     }
 
     /**
