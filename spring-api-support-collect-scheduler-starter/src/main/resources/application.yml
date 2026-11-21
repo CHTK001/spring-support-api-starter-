@@ -72,8 +72,11 @@ plugin:
       enable: true                            # 开放 /v2/job/** 治理接口（要求管理员身份），调度工作台只用这一套
   # OSGi 插件框架：/osgi/** 的清单与上传安装/升级/启停/卸载/下载。
   # endpoint 默认关闭，这里显式打开；/osgi/** 受框架统一认证保护。
+  # P3/P5 门控：Felix/SSH 等服务器设施改由 server.enabled 门控（默认关），本应用用插件，显式开启。
   osgi:
     enabled: true
+    server:
+      enabled: true
     storage: ./osgi-cache                     # Felix 框架持久化目录
     endpoint:
       enabled: true
