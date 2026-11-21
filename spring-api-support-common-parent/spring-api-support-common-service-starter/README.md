@@ -78,6 +78,7 @@ flowchart TD
 | 能力域 | 关键类 | 入口/端点 |
 |---|---|---|
 | 系统设置/配置中心 | `SysSettingController`、`SysSettingServiceImpl` | `/v2/setting/page`、`/save`、`/update`、`/updateBatch`、`/delete`、`/list`、`/export`、`/import`、`/decrypt`；匿名：`GET /v2/setting/default`、`GET /v2/setting/sso/providers` |
+| Socket 实例注册与存活地址聚合 | `SocketInstanceRegistrar`、`SocketAddressUtils` | 无独立端点；启动注册/停机摘除，`/v2/setting` 下发 `SocketUrl` 时按存活实例聚合（详见第 9 节） |
 | 设置分组 | `SysSettingGroupController`、`SysSettingGroupServiceImpl` | `GET /v2/setting/group/list`、`POST /saveOrUpdate`、`POST /batchUpdate` |
 | 设置历史与回滚 | `SysSettingHistoryService`、`SysSettingHistoryServiceImpl` | `/v2/setting/history/page`、`/history/batch`、`/history/rollback/batch`、`/history/rollback/single` |
 | 配置热更新 | `@HotReloadConfig`、`HotReloadConfigAspect`、`HotReloadConfigService`、`HotReloadConfigReader`、`HotReloadConfigEventBridge` | 无独立端点；经 `/v2/setting` 保存 `hot_reload` 分组后即时生效 |
@@ -183,7 +184,66 @@ Maven 坐标（版本经父 POM `spring-api-support-common-parent` 管理）：
 - `FileSystemCleanJobHandler`：`@ConditionalOnClass(JobHandler)` 的清理任务桩，宿主接入 job 调度体系后可替换为真实实现。
 - SPI 选项别名：`plugin.api.spi.mapping` 支持把前端传入的别名映射到 SPI 类型名，供 `/v1/option/**` 查询实现列表。
 
-## 9. 常见问题
+## 9. Socket 实例注册（服务发现 Discovery）
+
+开启 Socket（`plugin.socket.enable=true`）的实例启动时把自身对外地址注册进服务发现，停机时摘除；`/v2/setting` 下发 `SocketUrl` 时按「当前存活实例」聚合，多实例部署不再依赖数据库里的单个固定值（无存活实例时回落数据库兜底值）。
+
+### 9.1 注册 key 与元数据
+
+| 项 | 值 | 说明 |
+|---|---|---|
+| 服务路径 key | `/socket/instance` | 常量 `SocketInstanceRegistrar.SOCKET_SERVICE_PATH`，注册与存活查询共用 |
+| Redis 存储键 | `discovery:/socket/instance`，记录键 `host:port` | Redisson `RMapCache`，带 90 秒 TTL，靠心跳续期 |
+| 集群前缀 | 默认无 | 若服务发现实现启用集群隔离，存储 key 为 `/{cluster}/socket/instance`（本模块默认与 Redis 实现均不加前缀） |
+| 实例 id | 应用 UUID（`Project.calcApplicationUuid()`） | 实例生命周期内稳定 |
+| 实例 serverId | `md5(svcHost + svcPort)` | 地址指纹；聚合查询按它幂等去重、反注册按它匹配，缺失会被读取路径丢弃 |
+| 元数据 `svcUrl` | 完整 origin（解析优先级见 9.3） | 聚合端优先使用 |
+| 元数据 `svcHost` / `svcPort` | 对外发布主机 / 端口 | `svcUrl` 缺失时按 `http://svcHost:svcPort` 回退拼接 |
+| 心跳续期 | 每 30 秒（`HEARTBEAT_INTERVAL_SECONDS`） | 先摘除再重注册：重置 TTL，也避免本地缓存反复追加；停机先停心跳再摘除 |
+
+### 9.2 存活聚合与回落
+
+- `/v2/setting` 返回前，`SocketUrl` 被替换为当前存活实例地址集合（`SocketInstanceRegistrar.resolveAliveSocketUrls()`）；
+- 聚合优先取元数据 `svcUrl`，缺失时按 `http://svcHost:svcPort` 拼接；
+- 服务发现中无存活实例（单机、`plugin.discovery.enable=false` 或实例全部下线）时，保留数据库 `SocketUrl` 兜底值——实例启动时由 `syncSocketConfig()` 按同一地址口径写入，停机只摘除自身、不覆盖他人。
+
+### 9.3 对外地址解析与多 IP 机器配置
+
+注册与写库兜底共用 `SocketAddressUtils`，对外地址解析优先级从高到低：
+
+| 优先级 | 来源 | 说明 |
+|---|---|---|
+| 1 | `plugin.socket.public-url` | 完整 origin；HTTPS 反向代理 / NAT 场景直接给完整地址 |
+| 2 | `plugin.socket.publish-host` + `plugin.socket.publish-port` | 显式指定对外 IP / 端口；`publish-port` ≤0 时沿用 `plugin.socket.room[0].port` |
+| 3 | 网卡自动打分 | 仅当 `plugin.socket.host` 是本地地址（localhost / 0.0.0.0 / 本机名）时：遍历非回环 IPv4，排除 Docker 类虚拟网卡（`docker*`/`br-*`/`veth*`、172.17-31 网段），按 `192.168.* > 10.* > 172.16-31.* > 其它` 取最高分 |
+| 4 | `plugin.socket.host` 原样 | 配置的不是本地地址时直接使用 |
+
+> **多 IP / 多网卡机器必须显式配置 `plugin.socket.publish-host=<对外IP>`**：自动打分只按网段优先级猜测，机器同时挂多个业务网卡（或 VPN / 虚拟网卡）时可能选错，导致注册与下发的 Socket 地址前端连不上。
+
+```yaml
+plugin:
+  socket:
+    enable: true                 # 服务端握手开关（yaml 控制；前端展示开关是设置项 SocketOpen）
+    host: 0.0.0.0                # Socket 监听地址
+    publish-host: 192.168.1.10   # 对外发布 IP —— 多 IP 机器必配
+    publish-port: 0              # ≤0 表示沿用 room[0].port
+    room[0].port: 29181          # Socket 监听端口（也是默认发布端口）
+    # public-url: https://socket.example.com   # 走 HTTPS 反代 / NAT 时给完整 origin，优先级最高
+```
+
+### 9.4 服务发现后端（plugin.discovery.*）
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `plugin.discovery.enable` | `false` | 是否启用外部服务发现；`false` 用本地缓存实现（仅单机可见） |
+| `plugin.discovery.properties[n].protocol` | - | 后端实现 SPI 名（如 `redis`，按 `serviceDiscovery#protocol` 选实现） |
+| `plugin.discovery.properties[n].address` | - | 后端地址（如 `redis://172.16.9.194:6379`） |
+| `plugin.discovery.properties[n].username` / `password` | - | 后端凭据 |
+| `plugin.discovery.properties[n].node[n].namespace` 等 | - | 框架自节点注册（服务间调用发现），与 Socket 实例注册相互独立 |
+
+> 多实例部署且需要跨实例聚合 `SocketUrl` 时，所有实例必须配置同一个外部服务发现后端（如 Redis）。保持默认 `plugin.discovery.enable=false` 时各实例只看得到自己，`SocketUrl` 始终走数据库兜底值。
+
+## 10. 常见问题
 
 1. **修改 `hot_reload` 配置后为什么不生效？** 必须走 `/v2/setting` 的保存链路（`SysSettingService.saveHotReload`）才会发布 `HotReloadChangedEvent` 并清理 `sys:hot-reload:config` 缓存；直接改库不会触发失效。配置行还需 `sys_setting_status=1`；读取侧 `unless="#result == null"` 不缓存 null，配置缺失时返回方法默认值。
 2. **存量库启动报 `Column "sys_log_ua" not found`？** `CommonServiceSchemaInitializer` 会自动为 `sys_log`/`sys_setting` 补齐缺失列；若仍失败，检查数据库账号是否有 `ALTER TABLE` 权限——自愈失败只记录告警不阻断启动，但相关接口会 500。
