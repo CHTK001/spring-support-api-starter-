@@ -9,6 +9,7 @@ import com.chua.starter.job.support.manage.dto.JobScheduleDTO;
 import com.chua.starter.job.support.manage.dto.JobSpecDTO;
 import com.chua.starter.job.support.manage.dto.JobStatusDTO;
 import com.chua.starter.job.support.manage.vo.JobExecutorVO;
+import com.chua.starter.job.support.manage.vo.JobLinkMetricsVO;
 import com.chua.starter.job.support.manage.vo.JobLogContentVO;
 import com.chua.starter.job.support.manage.vo.JobLogVO;
 import com.chua.starter.job.support.manage.vo.JobNodeVO;
@@ -63,6 +64,17 @@ public class CollectSchedulerConsoleController {
     @GetMapping("/summary")
     public ReturnResult<JobSummaryVO> summary() {
         return governance.summary();
+    }
+
+    /**
+     * 传输链路健康指标（调度中心→执行器命令链路的自愈/损耗计数，每节点视角、只增不减）。
+     *
+     * @return 链路指标
+     */
+    @Operation(summary = "传输链路健康指标")
+    @GetMapping("/metrics")
+    public ReturnResult<JobLinkMetricsVO> linkMetrics() {
+        return governance.linkMetrics();
     }
 
     /**
