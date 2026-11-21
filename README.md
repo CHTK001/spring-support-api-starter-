@@ -49,7 +49,6 @@ graph TB
         CACH["common-achievement-starter<br/>成就系统"]
         CSIG["common-signin-starter<br/>签到"]
         CCOL["collect-starter<br/>采集编排（未登记 modules）"]
-        AGENT["monitor-agent<br/>单文件监控 Agent"]
     end
 
     subgraph BASE["基础层"]
@@ -98,7 +97,6 @@ flowchart TD
 ```text
 spring-support-api-starter/                            # 反应堆根（spring-support-api-parent，pom）
 ├── spring-api-support-common-parent/                  # 核心层聚合器（pom）
-│   ├── spring-api-support-monitor-agent/              # 监控 Agent（单文件可执行 jar）
 │   ├── spring-api-support-common-configuration-starter  # 基础层：公共配置/拦截器/过滤器
 │   ├── spring-api-support-common-entity-starter         # 基础层：统一实体定义
 │   ├── spring-api-support-common-service-starter        # 核心层：通用服务
@@ -139,7 +137,6 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-common-achievement-starter` | 核心层 | 通用成就系统：KvEngine 统计 + 熔断判定 + WebSocket 推送 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-achievement-starter/README.md) |
 | `spring-api-support-common-signin-starter` | 核心层 | 通用签到：每日签到 + 连续天数 + 积分 + 成就联动 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md) |
 | `spring-api-support-collect-starter` | 核心层（孤儿模块） | 采集调度一体化平台（可视化流程编排 + 复用调度平台作业台账）；目录存在但未登记进 common-parent 的 `<modules>`，不参与构建 | — | — |
-| `spring-api-support-monitor-agent` | 核心层 | 监控 Agent：单文件可执行 jar（`com.chua.agent.AgentMain`），内置 HTTP 服务（默认 `19876`）供平台按需拉取系统信息；字节码钉在 Java 8 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-monitor-agent/README.md) |
 
 ## 依赖关系
 
@@ -160,7 +157,7 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 
 ### 1. 环境要求
 
-- JDK 25+（`monitor-agent` 例外：产物字节码钉在 Java 8，仅作为被部署端运行）
+- JDK 25+
 - Maven 3.8+
 - 数据库 / Redis：生产 profile 使用 MySQL 8.0+ 与 Redis 6.0+；多数模块提供 `application-h2.yml`（H2 内置库），可零外部依赖启动
 
@@ -307,7 +304,6 @@ chore: 构建/工具链相关
 - [视频公共模块文档](./spring-api-support-common-parent/spring-api-support-common-video-starter/README.md)
 - [成就系统模块文档](./spring-api-support-common-parent/spring-api-support-common-achievement-starter/README.md)
 - [签到模块文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md)
-- [监控 Agent 文档](./spring-api-support-common-parent/spring-api-support-monitor-agent/README.md)
 - [核心层聚合器文档](./spring-api-support-common-parent/README.md)
 - [采集调度载体文档](./spring-api-support-collect-scheduler-starter/README.md)
 

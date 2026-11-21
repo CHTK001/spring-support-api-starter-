@@ -2,7 +2,7 @@
 
 采集调度一体化平台在 API 反应堆侧的聚合模块：以可视化流程编排为核心，复用调度平台（`spring-support-job-starter`）的作业台账做定时触发。在 `spring-support-api` 体系中属于**应用层聚合壳**。**特别说明（归属确认）**：本目录当前**没有 Java 源码**（`src/main/java/com/chua/starter` 为空目录，亦无 `src/main/resources`），仅保留 `pom.xml`、接口文档 `docs/rest-api.md` 与空的 `config/oauth.whitelist` 样例；2026-11-13 去重后，采集能力统一由依赖项 `spring-support-collect-starter`（位于 `spring-support-parent-starter` 反应堆）提供。
 
-> **孤儿模块**：本模块 `<parent>` 指向 `spring-api-support-common-parent`，但**未列入**该聚合器与 `spring-support-api-parent` 根 POM 的任何 `<modules>`（聚合器现仅构建 9 个 `common-*`/`monitor-agent` 模块），当前**不参与聚合构建**。`spring-support-parent-starter` 根 POM 的 `dependencyManagement` 仍声明了本坐标（`com.chua:spring-api-support-collect-starter:4.0.0.51`），引用前需先 `mvn install` 到本地仓库。对外实际使用采集能力，应直接依赖 `spring-support-collect-starter`，或使用可部署应用 `spring-api-support-collect-scheduler-starter`。
+> **孤儿模块**：本模块 `<parent>` 指向 `spring-api-support-common-parent`，但**未列入**该聚合器与 `spring-support-api-parent` 根 POM 的任何 `<modules>`（聚合器现仅构建 8 个 `common-*` 模块），当前**不参与聚合构建**。`spring-support-parent-starter` 根 POM 的 `dependencyManagement` 仍声明了本坐标（`com.chua:spring-api-support-collect-starter:4.0.0.51`），引用前需先 `mvn install` 到本地仓库。对外实际使用采集能力，应直接依赖 `spring-support-collect-starter`，或使用可部署应用 `spring-api-support-collect-scheduler-starter`。
 
 ## 1. 架构图
 

@@ -1,8 +1,8 @@
 # spring-api-support-common-parent
 
-API 通用模块聚合器。本模块是 `spring-support-api-starter` 仓库 API 反应堆的**核心层聚合**：`packaging=pom`，自身不含代码，继承根 POM `com.chua:spring-support-api-parent:4.0.0.51`，统一管理被应用层复用的 `common-*` 系列基础模块，另含一个独立可执行的监控 Agent（`spring-api-support-monitor-agent`）。
+API 通用模块聚合器。本模块是 `spring-support-api-starter` 仓库 API 反应堆的**核心层聚合**：`packaging=pom`，自身不含代码，继承根 POM `com.chua:spring-support-api-parent:4.0.0.51`，统一管理被应用层复用的 `common-*` 系列基础模块。
 
-当前在构建子模块共 **9** 个，见下文清单。
+当前在构建子模块共 **8** 个，见下文清单。
 
 ## 分层依赖关系
 
@@ -54,13 +54,10 @@ graph TB
     SERVICE --> CONFIG
 ```
 
-`spring-api-support-monitor-agent` 为独立单文件可执行 jar（OSHI 采集），不依赖任何 `common-*` 模块，故不在图中。
-
 ## 子模块清单
 
 | 模块 | 一句话职责 | README |
 | --- | --- | --- |
-| spring-api-support-monitor-agent | 监控 Agent：单文件可执行 jar，部署到目标主机后仅靠内置 HTTP 服务对外提供系统信息 | 暂无（见其 `pom.xml`） |
 | spring-api-support-common-configuration-starter | 公共配置模块：全局配置类、拦截器、过滤器等基础设施，被所有应用模块共享 | [README](./spring-api-support-common-configuration-starter/README.md) |
 | spring-api-support-common-entity-starter | 实体定义模块：按业务域分包统一定义业务实体，最底层 Common 模块 | [README](./spring-api-support-common-entity-starter/README.md) |
 | spring-api-support-common-service-starter | 通用服务模块：字典、文件系统、设置、日志等基础通用服务 | [README](./spring-api-support-common-service-starter/README.md) |
@@ -74,7 +71,7 @@ graph TB
 
 ## 配置前缀与关键类
 
-下表前缀取自各模块 `*Properties` 上的 `@ConfigurationProperties`（`monitor-agent` 取自 `src/main/resources/agent.yml`），类名为 grep 可定位到的实际类型：
+下表前缀取自各模块 `*Properties` 上的 `@ConfigurationProperties`，类名为 grep 可定位到的实际类型：
 
 | 模块 | 配置前缀 | 关键类 |
 | --- | --- | --- |
@@ -86,7 +83,6 @@ graph TB
 | spring-api-support-common-achievement-starter | 无 `@ConfigurationProperties`（Redis KV + 事件驱动） | `AchievementService`、`AchievementEventListener`、`AchievementAutoConfiguration` |
 | spring-api-support-common-signin-starter | 无 `@ConfigurationProperties`（Redis 防抖 + 表结构脚本） | `SignInController`、`SignInAutoConfiguration` |
 | spring-api-support-common-video-starter | `spring.video` | `VideoProperties`、`VideoSearchController`、`VideoAutoConfiguration` |
-| spring-api-support-monitor-agent | `server.url`、`agent.port`、`agent.token` | `AgentMain` |
 
 ## 孤儿模块说明
 
@@ -94,7 +90,7 @@ graph TB
 
 ## 如何新增子模块
 
-1. **命名**：新模块目录与 `artifactId` 统一为 `spring-api-support-common-<业务域>-starter`（独立工具型模块可例外，如 `monitor-agent`）。
+1. **命名**：新模块目录与 `artifactId` 统一为 `spring-api-support-common-<业务域>-starter`。
 2. **目录**：在本聚合器目录下新建同名目录，编写 `pom.xml`，`<parent>` 指向 `com.chua:spring-api-support-common-parent:4.0.0.51`，`packaging` 使用默认 `jar`。
 3. **登记**：在本聚合器 `pom.xml` 的 `<modules>` 中追加 `<module>spring-api-support-common-xxx-starter</module>`。
 4. **版本管理**：在根 POM `spring-support-api-parent` 的 `<dependencyManagement>` 中登记坐标，供应用层 starter 按需引用（现有 `common-*` 均已登记）。
