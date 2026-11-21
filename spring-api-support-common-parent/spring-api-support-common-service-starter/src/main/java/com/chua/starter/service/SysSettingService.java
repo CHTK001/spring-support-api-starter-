@@ -25,7 +25,7 @@ public interface SysSettingService extends IService<SysSetting> {
     String HOT_RELOAD_GROUP = "hot_reload";
 
     String SETTING_LIST_CACHE_KEY_LEGACY_PREFIX = "sys:setting:";
-    String SETTING_LIST_CACHE_KEY_PREFIX = "sys:setting:v2:";
+    String SETTING_LIST_CACHE_KEY_PREFIX = "sys:setting:v3:";
 
     /**
      * 面向前端下发的"用户参数"分组：这些分组的配置通过 /default 接口返回给前端，

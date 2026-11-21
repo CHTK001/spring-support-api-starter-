@@ -22,8 +22,10 @@ import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.service.SysSettingHistory;
 import com.chua.starter.service.pojo.setting.SysSettingUpdate;
 import com.chua.starter.service.pojo.setting.SysSettingVO;
+import com.chua.starter.service.socket.SocketInstanceRegistrar;
 import com.chua.starter.service.support.MailDeliveryCapability;
 import com.chua.starter.service.support.SmsDeliveryCapability;
+import com.chua.starter.service.support.SysSettingCacheView;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chua.starter.service.impl.SysSettingServiceImpl;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,7 +36,6 @@ import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.env.Environment;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
@@ -43,6 +44,7 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -65,11 +67,11 @@ public class SysSettingController {
     /**
      * Setting_列表_缓存_键_前缀
     */
-    public static final String SETTING_LIST_CACHE_KEY_PREFIX = "sys:setting:v2:";
+    public static final String SETTING_LIST_CACHE_KEY_PREFIX = "sys:setting:v3:";
     /**
      * 默认设置聚合缓存键：跨 default、sso、default-1 三个分组，任一分组变更都需失效
     */
-    public static final String SETTING_DEFAULT_CACHE_KEY = "sys:setting:default";
+    public static final String SETTING_DEFAULT_CACHE_KEY = "sys:setting:v3:default";
     /**
      * 默认设置聚合缓存键中「按租户隔离」的键值。
      *
@@ -156,6 +158,16 @@ public class SysSettingController {
      */
     private final ObjectProvider<SmsDeliveryCapability> smsDeliveryCapabilityProvider;
 
+    /**
+     * 设置查询缓存视图（/default、/list 的数据库查询缓存下沉至此，运行期装饰在缓存后执行）
+     */
+    private final SysSettingCacheView sysSettingCacheView;
+
+    /**
+     * Socket 实例注册器（聚合 SocketUrl 时取服务发现里的存活实例地址）
+     */
+    private final SocketInstanceRegistrar socketInstanceRegistrar;
+
 
     /**
      * 设置分页列表
@@ -201,13 +213,10 @@ public class SysSettingController {
     @Operation(summary = "默认设置列表")
     @GetMapping("/default")
     @TokenForIgnore
-    @Cacheable(cacheManager = REDIS_CACHE_ALWAYS, cacheNames = REDIS_CACHE_ALWAYS, key = "T(com.chua.starter.service.controller.SysSettingCo" +
-        "ntroller).SETTING_DEFAULT_CACHE_KEY + T(com.chua.starter.service.controller.SysSettingController).tenantCacheSegment()")
     public ReturnResult<List<SysSettingVO>> listForDefault() {
-        List<SysSetting> aDefault = sysSettingService.list(new SysSettingUpdate(String.join(",", SysSettingService.USER_FACING_GROUPS),
-            null), Collections.emptySet());
-        aDefault.forEach(this::maskSensitive);
-        List<SysSettingVO> records = new LinkedList<>(BeanUtils.copyPropertiesList(aDefault, SysSettingVO.class));
+        List<SysSetting> settings = new ArrayList<>(sysSettingCacheView.loadDefaultSettings());
+        applyAliveSocketUrlOnEntities(settings);
+        List<SysSettingVO> records = new LinkedList<>(BeanUtils.copyPropertiesList(settings, SysSettingVO.class));
         records.add(emailVerifyCapability());
         records.add(smsLoginCapability());
         records.add(apiBaseUrlConfig());
@@ -506,15 +515,11 @@ public class SysSettingController {
     @Operation(summary = "设置列表")
     @GetMapping("/list")
     @Permission(role = {ADMIN, SUPER_ADMIN})
-    @Cacheable(cacheManager = REDIS_CACHE_ALWAYS, cacheNames = REDIS_CACHE_ALWAYS, key = "T(com.chua.starter.service.controller.SysSettingCo" +
-        "ntroller).SETTING_LIST_CACHE_KEY_PREFIX + T(com.ch" +
-        "ua.starter.service.controller.SysSettingController" +
-        ").tenantCacheSegment() + #sysSettingUpdate.sysSett" +
-        "ingGroup")
     public ReturnResult<List<SysSettingVO>> list(@ParameterObject SysSettingUpdate sysSettingUpdate,
         @Parameter(hidden = true) @UserValue("roles") HashSet<String> roles) {
         Set<String> safeRoles = null == roles ? Collections.emptySet() : roles;
-        List<SysSetting> list = sysSettingService.list(sysSettingUpdate, roles);
+        List<SysSetting> list = new ArrayList<>(sysSettingCacheView.loadSettings(
+                null == sysSettingUpdate ? null : sysSettingUpdate.getSysSettingGroup()));
         if(!AuthConstant.isAdmin(safeRoles)) {
             list = list.stream()
                     .filter(it -> {
@@ -525,9 +530,33 @@ public class SysSettingController {
                     })
                     .toList();
         }
-        // 敏感配置掩码
-        list.forEach(this::maskSensitive);
+        applyAliveSocketUrlOnEntities(list);
         return ReturnResult.ok(BeanUtils.copyPropertiesList(list, SysSettingVO.class));
+    }
+
+    /**
+     * 用服务发现中的存活 Socket 实例覆盖 SocketUrl 配置项。
+     *
+     * <p>多实例部署下数据库 SocketUrl 是兜底值，不随实例启停改写；前端实际使用的
+     * 地址以当前存活实例聚合为准。无存活实例（单机或服务发现未启用）时保留原配置
+     * 值。本方法在缓存取出之后执行，且只替换匹配项的副本，不改写缓存内元素。</p>
+     *
+     * @param settings 设置列表
+     */
+    private void applyAliveSocketUrlOnEntities(List<SysSetting> settings) {
+        Set<String> aliveUrls = socketInstanceRegistrar.resolveAliveSocketUrls();
+        if (aliveUrls.isEmpty()) {
+            return;
+        }
+        String joined = String.join(",", aliveUrls);
+        for (int i = 0; i < settings.size(); i++) {
+            SysSetting item = settings.get(i);
+            if (item != null && "SocketUrl".equals(item.getSysSettingName())) {
+                SysSetting copy = BeanUtils.copyProperties(item, SysSetting.class);
+                copy.setSysSettingValue(joined);
+                settings.set(i, copy);
+            }
+        }
     }
 
     /**

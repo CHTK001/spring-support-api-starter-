@@ -11,7 +11,6 @@ import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.lang.json.JsonObject;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.utils.*;
-import com.chua.common.support.network.net.NetUtils;
 import com.chua.common.support.task.retry.RetryProvider;
 import com.chua.common.support.task.retry.RetryFlow;
 import com.chua.starter.common.support.api.decode.ApiRequestDecodeSetting;
@@ -34,6 +33,7 @@ import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.service.event.HotReloadChangedEvent;
 import com.chua.starter.service.hotreload.HotReloadConfigService;
 import com.chua.starter.service.pojo.setting.SysSettingUpdate;
+import com.chua.starter.service.socket.SocketAddressUtils;
 import com.chua.starter.service.utils.SystemCallbackPolicy;
 import lombok.extern.slf4j.Slf4j;
 import me.zhyd.oauth.cache.AuthDefaultStateCache;
@@ -50,14 +50,14 @@ import org.springframework.cache.annotation.Caching;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ApplicationListener;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.net.Inet4Address;
-import java.net.NetworkInterface;
 import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
@@ -1006,9 +1006,6 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         globalSettingFactory.register("default", new GuestDefaultSetting());
         // 邮件 / 短信配置已收口到账号管理（spring-support-account-starter），
         // 不再把 smtp / sms 分组注册成强类型配置对象，避免出现第二套配置来源。
-        if (ClassUtils.isPresent("com.chua.report.client.starter.setting.ReportExpireSetting")) {
-            globalSettingFactory.register("expire", ClassUtils.forObject("com.chua.report.client.starter.setting.ReportExpireSetting"));
-        }
     }
 
     /**
@@ -1056,12 +1053,9 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
      */
     private void syncSocketConfig() {
         try {
- // 构建套接字 URL
-            var publishHost = resolveSocketPublishHost();
-            var publishPort = resolveSocketPublishPort();
-            var socketUrl = StringUtils.isNotBlank(socketPublicUrl)
-                    ? socketPublicUrl.trim()
-                    : String.format("http://%s:%d", publishHost, publishPort);
+ // 构建套接字 URL（与 Socket 实例自注册共用同一解析口径）
+            var socketUrl = SocketAddressUtils.resolvePublishUrl(socketPublicUrl, socketPublishHost,
+                    socketHost, socketPublishPort, socketPort);
 
             var desired = new LinkedHashMap<String, SysSettingDesiredValue>(4);
             desired.put(SOCKET_SETTING_URL, new SysSettingDesiredValue(socketUrl, SOCKET_REMARK_URL));
@@ -1085,7 +1079,10 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
                 var exist = existMap.get(name);
                 if (exist != null) {
                     boolean changed = false;
-                    if (!StringUtils.equals(expected.value(), exist.getSysSettingValue())) {
+                    // SocketUrl 多实例化后不再用本实例地址覆盖既有值：数据库值只是兜底，
+                    // 前端实际使用存活实例聚合地址（SocketInstanceRegistrar），否则多实例启动会互相冲掉对方的地址。
+                    boolean keepExistingValue = SOCKET_SETTING_URL.equals(name);
+                    if (!keepExistingValue && !StringUtils.equals(expected.value(), exist.getSysSettingValue())) {
                         exist.setSysSettingValue(expected.value());
                         changed = true;
                     }
@@ -1135,6 +1132,8 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
 
             if (!toInsert.isEmpty()) {
                 saveBatch(toInsert);
+                // 首次落库的配置同样要失效共享缓存（Redis 跨重启持久，避免读到启动前的旧响应）
+                clearCache(toInsert.get(0));
             }
 
             log.info("[系统配置][Socket同步] Socket配置同步完成: url={}, enabled={}, path={}, protocol={}",
@@ -1145,207 +1144,44 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
     }
 
     /**
-     * resolve套接字发布主机。
-     * @return resolve套接字发布主机的结果
+     * 停机时从数据库 SocketUrl 中摘除本实例地址并失效配置缓存。
+     *
+     * <p>多实例滚动发布时，实例下线后数据库里残留它的地址会让前端连到死节点；
+     * 这里按本实例解析出的发布地址从逗号列表中移除自身。单实例场景摘除后，
+     * 重启时会由 {@code syncSocketConfig()} 重新写入兜底值。</p>
      */
-    private String resolveSocketPublishHost() {
-        if (StringUtils.isNotBlank(socketPublishHost)) {
-            return socketPublishHost.trim();
-        }
-
-        if (isSocketLocalPublishHost(socketHost)) {
-            var preferredHost = resolvePreferredSocketPublishHost();
-            if (StringUtils.isNotBlank(preferredHost)) {
-                return preferredHost;
-            }
-
-            return NetUtils.getLocalHost();
-        }
-
-        return socketHost;
-    }
-
-    /**
-     * 是否套接字本地发布主机。
-     * @param host 主机
-     * @return 是否套接字本地发布主机的结果
-     */
-    private boolean isSocketLocalPublishHost(String host) {
-        if (StringUtils.isBlank(host)) {
-            return true;
-        }
-
-        String normalizedHost = host.trim();
-        if ("localhost".equalsIgnoreCase(normalizedHost)) {
-            return true;
-        }
-
+    @EventListener(ContextClosedEvent.class)
+    public void removeSelfSocketUrlOnShutdown() {
         try {
-            return NetUtils.isAnyHost(normalizedHost) || NetUtils.isLocalHost(normalizedHost);
+            var selfUrl = SocketAddressUtils.resolvePublishUrl(socketPublicUrl, socketPublishHost,
+                    socketHost, socketPublishPort, socketPort);
+            var row = baseMapper.selectOne(Wrappers.<SysSetting>lambdaQuery()
+                    .eq(SysSetting::getSysSettingGroup, SOCKET_SETTING_GROUP)
+                    .eq(SysSetting::getSysSettingName, SOCKET_SETTING_URL)
+                    .last("limit 1"));
+            if (row == null || StringUtils.isBlank(row.getSysSettingValue())) {
+                return;
+            }
+            var parts = Arrays.stream(row.getSysSettingValue().split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .toList();
+            var kept = parts.stream()
+                    .filter(s -> !s.equalsIgnoreCase(selfUrl))
+                    .toList();
+            if (kept.size() == parts.size()) {
+                // 数据库值不含本实例地址（多实例下本实例从未写过该行），无需处理
+                return;
+            }
+            var newValue = String.join(",", kept);
+            baseMapper.update(null, Wrappers.<SysSetting>lambdaUpdate()
+                    .eq(SysSetting::getSysSettingId, row.getSysSettingId())
+                    .set(SysSetting::getSysSettingValue, newValue));
+            clearCache(row);
+            log.info("[系统配置][Socket同步] 停机摘除本实例Socket地址: selfUrl={}, remain={}", selfUrl, newValue);
         } catch (Exception e) {
-            log.debug("[系统配置][Socket同步] 判断本地Socket地址失败: host={}, error={}", normalizedHost, e.getMessage());
-            return false;
+            log.warn("[系统配置][Socket同步] 停机摘除本实例Socket地址失败: {}", e.getMessage());
         }
-    }
-
-    /**
-     * resolvepreferred套接字发布主机。
-     * @return resolvepreferred套接字发布主机的结果
-     */
-    private String resolvePreferredSocketPublishHost() {
-        try {
-            List<String> candidates = new ArrayList<>();
-            List<String> fallbackCandidates = new ArrayList<>();
-            List<NetworkInterface> interfaces = Collections.list(NetworkInterface.getNetworkInterfaces());
-            interfaces.sort(Comparator.comparingInt(NetworkInterface::getIndex));
-
-            for (NetworkInterface item : interfaces) {
-                if (!item.isUp() || item.isLoopback()) {
-                    continue;
-                }
-
-                String interfaceName = StringUtils.defaultString(item.getName(), "").toLowerCase(Locale.ROOT);
-                String displayName = StringUtils.defaultString(item.getDisplayName(), "").toLowerCase(Locale.ROOT);
-                boolean dockerLikeInterface = isDockerLikeInterface(interfaceName, displayName);
-
-                for (var address : Collections.list(item.getInetAddresses())) {
-                    if (!(address instanceof Inet4Address) || address.isLoopbackAddress() || address.isLinkLocalAddress()) {
-                        continue;
-                    }
-
-                    String hostAddress = address.getHostAddress();
-                    if (StringUtils.isBlank(hostAddress)) {
-                        continue;
-                    }
-
-                    if (dockerLikeInterface || isDockerLikeAddress(hostAddress)) {
-                        fallbackCandidates.add(hostAddress);
-                        continue;
-                    }
-
-                    candidates.add(hostAddress);
-                }
-            }
-
-            if (!candidates.isEmpty()) {
-                candidates.sort(this::compareSocketPublishHost);
-                return candidates.get(0);
-            }
-
-            if (!fallbackCandidates.isEmpty()) {
-                fallbackCandidates.sort(this::compareSocketPublishHost);
-                return fallbackCandidates.get(0);
-            }
-        } catch (Exception e) {
-            log.debug("[系统配置][Socket同步] 解析对外发布地址失败: {}", e.getMessage());
-        }
-
-        return null;
-    }
-
-    /**
-     * compare套接字发布主机。
-     * @param left left
-     * @param right right
-     * @return compare套接字发布主机的结果
-     */
-    private int compareSocketPublishHost(String left, String right) {
-        return Integer.compare(scoreSocketPublishHost(right), scoreSocketPublishHost(left));
-    }
-
-    /**
-     * score套接字发布主机。
-     * @param host 主机
-     * @return score套接字发布主机的结果
-     */
-    private int scoreSocketPublishHost(String host) {
-        if (StringUtils.isBlank(host)) {
-            return Integer.MIN_VALUE;
-        }
-
-        if (host.startsWith("192.168.")) {
-            return 300;
-        }
-
-        if (host.startsWith("10.")) {
-            return 250;
-        }
-
-        if (isSiteLocal172Address(host)) {
-            return 200;
-        }
-
-        return 100;
-    }
-
-    /**
-     * 是否sitelocal172地址。
-     * @param host 主机
-     * @return 是否sitelocal172地址的结果
-     */
-    private boolean isSiteLocal172Address(String host) {
-        if (!host.startsWith("172.")) {
-            return false;
-        }
-
-        String[] parts = host.split("\\.");
-        if (parts.length < 2) {
-            return false;
-        }
-
-        try {
-            int second = Integer.parseInt(parts[1]);
-            return second >= 16 && second <= 31;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    /**
-     * 是否dockerlike接口。
-     * @param name 名称
-     * @param displayName display名称
-     * @return 是否dockerlike接口的结果
-     */
-    private boolean isDockerLikeInterface(String name, String displayName) {
-        return name.startsWith("docker")
-                || name.startsWith("br-")
-                || name.startsWith("veth")
-                || displayName.contains("docker")
-                || displayName.contains("container")
-                || displayName.contains("podman")
-                || displayName.contains("virtual");
-    }
-
-    /**
-     * 是否dockerlike地址。
-     * @param host 主机
-     * @return 是否dockerlike地址的结果
-     */
-    private boolean isDockerLikeAddress(String host) {
-        return host.startsWith("172.17.")
-                || host.startsWith("172.18.")
-                || host.startsWith("172.19.")
-                || host.startsWith("172.20.")
-                || host.startsWith("172.21.")
-                || host.startsWith("172.22.")
-                || host.startsWith("172.23.")
-                || host.startsWith("172.24.")
-                || host.startsWith("172.25.")
-                || host.startsWith("172.26.")
-                || host.startsWith("172.27.")
-                || host.startsWith("172.28.")
-                || host.startsWith("172.29.")
-                || host.startsWith("172.30.")
-                || host.startsWith("172.31.");
-    }
-
-    /**
-     * resolve套接字发布端口。
-     * @return resolve套接字发布端口的结果
-     */
-    private int resolveSocketPublishPort() {
-        return socketPublishPort > 0 ? socketPublishPort : socketPort;
     }
 
     /**

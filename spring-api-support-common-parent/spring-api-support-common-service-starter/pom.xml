@@ -30,6 +30,13 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
+    <!-- Socket 多实例：Socket 实例把自身对外地址注册进服务发现，
+         /v2/setting 的 SocketUrl 由存活实例聚合覆盖（无存活实例时回落 DB 值） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-discovery-starter</artifactId>
+      <version>${module.version}</version>
+    </dependency>
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-oauth-client-starter</artifactId>

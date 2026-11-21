@@ -125,6 +125,16 @@
             <dependency><groupId>io.netty</groupId><artifactId>netty-common</artifactId><version>${netty.version}</version></dependency>
             <dependency><groupId>io.netty</groupId><artifactId>netty-buffer</artifactId><version>${netty.version}</version></dependency>
             <dependency><groupId>io.netty</groupId><artifactId>netty-codec</artifactId><version>${netty.version}</version></dependency>
+            <!-- netty 4.2 把原 netty-codec 拆成 base/compression/protobuf/marshalling 等子件：
+                 只管 netty-codec 聚合件时，子件会落到 Spring Boot BOM 的旧版本（4.2.19），
+                 与 codec-http 4.2.21 混版 —— TransferEncodingNotAllowedException.<clinit> 调
+                 DecoderException 4.2.21 新增的 4 参构造器 → NoSuchMethodError → HttpRequestDecoder
+                 静态初始化失败 → netty-socketio 每条连接在 addSocketioHandlers 处 NoClassDefFoundError
+                 直接 RST（18171 socket 全灭的根因）。此处补齐子件，与 codec-http 同版本。 -->
+            <dependency><groupId>io.netty</groupId><artifactId>netty-codec-base</artifactId><version>${netty.version}</version></dependency>
+            <dependency><groupId>io.netty</groupId><artifactId>netty-codec-compression</artifactId><version>${netty.version}</version></dependency>
+            <dependency><groupId>io.netty</groupId><artifactId>netty-codec-protobuf</artifactId><version>${netty.version}</version></dependency>
+            <dependency><groupId>io.netty</groupId><artifactId>netty-codec-marshalling</artifactId><version>${netty.version}</version></dependency>
             <dependency><groupId>io.netty</groupId><artifactId>netty-codec-dns</artifactId><version>${netty.version}</version></dependency>
             <dependency><groupId>io.netty</groupId><artifactId>netty-codec-haproxy</artifactId><version>${netty.version}</version></dependency>
             <dependency><groupId>io.netty</groupId><artifactId>netty-codec-http</artifactId><version>${netty.version}</version></dependency>
