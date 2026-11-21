@@ -8,6 +8,8 @@ import com.chua.starter.oauth.client.support.provider.ThirdLoginData;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.system.pojo.RefreshToken;
+import com.chua.starter.system.pojo.ThirdBindCompleteRequest;
+import com.chua.starter.system.pojo.ThirdBindPendingVO;
 import com.chua.starter.system.pojo.ThirdPartyUnbindRequest;
 import com.chua.starter.system.pojo.LoginResult;
 import com.chua.starter.system.pojo.UserInfoVO;
@@ -125,6 +127,27 @@ public interface SysLoginService {
      * @return 登录结果
      */
     ReturnResult<LoginResult> thirdLoginExchange(String redirectParam);
+
+    /**
+     * 查询三方待绑定身份（不核销凭证，绑定完成时才一次性消费）
+     *
+     * @param bindToken 回调带回的待绑定凭证
+     * @return 待绑定的三方身份
+     */
+    ReturnResult<ThirdBindPendingVO> thirdBindPending(String bindToken);
+
+    /**
+     * 三方账号绑定完成：核销 bindToken，校验本地账号密码后落绑定关系并签发登录结果
+     *
+     * <p>三方账号必须已绑定本地账号才可登录；未绑定时由前端绑定页提交本地账密，
+     * 核验通过即完成绑定并直接签发登录结果（先绑定后发 token，不预发令牌）。</p>
+     *
+     * @param bindRequest 绑定请求（bindToken + 本地账号密码）
+     * @param request     HTTP 请求
+     * @param response    HTTP 响应
+     * @return 登录结果
+     */
+    ReturnResult<LoginResult> thirdBindComplete(ThirdBindCompleteRequest bindRequest, HttpServletRequest request, HttpServletResponse response);
 
     /**
      * 记录一次登出事件，供个人中心「登录日志」按人查询

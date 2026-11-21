@@ -13,6 +13,7 @@ import com.chua.common.support.application.GlobalSettingFactory;
 import com.chua.starter.service.setting.GuestDefaultSetting;
 import com.chua.starter.service.setting.UserAgreementSetting;
 import com.chua.starter.common.support.utils.CookieUtil;
+import com.chua.starter.common.support.utils.RequestUtils;
 import com.chua.starter.oauth.client.support.algorithm.TokenCipher;
 import com.chua.starter.oauth.client.support.enums.UpgradeType;
 import com.chua.starter.oauth.client.support.enums.AuthType;
@@ -35,6 +36,7 @@ import com.chua.starter.service.utils.SystemCallbackPolicy;
 import com.chua.starter.system.properties.SystemSecurityProperties;
 import com.chua.starter.system.login.TenantLoginSupport;
 import com.chua.starter.system.support.ThirdPartyCallbackSupport;
+import com.chua.starter.system.support.ThirdPartyPendingBindStore;
 import com.chua.starter.system.mapper.SysDeptMapper;
 import com.chua.starter.system.mapper.SysRoleMapper;
 import com.chua.starter.system.mapper.SysUserRoleMapper;
@@ -61,6 +63,8 @@ import me.zhyd.oauth.request.AuthRequest;
 import com.chua.starter.entity.system.SysUserThirdParty;
 import com.chua.starter.entity.system.SysWechatUser;
 import com.chua.starter.system.pojo.RefreshToken;
+import com.chua.starter.system.pojo.ThirdBindCompleteRequest;
+import com.chua.starter.system.pojo.ThirdBindPendingVO;
 import com.chua.starter.system.pojo.ThirdPartyUnbindRequest;
 import com.chua.starter.system.pojo.LoginResult;
 import com.chua.starter.system.pojo.UserInfoVO;
@@ -1061,6 +1065,126 @@ public class SysLoginServiceImpl implements SysLoginService {
             log.warn("三方登录换票失败: 凭证缺失、已使用或已过期");
             return ReturnResult.error("登录凭证已失效，请重新发起第三方登录");
         }
+        return ReturnResult.ok(loginResult);
+    }
+
+    @Override
+    /**
+     * 查询三方待绑定身份（不核销凭证，绑定完成时才一次性消费）
+     */
+    public ReturnResult<ThirdBindPendingVO> thirdBindPending(String bindToken) {
+        ThirdPartyPendingBindStore.PendingBind pending = ThirdPartyPendingBindStore.peek(bindToken);
+        if (null == pending) {
+            return ReturnResult.error("绑定凭证已失效，请重新发起第三方登录");
+        }
+        return ReturnResult.ok(new ThirdBindPendingVO(pending.extLoginType(), pending.username(),
+                pending.nickname(), pending.avatar(), pending.email()));
+    }
+
+    @Override
+    /**
+     * 三方账号绑定完成：核销 bindToken → 校验本地账号密码 → 落绑定关系 → 签发登录结果
+     *
+     * <p>绑定与签发在同一请求内完成：三方账号先绑定到本地账号，绑定成功即登录成功，
+     * 不存在「先发 token 再补绑」的窗口。</p>
+     */
+    public ReturnResult<LoginResult> thirdBindComplete(ThirdBindCompleteRequest bindRequest,
+                                                       HttpServletRequest request, HttpServletResponse response) {
+        // 凭证一次性核销：缺失/已用/过期均失败
+        ThirdPartyPendingBindStore.PendingBind pending = ThirdPartyPendingBindStore.consume(bindRequest.bindToken());
+        if (null == pending) {
+            log.warn("三方绑定完成失败: 绑定凭证缺失、已使用或已过期");
+            return ReturnResult.error("绑定凭证已失效，请重新发起第三方登录");
+        }
+        // 本地账号校验（与密码登录同口径：状态检查 + PasswordUtils 口令校验）
+        SysUser user = simpleSysUserService.lambdaQuery()
+                .eq(SysUser::getSysUserUsername, bindRequest.username())
+                .one();
+        if (null == user) {
+            return ReturnResult.error("账号或密码错误");
+        }
+        if (SystemConstant.USER_STATUS_ENABLED != user.getSysUserStatus()) {
+            return ReturnResult.error("账号已被禁用，请联系管理员");
+        }
+        if (!PasswordUtils.matches(bindRequest.password(), user.getSysUserSalt(), user.getSysUserPassword())) {
+            return ReturnResult.error("账号或密码错误");
+        }
+        // 防重：三方身份已被绑定（绑到当前用户则直接视为登录成功；绑到他人则拒绝）
+        SysUserThirdParty existed = sysUserThirdPartyMapper.selectOne(
+                Wrappers.<SysUserThirdParty>lambdaQuery()
+                        .eq(SysUserThirdParty::getSysUserThirdPartyUid, pending.uid()));
+        if (null != existed) {
+            if (null != existed.getSysUserId() && existed.getSysUserId().equals(user.getSysUserId())) {
+                return issueThirdBindToken(user, pending, request, response);
+            }
+            return ReturnResult.error("该第三方账号已绑定其他用户");
+        }
+        // 防重：当前用户同平台已有绑定（对齐 binder 口径：同用户同平台不可重复）
+        long count = sysUserThirdPartyMapper.selectCount(
+                Wrappers.<SysUserThirdParty>lambdaQuery()
+                        .eq(SysUserThirdParty::getSysUserId, user.getSysUserId())
+                        .eq(SysUserThirdParty::getSysUserThirdPartyType, pending.bindType()));
+        if (count > 0) {
+            return ReturnResult.error("当前账号已绑定该平台，请直接使用第三方登录");
+        }
+        // 落绑定关系（type 按各平台存量口径：gitee/wechat 小写，其余大写枚举名）+ 头像/邮箱空位回填
+        SysUserThirdParty thirdParty = new SysUserThirdParty();
+        thirdParty.setSysUserId(user.getSysUserId());
+        thirdParty.setSysUserThirdPartyType(pending.bindType());
+        thirdParty.setSysUserThirdPartyName(StringUtils.defaultString(
+                StringUtils.isNotBlank(pending.username()) ? pending.username() : pending.nickname(),
+                pending.bindType()));
+        thirdParty.setSysUserThirdPartyUid(pending.uid());
+        thirdParty.setSysUserThirdPartyValue(pending.email());
+        sysUserThirdPartyMapper.insert(thirdParty);
+        boolean updateUserInfo = false;
+        if (StringUtils.isEmpty(user.getSysUserAvatar()) && StringUtils.isNotEmpty(pending.avatar())) {
+            user.setSysUserAvatar(pending.avatar());
+            updateUserInfo = true;
+        }
+        if (StringUtils.isEmpty(user.getSysUserEmail()) && StringUtils.isNotEmpty(pending.email())) {
+            user.setSysUserEmail(pending.email());
+            updateUserInfo = true;
+        }
+        if (updateUserInfo) {
+            simpleSysUserService.updateById(user);
+        }
+        log.info("三方账号绑定完成: platform={}, uid={}, userId={}", pending.extLoginType(), pending.uid(), user.getSysUserId());
+        return issueThirdBindToken(user, pending, request, response);
+    }
+
+    /**
+     * 为已绑定三方身份的用户签发登录结果
+     *
+     * <p>与回调「已绑定」分支同构：{@code AuthType.THIRD_PARTY} 令牌 + Bearer 头 +
+     * {@code x-oauth-cookie}，保证绑定登录与后续三方登录得到的令牌结构一致。</p>
+     *
+     * @param user     本地用户
+     * @param pending  待绑定身份快照
+     * @param request  HTTP 请求
+     * @param response HTTP 响应
+     * @return 登录结果
+     */
+    private ReturnResult<LoginResult> issueThirdBindToken(SysUser user, ThirdPartyPendingBindStore.PendingBind pending,
+                                                          HttpServletRequest request, HttpServletResponse response) {
+        Map<String, Object> ext = new HashMap<>();
+        ext.put("loginType", pending.extLoginType());
+        ext.put("thirdPartyType", pending.extLoginType());
+        ext.put("address", RequestUtils.getIpAddress(request));
+        LoginAuthResult accessToken = AuthClientExecute.getInstance()
+                .getAccessToken(String.valueOf(user.getSysUserId()), null, AuthType.THIRD_PARTY, ext);
+        if (null == accessToken || StringUtils.isBlank(accessToken.getToken())) {
+            log.warn("三方绑定后签发令牌失败: userId={}", user.getSysUserId());
+            return ReturnResult.error("绑定已完成，但登录令牌签发失败，请返回登录页重试");
+        }
+        LoginResult loginResult = LoginResult.builder()
+                .userInfo(accessToken.getUserResume() != null
+                        ? buildUserInfo(accessToken.getUserResume())
+                        : getUserLoginInfo(accessToken.getToken()))
+                .tokenType("Bearer")
+                .accessToken(accessToken.getToken())
+                .build();
+        CookieUtil.set(response, "x-oauth-cookie", accessToken.getToken(), true);
         return ReturnResult.ok(loginResult);
     }
 

@@ -6,6 +6,9 @@ import com.chua.starter.oauth.client.support.annotation.TokenForIgnore;
 import com.chua.starter.oauth.client.support.annotation.UserValue;
 import com.chua.starter.oauth.client.support.provider.ThirdLoginData;
 import com.chua.starter.system.service.SysLoginService;
+import com.chua.starter.system.pojo.ThirdBindCompleteRequest;
+import com.chua.starter.system.pojo.ThirdBindPendingRequest;
+import com.chua.starter.system.pojo.ThirdBindPendingVO;
 import com.chua.starter.system.pojo.ThirdPartyUnbindRequest;
 import com.chua.starter.system.pojo.ThirdLoginExchangeRequest;
 import com.chua.starter.system.pojo.LoginResult;
@@ -87,6 +90,53 @@ public class ThirdLoginController {
         }
 
         return sysLoginService.thirdLoginExchange(exchangeRequest.redirectParam());
+    }
+
+    /**
+     * 查询三方待绑定身份：用回调带回的 bindToken 回显三方身份，供绑定页展示。
+     *
+     * <p>凭证仅服务端持有、短时效；此接口只读不核销，绑定完成时才一次性消费。</p>
+     *
+     * @param pendingRequest 待绑定身份查询请求（含 bindToken）
+     * @param bindingResult  参数校验结果
+     * @return 待绑定的三方身份
+     */
+    @Operation(summary = "三方待绑定身份", description = "用回调带回的 bindToken 查询待绑定的三方身份，供绑定页回显")
+    @PostMapping("/third/bind/pending")
+    @TokenForIgnore
+    public ReturnResult<ThirdBindPendingVO> thirdBindPending(@Valid @RequestBody ThirdBindPendingRequest pendingRequest,
+                                                             BindingResult bindingResult) {
+        if (bindingResult.hasErrors()) {
+            return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), bindingResult.getAllErrors().getFirst().getDefaultMessage());
+        }
+
+        return sysLoginService.thirdBindPending(pendingRequest.bindToken());
+    }
+
+    /**
+     * 三方账号绑定完成：核销 bindToken，校验本地账号密码后落绑定关系并签发登录结果。
+     *
+     * <p>三方账号必须已绑定本地账号才可登录；本接口在绑定完成的同一请求内签发令牌，
+     * 不存在「先发 token 再补绑」的窗口。</p>
+     *
+     * @param bindRequest    绑定完成请求（bindToken + 本地账号密码）
+     * @param request        HTTP请求
+     * @param response       HTTP响应
+     * @param bindingResult  参数校验结果
+     * @return 登录结果，包含 access令牌 等信息
+     */
+    @Operation(summary = "三方账号绑定完成", description = "核销 bindToken，校验本地账号密码后完成绑定并签发登录结果")
+    @PostMapping("/third/bind/complete")
+    @TokenForIgnore
+    public ReturnResult<LoginResult> thirdBindComplete(@Valid @RequestBody ThirdBindCompleteRequest bindRequest,
+                                                       HttpServletRequest request,
+                                                       HttpServletResponse response,
+                                                       BindingResult bindingResult) {
+        if (bindingResult.hasErrors()) {
+            return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), bindingResult.getAllErrors().getFirst().getDefaultMessage());
+        }
+
+        return sysLoginService.thirdBindComplete(bindRequest, request, response);
     }
     /**
      * 将第三方账号绑定到当前登录用户。

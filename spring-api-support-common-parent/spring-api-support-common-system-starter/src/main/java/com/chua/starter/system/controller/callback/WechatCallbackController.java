@@ -21,6 +21,7 @@ import com.chua.starter.system.service.SysLoginCallbackService;
 import com.chua.starter.system.service.SysLoginService;
 import com.chua.starter.system.service.SysUserThirdPartyService;
 import com.chua.starter.system.support.ThirdPartyCallbackSupport;
+import com.chua.starter.system.support.ThirdPartyPendingBindStore;
 import io.swagger.annotations.Api;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -237,7 +238,9 @@ public class WechatCallbackController {
 
         if (null == userThirdParty) {
             log.warn("微信登录失败: 未绑定系统用户, openId={}", authUser.getUuid());
-            ThirdPartyCallbackSupport.markFailure(attributes, errorView, "请先绑定微信账号后再登录");
+            // 未绑定：暂存三方身份为一次性待绑定凭证，引导前端绑定页完成账密核验后再签发令牌
+            String bindToken = ThirdPartyPendingBindStore.create(THIRD_PARTY_TYPE, THIRD_PARTY_TYPE, authUser);
+            errorView.addStaticAttribute("bindToken", bindToken);
             return errorView;
         }
 
