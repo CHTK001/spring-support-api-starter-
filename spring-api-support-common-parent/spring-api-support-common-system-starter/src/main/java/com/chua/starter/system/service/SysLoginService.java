@@ -72,6 +72,20 @@ public interface SysLoginService {
     LoginAuthResult issueLocalToken(SysUser user);
 
     /**
+     * 为已绑定三方身份的本地用户签发访问令牌。
+     *
+     * <p>static 协议下 AuthClientExecute 的静态账号链路只认 {@code plugin.oauth.temp.user}
+     * 配置的账号，三方登录对应的本地用户不在该名单里，必须复用与密码登录同源的
+     * {@link #issueLocalToken(SysUser)}；远程协议（http 等）仍经 OAuth 服务器按用户标识签发。</p>
+     *
+     * @param userId    本地用户 ID
+     * @param thirdType 三方平台类型（gitee / wechat / ...），写入令牌便于用量归因
+     * @param request   HTTP 请求
+     * @return 登录认证结果，用户不存在或签发失败返回 {@code null}
+     */
+    LoginAuthResult issueThirdPartyToken(Integer userId, String thirdType, HttpServletRequest request);
+
+    /**
      * 刷新令牌
      *
      * @param refreshToken 刷新令牌

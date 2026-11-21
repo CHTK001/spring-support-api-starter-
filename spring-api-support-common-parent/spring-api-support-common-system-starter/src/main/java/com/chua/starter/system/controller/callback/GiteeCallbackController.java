@@ -5,9 +5,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.annotation.Ignore;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.common.support.utils.CookieUtil;
-import com.chua.starter.common.support.utils.RequestUtils;
-import com.chua.starter.oauth.client.support.enums.AuthType;
-import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.system.properties.SystemSecurityProperties;
@@ -39,9 +36,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.view.RedirectView;
-
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * gitee接口
@@ -213,12 +207,7 @@ public class GiteeCallbackController {
             return errorView;
         }
 
-        Map<String, Object> ext = new HashMap<>();
-        ext.put("loginType", THIRD_PARTY_TYPE);
-        ext.put("thirdPartyType", THIRD_PARTY_TYPE);
-        ext.put("address", RequestUtils.getIpAddress(request));
-        LoginAuthResult accessToken = AuthClientExecute.getInstance().getAccessToken(String.valueOf(userThirdParty.getSysUserId()),
-            null, AuthType.THIRD_PARTY, ext);
+        LoginAuthResult accessToken = sysLoginService.issueThirdPartyToken(userThirdParty.getSysUserId(), THIRD_PARTY_TYPE, request);
         if (null == accessToken || StringUtils.isBlank(accessToken.getToken())) {
             log.warn("Gitee三方登录换取令牌失败");
             ThirdPartyCallbackSupport.markFailure(attributes, errorView, "第三方登录失败，请重试");

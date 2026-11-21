@@ -1167,12 +1167,7 @@ public class SysLoginServiceImpl implements SysLoginService {
      */
     private ReturnResult<LoginResult> issueThirdBindToken(SysUser user, ThirdPartyPendingBindStore.PendingBind pending,
                                                           HttpServletRequest request, HttpServletResponse response) {
-        Map<String, Object> ext = new HashMap<>();
-        ext.put("loginType", pending.extLoginType());
-        ext.put("thirdPartyType", pending.extLoginType());
-        ext.put("address", RequestUtils.getIpAddress(request));
-        LoginAuthResult accessToken = AuthClientExecute.getInstance()
-                .getAccessToken(String.valueOf(user.getSysUserId()), null, AuthType.THIRD_PARTY, ext);
+        LoginAuthResult accessToken = issueThirdPartyToken(user.getSysUserId(), pending.extLoginType(), request);
         if (null == accessToken || StringUtils.isBlank(accessToken.getToken())) {
             log.warn("三方绑定后签发令牌失败: userId={}", user.getSysUserId());
             return ReturnResult.error("绑定已完成，但登录令牌签发失败，请返回登录页重试");
@@ -1186,6 +1181,36 @@ public class SysLoginServiceImpl implements SysLoginService {
                 .build();
         CookieUtil.set(response, "x-oauth-cookie", accessToken.getToken(), true);
         return ReturnResult.ok(loginResult);
+    }
+
+    /**
+     * 为已绑定三方身份的本地用户签发访问令牌。
+     *
+     * <p>static 协议下 AuthClientExecute 的静态账号链路只认 {@code plugin.oauth.temp.user}
+     * 配置的账号，三方登录对应的本地用户不在该名单里，必须复用与密码登录同源的
+     * {@link #issueLocalToken(SysUser)}；远程协议（http 等）仍经 OAuth 服务器按用户标识签发。</p>
+     *
+     * @param userId    本地用户 ID
+     * @param thirdType 三方平台类型（gitee / wechat / ...），写入令牌便于用量归因
+     * @param request   HTTP 请求
+     * @return 登录认证结果，用户不存在或签发失败返回 {@code null}
+     */
+    @Override
+    public LoginAuthResult issueThirdPartyToken(Integer userId, String thirdType, HttpServletRequest request) {
+        SysUser user = simpleSysUserService.getById(userId);
+        if (null == user) {
+            log.warn("三方登录签发令牌失败: 本地用户不存在 - userId={}", userId);
+            return null;
+        }
+        if (authProperties != null && "static".equalsIgnoreCase(authProperties.getProtocol())) {
+            return issueLocalToken(user);
+        }
+        Map<String, Object> ext = new HashMap<>();
+        ext.put("loginType", thirdType);
+        ext.put("thirdPartyType", thirdType);
+        ext.put("address", RequestUtils.getIpAddress(request));
+        return AuthClientExecute.getInstance()
+                .getAccessToken(String.valueOf(user.getSysUserId()), null, AuthType.THIRD_PARTY, ext);
     }
 
     /**
