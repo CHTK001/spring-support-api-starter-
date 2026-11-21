@@ -38,6 +38,11 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-server-starter</artifactId>
         </dependency>
+        <!-- 监控服务端引擎：agent HTTP 上报、指标落库与调度；ms_monitor* 表由其 db/init 脚本经 FlywayLike 创建 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-monitor-starter</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-api-support-common-service-starter</artifactId>
