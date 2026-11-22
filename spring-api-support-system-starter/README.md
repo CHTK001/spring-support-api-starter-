@@ -134,7 +134,6 @@ flowchart TD
 | `plugin.oauth.address` | string | 见 `application-dev.yml`（verify-mysql=`http://localhost:19180/oauth`） | OAuth 服务端地址 |
 | `plugin.oauth.whitelist` | list | 含 `/v2/setting/default` | 登录前可匿名访问的接口白名单 |
 | `chua.ai.cache.enabled` | boolean | `false` | AI 提供商/模型缓存开关 |
-| `plugin.report.client.enable` / `port` / `metrics.interval` | - | `true` / `29171` / `5` | 上报客户端（config/application-report.yml） |
 | `plugin.mybatis-plus.tenant.server.datasource-routing-*` | - | 见 application-common.yml | 多租户数据源路由 |
 | `plugin.nonce.sign.secret-key` | string | 见 application-common.yml | 防重放签名密钥 |
 
