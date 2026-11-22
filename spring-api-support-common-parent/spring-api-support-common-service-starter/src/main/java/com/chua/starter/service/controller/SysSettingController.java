@@ -22,6 +22,7 @@ import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.service.SysSettingHistory;
 import com.chua.starter.service.pojo.setting.SysSettingUpdate;
 import com.chua.starter.service.pojo.setting.SysSettingVO;
+import com.chua.starter.service.socket.SocketAggregate;
 import com.chua.starter.service.socket.SocketInstanceRegistrar;
 import com.chua.starter.service.support.MailDeliveryCapability;
 import com.chua.starter.service.support.SmsDeliveryCapability;
@@ -47,8 +48,10 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static com.chua.starter.common.support.constant.CacheConstant.REDIS_CACHE_ALWAYS;
@@ -547,11 +550,11 @@ public class SysSettingController {
      * @param settings 设置列表
      */
     private void applyAliveSocketUrlOnEntities(List<SysSetting> settings) {
-        Set<String> aliveUrls = socketInstanceRegistrar.resolveAliveSocketUrls();
-        if (aliveUrls.isEmpty()) {
+        SocketAggregate aggregate = socketInstanceRegistrar.resolveAggregate();
+        if (aggregate.aliveUrls().isEmpty()) {
             return;
         }
-        String joined = String.join(",", aliveUrls);
+        String joined = String.join(",", aggregate.aliveUrls());
         for (int i = 0; i < settings.size(); i++) {
             SysSetting item = settings.get(i);
             if (item != null && "SocketUrl".equals(item.getSysSettingName())) {
@@ -560,6 +563,29 @@ public class SysSettingController {
                 settings.set(i, copy);
             }
         }
+    }
+
+    /**
+     * Socket 存活实例聚合信息（供参数配置页对 SocketUrl 行做来源标注）。
+     *
+     * <p>返回当前服务发现里的存活实例地址列表与注册状态：{@code aliveUrls} 为存活地址
+     * （为空表示无存活实例、展示端按 DB 兜底值展示）、{@code source} 标识当前展示值来源
+     * （{@code aggregate}＝存活实例聚合 / {@code db}＝数据库兜底值）、{@code lastError}
+     * 为最近一次注册失败的原因（无失败为空）。前端据此在行内给出「聚合 × N」或
+     * 「DB 兜底」徽标，避免运维误把兜底值当成有效地址。</p>
+     *
+     * @return 聚合信息
+     */
+    @Operation(summary = "Socket 存活实例聚合信息")
+    @GetMapping("/socket/aggregate")
+    @Permission(role = {ADMIN, SUPER_ADMIN})
+    public ReturnResult<Map<String, Object>> socketAggregate() {
+        SocketAggregate aggregate = socketInstanceRegistrar.resolveAggregate();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("aliveUrls", aggregate.aliveUrls());
+        body.put("source", aggregate.aliveUrls().isEmpty() ? "db" : "aggregate");
+        body.put("lastError", aggregate.lastError() == null ? "" : aggregate.lastError());
+        return ReturnResult.ok(body);
     }
 
     /**

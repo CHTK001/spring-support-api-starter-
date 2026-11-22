@@ -20,6 +20,8 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Socket 服务实例自注册。
@@ -70,6 +72,23 @@ public class SocketInstanceRegistrar {
      */
     public static final long HEARTBEAT_INTERVAL_SECONDS = 30L;
 
+    /**
+     * 注册失败后的重试初始间隔（秒）：Redis 抖动 / 旧残值毒化等场景下首注册可能失败，
+     * 不再一次性放弃，而是按 {@code plugin.socket.register-retry-max-attempts} 退避重试直到成功。
+     */
+    public static final long REGISTER_RETRY_INITIAL_DELAY_SECONDS = 10L;
+
+    /**
+     * 注册失败重试的最大退避间隔（秒）。
+     */
+    public static final long REGISTER_RETRY_MAX_DELAY_SECONDS = 60L;
+
+    /**
+     * 注册失败重试的上限次数（含首试），超过后停止重试并告警；
+     * 可经 {@code plugin.socket.register-retry-max-attempts} 覆盖（&le;0 表示不限制）。
+     */
+    public static final long REGISTER_RETRY_MAX_ATTEMPTS_DEFAULT = 6L;
+
     private final DiscoveryService discoveryService;
 
     /**
@@ -77,6 +96,44 @@ public class SocketInstanceRegistrar {
      */
     @Value("${plugin.socket.enable:false}")
     private boolean socketEnable;
+
+    /**
+     * 注册失败重试上限（含首试）。&le;0 表示不限制（一直退避重试）。
+     */
+    @Value("${plugin.socket.register-retry-max-attempts:" + REGISTER_RETRY_MAX_ATTEMPTS_DEFAULT + "}")
+    private long registerRetryMaxAttempts;
+
+    /**
+     * 心跳续期间隔（秒），可经 {@code plugin.socket.heartbeat-interval-seconds} 覆盖。
+     * 默认 30 秒（Redis 记录 90 秒 TTL，保证到期前至少续期两次）。
+     */
+    @Value("${plugin.socket.heartbeat-interval-seconds:" + HEARTBEAT_INTERVAL_SECONDS + "}")
+    private long heartbeatIntervalSeconds;
+
+    /**
+     * 聚合空结果粘性窗口（秒），可经 {@code plugin.socket.discovery-sticky-seconds} 覆盖。
+     *
+     * <p>服务发现短暂不可用（Redis 抖动）或实例批量续期空窗时，聚合查询会返回空集，
+     * 设置端随即回落数据库兜底值，页面地址在空窗内来回抖动。窗口内（默认 10 秒）空结果
+     * 返回最近一次非空存活快照，把抖动挡在展示层之外；&le;0 表示关闭粘性。</p>
+     */
+    @Value("${plugin.socket.discovery-sticky-seconds:10}")
+    private long discoveryStickySeconds;
+
+    /** 首注册失败后重试调度器（成功前不启心跳） */
+    private volatile ScheduledExecutorService retryExecutor;
+
+    /** 重试退避当前间隔（秒），成功或失败重置 */
+    private final AtomicInteger retryIntervalSec = new AtomicInteger(0);
+
+    /** 记录最近一次注册失败的异常消息，供指标/日志定位 */
+    private final AtomicReference<String> lastRegisterError = new AtomicReference<>();
+
+    /** 最近一次非空聚合快照（粘性窗口内空结果回退用）；从未有过非空结果为 null */
+    private volatile Set<String> lastAliveSnapshot;
+
+    /** 最近一次非空聚合快照的记录时间（毫秒时间戳）；0 表示从未有过 */
+    private volatile long lastAliveSnapshotAtMillis;
 
     @Value("${plugin.socket.host:localhost}")
     private String socketHost;
@@ -119,25 +176,82 @@ public class SocketInstanceRegistrar {
      *
      * <p>注册实例带稳定身份：{@code id}=应用 UUID、{@code serverId}={@code md5(host+port)}；
      * 注册成功后启动 30 秒心跳，为带 TTL 的服务发现后端（如 Redis，记录 90 秒过期）
-     * 周期性续期。</p>
+     * 周期性续期。注册失败不放弃：按退避间隔重试，直到成功或达到
+     * {@code plugin.socket.register-retry-max-attempts} 上限。</p>
      */
     @EventListener(ApplicationReadyEvent.class)
     public void registerSelf() {
         if (!socketEnable) {
             return;
         }
+        instanceId = resolveInstanceId();
+        attemptRegister();
+    }
+
+    /**
+     * 执行一次注册尝试。
+     *
+     * <p>成功：落地注册信息、重置重试状态并启动心跳续期；失败：按
+     * {@link #REGISTER_RETRY_INITIAL_DELAY_SECONDS} 起退避（最大
+     * {@link #REGISTER_RETRY_MAX_DELAY_SECONDS}），由 {@link #retryExecutor}
+     * 调度下一次尝试，不再一次性放弃——Redis 抖动 / 服务发现短暂不可用不应让
+     * 实例整个生命周期掉出存活聚合。</p>
+     */
+    private void attemptRegister() {
         try {
-            instanceId = resolveInstanceId();
             Discovery discovery = buildRegistration();
             discoveryService.registerService(SOCKET_SERVICE_PATH, discovery);
             registeredDiscovery = discovery;
             registered = true;
+            retryIntervalSec.set(0);
+            lastRegisterError.set(null);
+            stopRetry();
             startHeartbeat();
             log.info("[Socket注册] Socket实例已注册到服务发现: path={}, id={}, serverId={}, url={}",
                     SOCKET_SERVICE_PATH, discovery.getId(), discovery.getServerId(),
                     discovery.getMetadata().get(METADATA_SVC_URL));
         } catch (Exception e) {
-            log.warn("[Socket注册] Socket实例注册失败（存活聚合将回落数据库配置）: {}", e.getMessage());
+            registered = false;
+            lastRegisterError.set(e.getMessage());
+            int attempt = retryIntervalSec.incrementAndGet();
+            if (registerRetryMaxAttempts > 0 && attempt >= registerRetryMaxAttempts) {
+                log.warn("[Socket注册] Socket实例注册失败且已达重试上限({}), 放弃后续重试: {}",
+                        registerRetryMaxAttempts, e.getMessage());
+                stopRetry();
+                return;
+            }
+            long delay = Math.min(REGISTER_RETRY_INITIAL_DELAY_SECONDS * attempt,
+                    REGISTER_RETRY_MAX_DELAY_SECONDS);
+            scheduleRetry(delay);
+            log.warn("[Socket注册] Socket实例注册失败(第{}次), {}秒后重试: {}",
+                    attempt, delay, e.getMessage());
+        }
+    }
+
+    /**
+     * 调度下一次注册尝试。
+     *
+     * @param delaySeconds 延迟秒数
+     */
+    private void scheduleRetry(long delaySeconds) {
+        if (retryExecutor == null || retryExecutor.isShutdown()) {
+            retryExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread thread = new Thread(r, "socket-instance-register-retry");
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        retryExecutor.schedule(this::attemptRegister, delaySeconds, TimeUnit.SECONDS);
+    }
+
+    /**
+     * 停止重试调度（注册成功后或停机时调用）。
+     */
+    private void stopRetry() {
+        ScheduledExecutorService executor = retryExecutor;
+        retryExecutor = null;
+        if (executor != null) {
+            executor.shutdownNow();
         }
     }
 
@@ -154,6 +268,7 @@ public class SocketInstanceRegistrar {
             return;
         }
         stopHeartbeat();
+        stopRetry();
         try {
             Discovery target = registeredDiscovery;
             if (target != null) {
@@ -226,7 +341,7 @@ public class SocketInstanceRegistrar {
         });
         heartbeatExecutor = executor;
         executor.scheduleWithFixedDelay(this::renewRegistration,
-                HEARTBEAT_INTERVAL_SECONDS, HEARTBEAT_INTERVAL_SECONDS, TimeUnit.SECONDS);
+                heartbeatIntervalSeconds, heartbeatIntervalSeconds, TimeUnit.SECONDS);
     }
 
     /**
@@ -234,7 +349,8 @@ public class SocketInstanceRegistrar {
      *
      * <p>对 Redis 等带 TTL 的后端等于重置存活时间；对本地缓存实现先删后加，
      * 避免同一实例在缓存列表里反复追加。摘除与重注册之间的空窗极短（微秒级），
-     * 期间聚合端按设计回落数据库兜底值。</p>
+     * 期间聚合端按设计回落数据库兜底值。连续失败说明注册已丢失或后端不可用，
+     * 转交重试调度（会重新发起点到点的续期注册），避免实例掉出存活聚合。</p>
      */
     private void renewRegistration() {
         if (!registered) {
@@ -245,8 +361,21 @@ public class SocketInstanceRegistrar {
             discoveryService.unregisterService(SOCKET_SERVICE_PATH, discovery);
             discoveryService.registerService(SOCKET_SERVICE_PATH, discovery);
             registeredDiscovery = discovery;
+            retryIntervalSec.set(0);
         } catch (Exception e) {
             log.debug("[Socket注册] Socket实例心跳续期失败: {}", e.getMessage());
+            registered = false;
+            int attempt = retryIntervalSec.incrementAndGet();
+            if (registerRetryMaxAttempts > 0 && attempt >= registerRetryMaxAttempts) {
+                log.warn("[Socket注册] Socket实例心跳续期失败且达重试上限({}), 放弃后续重试: {}",
+                        registerRetryMaxAttempts, e.getMessage());
+                stopRetry();
+                return;
+            }
+            long delay = Math.min(REGISTER_RETRY_INITIAL_DELAY_SECONDS * attempt,
+                    REGISTER_RETRY_MAX_DELAY_SECONDS);
+            scheduleRetry(delay);
+            log.warn("[Socket注册] Socket实例心跳续期失败, {}秒后重试注册: {}", delay, e.getMessage());
         }
     }
 
@@ -262,11 +391,48 @@ public class SocketInstanceRegistrar {
     }
 
     /**
+     * 解析当前存活实例聚合快照（地址集合 + 最近注册错误）。
+     *
+     * @return 聚合快照；查询失败或无存活实例时地址为空集合
+     */
+    public SocketAggregate resolveAggregate() {
+        Set<String> urls = resolveAliveSocketUrls();
+        return new SocketAggregate(Collections.unmodifiableSet(urls), lastRegisterError.get());
+    }
+
+    /**
      * 解析当前存活的 Socket 实例对外地址列表。
+     *
+     * <p>查询成功且有存活实例时刷新粘性快照并原样返回；查询为空或失败时，若处于
+     * {@link #discoveryStickySeconds} 粘性窗口内则返回最近一次非空快照，把服务发现
+     * 短暂抖动挡在展示层之外，窗口过后才如实回落空集（设置端转数据库兜底值）。</p>
+     *
+     * @return 存活实例地址集合；无存活实例、查询失败或粘性窗口已过返回空集合
+     */
+    public Set<String> resolveAliveSocketUrls() {
+        Set<String> urls = queryAliveSocketUrls();
+        if (!urls.isEmpty()) {
+            lastAliveSnapshot = urls;
+            lastAliveSnapshotAtMillis = System.currentTimeMillis();
+            return urls;
+        }
+        if (discoveryStickySeconds > 0 && lastAliveSnapshotAtMillis > 0) {
+            long elapsed = System.currentTimeMillis() - lastAliveSnapshotAtMillis;
+            if (elapsed <= discoveryStickySeconds * 1000L) {
+                log.debug("[Socket注册] 存活聚合为空, 命中{}秒粘性窗口, 回退最近一次快照({}个地址)",
+                        discoveryStickySeconds, lastAliveSnapshot.size());
+                return lastAliveSnapshot;
+            }
+        }
+        return Collections.emptySet();
+    }
+
+    /**
+     * 直接查询服务发现中的存活 Socket 实例（不做粘性回退）。
      *
      * @return 存活实例地址集合；无存活实例或查询失败返回空集合
      */
-    public Set<String> resolveAliveSocketUrls() {
+    private Set<String> queryAliveSocketUrls() {
         try {
             Set<Discovery> all = discoveryService.getDiscoveryAll(SOCKET_SERVICE_PATH);
             if (all == null || all.isEmpty()) {
