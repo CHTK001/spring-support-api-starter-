@@ -34,3 +34,31 @@ plugin:
   api:
     platform:
       name: MONITOR
+  oauth:
+    server:
+      security:
+        csrf:
+          # Agent 上报端点是机器对机器的开放 API（X-Agent-Key 鉴权，不走浏览器 Cookie 会话），
+          # 不存在 CSRF 可利用面；不豁免会让所有外部探针的 POST 上报被 403 拦截。
+          # 注意：ignore-paths 是整体替换绑定，需连同默认豁免项一起声明。
+          ignore-paths:
+            - /actuator/**
+            - /oauth2/callback/**
+            - /oauth2/**/callback
+            - /gitee/**
+            - /health
+            - /ms/monitor/agent/**
+
+# ===========================================
+# Actuator 健康检查
+# ===========================================
+management:
+  health:
+    redis:
+      # Spring Boot 内置 Redis 健康指示器存在无超时挂死问题：
+      # Lettuce 的 async/reactive API 不受命令超时（spring-boot#15542），
+      # DataRedisReactiveHealthIndicator 的 Mono.block() 会永久等待，
+      # 拖死整个 /actuator/health 聚合端点（业务代码不使用响应式 Redis）。
+      # Redis 健康已由 monitor 自身的 ms_monitor_redis_metric 采集覆盖，
+      # 这里关闭该指示器（条件属性 management.health.<name>.enabled）。
+      enabled: false
