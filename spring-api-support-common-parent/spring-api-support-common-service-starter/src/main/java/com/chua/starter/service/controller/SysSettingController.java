@@ -198,6 +198,9 @@ public class SysSettingController {
             sysSetting.setSysSettingInSystem(sysSettingInSystem);
         }
         IPage<SysSetting> page = sysSettingService.pageForSetting(query, sysSetting, scope, roles);
+        // 多实例下 SocketUrl 以存活实例聚合为准（与 /default、/list 同口径），
+        // 否则参数配置页会把数据库里的陈旧兜底地址当成当前值展示。
+        applyAliveSocketUrlOnEntities(page.getRecords());
         // 敏感配置掩码
         page.getRecords().forEach(this::maskSensitive);
         return PageResultUtils.ok(page);
