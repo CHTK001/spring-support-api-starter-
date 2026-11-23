@@ -3,7 +3,7 @@ package com.chua.starter.system.configuration;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.entity.service.SysSetting;
-import com.chua.starter.service.mapper.SysSettingMapper;
+import com.chua.starter.service.SysSettingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -39,7 +39,7 @@ public class CodecTraceSettingInitializer implements ApplicationRunner {
      */
     private static final String SETTING_NAME = "CodecTraceOpen";
 
-    private final SysSettingMapper sysSettingMapper;
+    private final SysSettingService sysSettingService;
     private final Map<String, CacheManager> cacheManagers;
 
     @Override
@@ -56,7 +56,7 @@ public class CodecTraceSettingInitializer implements ApplicationRunner {
      * 与 CodecRequestOpen / CodecResponseOpen 口径一致（均 inSystem=0，可在设置页修改）。
      */
     private void doRun() {
-        SysSetting existed = sysSettingMapper.selectOne(
+        SysSetting existed = sysSettingService.getOne(
                 Wrappers.<SysSetting>lambdaQuery()
                         .eq(SysSetting::getSysSettingGroup, GROUP_CONFIG)
                         .eq(SysSetting::getSysSettingName, SETTING_NAME)
@@ -65,7 +65,7 @@ public class CodecTraceSettingInitializer implements ApplicationRunner {
         if (existed != null) {
             if (existed.getSysSettingInSystem() != null && existed.getSysSettingInSystem() == 1) {
                 existed.setSysSettingInSystem(0);
-                sysSettingMapper.updateById(existed);
+                sysSettingService.updateById(existed);
                 clearCache();
                 log.info("[CodecTrace] setting repaired to editable: {}", SETTING_NAME);
             }
@@ -83,7 +83,7 @@ public class CodecTraceSettingInitializer implements ApplicationRunner {
         setting.setSysSettingCollect(0);
         setting.setSysSettingInSystem(0);
         setting.setSysSettingAppInner(0);
-        sysSettingMapper.insert(setting);
+        sysSettingService.save(setting);
         clearCache();
         log.info("[CodecTrace] setting inited: {}", SETTING_NAME);
     }

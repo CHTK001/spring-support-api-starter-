@@ -3,8 +3,8 @@ package com.chua.starter.system.configuration;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.service.SysSettingGroup;
-import com.chua.starter.service.mapper.SysSettingGroupMapper;
-import com.chua.starter.service.mapper.SysSettingMapper;
+import com.chua.starter.service.SysSettingGroupService;
+import com.chua.starter.service.SysSettingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -45,8 +45,8 @@ public class OidcSettingInitializer implements ApplicationRunner {
      */
     private static final String SSO_NAME = "Oidc";
 
-    private final SysSettingMapper sysSettingMapper;
-    private final SysSettingGroupMapper sysSettingGroupMapper;
+    private final SysSettingService sysSettingService;
+    private final SysSettingGroupService sysSettingGroupService;
     private final Map<String, CacheManager> cacheManagers;
 
     @Override
@@ -81,7 +81,7 @@ public class OidcSettingInitializer implements ApplicationRunner {
      * @return true 表示本次创建了组
      */
     private boolean ensureGroup() {
-        SysSettingGroup existed = sysSettingGroupMapper.selectOne(
+        SysSettingGroup existed = sysSettingGroupService.getOne(
                 Wrappers.<SysSettingGroup>lambdaQuery()
                         .eq(SysSettingGroup::getSysSettingGroupCode, GROUP_CODE)
                         .last("limit 1")
@@ -97,7 +97,7 @@ public class OidcSettingInitializer implements ApplicationRunner {
         group.setSysSettingGroupRemark("OIDC 通用身份提供方配置");
         group.setSysSettingGroupSort(7);
         group.setSysSettingGroupUseProjectInterface(Boolean.FALSE);
-        sysSettingGroupMapper.insert(group);
+        sysSettingGroupService.save(group);
         log.info("[OIDC] 已自动初始化配置组: {}", GROUP_CODE);
         return true;
     }
@@ -108,7 +108,7 @@ public class OidcSettingInitializer implements ApplicationRunner {
      * @return true 表示本次创建了开关配置
      */
     private boolean ensureSsoSwitch() {
-        SysSetting existed = sysSettingMapper.selectOne(
+        SysSetting existed = sysSettingService.getOne(
                 Wrappers.<SysSetting>lambdaQuery()
                         .eq(SysSetting::getSysSettingGroup, SSO_GROUP)
                         .eq(SysSetting::getSysSettingName, SSO_NAME)
@@ -118,7 +118,7 @@ public class OidcSettingInitializer implements ApplicationRunner {
             return false;
         }
         SysSetting setting = newSetting(SSO_GROUP, SSO_NAME, "false", "OIDC 登录开关", "Boolean", 4);
-        sysSettingMapper.insert(setting);
+        sysSettingService.save(setting);
         return true;
     }
 
@@ -134,7 +134,7 @@ public class OidcSettingInitializer implements ApplicationRunner {
      * @return true 表示本次插入了设置
      */
     private boolean ensureSetting(String group, String name, String value, String remark, String valueType, int sort) {
-        SysSetting existed = sysSettingMapper.selectOne(
+        SysSetting existed = sysSettingService.getOne(
                 Wrappers.<SysSetting>lambdaQuery()
                         .eq(SysSetting::getSysSettingGroup, group)
                         .eq(SysSetting::getSysSettingName, name)
@@ -143,7 +143,7 @@ public class OidcSettingInitializer implements ApplicationRunner {
         if (existed != null) {
             return false;
         }
-        sysSettingMapper.insert(newSetting(group, name, value, remark, valueType, sort));
+        sysSettingService.save(newSetting(group, name, value, remark, valueType, sort));
         return true;
     }
 

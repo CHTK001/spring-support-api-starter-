@@ -5,8 +5,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.service.SysSettingGroup;
 import com.chua.starter.system.constant.SystemConstant;
-import com.chua.starter.service.mapper.SysSettingGroupMapper;
-import com.chua.starter.service.mapper.SysSettingMapper;
+import com.chua.starter.service.SysSettingGroupService;
+import com.chua.starter.service.SysSettingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -36,13 +36,13 @@ public class UserAgreementSettingInitializer implements ApplicationRunner {
     private static final String GROUP_CODE = "userAgreement";
 
     /**
-     * SYS设置映射器
+     * SYS设置服务
     */
-    private final SysSettingMapper sysSettingMapper;
+    private final SysSettingService sysSettingService;
     /**
-     * SYS设置分组映射器
+     * SYS设置分组服务
     */
-    private final SysSettingGroupMapper sysSettingGroupMapper;
+    private final SysSettingGroupService sysSettingGroupService;
     private final Map<String, CacheManager> cacheManagers; // 缓存管理器
 
     /**
@@ -89,7 +89,7 @@ public class UserAgreementSettingInitializer implements ApplicationRunner {
      * @return true 表示新建了配置组
      */
     private boolean ensureGroup() {
-        SysSettingGroup existed = sysSettingGroupMapper.selectOne(
+        SysSettingGroup existed = sysSettingGroupService.getOne(
                 Wrappers.<SysSettingGroup>lambdaQuery()
                         .eq(SysSettingGroup::getSysSettingGroupCode, GROUP_CODE)
                         .last("limit 1")
@@ -106,7 +106,7 @@ public class UserAgreementSettingInitializer implements ApplicationRunner {
         group.setSysSettingGroupRemark("统一维护登录协议、账户中心协议与确认版本。");
         group.setSysSettingGroupSort(60);
         group.setSysSettingGroupUseProjectInterface(Boolean.FALSE);
-        sysSettingGroupMapper.insert(group);
+        sysSettingGroupService.save(group);
         log.info("[用户协议] 已自动初始化配置组: {}", GROUP_CODE);
         return true;
     }
@@ -122,7 +122,7 @@ public class UserAgreementSettingInitializer implements ApplicationRunner {
      * @return true 表示新建了配置项
      */
     private boolean ensureSetting(String name, String value, String remark, String valueType, int sort) {
-        SysSetting existed = sysSettingMapper.selectOne(
+        SysSetting existed = sysSettingService.getOne(
                 Wrappers.<SysSetting>lambdaQuery()
                         .eq(SysSetting::getSysSettingGroup, GROUP_CODE)
                         .eq(SysSetting::getSysSettingName, name)
@@ -144,7 +144,7 @@ public class UserAgreementSettingInitializer implements ApplicationRunner {
         setting.setSysSettingCollect(0);
         setting.setSysSettingInSystem(0);
         setting.setSysSettingAppInner(0);
-        sysSettingMapper.insert(setting);
+        sysSettingService.save(setting);
         return true;
     }
 

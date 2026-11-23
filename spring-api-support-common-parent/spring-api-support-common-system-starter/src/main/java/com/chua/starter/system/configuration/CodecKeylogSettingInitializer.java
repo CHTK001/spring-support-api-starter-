@@ -4,7 +4,7 @@ package com.chua.starter.system.configuration;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.common.support.api.decode.KeyLogServerKeyProvider;
 import com.chua.starter.entity.service.SysSetting;
-import com.chua.starter.service.mapper.SysSettingMapper;
+import com.chua.starter.service.SysSettingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -43,7 +43,7 @@ public class CodecKeylogSettingInitializer implements ApplicationRunner {
      */
     private static final String GROUP_CONFIG = "config";
 
-    private final SysSettingMapper sysSettingMapper;
+    private final SysSettingService sysSettingService;
     private final Map<String, CacheManager> cacheManagers;
     private final KeyLogServerKeyProvider keyLogServerKeyProvider;
 
@@ -77,7 +77,7 @@ public class CodecKeylogSettingInitializer implements ApplicationRunner {
      */
     private void upsert(String name, String value, String valueType, int sort,
                         String remark, int isSensitive, boolean followProvider) {
-        SysSetting existed = sysSettingMapper.selectOne(
+        SysSetting existed = sysSettingService.getOne(
                 Wrappers.<SysSetting>lambdaQuery()
                         .eq(SysSetting::getSysSettingGroup, GROUP_CONFIG)
                         .eq(SysSetting::getSysSettingName, name)
@@ -95,7 +95,7 @@ public class CodecKeylogSettingInitializer implements ApplicationRunner {
                 log.info("[CodecKeylog] setting value healed to server key: {}", name);
             }
             if (changed) {
-                sysSettingMapper.updateById(existed);
+                sysSettingService.updateById(existed);
                 clearCache();
                 log.info("[CodecKeylog] setting repaired: {}", name);
             }
@@ -114,7 +114,7 @@ public class CodecKeylogSettingInitializer implements ApplicationRunner {
         setting.setSysSettingInSystem(0);
         setting.setSysSettingAppInner(0);
         setting.setSysSettingIsSensitive(isSensitive);
-        sysSettingMapper.insert(setting);
+        sysSettingService.save(setting);
         clearCache();
         log.info("[CodecKeylog] setting inited: {}={}", name,
                 "CodecServerPublicKey".equals(name) ? "<pub>" : value);

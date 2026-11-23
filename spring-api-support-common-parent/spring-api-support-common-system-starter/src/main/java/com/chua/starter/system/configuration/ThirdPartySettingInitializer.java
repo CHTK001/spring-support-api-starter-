@@ -4,8 +4,8 @@ package com.chua.starter.system.configuration;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.service.SysSettingGroup;
-import com.chua.starter.service.mapper.SysSettingGroupMapper;
-import com.chua.starter.service.mapper.SysSettingMapper;
+import com.chua.starter.service.SysSettingGroupService;
+import com.chua.starter.service.SysSettingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -65,8 +65,8 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
             new Platform("feishu", "Feishu", 16, 21, "simple-icons:feishu", "Feishu"),
     };
 
-    private final SysSettingMapper sysSettingMapper;
-    private final SysSettingGroupMapper sysSettingGroupMapper;
+    private final SysSettingService sysSettingService;
+    private final SysSettingGroupService sysSettingGroupService;
     private final Map<String, CacheManager> cacheManagers;
 
     @Override
@@ -111,7 +111,7 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
      * @return true 表示本次创建了组
      */
     private boolean ensureGroup(Platform p) {
-        SysSettingGroup existed = sysSettingGroupMapper.selectOne(
+        SysSettingGroup existed = sysSettingGroupService.getOne(
                 Wrappers.<SysSettingGroup>lambdaQuery()
                         .eq(SysSettingGroup::getSysSettingGroupCode, p.loginType)
                         .last("limit 1")
@@ -127,7 +127,7 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         group.setSysSettingGroupRemark(p.label + " OAuth config");
         group.setSysSettingGroupSort(p.groupSort);
         group.setSysSettingGroupUseProjectInterface(Boolean.FALSE);
-        sysSettingGroupMapper.insert(group);
+        sysSettingGroupService.save(group);
         log.info("[ThirdParty] group inited: {}", p.loginType);
         return true;
     }
@@ -139,7 +139,7 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
      * @return true 表示本次创建了开关配置
      */
     private boolean ensureSsoSwitch(Platform p) {
-        SysSetting existed = sysSettingMapper.selectOne(
+        SysSetting existed = sysSettingService.getOne(
                 Wrappers.<SysSetting>lambdaQuery()
                         .eq(SysSetting::getSysSettingGroup, SSO_GROUP)
                         .eq(SysSetting::getSysSettingName, p.ssoName)
@@ -148,7 +148,7 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         if (existed != null) {
             return false;
         }
-        sysSettingMapper.insert(newSetting(SSO_GROUP, p.ssoName, "false", p.label + " login switch", "Boolean", p.ssoSort));
+        sysSettingService.save(newSetting(SSO_GROUP, p.ssoName, "false", p.label + " login switch", "Boolean", p.ssoSort));
         return true;
     }
 
@@ -164,7 +164,7 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
      * @return true 表示本次插入了设置
      */
     private boolean ensureSetting(String group, String name, String value, String remark, String valueType, int sort) {
-        SysSetting existed = sysSettingMapper.selectOne(
+        SysSetting existed = sysSettingService.getOne(
                 Wrappers.<SysSetting>lambdaQuery()
                         .eq(SysSetting::getSysSettingGroup, group)
                         .eq(SysSetting::getSysSettingName, name)
@@ -173,7 +173,7 @@ public class ThirdPartySettingInitializer implements ApplicationRunner {
         if (existed != null) {
             return false;
         }
-        sysSettingMapper.insert(newSetting(group, name, value, remark, valueType, sort));
+        sysSettingService.save(newSetting(group, name, value, remark, valueType, sort));
         return true;
     }
 

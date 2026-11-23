@@ -24,7 +24,6 @@ import com.chua.starter.monitor.pojo.acme.AcmeApplyCertRequest;
 import com.chua.starter.monitor.properties.AcmeProperties;
 import com.chua.starter.monitor.service.acme.support.AcmeCertificateSupport;
 import com.chua.starter.server.support.entity.MsServerHost;
-import com.chua.starter.server.support.mapper.MsServerHostMapper;
 import com.chua.starter.server.support.model.SshCredential;
 import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.service.utils.ProtocolClientSupport;
@@ -81,14 +80,10 @@ public class AcmeCertificateAsyncService {
     private final AcmeChallengeService challengeService;
 
     /**
-     * 主机资产服务：SSH 部署时按 sshHostId 解析主机凭据（地址/端口/用户名/密码或密钥）
+     * 主机资产服务：SSH 部署时按 sshHostId 解析主机凭据（地址/端口/用户名/密码或密钥），
+     * 并按 id 取主机行补充回调里缺失的地址与端口
      */
     private final ServerHostService serverHostService;
-
-    /**
-     * 主机资产映射器：取主机地址与端口补充解析结果
-     */
-    private final MsServerHostMapper hostMapper;
 
     /**
      * 时间格式化器
@@ -395,7 +390,7 @@ public class AcmeCertificateAsyncService {
                 ReturnResult<SshCredential> resolved = serverHostService.resolveCredential(hostId, null);
                 if (resolved != null && resolved.isOk() && resolved.getData() != null) {
                     SshCredential credential = resolved.getData();
-                    MsServerHost host = hostMapper.selectById(hostId);
+                    MsServerHost host = serverHostService.findById(hostId);
                     String address = request.sshHost();
                     if (StringUtils.isEmpty(address) && host != null) {
                         address = host.getServerHostAddress();
