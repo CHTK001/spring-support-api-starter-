@@ -1,12 +1,14 @@
 // [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.system.config;
 
+import com.chua.starter.system.event.H2DemoInitEvent;
 import com.chua.starter.system.util.PasswordUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -41,6 +43,12 @@ public class H2DataInitializer implements ApplicationRunner {
     */
     private DataSource dataSource;
 
+    @Autowired
+    /**
+     * 事件发布器
+    */
+    private ApplicationEventPublisher eventPublisher;
+
     @Override
     public void run(ApplicationArguments args) {
         try {
@@ -56,6 +64,8 @@ public class H2DataInitializer implements ApplicationRunner {
                 insertSeedData();
             }
             log.info("[H2初始化] 完成（{}）", scripted ? "沿用建表脚本的结构与数据" : "重建库结构 + 演示数据");
+            // 通知各业务模块自管本模块表的演示 schema 与种子（如 sys_tenant 由 tenant 模块自管）
+            eventPublisher.publishEvent(new H2DemoInitEvent(this, !scripted));
         } catch (Exception e) {
             log.error("[H2初始化] 初始化失败: {}", e.getMessage(), e);
         }
@@ -81,7 +91,7 @@ public class H2DataInitializer implements ApplicationRunner {
         String[] tables = {
             "sys_user_post", "sys_role_menu", "sys_user_role", "sys_user_avatar_frame",
             "sys_avatar_frame", "sys_announcement_read", "sys_announcement", "sys_feedback",
-            "sys_message", "sys_error_log", "sys_tenant", "sys_log", "sys_user_log",
+            "sys_message", "sys_error_log", "sys_log", "sys_user_log",
             "sys_post", "sys_dict_item_property", "sys_dict_item", "sys_dict",
             "sys_setting", "sys_setting_group", "sys_dept_principal_rel", "sys_dept",
             "sys_role", "sys_mini_menu", "sys_menu", "sys_user"
@@ -144,19 +154,6 @@ public class H2DataInitializer implements ApplicationRunner {
             "sys_error_resource_url VARCHAR(1000), sys_error_tag_name VARCHAR(100)," +
             "sys_error_first_at BIGINT, sys_error_count INT DEFAULT 1," +
             "sys_error_report_time BIGINT, sys_error_status INT DEFAULT 0," +
-            "create_name VARCHAR(255), create_by INT, create_time datetime, update_time datetime," +
-            "update_name VARCHAR(255), update_by INT)");
-        // 租户
-        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS sys_tenant (" +
-            "sys_tenant_id VARCHAR(64) PRIMARY KEY," +
-            "sys_tenant_name VARCHAR(200), sys_tenant_username VARCHAR(100)," +
-            "sys_tenant_password VARCHAR(255), sys_tenant_sign VARCHAR(500)," +
-            "sys_tenant_corporation VARCHAR(200), sys_tenant_delete INT DEFAULT 0," +
-            "sys_tenant_status INT DEFAULT 0, sys_tenant_contact VARCHAR(100)," +
-            "sys_tenant_phone VARCHAR(50), sys_tenant_address VARCHAR(500)," +
-            "sys_tenant_email VARCHAR(200), sys_tenant_code VARCHAR(100)," +
-            "sys_tenant_gid VARCHAR(100), sys_tenant_home_url VARCHAR(500)," +
-            "sys_tenant_remark VARCHAR(500)," +
             "create_name VARCHAR(255), create_by INT, create_time datetime, update_time datetime," +
             "update_name VARCHAR(255), update_by INT)");
         // 建表脚本按 MySQL 语法写的这几张表在本库解析不过（DEFAULT 必须写在可空约束之前），在此按本库语法补齐
@@ -438,15 +435,6 @@ public class H2DataInitializer implements ApplicationRunner {
             "('pay-timeout','rejection','支付网关超时 3000ms','SocketTimeoutException','pay.js',1750000000000,3,1750000000000,0)," +
             "('db-conn','js','数据库连接超时','SQLTransientConnectionException','db.js',1750000000000,1,1750000000000,1)," +
             "('user-null','js','用户ID不能为空','IllegalArgumentException','user.js',1750000000000,5,1750000000000,0)");
-
-        // 租户
-        jdbcTemplate.update("DELETE FROM sys_tenant");
-        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
-        jdbcTemplate.update("INSERT INTO sys_tenant (sys_tenant_id, sys_tenant_name, sys_tenant_username, sys_tenant_status, sys_tenant_cont" +
-            "act, sys_tenant_phone, sys_tenant_email, sys_tenant_remark) VALUES " +
-            "('T001','字节跳动','bytetech',0,'张管理','13900000001','bd@example.com','总部')," +
-            "('T002','阿里巴巴集团','aligroup',1,'李管理','13900000002','ali@example.com','已到期')," +
-            "('T003','腾讯科技','tencent',1,'王管理','13900000003','tencent@example.com','已禁用')");
 
         // 操作日志
         jdbcTemplate.update("DELETE FROM sys_log");

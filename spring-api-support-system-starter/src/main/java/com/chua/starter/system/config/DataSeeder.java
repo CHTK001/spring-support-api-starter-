@@ -67,37 +67,21 @@ public class DataSeeder implements ApplicationListener<ApplicationReadyEvent> {
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_send_time TIMESTAMP");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_sender_name VARCHAR(100)");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_receiver_name VARCHAR(100)");
-        alter("ALTER TABLE sys_tenant ADD COLUMN IF NOT EXISTS sys_tenant_username VARCHAR(100)");
-        alter("ALTER TABLE sys_tenant ADD COLUMN IF NOT EXISTS sys_tenant_password VARCHAR(200)");
-        alter("ALTER TABLE sys_tenant ADD COLUMN IF NOT EXISTS sys_tenant_sign VARCHAR(200)");
         alter("ALTER TABLE sys_error_log ADD COLUMN IF NOT EXISTS sys_error_lineno VARCHAR(50)");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_read_time TIMESTAMP");
-        alter("ALTER TABLE sys_tenant ADD COLUMN IF NOT EXISTS sys_tenant_corporation VARCHAR(200)");
         alter("ALTER TABLE sys_error_log ADD COLUMN IF NOT EXISTS sys_error_colno VARCHAR(50)");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_expire_time TIMESTAMP");
-        alter("ALTER TABLE sys_tenant ADD COLUMN IF NOT EXISTS sys_tenant_gid VARCHAR(100)");
         alter("ALTER TABLE sys_error_log ADD COLUMN IF NOT EXISTS sys_error_resource_url VARCHAR(500)");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_biz_type VARCHAR(50)");
-        alter("ALTER TABLE sys_tenant ADD COLUMN IF NOT EXISTS sys_tenant_home_url VARCHAR(500)");
         alter("ALTER TABLE sys_error_log ADD COLUMN IF NOT EXISTS sys_error_tag_name VARCHAR(100)");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_biz_id VARCHAR(100)");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_url VARCHAR(500)");
         alter("ALTER TABLE sys_error_log ADD COLUMN IF NOT EXISTS sys_error_status INT DEFAULT 0");
-        // tenant_service 关联表
-        alter("CREATE TABLE IF NOT EXISTS sys_tenant_service (sys_tenant_service_id BIGINT AUTO_INCREMENT PRIMARY KEY, sys_tenant_id BIGINT," +
-            " sys_service_id BIGINT, sys_service_name VARCHAR(200), sys_service_code VARCHAR(100), sys_service_status INT DEFAULT 1, creat" +
-            "e_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
-        alter("ALTER TABLE sys_tenant_service ADD COLUMN IF NOT EXISTS create_name VARCHAR(100)");
-        alter("ALTER TABLE sys_tenant_service ADD COLUMN IF NOT EXISTS sys_tenant_service_valid_time TIMESTAMP");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS sys_message_extra VARCHAR(500)");
-        alter("ALTER TABLE sys_tenant_service ADD COLUMN IF NOT EXISTS create_by INT");
-        alter("ALTER TABLE sys_tenant_service ADD COLUMN IF NOT EXISTS update_by INT");
-        alter("ALTER TABLE sys_tenant_service ADD COLUMN IF NOT EXISTS update_time TIMESTAMP");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS create_name VARCHAR(100)");
         alter("ALTER TABLE sys_message ADD COLUMN IF NOT EXISTS update_name VARCHAR(100)");
         alter("ALTER TABLE sys_error_log ADD COLUMN IF NOT EXISTS create_name VARCHAR(100)");
         alter("ALTER TABLE sys_error_log ADD COLUMN IF NOT EXISTS update_name VARCHAR(100)");
-        alter("ALTER TABLE sys_tenant_service ADD COLUMN IF NOT EXISTS update_name VARCHAR(100)");
 
         // 角色（id=1 已是 SuperAdmin，补 2/3）
         // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
@@ -165,12 +149,6 @@ public class DataSeeder implements ApplicationListener<ApplicationReadyEvent> {
             "g_status, sys_error_key, sys_error_message, sys_error_filename, sys_error_count) VALUES ('支付网关超时','支付接口调用超时3000ms','SocketTime" +
             "outException','rejection',0,'pay-timeout','支付超时','pay.js',3),('数据库连接超时','获取连接失败','SQLTransientConnectionException','js',1,'db-" +
             "conn','连接超时','db.js',1)");
-
-        // 租户
-        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
-        safe("INSERT INTO sys_tenant (sys_tenant_name, sys_tenant_code, sys_tenant_status, sys_tenant_contact, sys_tenant_phone, sys_tenant_" +
-            "email, sys_tenant_remark, sys_tenant_username) VALUES ('字节跳动','T001',0,'张管理','13900000001','bd@example.com','总部','bytetech'),(" +
-            "'阿里巴巴','T002',1,'李管理','13900000002','ali@example.com','已到期','aligroup')");
 
         // 系统菜单种子（SUPER_ADMIN 自动可见）。目录 pid=0，子菜单 pid=100。
         // 仅当 sys_menu 为空时插入，避免重复。

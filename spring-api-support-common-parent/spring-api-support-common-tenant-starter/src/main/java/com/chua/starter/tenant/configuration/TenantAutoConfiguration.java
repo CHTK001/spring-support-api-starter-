@@ -18,7 +18,8 @@ import org.springframework.context.annotation.Import;
         TenantServerConfiguration.class,
         TenantClientConfiguration.class,
         TenantDataSourceFilterConfiguration.class,
-        TenantEndpointConfiguration.class
+        TenantEndpointConfiguration.class,
+        TenantH2DemoDataInitializer.class
 })
 /**
  * TenantAuto配置类，提供相关能力。
