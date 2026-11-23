@@ -200,10 +200,10 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 
 - 只想把采集能力作为库嵌入既有服务 —— 直接依赖 `spring-support-collect-starter` 即可（无 job-starter 时排期自动降级为 `LocalOnlyFlowSchedulePort`，流程照常设计与手动执行，仅无定时触发）；
 - 只需要调度台账与治理 —— 用 `spring-support-job-starter`；
-- 需要完整租户管理面的系统 —— 本应用仅打包 tenant 契约类（为 datasource-hub 的 `DatasourceTenantLookupAdapter` 提供接口），不扫描 `com.chua.starter.tenant`、不启用租户服务端；
+- 需要完整租户管理面的系统 —— 本应用仅打包 tenant 契约类（为 datapool 的 `DatasourceTenantLookupAdapter` 提供接口），不扫描 `com.chua.starter.tenant`、不启用租户服务端；
 - 生产长期使用 H2 —— H2 官方明确 Auto Server 不适用于生产，生产走 `prod` profile 连真实 MySQL。
 
-与相邻模块取舍：同仓库的 `spring-api-support-system-starter` / `spring-api-support-oauth-starter` 提供独立系统能力，而本模块内嵌 common-system 登录（static 协议自签令牌），不需要外部认证中心；AI 能力由 `spring-support-ai-starter` 提供，本模块只是它与 datasource-hub 的装配消费方。
+与相邻模块取舍：同仓库的 `spring-api-support-system-starter` / `spring-api-support-oauth-starter` 提供独立系统能力，而本模块内嵌 common-system 登录（static 协议自签令牌），不需要外部认证中心；AI 能力由 `spring-support-ai-starter` 提供，本模块只是它与 datapool 的装配消费方。
 
 ## 8. 扩展点
 

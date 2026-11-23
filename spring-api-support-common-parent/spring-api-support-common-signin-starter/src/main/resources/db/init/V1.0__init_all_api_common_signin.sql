@@ -1,7 +1,7 @@
 -- =====================================================================
 -- V1.0__init_all_api_common_signin.sql - spring-api-support-common-signin-starter 全量 DDL（合并自 1 个文件）
 -- 通道: INIT 同步建表；本文件只用通用 SQL，无动态 DDL。
--- 种子数据见 V1.0__initdata_all.sql（虚拟线程异步，不阻塞启动）。
+-- 种子数据见 V1.0__initdata_all_api_common_signin.sql（虚拟线程异步，不阻塞启动）。
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS `sign_in_points_record` (
     INDEX `sign_in_points_record_idx_sign_in_record_id` (`sign_in_record_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='签到积分流水表';
 
--- 默认积分规则种子数据已拆分至 V1.0__initdata_signin.sql（异步执行，不阻塞启动）
+-- 默认积分规则种子数据已拆分至 V1.0__initdata_all_api_common_signin.sql（异步执行，不阻塞启动）
 
 SET FOREIGN_KEY_CHECKS = 1;
 

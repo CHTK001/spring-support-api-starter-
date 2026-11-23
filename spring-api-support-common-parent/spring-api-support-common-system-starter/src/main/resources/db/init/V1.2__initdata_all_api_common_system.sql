@@ -110,7 +110,7 @@ WHERE `account` IS NOT NULL;
 -- 迁移放在这里才能被所有宿主的迁移器扫到。
 -- 幂等：带 WHERE 的 UPDATE，重复执行结果不变。
 -- 对应的列定义（sys_menu_show_type / sys_menu_show_value）已内联进
--- V1.2__init_all_api_common_system.sql 的 CREATE TABLE sys_menu。
+-- V1.3__init_all_api_common_system.sql 的 CREATE TABLE sys_menu。
 -- ---------------------------------------------------------------------
 
 UPDATE sys_menu

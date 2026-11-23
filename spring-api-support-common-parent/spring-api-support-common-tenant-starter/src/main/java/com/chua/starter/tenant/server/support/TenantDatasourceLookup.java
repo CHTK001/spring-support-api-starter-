@@ -3,8 +3,8 @@ package com.chua.starter.tenant.server.support;
 /**
  * 数据源中心台账查询口。
  *
- * <p><b>为什么是 SPI 而不是直接依赖 {@code datasource-hub-starter}</b>：tenanted 侧经常
- * 只装 tenant-starter，装上 datasource-hub 会连带拉起数据源中心的控制器、驱动类加载器、
+ * <p><b>为什么是 SPI 而不是直接依赖 {@code datapool-starter}</b>：tenanted 侧经常
+ * 只装 tenant-starter，装上 datapool 会连带拉起数据源中心的控制器、驱动类加载器、
  * 连接 TTL 清扫等一整套东西。反向依赖又会把两个 starter 绑死，谁先建表都成了问题。
  * 所以这里只定义「按 id 取一条实例信息」这一个方法，由装了台账的应用实现并注册为 Bean。</p>
  *

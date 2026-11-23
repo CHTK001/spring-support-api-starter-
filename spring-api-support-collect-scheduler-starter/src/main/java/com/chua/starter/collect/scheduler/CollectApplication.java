@@ -25,7 +25,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * {@code @MapperScan}（见 JobAutoConfiguration.MAPPER_PACKAGE）；采集的 mapper 归
  * CollectAutoConfiguration 负责。</p>
  *
- * <p>租户模块只作为 datasource-hub 的契约依赖打包：hub 的
+ * <p>租户模块只作为 datapool 的契约依赖打包：hub 的
  * {@code DatasourceTenantLookupAdapter} 实现 {@code TenantDatasourceLookup}，
  * 但 hub 把 tenant-starter 声明为 optional，不会传递到本应用。
  * 本应用不提供租户管理面，故不扫描 {@code com.chua.starter.tenant}；

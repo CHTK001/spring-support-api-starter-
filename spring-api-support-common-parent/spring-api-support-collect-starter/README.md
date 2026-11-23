@@ -17,7 +17,7 @@ flowchart TB
     subgraph PARENT["spring-support-parent-starter 反应堆"]
         COLLECT["spring-support-collect-starter（采集能力本体：engine/service/mapper/controller/notify/store）"]
         JOB["spring-support-job-starter（sys_job 作业台账 + 调度治理）"]
-        HUB["spring-support-datasource-hub-starter（数据源中心台账）"]
+        HUB["spring-support-datapool-starter（数据源中心台账）"]
         DS["spring-support-datasource-starter"]
         MB["spring-support-mybatis-starter"]
     end

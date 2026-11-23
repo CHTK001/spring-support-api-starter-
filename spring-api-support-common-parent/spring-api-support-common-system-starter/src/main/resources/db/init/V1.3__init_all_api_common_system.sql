@@ -1,4 +1,20 @@
 -- =====================================================================
+-- V1.3__init_all_api_common_system.sql - spring-api-support-common-system-starter 全量表结构（Flyway 收敛版）
+-- 通道: INIT 同步建表（表结构先于种子数据就位）
+-- 说明: 本文件是本模块唯一的建表入口。本次收敛把
+--   V1.2__init_all_api_common_system.sql（全量建表）、
+--   V1.2.1__ornament_dynamic_pendants.sql（饰品字典增量）、
+--   V1.2.2__ornament_anchor_outfit.sql（锚点列 + 搭配方案表）
+--   按版本顺序原样并入本文件并删除原文件。
+-- 幂等: 建表一律 CREATE TABLE IF NOT EXISTS；补列走 information_schema +
+--   PREPARE/EXECUTE；增量语句均带存在性守卫，可重复执行。FlywayLike 按
+--   文件名记账，新文件名对存量库会补跑一次。
+-- 顺序: 旧文件内容按 V1.2 -> V1.2.1 -> V1.2.2 原序拼接，未做任何语句改写。
+-- =====================================================================
+
+-- >>>>>>> merged from V1.2__init_all_api_common_system.sql <<<<<<<
+
+-- =====================================================================
 -- V1.2__init_all_api_common_system.sql - spring-api-support-common-system-starter 全量表结构
 -- 通道: INIT 同步建表（表结构先于种子数据就位）
 -- 版本递进原因: FlywayLike 按「脚本名 + 版本」记账，命中成功记录即跳过，
@@ -819,3 +835,85 @@ CREATE TABLE IF NOT EXISTS `sys_user_ornament_grant` (
     KEY `idx_sys_user_ornament_grant_expire` (`expire_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户饰品领取记录表';
 
+-- >>>>>>> merged from V1.2.1__ornament_dynamic_pendants.sql <<<<<<<
+
+-- =====================================================
+-- V1.2.1 饰品字典增量：6 款 APNG 动效头像挂件
+--
+-- 背景：V1.2 的 sys_ornament 种子只含字符挂件与昵称牌；
+--       本批为生成器新产的 APNG 动效挂件（蝶影/音弦/炽焰/星核/四叶/灵珠），
+--       独立成增量脚本，避免改动存量 initdata。
+-- 素材：public/assets/ornaments/orn-*.apng（96×96、8 帧、索引色，实心无孔；
+--       由 vue-support apps/vue-support-monitor-starter 的
+--       scripts/build-avatar-frames.mjs 生成，与头像框同一生成器）。
+-- 幂等：WHERE NOT EXISTS，与 V1.2 / 租户库初始化重复执行均安全。
+-- 口径：acquire=default 人人可戴；effect=none（APNG 自带动效，
+--       前端不再叠加 CSS 动效，reduced-motion 下浏览器自动停帧）。
+-- =====================================================
+
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'avatar-butterfly', '蝶影', 'avatar', 'glyph', NULL, '/assets/ornaments/orn-butterfly.apng', NULL, '#f9a8d4', 'default', 'none', NULL, 70, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'avatar-butterfly');
+
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'avatar-note', '音弦', 'avatar', 'glyph', NULL, '/assets/ornaments/orn-note.apng', NULL, '#38bdf8', 'default', 'none', NULL, 80, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'avatar-note');
+
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'avatar-flame', '炽焰', 'avatar', 'glyph', NULL, '/assets/ornaments/orn-flame.apng', NULL, '#fb923c', 'default', 'none', NULL, 90, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'avatar-flame');
+
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'avatar-starburst', '星核', 'avatar', 'glyph', NULL, '/assets/ornaments/orn-star.apng', NULL, '#facc15', 'default', 'none', NULL, 100, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'avatar-starburst');
+
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'avatar-clover', '四叶', 'avatar', 'glyph', NULL, '/assets/ornaments/orn-clover.apng', NULL, '#4ade80', 'default', 'none', NULL, 105, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'avatar-clover');
+
+INSERT INTO `sys_ornament` (`sys_ornament_code`, `sys_ornament_name`, `sys_ornament_slot`, `sys_ornament_kind`, `sys_ornament_glyph`, `sys_ornament_image`, `sys_ornament_css`, `sys_ornament_color`, `sys_ornament_acquire`, `sys_ornament_effect`, `sys_ornament_expire`, `sys_ornament_sort`, `sys_ornament_status`)
+SELECT 'avatar-orb', '灵珠', 'avatar', 'glyph', NULL, '/assets/ornaments/orn-orb.apng', NULL, '#a78bfa', 'default', 'none', NULL, 110, 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `sys_ornament` WHERE `sys_ornament_code` = 'avatar-orb');
+-- >>>>>>> merged from V1.2.2__ornament_anchor_outfit.sql <<<<<<<
+
+-- =====================================================
+-- V1.2.2 饰品第三轮增量：锚点列 + 搭配方案云保存表
+--
+-- 背景：
+--   1) sys_ornament 增加 sys_ornament_anchor 列：头像挂件锚点
+--      （top-right/top-left/bottom-right/bottom-left，空 = 前端默认右上）；
+--   2) 新增 sys_user_avatar_outfit 表：「我的搭配」云保存
+--      （一套方案 = 头像框 + 饰品编码集合，随登录态跨设备漫游）。
+-- 幂等：MySQL 不支持 ALTER TABLE ADD COLUMN IF NOT EXISTS，
+--       改用 information_schema 行计数 + PREPARE/EXECUTE 动态添加
+--       （与 tenant-starter 同口径）；建表用 CREATE TABLE IF NOT EXISTS。
+-- 口径：上架时间直接读 sys_ornament.create_time，本脚本不新增时间列。
+-- =====================================================
+
+-- ---------------------------------------------------------------------
+-- 1. sys_ornament.sys_ornament_anchor 头像挂件锚点
+-- ---------------------------------------------------------------------
+SET @col_count = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_ornament' AND COLUMN_NAME = 'sys_ornament_anchor');
+SET @add_anchor = CASE WHEN @col_count = 0 THEN 'ALTER TABLE `sys_ornament` ADD COLUMN `sys_ornament_anchor` VARCHAR(16) DEFAULT NULL COMMENT ''头像挂件锚点: top-right/top-left/bottom-right/bottom-left（空 = 前端默认右上）''' ELSE 'SELECT 1' END;
+PREPARE stmt_anchor FROM @add_anchor;
+EXECUTE stmt_anchor;
+DEALLOCATE PREPARE stmt_anchor;
+
+-- ---------------------------------------------------------------------
+-- 2. sys_user_avatar_outfit 用户头像搭配方案表
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `sys_user_avatar_outfit` (
+    `sys_user_avatar_outfit_id` INT NOT NULL AUTO_INCREMENT COMMENT '搭配方案ID',
+    `sys_user_id` int NOT NULL COMMENT '用户ID',
+    `outfit_name` varchar(64) NOT NULL COMMENT '方案名称',
+    `frame_id` int DEFAULT 0 COMMENT '头像框字典ID；0=不佩戴',
+    `ornament_codes` varchar(512) DEFAULT NULL COMMENT '饰品编码集合（逗号分隔，按佩戴顺序）',
+    `create_name` varchar(255) DEFAULT NULL COMMENT '创建人姓名',
+    `create_by` int DEFAULT NULL COMMENT '创建人',
+    `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+    `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+    `update_name` varchar(255) DEFAULT NULL COMMENT '更新人姓名',
+    `update_by` int DEFAULT NULL COMMENT '更新人',
+    PRIMARY KEY (`sys_user_avatar_outfit_id`),
+    KEY `idx_sys_user_avatar_outfit_user` (`sys_user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户头像搭配方案表';

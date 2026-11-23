@@ -35,7 +35,7 @@ flowchart TB
         JOBST["job-starter（调度 /v2/job/**）"]
         AIS["ai-starter（/v2/ai/** · /v2/models）"]
         FSY["filesystem-starter（文件存储 + 文件服务器 :18080）"]
-        DSH["datasource-hub-starter（/ms/monitor/db/**）"]
+        DSH["datapool-starter（/ms/monitor/db/**）"]
         DSS["datasource-starter（FlywayLike 脚本）"]
         RDS["redis-starter · socket-io-starter（:18171）"]
         UTL["email-starter · webhook-starter · aspose-starter<br/>groovy-starter（optional）· datasearch-starter"]
@@ -78,7 +78,7 @@ flowchart TD
 | 调度工作台与任务告警 | `spring-support-job-starter`；`SystemJobWebhookAlarmNotifier`、`SystemJobEmailAlarmNotifier` | `/v2/job/**`（`plugin.job.manage.enable=true` 时注册） |
 | AI 提供商管理 | `spring-support-ai-starter` | `/v2/ai/**`、`/v2/models`（context-path 下即 `/system/api/v2/ai/**`） |
 | 文件存储/预览/Office→PDF | `spring-support-filesystem-starter`、`utils-support-aspose-starter` | `/v2/file/**`；独立文件服务器 `0.0.0.0:18080` |
-| 数据源中心 | `spring-support-datasource-hub-starter`（`DbConsoleController`） | `/ms/monitor/db/**` |
+| 数据源中心 | `spring-support-datapool-starter`（`DbConsoleController`） | `/ms/monitor/db/**` |
 | 系统指标 | `spring-api-support-monitor-starter`（`SystemMetricAutoConfiguration` 自动装配） | `/api/apm/**` |
 | 成就系统（事件驱动） | `spring-api-support-common-achievement-starter` | REST + `UserActionEvent` 事件（见 docs/架构图.md） |
 | 签到 | `spring-api-support-common-signin-starter` | 见 spring-api-support-common-signin-starter |

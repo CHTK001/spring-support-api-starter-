@@ -1,7 +1,7 @@
 -- =====================================================================
 -- V1.0__init_all_api_common_achievement.sql - spring-api-support-common-achievement-starter 全量 DDL（合并自 1 个文件）
 -- 通道: INIT 同步建表；本文件只用通用 SQL，无动态 DDL。
--- 种子数据见 V1.0__initdata_all.sql（虚拟线程异步，不阻塞启动）。
+-- 种子数据见 V1.0__initdata_all_api_common_achievement.sql（虚拟线程异步，不阻塞启动）。
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS `user_achievement` (
     INDEX `user_achievement_idx_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户成就记录表';
 
--- 成就段位种子数据已拆分至 V1.0__initdata_achievement.sql（异步执行，不阻塞启动）
+-- 成就段位种子数据已拆分至 V1.0__initdata_all_api_common_achievement.sql（异步执行，不阻塞启动）
 
 SET FOREIGN_KEY_CHECKS = 1;
 

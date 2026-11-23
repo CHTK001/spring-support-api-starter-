@@ -32,7 +32,7 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
     </dependency>
-    <!-- 租户契约：datasource-hub 的 DatasourceTenantLookupAdapter 实现
+    <!-- 租户契约：datapool 的 DatasourceTenantLookupAdapter 实现
          TenantDatasourceLookup，而 hub 把 tenant-starter 声明为 optional，不随依赖传递。
          本应用内嵌 hub，必须自带 tenant 的类，否则 Spring 解析该适配器时会因
          TenantDatasourceLookup 缺失而启动失败。
@@ -43,7 +43,7 @@
       <artifactId>spring-api-support-common-tenant-starter</artifactId>
       <version>${project.version}</version>
     </dependency>
-    <!-- datasource-hub（内嵌）新版 DbConsoleController 的构造参数泛型引用了
+    <!-- datapool（内嵌）新版 DbConsoleController 的构造参数泛型引用了
          com.chua.starter.ai.support.service.AiChatFacadeService；hub 把 ai-starter
          声明为 optional（不传递），不显式引入则 Spring 解析方法参数通用类型时抛
          TypeNotPresentException，整个上下文启动失败。可部署形态必须自带 ai 模块，

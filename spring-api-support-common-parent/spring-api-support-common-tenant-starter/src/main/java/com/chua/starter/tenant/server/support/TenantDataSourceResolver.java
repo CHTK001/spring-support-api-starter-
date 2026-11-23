@@ -53,7 +53,7 @@ public class TenantDataSourceResolver {
     private final TenantProperties tenantProperties;
 
     /**
-     * 数据源台账查询口；未装 datasource-hub 的应用里为空
+     * 数据源台账查询口；未装 datapool 的应用里为空
      */
     private final ObjectProvider<TenantDatasourceLookup> datasourceLookup;
 

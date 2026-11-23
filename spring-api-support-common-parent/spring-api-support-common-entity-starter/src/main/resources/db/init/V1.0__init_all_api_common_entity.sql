@@ -340,7 +340,7 @@ CREATE TABLE IF NOT EXISTS `sys_sms_template` (
 --       原在 spring-api-support-oauth-starter（同样不在 lib/）
 --   sys_dept_principal_rel / sys_user_config / sys_user_layout /
 --   sys_user_third_party / sys_user_avatar_frame
---       原在 V1.0__init_all_api_system.sql，用户域下沉到
+--       原在 V1.0__init_all_api_system.sql（现并入 V1.4__init_all_api_system.sql），用户域下沉到
 --       common-system-starter 时被漏掉
 -- 规约：建表必须随实体代码一起归口，否则嵌入本模块的宿主起不来。
 -- 内容与原出处逐字一致，此处只做位置归口，不改结构。

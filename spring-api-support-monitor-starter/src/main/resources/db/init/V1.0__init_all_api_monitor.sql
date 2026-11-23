@@ -1,7 +1,7 @@
 -- =====================================================================
 -- V1.0__init_all_api_monitor.sql - spring-api-support-monitor-starter 全量 DDL（合并自 2 个文件）
 -- 通道: INIT 同步建表；本文件只用通用 SQL，无动态 DDL。
--- 种子数据见 V1.0__initdata_all.sql（虚拟线程异步，不阻塞启动）。
+-- 种子数据见 V1.0__initdata_all_api_monitor.sql（虚拟线程异步，不阻塞启动）。
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -357,7 +357,7 @@ CREATE TABLE IF NOT EXISTS ms_operation_log (
 
 -- 监控核心业务表（ms_monitor / ms_monitor_task / ms_monitor_metric_config /
 -- ms_monitor_gateway / ms_monitor_config）已统一由 spring-support-monitor-starter
--- 的 db/init/V5.0__init_all_monitor.sql 建表，本模块不再重复定义，避免同表两套列名。
+-- 的 db/init/V5.1__init_all_monitor.sql 建表，本模块不再重复定义，避免同表两套列名。
 
 
 SET FOREIGN_KEY_CHECKS = 1;
