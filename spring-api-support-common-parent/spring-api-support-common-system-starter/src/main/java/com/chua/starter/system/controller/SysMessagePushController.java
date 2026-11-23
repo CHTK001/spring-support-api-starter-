@@ -4,7 +4,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.task.message.MessageResponse;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.annotations.SysLog;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.system.pojo.message.MessageContentSendRequest;
 import com.chua.starter.system.pojo.message.MessageRecipientStatsVO;
 import com.chua.starter.system.pojo.message.MessageSendRequest;

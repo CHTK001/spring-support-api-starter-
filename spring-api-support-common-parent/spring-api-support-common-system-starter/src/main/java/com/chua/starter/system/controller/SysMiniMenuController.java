@@ -21,8 +21,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Set;
 
-import static com.chua.starter.oauth.client.support.contants.AuthConstant.ADMIN;
-import static com.chua.starter.oauth.client.support.contants.AuthConstant.SUPER_ADMIN;
+import static com.chua.starter.oauth.client.support.constants.AuthConstant.ADMIN;
+import static com.chua.starter.oauth.client.support.constants.AuthConstant.SUPER_ADMIN;
 
 /**
  * 小程序菜单接口

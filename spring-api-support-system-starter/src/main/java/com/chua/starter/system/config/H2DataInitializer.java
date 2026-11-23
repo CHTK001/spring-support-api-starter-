@@ -17,6 +17,9 @@ import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 
+import java.security.SecureRandom;
+import java.util.Base64;
+
 /**
  * H2 数据库初始化器：
  * 1) 清理旧表；2) 执行项目自带完整 DDL data-h2.sql（列与实体对齐）；
@@ -30,6 +33,18 @@ import javax.sql.DataSource;
 public class H2DataInitializer implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(H2DataInitializer.class);
+
+    /** 演示凭据随机源 */
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    /**
+     * 演示账号统一口令与盐值，写库时按校验端算法生成摘要。
+     * <p>优先取系统属性 {@code chua.demo.password} / {@code chua.demo.salt}
+     * （或环境变量 {@code CHUA_DEMO_PASSWORD} / {@code CHUA_DEMO_SALT}）；
+     * 均未配置时按次随机生成，源码不再保留可用口令。</p>
+     */
+    private static final String DEMO_PASSWORD = resolveDemoCredential("chua.demo.password", "CHUA_DEMO_PASSWORD");
+    private static final String DEMO_SALT = resolveDemoCredential("chua.demo.salt", "CHUA_DEMO_SALT");
 
     @Autowired
     /**
@@ -333,9 +348,8 @@ public class H2DataInitializer implements ApplicationRunner {
      * 插入Seed数据。
      */
     private void insertSeedData() {
-        // 摘要算法必须与登录校验端一致，盐值需与摘要配对写入
-        String salt = "123456";
-        String adminPwd = "'" + PasswordUtils.encrypt("admin123", salt) + "'";
+        // 摘要算法必须与登录校验端一致，盐值需与摘要配对写入；口令/盐值来自配置（未配置时随机）
+        String adminPwd = "'" + PasswordUtils.encrypt(DEMO_PASSWORD, DEMO_SALT) + "'";
 
         // 角色（data-h2.sql 可能已建 SUPER_ADMIN，这里补两个业务角色）
         jdbcTemplate.update("DELETE FROM sys_role WHERE sys_role_code IN ('OPERATOR','READ_ONLY')");
@@ -348,23 +362,23 @@ public class H2DataInitializer implements ApplicationRunner {
             "sort, sys_role_data_scope, sys_role_readonly, sys_role_remark) " +
             "VALUES (3,'只读用户','READ_ONLY',1,0,3,1,1,'只读权限')");
 
-        // 用户（覆盖口令，确保 admin123 可登录）
+        // 用户（覆盖口令，确保演示账号可登录；口令来源见类头 DEMO_PASSWORD 说明）
         // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：salt/adminPwd 均为本方法内常量派生值
-        jdbcTemplate.update("UPDATE sys_user SET sys_user_password=" + adminPwd + ", sys_user_salt='" + salt +
+        jdbcTemplate.update("UPDATE sys_user SET sys_user_password=" + adminPwd + ", sys_user_salt='" + DEMO_SALT +
             "', sys_user_status=1 WHERE sys_user_username='admin'");
         jdbcTemplate.update("DELETE FROM sys_user WHERE sys_user_username IN ('zhangsan','lisi','wangwu')");
         // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：salt/adminPwd 均为本方法内常量派生值
         jdbcTemplate.update("INSERT INTO sys_user (sys_user_id, sys_user_username, sys_user_password, sys_user_salt, sys_user_nickname, sys_" +
             "user_status, sys_dept_id) " +
-            "VALUES (2,'zhangsan'," + adminPwd + ",'" + salt + "','张三',1,2)");
+            "VALUES (2,'zhangsan'," + adminPwd + ",'" + DEMO_SALT + "','张三',1,2)");
         // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：salt/adminPwd 均为本方法内常量派生值
         jdbcTemplate.update("INSERT INTO sys_user (sys_user_id, sys_user_username, sys_user_password, sys_user_salt, sys_user_nickname, sys_" +
             "user_status, sys_dept_id) " +
-            "VALUES (3,'lisi'," + adminPwd + ",'" + salt + "','李四',1,2)");
+            "VALUES (3,'lisi'," + adminPwd + ",'" + DEMO_SALT + "','李四',1,2)");
         // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：salt/adminPwd 均为本方法内常量派生值
         jdbcTemplate.update("INSERT INTO sys_user (sys_user_id, sys_user_username, sys_user_password, sys_user_salt, sys_user_nickname, sys_" +
             "user_status, sys_dept_id) " +
-            "VALUES (4,'wangwu'," + adminPwd + ",'" + salt + "','王五',1,3)");
+            "VALUES (4,'wangwu'," + adminPwd + ",'" + DEMO_SALT + "','王五',1,3)");
         // 用户-角色
         jdbcTemplate.update("DELETE FROM sys_user_role");
         jdbcTemplate.update("INSERT INTO sys_user_role (sys_user_id, sys_role_id) VALUES (1,1),(2,2),(3,3),(4,2)");
@@ -502,5 +516,25 @@ public class H2DataInitializer implements ApplicationRunner {
             "(13,'小学','六年级','上','人教版'),(14,'小学','六年级','下','人教版')," +
             "(15,'初中','初一','上','人教版'),(16,'初中','初一','下','人教版'),(17,'初中','初二','上','人教版')," +
             "(18,'初中','初二','下','人教版'),(19,'初中','初三','上','人教版'),(20,'初中','初三','下','人教版')");
+    }
+
+    /**
+     * 解析演示凭据：优先系统属性，其次环境变量，均未配置时按次随机生成。
+     *
+     * @param sysProp 系统属性名
+     * @param envVar  环境变量名
+     * @return 凭据值
+     */
+    private static String resolveDemoCredential(String sysProp, String envVar) {
+        String value = System.getProperty(sysProp);
+        if (value == null || value.isBlank()) {
+            value = System.getenv(envVar);
+        }
+        if (value != null && !value.isBlank()) {
+            return value;
+        }
+        byte[] buf = new byte[12];
+        SECURE_RANDOM.nextBytes(buf);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
     }
 }

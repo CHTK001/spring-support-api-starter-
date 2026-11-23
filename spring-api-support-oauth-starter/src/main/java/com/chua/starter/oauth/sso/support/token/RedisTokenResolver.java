@@ -46,8 +46,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static com.chua.starter.oauth.client.support.contants.AuthConstant.TOKEN_PRE;
-import static com.chua.starter.oauth.client.support.contants.AuthConstant.TOKEN_REFRESH_PRE;
+import static com.chua.starter.oauth.client.support.constants.AuthConstant.TOKEN_PRE;
+import static com.chua.starter.oauth.client.support.constants.AuthConstant.TOKEN_REFRESH_PRE;
 
 /**
  * Redis 令牌管理器

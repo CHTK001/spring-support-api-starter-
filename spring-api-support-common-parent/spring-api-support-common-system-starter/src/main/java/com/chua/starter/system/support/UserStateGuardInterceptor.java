@@ -3,7 +3,7 @@ package com.chua.starter.system.support;
 
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.entity.system.SysUser;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.oauth.client.support.execute.AuthSessionUtils;
 import com.chua.starter.oauth.client.support.protocol.AbstractProtocol;
 import com.chua.starter.oauth.client.support.user.UserResume;

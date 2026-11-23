@@ -4,7 +4,7 @@ package com.chua.starter.system.controller;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.annotations.SysLog;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.system.constant.PolicyCacheName;
 import com.chua.starter.system.pojo.cache.CacheModuleDTO;
 import com.chua.starter.system.pojo.cache.CacheStatsDTO;

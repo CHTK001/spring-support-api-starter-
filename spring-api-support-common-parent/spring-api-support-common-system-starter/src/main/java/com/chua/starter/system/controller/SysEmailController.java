@@ -4,7 +4,7 @@ import com.chua.common.support.annotation.Ignore;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.annotations.SysLog;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.system.pojo.verify.EmailConnectivityVO;
 import com.chua.starter.system.pojo.EmailCodeRequest;
 import com.chua.starter.system.pojo.EmailLoginRequest;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import static com.chua.starter.oauth.client.support.contants.AuthConstant.ADMIN;
+import static com.chua.starter.oauth.client.support.constants.AuthConstant.ADMIN;
 
 /**
  * 邮箱服务器配置接口

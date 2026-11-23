@@ -7,7 +7,7 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.annotations.SysLog;
 import com.chua.starter.mybatis.entity.Query;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.system.SysAccountBlackwhite;
 import com.chua.starter.entity.system.SysPolicyConfig;

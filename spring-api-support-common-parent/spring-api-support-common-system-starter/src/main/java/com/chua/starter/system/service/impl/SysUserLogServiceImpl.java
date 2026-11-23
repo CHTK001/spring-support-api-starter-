@@ -10,7 +10,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.utils.DateUtils;
 import com.chua.common.support.utils.ObjectUtils;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.common.support.logger.UserLoggerInfo;
 import com.chua.starter.common.support.service.IptablesService;
 import com.chua.starter.mybatis.entity.Query;

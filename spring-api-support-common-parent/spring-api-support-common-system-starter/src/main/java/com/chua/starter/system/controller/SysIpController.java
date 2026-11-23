@@ -7,7 +7,7 @@ import com.chua.starter.common.support.service.IptablesService;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.mybatis.utils.PageResultUtils;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.entity.system.SysIpBlackwhite;
 import com.chua.starter.system.service.SysIpBlackwhiteService;
 import io.swagger.v3.oas.annotations.Operation;

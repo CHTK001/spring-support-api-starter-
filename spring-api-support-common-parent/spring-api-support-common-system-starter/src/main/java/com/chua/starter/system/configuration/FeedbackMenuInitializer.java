@@ -6,7 +6,7 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.entity.system.SysMenu;
 import com.chua.starter.entity.system.SysRole;
 import com.chua.starter.entity.system.SysRoleMenu;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.system.constant.SystemConstant;
 import com.chua.starter.system.mapper.SysMenuMapper;
 import com.chua.starter.system.mapper.SysRoleMapper;

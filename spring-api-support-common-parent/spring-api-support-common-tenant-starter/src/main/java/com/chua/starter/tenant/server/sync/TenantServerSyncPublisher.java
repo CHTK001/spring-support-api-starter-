@@ -39,8 +39,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -172,7 +172,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
                 : 0L;
         if (intervalSeconds > 0 || ackCheckIntervalSeconds > 0) {
 // [P3C C1 豁免] 场景化创建线程，需文档化
-            fullPushScheduler = Executors.newScheduledThreadPool(2, runnable -> {
+            fullPushScheduler = new ScheduledThreadPoolExecutor(2, runnable -> {
 // [P3C C1 豁免] 场景化创建线程，需文档化
                 Thread thread = new Thread(runnable, "tenant-sync-full-push");
                 thread.setDaemon(true);

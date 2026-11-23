@@ -2,7 +2,7 @@
 package com.chua.starter.system.controller;
 
 import com.chua.common.support.annotation.Ignore;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.common.support.utils.IdUtils;
 import com.chua.common.support.utils.RandomUtils;
 import com.chua.starter.common.support.constant.CaptchaTypeEnum;

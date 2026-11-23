@@ -18,7 +18,7 @@ import com.chua.starter.common.support.api.encode.ApiResponseEncodeConfiguration
 import com.chua.common.support.application.GlobalSettingFactory;
 import com.chua.starter.common.support.utils.RequestUtils;
 import com.chua.starter.mybatis.entity.Query;
-import com.chua.starter.oauth.client.support.contants.AuthConstant;
+import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.oauth.client.support.provider.ThirdLoginData;
 import com.chua.starter.service.SysSettingHistoryService;
 import com.chua.starter.service.SysSettingService;
