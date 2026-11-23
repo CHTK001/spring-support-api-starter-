@@ -5,6 +5,7 @@ import com.chua.common.support.lang.datasource.dialect.SqlName;
 import com.chua.common.support.utils.MapUtils;
 import com.chua.starter.entity.system.SysMenu;
 import com.chua.starter.entity.system.SysUser;
+import com.chua.starter.system.service.SysTenantSyncCommandService;
 import com.chua.starter.tenant.entity.SysTenant;
 import com.chua.starter.tenant.properties.TenantProperties;
 import com.chua.starter.tenant.server.mapper.SysServiceMapper;
@@ -23,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
-import java.util.stream.Collectors;
 
 /**
  * 默认租户数据同步提供者。
@@ -90,6 +90,11 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
      * 租户口令落库加解密（下发前解密）
      */
     private final TenantPasswordCipher tenantPasswordCipher;
+
+    /**
+     * system 域命令服务（sys_user / sys_menu 写入收敛到 system 模块）
+     */
+    private final SysTenantSyncCommandService sysTenantSyncCommandService;
 
     /**
      * 合法的租户 标识 列名白名单，用于防止 SQL 注入
@@ -159,32 +164,23 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
      * @return 创建tenant用户的结果
      */
     private SysUser createTenantUser(SysTenant tenant, String tenantIdColumn) {
-        String checkSql = String.format("SELECT COUNT(*) FROM sys_user WHERE %s = ?", tenantIdColumn);
-        Integer count = jdbcTemplate.queryForObject(checkSql, Integer.class, tenant.getSysTenantId());
+        int count = sysTenantSyncCommandService.countSyncUsers(jdbcTemplate, tenantIdColumn, tenant.getSysTenantId());
 
-        if (count != null && count > 0) {
+        if (count > 0) {
             log.info("[租户同步] 租户用户已存在，执行更新: tenantId={}", tenant.getSysTenantId());
             return updateTenantUser(tenant, tenantIdColumn);
         }
 
-        String insertSql = String.format("""
-                INSERT INTO sys_user (
-                    sys_user_nickname, sys_user_username, sys_user_password,
-                    sys_user_phone, sys_user_email, sys_user_status,
-                    %s, create_time, update_time
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-                """, tenantIdColumn);
-
-        jdbcTemplate.update(insertSql,
-                tenant.getSysTenantName(),
-                tenant.getSysTenantUsername(),
-                // 库里是密文，这里下发明文，租户端按原逻辑存储，线格式不变
-                tenantPasswordCipher.decrypt(tenant.getSysTenantPassword()),
-                tenant.getSysTenantPhone(),
-                tenant.getSysTenantEmail(),
-                tenant.getSysTenantStatus() == null ? 0 : tenant.getSysTenantStatus(),
-                tenant.getSysTenantId()
-        );
+        sysTenantSyncCommandService.insertSyncUser(jdbcTemplate, tenantIdColumn,
+                new SysTenantSyncCommandService.SyncUser(
+                        tenant.getSysTenantId(),
+                        tenant.getSysTenantName(),
+                        tenant.getSysTenantUsername(),
+                        // 库里是密文，这里下发明文，租户端按原逻辑存储，线格式不变
+                        tenantPasswordCipher.decrypt(tenant.getSysTenantPassword()),
+                        tenant.getSysTenantPhone(),
+                        tenant.getSysTenantEmail(),
+                        tenant.getSysTenantStatus() == null ? 0 : tenant.getSysTenantStatus()));
 
         log.info("[租户同步] 创建租户用户成功: tenantId={}, username={}",
                 tenant.getSysTenantId(), tenant.getSysTenantUsername());
@@ -199,31 +195,18 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
      * @return 更新tenant用户的结果
      */
     private SysUser updateTenantUser(SysTenant tenant, String tenantIdColumn) {
-        StringBuilder updateSql = new StringBuilder("""
-                UPDATE sys_user SET
-                    sys_user_nickname = ?,
-                    sys_user_username = ?,
-                    sys_user_phone = ?,
-                    sys_user_email = ?,
-                    sys_user_status = ?
-                """);
-        List<Object> params = new ArrayList<>();
-        params.add(tenant.getSysTenantName());
-        params.add(tenant.getSysTenantUsername());
-        params.add(tenant.getSysTenantPhone());
-        params.add(tenant.getSysTenantEmail());
-        params.add(tenant.getSysTenantStatus());
-
-        if (TenantSyncMessageSupport.hasText(tenant.getSysTenantPassword())) {
-            updateSql.append(", sys_user_password = ?");
-            // 库里是密文，这里下发明文，租户端按原逻辑存储，线格式不变
-            params.add(tenantPasswordCipher.decrypt(tenant.getSysTenantPassword()));
-        }
-
-        updateSql.append(", update_time = NOW() WHERE ").append(tenantIdColumn).append(" = ?");
-        params.add(tenant.getSysTenantId());
-
-        int rows = jdbcTemplate.update(updateSql.toString(), params.toArray());
+        int rows = sysTenantSyncCommandService.updateSyncUser(jdbcTemplate, tenantIdColumn,
+                new SysTenantSyncCommandService.SyncUser(
+                        tenant.getSysTenantId(),
+                        tenant.getSysTenantName(),
+                        tenant.getSysTenantUsername(),
+                        TenantSyncMessageSupport.hasText(tenant.getSysTenantPassword())
+                                // 库里是密文，这里下发明文，租户端按原逻辑存储，线格式不变
+                                ? tenantPasswordCipher.decrypt(tenant.getSysTenantPassword())
+                                : null,
+                        tenant.getSysTenantPhone(),
+                        tenant.getSysTenantEmail(),
+                        tenant.getSysTenantStatus()));
         if (rows == 0) {
             log.info("[租户同步] 租户用户不存在，转为创建: tenantId={}", tenant.getSysTenantId());
             return createTenantUser(tenant, tenantIdColumn);
@@ -240,8 +223,7 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
      * @param tenantIdColumn tenantIdColumn
      */
     private void deleteTenantUser(String tenantId, String tenantIdColumn) {
-        String deleteSql = String.format("DELETE FROM sys_user WHERE %s = ?", tenantIdColumn);
-        int rows = jdbcTemplate.update(deleteSql, tenantId);
+        int rows = sysTenantSyncCommandService.deleteSyncUsers(jdbcTemplate, tenantIdColumn, tenantId);
         log.info("[租户同步] 删除租户用户: tenantId={}, rows={}", tenantId, rows);
     }
 
@@ -277,23 +259,9 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
 
         try {
             if (menuIds == null || menuIds.isEmpty()) {
-                String deleteSql = String.format("DELETE FROM sys_menu WHERE %s = ?", tenantIdColumn);
-                jdbcTemplate.update(deleteSql, tenantId);
                 log.info("[租户同步] 清空租户菜单: tenantId={}", tenantId);
-                return true;
             }
-
-            String placeholders = menuIds.stream().map(menuId -> "?").collect(Collectors.joining(","));
-            String deleteSql = String.format(
-                    "DELETE FROM sys_menu WHERE %s = ? AND sys_menu_id NOT IN (%s)",
-                    tenantIdColumn, placeholders);
-
-            Object[] params = new Object[menuIds.size() + 1];
-            params[0] = tenantId;
-            for (int i = 0; i < menuIds.size(); i++) {
-                params[i + 1] = menuIds.get(i);
-            }
-            int rows = jdbcTemplate.update(deleteSql, params);
+            int rows = sysTenantSyncCommandService.deleteMenusNotIn(jdbcTemplate, tenantId, tenantIdColumn, menuIds);
 
             log.info("[租户同步] 裁剪租户菜单完成: tenantId={}, 保留菜单数={}, 删除数量={}",
                     tenantId, menuIds.size(), rows);
@@ -570,25 +538,11 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
             }
             keepIds.add(sysMenu.getSysMenuId());
             // upsert: 新增的插入，存在的更新（含 hidden/状态等字段），避免清空重录
-            upsertMenu(tenantId, menu, tenantIdColumn);
+            sysTenantSyncCommandService.upsertMenu(jdbcTemplate, tenantId, tenantIdColumn, sysMenu);
         }
 
         // 清理平台已删除的菜单：删除当前租户下不在推送列表中的菜单记录
-        if (keepIds.isEmpty()) {
-            String deleteSql = String.format("DELETE FROM sys_menu WHERE %s = ?", tenantIdColumn);
-            jdbcTemplate.update(deleteSql, tenantId);
-            return;
-        }
-        String placeholders = keepIds.stream().map(menuId -> "?").collect(Collectors.joining(","));
-        String deleteSql = String.format(
-                "DELETE FROM sys_menu WHERE %s = ? AND sys_menu_id NOT IN (%s)",
-                tenantIdColumn, placeholders);
-        Object[] params = new Object[keepIds.size() + 1];
-        params[0] = tenantId;
-        for (int i = 0; i < keepIds.size(); i++) {
-            params[i + 1] = keepIds.get(i);
-        }
-        jdbcTemplate.update(deleteSql, params);
+        sysTenantSyncCommandService.deleteMenusNotIn(jdbcTemplate, tenantId, tenantIdColumn, keepIds);
     }
 
     /**
@@ -599,83 +553,7 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
      * @param tenantIdColumn tenantIdColumn
      */
     private void upsertMenu(String tenantId, Map<String, Object> menu, String tenantIdColumn) {
-        SysMenu sysMenu = toSysMenu(menu);
-        if (sysMenu.getSysMenuId() == null) {
-            log.warn("[租户同步] 菜单ID为空，忽略数据: {}", menu);
-            return;
-        }
-
-        String checkSql = "SELECT COUNT(*) FROM sys_menu WHERE sys_menu_id = ?";
-        Integer count = jdbcTemplate.queryForObject(checkSql, Integer.class, sysMenu.getSysMenuId());
-
-        if (count != null && count > 0) {
-            updateMenu(tenantId, sysMenu, tenantIdColumn);
-            return;
-        }
-        insertMenu(tenantId, sysMenu, tenantIdColumn);
-    }
-
-    /**
-     * 更新Menu
-     *
-     * @param tenantId tenantId
-     * @param menu menu
-     * @param tenantIdColumn tenantIdColumn
-     */
-    private void updateMenu(String tenantId, SysMenu menu, String tenantIdColumn) {
-        String updateSql = String.format("""
-                UPDATE sys_menu SET
-                    %s = ?,
-                    sys_menu_name = ?, sys_menu_path = ?, sys_menu_i18n = ?, sys_menu_title = ?,
-                    sys_menu_perm = ?, sys_menu_pid = ?, sys_menu_tree_id = ?, sys_menu_component = ?,
-                    sys_menu_icon = ?, sys_menu_extra_icon = ?, sys_menu_type = ?, sys_menu_sort = ?,
-                    sys_menu_hidden = ?, sys_menu_show_parent = ?, sys_menu_hidden_tag = ?, sys_menu_fixed_tag = ?,
-                    sys_menu_redirect = ?, sys_menu_enter_transition = ?, sys_menu_leave_transition = ?,
-                    sys_menu_active_path = ?, sys_menu_frame_src = ?, sys_menu_keep_alive = ?,
-                    sys_menu_role = ?, sys_menu_home = ?, sys_menu_engine = ?, update_time = NOW()
-                WHERE sys_menu_id = ?
-                """, tenantIdColumn);
-
-        jdbcTemplate.update(updateSql,
-                tenantId,
-                menu.getSysMenuName(), menu.getSysMenuPath(), menu.getSysMenuI18n(), menu.getSysMenuTitle(),
-                menu.getSysMenuPerm(), menu.getSysMenuPid(), menu.getSysMenuTreeId(), menu.getSysMenuComponent(),
-                menu.getSysMenuIcon(), menu.getSysMenuExtraIcon(), menu.getSysMenuType(), menu.getSysMenuSort(),
-                menu.getSysMenuHidden(), menu.getSysMenuShowParent(), menu.getSysMenuHiddenTag(), menu.getSysMenuFixedTag(),
-                menu.getSysMenuRedirect(), menu.getSysMenuEnterTransition(), menu.getSysMenuLeaveTransition(),
-                menu.getSysMenuActivePath(), menu.getSysMenuFrameSrc(), menu.getSysMenuKeepAlive(),
-                menu.getSysMenuRole(), menu.getSysMenuHome(), menu.getSysMenuEngine(),
-                menu.getSysMenuId());
-    }
-
-    /**
-     * 插入Menu
-     *
-     * @param tenantId tenantId
-     * @param menu menu
-     * @param tenantIdColumn tenantIdColumn
-     */
-    private void insertMenu(String tenantId, SysMenu menu, String tenantIdColumn) {
-        String insertSql = String.format("""
-                INSERT INTO sys_menu (
-                    sys_menu_id, sys_menu_name, sys_menu_path, sys_menu_i18n, sys_menu_title,
-                    sys_menu_perm, sys_menu_pid, sys_menu_tree_id, sys_menu_component,
-                    sys_menu_icon, sys_menu_extra_icon, sys_menu_type, sys_menu_sort,
-                    sys_menu_hidden, sys_menu_show_parent, sys_menu_hidden_tag, sys_menu_fixed_tag,
-                    sys_menu_redirect, sys_menu_enter_transition, sys_menu_leave_transition, sys_menu_active_path,
-                    sys_menu_frame_src, sys_menu_keep_alive, sys_menu_role, sys_menu_home,
-                    sys_menu_engine, sys_menu_remind, %s, create_time, update_time
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-                """, tenantIdColumn);
-
-        jdbcTemplate.update(insertSql,
-                menu.getSysMenuId(), menu.getSysMenuName(), menu.getSysMenuPath(), menu.getSysMenuI18n(), menu.getSysMenuTitle(),
-                menu.getSysMenuPerm(), menu.getSysMenuPid(), menu.getSysMenuTreeId(), menu.getSysMenuComponent(),
-                menu.getSysMenuIcon(), menu.getSysMenuExtraIcon(), menu.getSysMenuType(), menu.getSysMenuSort(),
-                menu.getSysMenuHidden(), menu.getSysMenuShowParent(), menu.getSysMenuHiddenTag(), menu.getSysMenuFixedTag(),
-                menu.getSysMenuRedirect(), menu.getSysMenuEnterTransition(), menu.getSysMenuLeaveTransition(), menu.getSysMenuActivePath(),
-                menu.getSysMenuFrameSrc(), menu.getSysMenuKeepAlive(), menu.getSysMenuRole(), menu.getSysMenuHome(),
-                menu.getSysMenuEngine(), menu.getSysMenuRemind(), tenantId);
+        sysTenantSyncCommandService.upsertMenu(jdbcTemplate, tenantId, tenantIdColumn, toSysMenu(menu));
     }
 
     /**
@@ -687,11 +565,7 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
      */
     private void deleteMenu(String tenantId, Map<String, Object> menu, String tenantIdColumn) {
         Integer menuId = MapUtils.getInteger(menu, "sysMenuId", 0);
-        if (menuId == 0) {
-            return;
-        }
-        String deleteSql = String.format("DELETE FROM sys_menu WHERE sys_menu_id = ? AND %s = ?", tenantIdColumn);
-        jdbcTemplate.update(deleteSql, menuId, tenantId);
+        sysTenantSyncCommandService.deleteMenu(jdbcTemplate, tenantId, tenantIdColumn, menuId);
     }
 
     /**

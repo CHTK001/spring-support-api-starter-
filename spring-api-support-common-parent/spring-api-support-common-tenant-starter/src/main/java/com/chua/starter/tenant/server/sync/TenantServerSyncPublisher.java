@@ -3,7 +3,7 @@ package com.chua.starter.tenant.server.sync;
 import com.chua.starter.entity.system.SysMenu;
 import com.chua.starter.sync.support.pojo.ClientInfo;
 import com.chua.starter.sync.support.server.SyncServer;
-import com.chua.starter.system.mapper.SysMenuMapper;
+import com.chua.starter.system.service.SysMenuService;
 import com.chua.starter.tenant.entity.SysService;
 import com.chua.starter.tenant.entity.SysServiceModule;
 import com.chua.starter.tenant.entity.SysServiceModuleItem;
@@ -122,9 +122,9 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
     */
     private final SysTenantServiceMapper sysTenantServiceMapper;
     /**
-     * sysmenumapper
+     * sysmenu服务
     */
-    private final SysMenuMapper sysMenuMapper;
+    private final SysMenuService sysMenuService;
     /**
      * SYS服务映射器
     */
@@ -303,7 +303,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
             if (TenantSyncMessageSupport.OP_DELETE.equals(operation)) {
                 menus = List.of(Map.of("sysMenuId", menuId));
             } else {
-                SysMenu menu = sysMenuMapper.selectById(menuId);
+                SysMenu menu = sysMenuService.getById(menuId);
                 if (menu == null) {
                     return;
                 }
@@ -744,7 +744,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
             return List.of();
         }
 
-        List<SysMenu> selectedMenus = sysMenuMapper.selectBatchIds(menuIds);
+        List<SysMenu> selectedMenus = sysMenuService.listByIds(menuIds);
         if (selectedMenus == null || selectedMenus.isEmpty()) {
             return List.of();
         }

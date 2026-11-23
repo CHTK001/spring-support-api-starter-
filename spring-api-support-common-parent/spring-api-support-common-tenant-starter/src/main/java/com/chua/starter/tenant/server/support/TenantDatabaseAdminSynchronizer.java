@@ -1,7 +1,6 @@
 package com.chua.starter.tenant.server.support;
 
-import com.chua.common.support.utils.IdUtils;
-import com.chua.starter.system.util.PasswordUtils;
+import com.chua.starter.system.service.SysTenantSyncCommandService;
 import com.chua.starter.tenant.entity.SysTenant;
 import com.chua.starter.tenant.properties.TenantProperties;
 import lombok.RequiredArgsConstructor;
@@ -11,8 +10,6 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
-import java.sql.Timestamp;
-import java.util.List;
 
 /**
  * 租户库管理员账号同步器。
@@ -47,21 +44,6 @@ import java.util.List;
 public class TenantDatabaseAdminSynchronizer {
 
     /**
-     * 租户库管理员的角色编码（{@code db/init} 种子里 {@code sys_role_id=1} 的那一条）
-     */
-    private static final String SUPER_ADMIN_ROLE_CODE = "SUPER_ADMIN";
-
-    /**
-     * 租户库默认部门（{@code db/init} 种子里 {@code sys_dept_id=1 总部}）
-     */
-    private static final int DEFAULT_DEPT_ID = 1;
-
-    /**
-     * 盐值长度，与种子账号（{@code '123456'}）保持同一量级，避免两种长度的盐混用
-     */
-    private static final int SALT_LENGTH = 6;
-
-    /**
      * 租户配置
      */
     private final TenantProperties tenantProperties;
@@ -75,6 +57,11 @@ public class TenantDatabaseAdminSynchronizer {
      * 租户库连接信息解析器（自填字段 / 数据源台账 / 平台自身实例）
      */
     private final TenantDataSourceResolver tenantDataSourceResolver;
+
+    /**
+     * system 域命令服务（租户库 sys_user / sys_user_role 写入收敛到 system 模块）
+     */
+    private final SysTenantSyncCommandService sysTenantSyncCommandService;
 
     /**
      * 是否具备「同步租户库管理员」的前提条件。
@@ -159,130 +146,27 @@ public class TenantDatabaseAdminSynchronizer {
         try {
             JdbcTemplate jdbc = new JdbcTemplate(buildDataSource(jdbcUrl,
                     info.username(), plainSqlPassword));
-            List<java.util.Map<String, Object>> rows = jdbc.queryForList(
-                    "SELECT sys_user_id, sys_user_salt FROM sys_user "
-                            + "WHERE sys_user_username = ? AND sys_user_delete = 0", username);
-            if (rows.isEmpty()) {
-                int userId = insertAdmin(jdbc, tenant, username, plainPassword);
-                bindSuperAdmin(jdbc, userId);
+            SysTenantSyncCommandService.AdminSyncResult result = sysTenantSyncCommandService.upsertAdminAccount(jdbc,
+                    new SysTenantSyncCommandService.AdminAccount(username,
+                            tenant.getSysTenantName(),
+                            plainPassword,
+                            tenant.getSysTenantPhone(),
+                            tenant.getSysTenantEmail(),
+                            "tenant-provision"));
+            if (result.created()) {
                 log.info("[租户库管理员] 已创建: tenantId={}, username={}, userId={}",
-                        tenant.getSysTenantId(), username, userId);
-                return Result.created(userId, "租户库管理员已创建: " + username);
+                        tenant.getSysTenantId(), username, result.userId());
+                return Result.created(result.userId(), "租户库管理员已创建: " + username);
             }
-
-            Object idValue = rows.get(0).get("sys_user_id");
-            Object saltValue = rows.get(0).get("sys_user_salt");
-            int userId = idValue instanceof Number number ? number.intValue() : Integer.parseInt(String.valueOf(idValue));
-            String salt = saltValue == null || String.valueOf(saltValue).isBlank()
-                    ? newSalt()
-                    : String.valueOf(saltValue);
-            jdbc.update("UPDATE sys_user SET sys_user_password = ?, sys_user_salt = ?, "
-                            + "sys_user_status = 1, sys_user_delete = 0 WHERE sys_user_id = ?",
-                    PasswordUtils.encrypt(plainPassword, salt), salt, userId);
-            bindSuperAdmin(jdbc, userId);
             log.info("[租户库管理员] 已同步口令: tenantId={}, username={}, userId={}",
-                    tenant.getSysTenantId(), username, userId);
-            return Result.updated(userId, "租户库管理员口令已同步: " + username);
+                    tenant.getSysTenantId(), username, result.userId());
+            return Result.updated(result.userId(), "租户库管理员口令已同步: " + username);
         } catch (Exception e) {
             // 库/表可能还没就绪（脚本异步通道未跑完）：只记日志，不让调用方 500
             log.warn("[租户库管理员] 同步失败 tenantId={}, username={}: {}",
                     tenant.getSysTenantId(), username, e.getMessage());
             return Result.failed("同步租户库管理员失败: " + e.getMessage());
         }
-    }
-
-    /**
-     * 插入租户库管理员账号。
-     *
-     * @param jdbc        租户库 JdbcTemplate
-     * @param tenant      租户记录
-     * @param username    管理员账号
-     * @param plainPassword 明文口令
-     * @return 新账号主键
-     */
-    private int insertAdmin(JdbcTemplate jdbc, SysTenant tenant, String username, String plainPassword) {
-        String salt = newSalt();
-        Timestamp now = new Timestamp(System.currentTimeMillis());
-        Integer deptId = existingDeptId(jdbc);
-        jdbc.update("INSERT INTO sys_user (sys_user_username, sys_user_nickname, sys_user_password, "
-                        + "sys_user_salt, sys_user_delete, sys_user_status, sys_user_in_system, sys_dept_id, "
-                        + "sys_user_phone, sys_user_email, sys_client_id, create_name, create_time, "
-                        + "sys_user_must_change_password) "
-                        + "VALUES (?, ?, ?, ?, 0, 1, 1, ?, ?, ?, NULL, ?, ?, 0)",
-                username,
-                hasText(tenant.getSysTenantName()) ? tenant.getSysTenantName() : username,
-                PasswordUtils.encrypt(plainPassword, salt),
-                salt,
-                deptId,
-                tenant.getSysTenantPhone(),
-                tenant.getSysTenantEmail(),
-                "tenant-provision",
-                now);
-        Integer id = jdbc.queryForObject(
-                "SELECT sys_user_id FROM sys_user WHERE sys_user_username = ? AND sys_user_delete = 0",
-                Integer.class, username);
-        if (id == null) {
-            throw new IllegalStateException("租户库管理员插入后未查到主键: " + username);
-        }
-        return id;
-    }
-
-    /**
-     * 绑定超级管理员角色（角色种子缺失时只告警，不打断账号创建）。
-     *
-     * @param jdbc   租户库 JdbcTemplate
-     * @param userId 账号主键
-     */
-    private void bindSuperAdmin(JdbcTemplate jdbc, int userId) {
-        try {
-            List<Integer> roleIds = jdbc.queryForList(
-                    "SELECT sys_role_id FROM sys_role WHERE sys_role_code = ?",
-                    Integer.class, SUPER_ADMIN_ROLE_CODE);
-            if (roleIds.isEmpty()) {
-                // 种子（initdata 通道）可能还没跑完：账号已经能登录，角色可以下次补
-                log.warn("[租户库管理员] 租户库缺少 {} 角色种子，暂不绑定角色（可再次同步补做）",
-                        SUPER_ADMIN_ROLE_CODE);
-                return;
-            }
-            int roleId = roleIds.get(0);
-            List<Integer> bound = jdbc.queryForList(
-                    "SELECT sys_user_role_id FROM sys_user_role WHERE sys_user_id = ? AND sys_role_id = ?",
-                    Integer.class, userId, roleId);
-            if (!bound.isEmpty()) {
-                return;
-            }
-            jdbc.update("INSERT INTO sys_user_role (sys_user_id, sys_role_id) VALUES (?, ?)", userId, roleId);
-            log.info("[租户库管理员] 已绑定角色: userId={}, roleId={}", userId, roleId);
-        } catch (Exception e) {
-            log.warn("[租户库管理员] 绑定角色失败（不影响账号本身）: {}", e.getMessage());
-        }
-    }
-
-    /**
-     * 取种子里的默认部门，缺失时返回 {@code null}（部门非必填，硬写 1 会造出孤儿外键）。
-     *
-     * @param jdbc 租户库 JdbcTemplate
-     * @return 部门ID
-     */
-    private Integer existingDeptId(JdbcTemplate jdbc) {
-        try {
-            List<Integer> deptIds = jdbc.queryForList(
-                    "SELECT sys_dept_id FROM sys_dept WHERE sys_dept_id = ?",
-                    Integer.class, DEFAULT_DEPT_ID);
-            return deptIds.isEmpty() ? null : deptIds.get(0);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /**
-     * 生成口令盐值。
-     *
-     * @return 盐值
-     */
-    private String newSalt() {
-        String uuid = IdUtils.createSimpleUuid();
-        return uuid.length() <= SALT_LENGTH ? uuid : uuid.substring(0, SALT_LENGTH);
     }
 
     /**
