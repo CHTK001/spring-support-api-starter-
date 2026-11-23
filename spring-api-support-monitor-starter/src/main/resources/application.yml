@@ -31,6 +31,20 @@ server:
     context-path: /monitor/api
 
 plugin:
+  logger:
+    # 日志中心服务端模式：启动 TCP 接收端（接收各服务 client 推送）+ 存储 + /v2/logger 查询 API；
+    # client 采集端不装配（各业务宿主经 spring-support-common-starter 传递获得 client 能力）
+    type: server
+    server:
+      # TCP 接收端口（与 194 现网 monitor-api 的 logger 端口一致）
+      port: 19394
+      # 注册/发现服务名，与客户端 plugin.logger.client.service-name 对齐
+      service-name: logger-server
+    storage:
+      # 复用容器 DataSource 落 JDBC（monitordb 的 sys_logger* 表）
+      engine: datasource-bean
+      # 原始日志保留时长（小时）
+      retention-hours: 72
   api:
     platform:
       name: MONITOR

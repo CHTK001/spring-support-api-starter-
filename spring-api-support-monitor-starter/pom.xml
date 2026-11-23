@@ -43,6 +43,12 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-monitor-starter</artifactId>
         </dependency>
+        <!-- 日志中心服务端：plugin.logger.type=server 时启用 TCP 接收端 + 存储 + /v2/logger 查询 API；
+             存储复用本应用 DataSource 落 JDBC（sys_logger* 表由 logger 的 db/init 脚本经 FlywayLike 创建） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-logger-starter</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-api-support-common-service-starter</artifactId>

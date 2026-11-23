@@ -254,6 +254,15 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- 日志采集/检索一体化模块：monitor 应用以 server 模式集成
+                 （TCP 接收 + 存储 + /v2/logger REST/SSE）；
+                 client 模式已随 spring-support-common-starter 传递给全部宿主 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-logger-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <!-- 监控服务端引擎（agent HTTP 上报管线 / 指标落库 / 告警 / ms_monitor* 表迁移）。
                  monitor 应用以 server 形态集成；客户端引擎在其 core 依赖内，
                  仅当宿主声明 plugin.monitor.mode=client 时才装配 -->
