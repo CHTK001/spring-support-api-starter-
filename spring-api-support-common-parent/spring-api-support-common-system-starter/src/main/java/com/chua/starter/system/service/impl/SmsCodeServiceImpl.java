@@ -41,6 +41,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -92,6 +93,11 @@ public class SmsCodeServiceImpl implements SmsCodeService {
      * 短信注册账号的默认角色编码（sys_role.sys_role_code 的「普通用户」）
      */
     private static final String SMS_REGISTER_DEFAULT_ROLE_CODE = "USER";
+
+    /**
+     * 验证码随机源（SecureRandom，替代可预测的 {@code Math.random()}）
+     */
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     /**
      * 字符串Redis模板
@@ -176,7 +182,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
         }
 
         // 生成验证码(6位数字)
-        String code = String.format("%0" + CODE_LENGTH + "d", (int) (Math.random() * Math.pow(10, CODE_LENGTH)));
+        String code = String.format("%0" + CODE_LENGTH + "d", SECURE_RANDOM.nextInt((int) Math.pow(10, CODE_LENGTH)));
         log.info("生成短信验证码: phone={}, bizType={}", phone, bizType);
 
         // 发送短信：模板码与签名取账号配置，验证码作为模板变量传入

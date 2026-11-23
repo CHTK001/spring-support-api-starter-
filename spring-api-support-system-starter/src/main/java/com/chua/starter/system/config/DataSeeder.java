@@ -1,6 +1,9 @@
 // [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.system.config;
 
+import java.security.SecureRandom;
+import java.util.Base64;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -24,10 +27,18 @@ import com.chua.starter.system.util.PasswordUtils;
 public class DataSeeder implements ApplicationListener<ApplicationReadyEvent> {
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
     /**
-     * 演示账号统一口令与盐值，写库时按校验端算法生成摘要
+     * 演示凭据随机源
      */
-    private static final String DEMO_PASSWORD = "admin123";
-    private static final String DEMO_SALT = "123456";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    /**
+     * 演示账号统一口令与盐值，写库时按校验端算法生成摘要。
+     * <p>优先取系统属性 {@code chua.demo.password} / {@code chua.demo.salt}
+     * （或环境变量 {@code CHUA_DEMO_PASSWORD} / {@code CHUA_DEMO_SALT}）；
+     * 均未配置时按次随机生成，源码不再保留可用口令。</p>
+     */
+    private static final String DEMO_PASSWORD = resolveDemoCredential("chua.demo.password", "CHUA_DEMO_PASSWORD");
+    private static final String DEMO_SALT = resolveDemoCredential("chua.demo.salt", "CHUA_DEMO_SALT");
     private final JdbcTemplate jdbc;
     /**
      * 构造数据播种器。
@@ -40,7 +51,7 @@ public class DataSeeder implements ApplicationListener<ApplicationReadyEvent> {
     public void onApplicationEvent(ApplicationReadyEvent event) {
         // 摘要算法必须与登录校验端一致，否则演示账号写入口令后无法登录
         String adminPwd = "'" + PasswordUtils.encrypt(DEMO_PASSWORD, DEMO_SALT) + "'";
-        log.info("[DataSeeder] 开始补充演示数据（ApplicationReady）");
+        log.info("[DataSeeder] 开始补充演示数据（ApplicationReady）；演示口令未显式配置时为按次随机值（可用 chua.demo.password / chua.demo.salt 固定）：password={}", DEMO_PASSWORD);
 
         // 补齐当前实体引用但旧建表 DDL 缺失的列
         alter("ALTER TABLE sys_user ADD COLUMN IF NOT EXISTS remark VARCHAR(500)");
@@ -228,5 +239,25 @@ public class DataSeeder implements ApplicationListener<ApplicationReadyEvent> {
     private Integer queryForInt(String sql) {
         try { return jdbc.queryForObject(sql, Integer.class); }
         catch (Exception e) { return null; }
+    }
+
+    /**
+     * 解析演示凭据：优先系统属性，其次环境变量，均未配置时按次随机生成。
+     *
+     * @param sysProp 系统属性名
+     * @param envVar  环境变量名
+     * @return 凭据值
+     */
+    private static String resolveDemoCredential(String sysProp, String envVar) {
+        String value = System.getProperty(sysProp);
+        if (value == null || value.isBlank()) {
+            value = System.getenv(envVar);
+        }
+        if (value != null && !value.isBlank()) {
+            return value;
+        }
+        byte[] buf = new byte[12];
+        SECURE_RANDOM.nextBytes(buf);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
     }
 }
