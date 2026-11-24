@@ -73,6 +73,11 @@ public class GithubCallbackController {
     private static final String SSO_NAME = "Github";
 
     /**
+     * GitHub 自动注册开关配置名
+     */
+    private static final String SSO_AUTO_REGISTER_NAME = "GithubAutoRegister";
+
+    /**
      * 登录回调服务（允许缺省）
      */
     @Autowired(required = false)
@@ -214,6 +219,19 @@ public class GithubCallbackController {
                         .eq(SysUserThirdParty::getSysUserThirdPartyType, SysUserThirdParty.Type.GITHUB.name())
         );
         if (userThirdParty == null) {
+            // 自动注册开启时：首次 GitHub 登录直接创建本地账号并绑定（用户名=GitHub 内部 id，不加盐值前缀），
+            // 注册失败回落到原有待绑定流程
+            if (isAutoRegisterEnabled()) {
+                ThirdPartyPendingBindStore.PendingBind pending = new ThirdPartyPendingBindStore.PendingBind(
+                        SysUserThirdParty.Type.GITHUB.name(), THIRD_PARTY_TYPE, authUser.getUuid(),
+                        authUser.getUsername(), authUser.getNickname(), authUser.getAvatar(), authUser.getEmail());
+                SysUser registered = ssoLoginBridge == null ? null
+                        : ssoLoginBridge.registerThirdPartyUser(pending, request);
+                if (registered != null && registered.getSysUserId() != null) {
+                    return issueLoginRedirect(registered, request, response, attributes, systemCallback);
+                }
+                log.warn("Github自动注册未成功，回落到绑定流程: uid={}", authUser.getUuid());
+            }
             // 未绑定：暂存三方身份为一次性待绑定凭证，引导前端绑定页完成账密核验后再签发令牌
             String bindToken = ThirdPartyPendingBindStore.create(SysUserThirdParty.Type.GITHUB.name(), THIRD_PARTY_TYPE, authUser);
             errorView.addStaticAttribute("bindToken", bindToken);
@@ -292,5 +310,67 @@ public class GithubCallbackController {
             log.error("Github登录开关检查失败: {}", e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * GitHub 自动注册开关是否开启
+     *
+     * <p>读取 sys_setting {@code sso}/{@code GithubAutoRegister}，行缺失、停用或异常均视为关闭（fail-safe）。</p>
+     *
+     * @return 自动注册开启返回 {@code true}
+     */
+    private boolean isAutoRegisterEnabled() {
+        try {
+            SysSetting setting = sysSettingService.getOne(
+                    Wrappers.<SysSetting>lambdaQuery()
+                            .eq(SysSetting::getSysSettingGroup, SSO_GROUP)
+                            .eq(SysSetting::getSysSettingName, SSO_AUTO_REGISTER_NAME)
+                            .eq(SysSetting::getSysSettingStatus, 1)
+            );
+            return setting != null && "true".equalsIgnoreCase(setting.getSysSettingValue());
+        } catch (Exception e) {
+            log.error("Github自动注册开关检查失败: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 为本地用户签发三方登录结果并构造回调重定向
+     *
+     * <p>与「已绑定」分支同构：{@code AuthType.THIRD_PARTY} 令牌 + Bearer 头 +
+     * {@code x-oauth-cookie} + 加密 {@code redirectParam}（供 /v2/user/third/login/exchange 兑换）。
+     * 令牌签发经编排器，static 协议自动回落到与密码登录同源的本地签发链路。</p>
+     *
+     * @param user          本地用户
+     * @param request       HTTP 请求
+     * @param response      HTTP 响应
+     * @param attributes    重定向 attributes
+     * @param systemCallback 前端回调地址
+     * @return 携带登录凭证的重定向视图
+     */
+    private RedirectView issueLoginRedirect(SysUser user, HttpServletRequest request, HttpServletResponse response,
+                                            RedirectAttributes attributes, String systemCallback) {
+        RedirectView view = new RedirectView();
+        view.setUrl(ThirdPartyCallbackSupport.safeSystemCallback(systemCallback, securityProperties));
+        LoginAuthResult accessToken = thirdPartyLoginOrchestrator.issueThirdPartyToken(user.getSysUserId(), THIRD_PARTY_TYPE, request);
+        if (null == accessToken || StringUtils.isBlank(accessToken.getToken())) {
+            log.warn("Github三方登录签发令牌失败: userId={}", user.getSysUserId());
+            ThirdPartyCallbackSupport.markFailure(attributes, view, "Github登录失败，请重试");
+            return view;
+        }
+        LoginResult loginResult = LoginResult.builder()
+                .userInfo(accessToken.getUserResume() != null
+                        ? thirdPartyLoginOrchestrator.buildUserInfo(accessToken.getUserResume())
+                        : thirdPartyLoginOrchestrator.getUserLoginInfo(accessToken.getToken()))
+                .tokenType("Bearer")
+                .accessToken(accessToken.getToken())
+                .build();
+        CookieUtil.set(response, "x-oauth-cookie", accessToken.getToken(), true);
+        String nanoTime = StringUtils.padAfter(System.nanoTime() + "", 16, '0');
+        // 加密登录结果 + 登记一次性 nonce（供 /v2/user/third/login/exchange 兑换）
+        String encrypt = ThirdPartyCallbackSupport.encryptRedirectParam(loginResult, securityProperties);
+        response.setHeader("x-response-time", nanoTime);
+        view.addStaticAttribute("redirectParam", encrypt);
+        return view;
     }
 }

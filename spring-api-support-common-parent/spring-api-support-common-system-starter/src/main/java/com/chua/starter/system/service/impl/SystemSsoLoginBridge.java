@@ -1,17 +1,27 @@
 package com.chua.starter.system.service.impl;
 
+import com.chua.starter.common.support.utils.RequestUtils;
+import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.entity.system.SysUser;
+import com.chua.starter.entity.system.SysUserThirdParty;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.service.SimpleSysUserService;
 import com.chua.starter.sso.pojo.UserInfoVO;
 import com.chua.starter.sso.service.SsoLoginBridge;
+import com.chua.starter.sso.service.SysUserThirdPartyService;
+import com.chua.starter.sso.support.ThirdPartyPendingBindStore;
 import com.chua.starter.system.constant.SystemConstant;
+import com.chua.starter.system.properties.SystemSecurityProperties;
 import com.chua.starter.system.service.SysLoginService;
 import com.chua.starter.system.util.PasswordUtils;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.UUID;
 
 /**
  * SSO 登录桥接实现（system 宿主侧）
@@ -29,8 +39,16 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class SystemSsoLoginBridge implements SsoLoginBridge {
 
+    /**
+     * 账号撞名时短后缀重试次数
+     */
+    private static final int USERNAME_SUFFIX_RETRY = 5;
+
     final SimpleSysUserService simpleSysUserService;
     final SysLoginService sysLoginService;
+    final SysUserThirdPartyService sysUserThirdPartyService;
+    final TransactionTemplate transactionTemplate;
+    final SystemSecurityProperties securityProperties;
 
     @Override
     public SysUser findByUsername(String username) {
@@ -85,5 +103,68 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
     @Override
     public void updateCallbackUser(SysUser user) {
         simpleSysUserService.updateById(user);
+    }
+
+    @Override
+    public SysUser registerThirdPartyUser(ThirdPartyPendingBindStore.PendingBind pending, HttpServletRequest request) {
+        if (pending == null || StringUtils.isBlank(pending.uid())) {
+            log.warn("三方自动注册失败: 三方身份或 uid 缺失");
+            return null;
+        }
+        // 用户名直接用三方内部 id（GitHub 数字 id），不加盐值前缀；撞名追加短后缀，不中断登录
+        String base = pending.uid().trim();
+        String username = base;
+        boolean renamed = false;
+        for (int attempt = 0; findByUsername(username) != null; attempt++) {
+            if (attempt >= USERNAME_SUFFIX_RETRY) {
+                log.warn("三方自动注册失败: 账号撞名且后缀重试耗尽 - uid={}", base);
+                return null;
+            }
+            username = base + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 4);
+            renamed = true;
+        }
+        // 随机不可用口令：明文不落任何地方，该账号只能经三方登录，无法用密码登录
+        String rawPassword = UUID.randomUUID().toString().replace("-", "")
+                + UUID.randomUUID().toString().replace("-", "");
+        SysUser user = new SysUser();
+        user.setSysUserUsername(username);
+        user.setSysUserNickname(StringUtils.isNotBlank(pending.nickname()) ? pending.nickname() : username);
+        user.setSysUserAvatar(StringUtils.isNotBlank(pending.avatar()) ? pending.avatar() : null);
+        user.setSysUserEmail(StringUtils.isNotBlank(pending.email()) ? pending.email() : null);
+        user.setSysUserSalt(UUID.randomUUID().toString().replace("-", "")
+                .substring(0, securityProperties.getSaltLength()));
+        user.setSysUserPassword(PasswordUtils.encrypt(rawPassword, user.getSysUserSalt()));
+        user.setSysUserInSystem(SystemConstant.IN_SYSTEM_NO);
+        user.setSysUserDelete(SystemConstant.NOT_DELETED);
+        user.setSysUserStatus(SystemConstant.USER_STATUS_ENABLED);
+        // 新建账号的邮箱一律未验证；默认值口径与 saveUser 对齐
+        user.setSysUserEmailVerified(0);
+        user.setSysUserEmailVerifyTime(null);
+        user.setSysUserLongCount(0);
+        user.setSysUserMustChangePassword(0);
+        user.setSysUserRegisterIp(RequestUtils.getIpAddress(request));
+        try {
+            transactionTemplate.execute(status -> {
+                simpleSysUserService.save(user);
+                SysUserThirdParty thirdParty = new SysUserThirdParty();
+                thirdParty.setSysUserId(user.getSysUserId());
+                thirdParty.setSysUserThirdPartyType(pending.bindType());
+                thirdParty.setSysUserThirdPartyName(StringUtils.defaultString(
+                        StringUtils.isNotBlank(pending.username()) ? pending.username() : pending.nickname(),
+                        pending.bindType()));
+                thirdParty.setSysUserThirdPartyUid(pending.uid());
+                thirdParty.setSysUserThirdPartyValue(pending.email());
+                sysUserThirdPartyService.save(thirdParty);
+                return Boolean.TRUE;
+            });
+        } catch (Exception e) {
+            log.error("三方自动注册失败: platform={}, uid={}", pending.extLoginType(), pending.uid(), e);
+            return null;
+        }
+        if (renamed) {
+            log.warn("三方自动注册账号撞名: uid={} 已改用账号 {}", base, username);
+        }
+        log.info("三方自动注册完成: platform={}, uid={}, userId={}", pending.extLoginType(), pending.uid(), user.getSysUserId());
+        return user;
     }
 }

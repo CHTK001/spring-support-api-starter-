@@ -4,6 +4,9 @@ import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.sso.pojo.UserInfoVO;
+import com.chua.starter.sso.support.ThirdPartyPendingBindStore;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * SSO 登录桥接 SPI
@@ -93,4 +96,19 @@ public interface SsoLoginBridge {
      * @param user 本地用户
      */
     void updateCallbackUser(SysUser user);
+
+    /**
+     * 三方登录自动注册本地账号（仅开启自动注册的渠道回调时调用）
+     *
+     * <p>宿主应在同一事务内完成两件事：
+     * ① 创建本地账号：用户名直接取三方唯一标识（GitHub 内部数字 id，不加前缀），
+     * 口令置随机不可用值（该账号只能经三方登录，无法用密码登录）；
+     * ② 落第三方绑定关系（{@code sys_user_third_party}），保证「账号存在 ⇒ 绑定存在」。
+     * 用户名与既有本地账号撞名时追加短后缀并记日志，不中断登录。</p>
+     *
+     * @param pending 三方身份快照
+     * @param request HTTP 请求（取注册 IP 等环境信息）
+     * @return 创建成功的本地用户；注册失败返回 {@code null}（调用方回落到待绑定流程）
+     */
+    SysUser registerThirdPartyUser(ThirdPartyPendingBindStore.PendingBind pending, HttpServletRequest request);
 }

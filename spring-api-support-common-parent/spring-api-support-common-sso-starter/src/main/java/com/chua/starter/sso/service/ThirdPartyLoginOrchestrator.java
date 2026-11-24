@@ -22,6 +22,7 @@ import com.chua.starter.sso.mapper.SysWechatUserMapper;
 import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.sso.pojo.ThirdBindCompleteRequest;
 import com.chua.starter.sso.pojo.ThirdBindPendingVO;
+import com.chua.starter.sso.pojo.ThirdBindingVO;
 import com.chua.starter.sso.pojo.ThirdPartyUnbindRequest;
 import com.chua.starter.sso.pojo.UserInfoVO;
 import com.chua.starter.sso.properties.SsoProperties;
@@ -63,6 +64,11 @@ public class ThirdPartyLoginOrchestrator {
      * 微信第三方类型
      */
     private static final String THIRD_PARTY_TYPE_WECHAT = "wechat";
+
+    /**
+     * 管理端批量查询绑定的用户数上限
+     */
+    private static final int MAX_BINDINGS_BATCH_SIZE = 500;
 
     /**
      * SSO 登录桥
@@ -191,6 +197,47 @@ public class ThirdPartyLoginOrchestrator {
             return ReturnResult.ok();
         }
         return ReturnResult.error("解绑失败");
+    }
+
+    /**
+     * 批量查询多个本地用户的第三方绑定（管理端展示用）。
+     *
+     * @param userIds 本地用户标识列表
+     * @return 绑定记录列表
+     */
+    public ReturnResult<List<ThirdBindingVO>> listBindingsByUserIds(List<Integer> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return ReturnResult.error("用户ID列表不能为空");
+        }
+        if (userIds.size() > MAX_BINDINGS_BATCH_SIZE) {
+            return ReturnResult.error("单次查询用户数不能超过 " + MAX_BINDINGS_BATCH_SIZE);
+        }
+
+        List<SysUserThirdParty> bindings = sysUserThirdPartyMapper.selectList(
+                Wrappers.<SysUserThirdParty>lambdaQuery()
+                        .in(SysUserThirdParty::getSysUserId, userIds));
+        List<ThirdBindingVO> result = bindings.stream()
+                .map(it -> new ThirdBindingVO(it.getSysUserId(), it.getSysUserThirdPartyType(),
+                        it.getSysUserThirdPartyUid(), it.getSysUserThirdPartyName()))
+                .toList();
+        return ReturnResult.ok(result);
+    }
+
+    /**
+     * 管理员解绑指定用户的第三方绑定。
+     *
+     * <p>与 {@link #thirdUnbind(String, ThirdPartyUnbindRequest)} 的差异：目标用户由请求参数指定，
+     * 而非当前登录用户，供用户管理页代用户解绑。</p>
+     *
+     * @param userId    目标本地用户标识
+     * @param loginType 第三方平台类型
+     * @return 是否解绑成功
+     */
+    public ReturnResult<Boolean> adminUnbind(Integer userId, String loginType) {
+        if (userId == null) {
+            return ReturnResult.error("用户ID不能为空");
+        }
+        return thirdUnbind(String.valueOf(userId), new ThirdPartyUnbindRequest(loginType));
     }
 
     /**

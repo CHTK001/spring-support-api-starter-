@@ -1,4 +1,5 @@
 package com.chua.starter.sso.controller;
+import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.annotations.SysLog;
 
 import com.chua.common.support.lang.code.ReturnResult;
@@ -6,9 +7,12 @@ import com.chua.starter.oauth.client.support.annotation.TokenForIgnore;
 import com.chua.starter.oauth.client.support.annotation.UserValue;
 import com.chua.starter.oauth.client.support.provider.ThirdLoginData;
 import com.chua.starter.sso.service.ThirdPartyLoginOrchestrator;
+import com.chua.starter.sso.pojo.ThirdAdminUnbindRequest;
 import com.chua.starter.sso.pojo.ThirdBindCompleteRequest;
 import com.chua.starter.sso.pojo.ThirdBindPendingRequest;
 import com.chua.starter.sso.pojo.ThirdBindPendingVO;
+import com.chua.starter.sso.pojo.ThirdBindingVO;
+import com.chua.starter.sso.pojo.ThirdBindingsQueryRequest;
 import com.chua.starter.sso.pojo.ThirdPartyUnbindRequest;
 import com.chua.starter.sso.pojo.ThirdLoginExchangeRequest;
 import com.chua.starter.sso.pojo.LoginResult;
@@ -29,6 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 import static com.chua.common.support.lang.code.ReturnCode.REQUEST_PARAM_ERROR;
+import static com.chua.starter.oauth.client.support.constants.AuthConstant.ADMIN;
+import static com.chua.starter.oauth.client.support.constants.AuthConstant.SUPER_ADMIN;
 
 /**
  * 第三方登录
@@ -186,5 +192,33 @@ public class ThirdLoginController {
     public ReturnResult<Boolean> thirdUnbindForLogin(@UserValue("userId") String userId,
         @RequestBody ThirdPartyUnbindRequest thirdPartyUnbindRequest) {
         return thirdPartyLoginOrchestrator.thirdUnbind(userId, thirdPartyUnbindRequest);
+    }
+
+    /**
+     * 批量查询用户第三方绑定（管理端）。
+     *
+     * @param request 批量查询请求，包含目标用户标识列表
+     * @return 绑定记录列表
+     */
+    @Operation(summary = "批量查询用户第三方绑定")
+    @PostMapping("/third/bindings/query")
+    @SysLog(module = "绑定")
+    @Permission(role = {ADMIN, SUPER_ADMIN})
+    public ReturnResult<List<ThirdBindingVO>> thirdBindingsQuery(@RequestBody ThirdBindingsQueryRequest request) {
+        return thirdPartyLoginOrchestrator.listBindingsByUserIds(request.userIds());
+    }
+
+    /**
+     * 管理员解绑指定用户的第三方绑定。
+     *
+     * @param request 解绑请求，包含目标用户标识与第三方平台类型
+     * @return 是否解绑成功
+     */
+    @Operation(summary = "管理员解绑第三方绑定")
+    @PostMapping("/third/admin/unbind")
+    @SysLog(module = "解绑")
+    @Permission(role = {ADMIN, SUPER_ADMIN})
+    public ReturnResult<Boolean> thirdAdminUnbind(@RequestBody ThirdAdminUnbindRequest request) {
+        return thirdPartyLoginOrchestrator.adminUnbind(request.userId(), request.loginType());
     }
 }
