@@ -702,6 +702,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             userLayout.setGrid(sysUserLayout.getSysLayoutGrid());
             userLayout.setComponent(sysUserLayout.getSysLayoutComponent());
             userLayout.setPreference(sysUserLayout.getSysLayoutPreference());
+            userLayout.setBigscreen(sysUserLayout.getSysLayoutBigscreen());
             return userLayout;
         }
         return null;
@@ -718,6 +719,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         sysUserLayout.setSysLayoutGrid(userLayout.getGrid());
         sysUserLayout.setSysLayoutLayout(userLayout.getLayout());
         sysUserLayout.setSysLayoutPreference(userLayout.getPreference());
+        // bigscreen 为「null 不覆盖」语义：整行 PUT 时未携带大屏字段（如 home 保存布局）
+        // 不得抹掉已存的大屏配置；清空大屏走「保存空 blocks JSON」而不是传 null。
+        if(null != userLayout.getBigscreen()) {
+            sysUserLayout.setSysLayoutBigscreen(userLayout.getBigscreen());
+        }
         sysUserLayout.setSysLayoutUserId(Math.toIntExact(userId));
 
         if(null == sysUserLayout.getSysLayoutId()) {

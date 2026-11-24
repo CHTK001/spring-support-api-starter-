@@ -66,4 +66,13 @@ public class UserLayout {
      * Preference
     */
     private String preference;
+
+    /**
+     * 大屏配置（自定义大屏 bigscreen，JSON格式）
+     */
+    @Schema(description = "大屏配置")
+    /**
+     * Bigscreen
+     */
+    private String bigscreen;
 }

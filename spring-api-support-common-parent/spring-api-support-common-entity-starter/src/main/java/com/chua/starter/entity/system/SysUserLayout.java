@@ -90,4 +90,14 @@ public class SysUserLayout extends SysBase implements Serializable {
      * syslayoutpreference
     */
     private String sysLayoutPreference;
+
+    /**
+     * 大屏配置（自定义大屏 bigscreen，JSON格式）
+     */
+    @TableField(value = "sys_layout_bigscreen")
+    @Schema(description = "大屏配置")
+    /**
+     * syslayoutbigscreen
+     */
+    private String sysLayoutBigscreen;
 }
