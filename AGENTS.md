@@ -28,3 +28,9 @@
 ## 提交
 
 只提交自己的文件，避开其它会话的在途改动。
+
+## db/init 同表双份 DDL 铁律
+
+- 公共表（如 `sys_menu`）在多个 starter 的 `db/init` 里都有 `CREATE TABLE IF NOT EXISTS`，**先执行者定形**（按文件名升序：monitor V1.0 先于 common-system V1.3）。
+- 给公共表加列时，必须**同步所有副本 DDL**，否则先建出的旧形态让后续查询报 `Unknown column`（真实事故：2026-11-24 `/v2/user/menu` 500，`sys_menu` 缺 `sys_menu_remind` 等 6 列）。
+- 当前约束：`spring-api-support-monitor-starter` V1.0__init_all_api_monitor.sql 的 `sys_menu` 与 `spring-api-support-common-system-starter` V1.3 的 `sys_menu` 列集必须同构（43 列）。

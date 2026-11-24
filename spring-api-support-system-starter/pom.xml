@@ -43,6 +43,18 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
     </dependency>
+    <!--
+      shardingv5 在 datasource-starter 中声明为 optional，不会传递进本模块；
+      但 datasource-starter 的 ShardingRuleManager 是普通组件，方法签名无条件引用
+      com.chua.shardingv5.support.conversion.ShardingV5Conversion，Spring 内省该
+      bean 时即需解析该类。缺此 jar 启动期直接 NCDFE（2026-11-24 194 部署实证），
+      故本模块显式声明。
+    -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-shardingv5-starter</artifactId>
+      <version>${utils.version}</version>
+    </dependency>
     <!-- AI 提供商管理内嵌：引入 ai-starter，其 /v2/ai/**、/v2/models 等端点随本后端一并暴露
          （context-path /system/api 下即 /system/api/v2/**）。系统平台「AI 提供商管理」菜单
          以内嵌 pages/ai 的模型管理页呈现，页面 apiService 以 /v2 为基址（前端 dev 已把 /v2
