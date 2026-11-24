@@ -3,7 +3,7 @@ package com.chua.starter.system.service;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.system.pojo.EmailCodeRequest;
 import com.chua.starter.system.pojo.EmailLoginRequest;
-import com.chua.starter.system.pojo.LoginResult;
+import com.chua.starter.sso.pojo.LoginResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 

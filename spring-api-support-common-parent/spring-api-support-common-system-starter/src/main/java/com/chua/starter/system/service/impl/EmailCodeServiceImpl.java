@@ -12,7 +12,7 @@ import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.system.pojo.EmailCodeRequest;
 import com.chua.starter.system.pojo.EmailLoginRequest;
-import com.chua.starter.system.pojo.LoginResult;
+import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.system.service.EmailCodeService;
 import com.chua.starter.system.service.SysLoginService;
 import com.chua.starter.system.service.VerifyCodeService;

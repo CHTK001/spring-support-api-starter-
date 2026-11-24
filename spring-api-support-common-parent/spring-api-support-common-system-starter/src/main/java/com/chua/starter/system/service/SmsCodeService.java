@@ -1,7 +1,7 @@
 package com.chua.starter.system.service;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.system.pojo.LoginResult;
+import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.system.pojo.SmsCodeRequest;
 import com.chua.starter.system.pojo.SmsLoginRequest;
 import jakarta.servlet.http.HttpServletRequest;

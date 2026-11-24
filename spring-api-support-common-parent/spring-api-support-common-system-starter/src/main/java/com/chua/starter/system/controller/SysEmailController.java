@@ -8,7 +8,7 @@ import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.system.pojo.verify.EmailConnectivityVO;
 import com.chua.starter.system.pojo.EmailCodeRequest;
 import com.chua.starter.system.pojo.EmailLoginRequest;
-import com.chua.starter.system.pojo.LoginResult;
+import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.system.service.EmailCodeService;
 import com.chua.starter.system.service.UserVerifyService;
 import io.swagger.v3.oas.annotations.Operation;

@@ -22,7 +22,7 @@ import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
-import com.chua.starter.system.pojo.LoginResult;
+import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.system.pojo.SmsCodeRequest;
 import com.chua.starter.system.pojo.SmsLoginRequest;
 import com.chua.starter.system.properties.SystemSecurityProperties;

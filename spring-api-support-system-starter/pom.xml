@@ -115,6 +115,11 @@
       <groupId>org.apache.groovy</groupId>
       <artifactId>groovy</artifactId>
     </dependency>
+    <!-- SSO 三方登录契约（LoginResult / 回调支撑等）：本模块 WechatMiniQrLoginController 直接使用 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-api-support-common-sso-starter</artifactId>
+    </dependency>
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-system-starter</artifactId>

@@ -220,6 +220,12 @@
 
             <dependency>
                 <groupId>com.chua</groupId>
+                <artifactId>spring-api-support-common-sso-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.chua</groupId>
                 <artifactId>spring-support-sync-data-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>

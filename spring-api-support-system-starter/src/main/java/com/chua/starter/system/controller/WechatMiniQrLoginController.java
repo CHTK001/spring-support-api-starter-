@@ -8,7 +8,7 @@ import com.chua.starter.oauth.sso.support.check.LoginCheck;
 import com.chua.starter.oauth.sso.support.properties.ThirdPartyLoginProperties;
 import com.chua.starter.service.SysSettingService;
 import com.chua.starter.service.dto.setting.SysSettingThirdPartyCredential;
-import com.chua.starter.system.pojo.LoginResult;
+import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.system.pojo.WechatMiniQrCodeVO;
 import com.chua.starter.system.service.SysLoginService;
 import io.swagger.v3.oas.annotations.Operation;

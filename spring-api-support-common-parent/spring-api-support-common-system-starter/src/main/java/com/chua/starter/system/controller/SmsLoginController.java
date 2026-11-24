@@ -2,7 +2,7 @@ package com.chua.starter.system.controller;
 
 import com.chua.common.support.annotation.Ignore;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.system.pojo.LoginResult;
+import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.system.pojo.SmsCodeRequest;
 import com.chua.starter.system.pojo.SmsLoginRequest;
 import com.chua.starter.system.service.SmsCodeService;

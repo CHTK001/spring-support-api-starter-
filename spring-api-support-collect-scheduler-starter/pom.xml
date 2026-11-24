@@ -52,6 +52,20 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-ai-starter</artifactId>
     </dependency>
+    <!-- 数据源运行时面（/ms/ds-runtime/**：Calcite 联邦 + 分库分表规则）由
+         datasource-starter 的 DsRuntimeController / ShardingRuleManager /
+         ShardingAutoConfiguration 注册，这些类硬引用 com.chua.shardingv5.**，
+         而 datasource-starter 把 shardingv5 声明为 optional（不随依赖传递）。
+         本应用组件扫描会装配这些 Bean，缺 jar 时 Spring 内省即抛
+         NoClassDefFoundError 整体启动失败，故可部署形态必须自带 shardingv5。 -->
+    <!-- 版本显式声明：本模块父链是 spring-support-api-parent，构建时从 m2 解析的
+         parent pom 未必含 shardingv5 的 dependencyManagement 条目，不能像
+         datasource-starter 那样省略 version。 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-shardingv5-starter</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- 站内消息渠道说明：走的是采集模块传递依赖的 common-system-starter 消息中心，
          本模块无需（也不该）再引 spring-support-message-starter —— 后者与
          common-system-starter 各自带了一整套 SysMessage*，4 个 Mapper 与 4 组

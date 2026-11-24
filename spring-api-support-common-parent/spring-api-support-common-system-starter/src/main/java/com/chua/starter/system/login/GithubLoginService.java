@@ -8,7 +8,7 @@ import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserThirdParty;
 import com.chua.starter.system.constant.SystemConstant;
-import com.chua.starter.system.mapper.SysUserThirdPartyMapper;
+import com.chua.starter.sso.mapper.SysUserThirdPartyMapper;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
