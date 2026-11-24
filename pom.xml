@@ -107,6 +107,12 @@
             <artifactId>utils-support-datasearch-starter</artifactId>
             <version>${utils.version}</version>
         </dependency>
+        <!-- scatter 组网：去中心化服务发现 + self-balance 反向代理（scatter.enabled=true 才装配，未配置零副作用） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-scatter-starter</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 
 
