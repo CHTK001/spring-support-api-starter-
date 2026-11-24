@@ -47,6 +47,11 @@ public final class AcmeCertificateSupport {
     public static final String STATUS_FAILED = "failed";
 
     /**
+     * 证书状态：待申请（初始状态，异步申请尚未产生任何进展）
+     */
+    public static final String STATUS_PENDING = "pending";
+
+    /**
      * 部署模式：本机自动
      */
     public static final String DEPLOY_MODE_LOCAL = "local";

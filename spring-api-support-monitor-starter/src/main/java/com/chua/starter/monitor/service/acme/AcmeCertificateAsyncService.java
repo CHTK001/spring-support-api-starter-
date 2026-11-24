@@ -99,8 +99,15 @@ public class AcmeCertificateAsyncService {
      * @param userId  用户标识（用于消息推送）
      */
     public void applyCertificateAsync(Integer certId, AcmeApplyCertRequest request, Integer userId) {
-        ThreadUtils.ofVirtual()
+        // 兜底：内层只捕获 Exception，Error（如缺运行时依赖的 NoClassDefFoundError）或异常处理
+        // 链路上再抛出的异常会逃出工作线程——挂 uncaughtExceptionHandler 等价于把整个任务体
+        // 包进外层 catch (Throwable)，防止线程静默死亡导致证书永远停留在「待申请」状态
+        Thread worker = ThreadUtils.ofVirtual()
                 .name("acme-async-" + certId)
+                .uncaughtExceptionHandler((thread, throwable) -> {
+                    log.error("[ACME-ASYNC] 证书申请线程异常终止: certId={}", certId, throwable);
+                    failCertIfNotTerminal(certId, userId, "证书申请", AcmeCertificateSupport.shortMsg(throwable));
+                })
                 .start(() -> {
                     log.info("[ACME-ASYNC] 开始异步申请证书: certId={}, domain={}, userId={}",
                             certId, request.primaryDomain(), userId);
@@ -258,7 +265,7 @@ public class AcmeCertificateAsyncService {
                         provider.close();
                     }
                 });
-
+        startApplyWatchdog(worker, certId, userId, "证书申请");
     }
 
     /**
@@ -447,8 +454,13 @@ public class AcmeCertificateAsyncService {
      * @param userId 用户标识
      */
     public void retryValidationAsync(Integer certId, Integer userId) {
-        ThreadUtils.ofVirtual()
+        // 兜底：Error 或内层未接住的异常逃出工作线程时，不能让证书永远停留在「验证中」状态
+        Thread worker = ThreadUtils.ofVirtual()
                 .name("acme-retry-" + certId)
+                .uncaughtExceptionHandler((thread, throwable) -> {
+                    log.error("[ACME-ASYNC] 重新验证线程异常终止: certId={}", certId, throwable);
+                    failCertIfNotTerminal(certId, userId, "重新验证", AcmeCertificateSupport.shortMsg(throwable));
+                })
                 .start(() -> {
                     log.info("[ACME-ASYNC] 开始重新验证证书: certId={}, userId={}", certId, userId);
 
@@ -587,6 +599,73 @@ public class AcmeCertificateAsyncService {
                         provider.close();
                     }
                 });
+        startApplyWatchdog(worker, certId, userId, "重新验证");
+    }
+
+    /**
+     * 启动证书异步任务的超时看门狗：工作线程超过配置时限
+     * （{@code monitor.acme.applyTimeoutMinutes}，默认 15 分钟）仍未结束时，
+     * 若证书仍停留在「待申请/验证中」，兜底标记为失败并推送消息，
+     * 避免任务阻塞导致证书状态永远不推进。配置为 ≤0 时关闭看门狗。
+     *
+     * @param worker 任务工作线程
+     * @param certId 证书标识
+     * @param userId 用户标识（用于消息推送）
+     * @param stage  业务阶段名（证书申请/重新验证），用于日志与消息文案
+     */
+    private void startApplyWatchdog(Thread worker, Integer certId, Integer userId, String stage) {
+        long timeoutMinutes = acmeProperties.getApplyTimeoutMinutes();
+        if (timeoutMinutes <= 0) {
+            return;
+        }
+        ThreadUtils.ofVirtual()
+                .name("acme-watchdog-" + certId)
+                .start(() -> {
+                    try {
+                        worker.join(timeoutMinutes * 60_000L);
+                        if (worker.isAlive()) {
+                            log.error("[ACME-ASYNC] {}超时（超过 {} 分钟仍未结束），兜底标记失败: certId={}",
+                                    stage, timeoutMinutes, certId);
+                            failCertIfNotTerminal(certId, userId, stage,
+                                    stage + "超过 " + timeoutMinutes + " 分钟仍未完成，已超时终止");
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } catch (Throwable t) {
+                        log.error("[ACME-ASYNC] {}超时看门狗异常: certId={}", stage, certId, t);
+                    }
+                });
+    }
+
+    /**
+     * 异步任务兜底失败标记：仅当证书仍处于「待申请/验证中」等未终态时，
+     * 才降级为失败并推送消息；已是终态（valid/failed 等）时不覆盖既有结果。
+     *
+     * @param certId 证书标识
+     * @param userId 用户标识（用于消息推送）
+     * @param stage  业务阶段名（证书申请/重新验证），用于日志与消息文案
+     * @param reason 失败原因
+     */
+    private void failCertIfNotTerminal(Integer certId, Integer userId, String stage, String reason) {
+        try {
+            MonitorAcmeCertificate cert = certificateMapper.selectById(certId);
+            if (cert == null) {
+                return;
+            }
+            String status = cert.getAcmeCertStatus();
+            if (!AcmeCertificateSupport.STATUS_PENDING.equals(status)
+                    && !AcmeCertificateSupport.STATUS_VALIDATING.equals(status)) {
+                return;
+            }
+            String msg = AcmeCertificateSupport.shortMsg(reason);
+            updateCertStatus(cert, AcmeCertificateSupport.STATUS_FAILED, msg);
+            pushMessage(userId, stage + "失败",
+                    String.format("%s异常终止（域名 %s）: %s", stage, cert.getAcmeCertPrimaryDomain(), msg),
+                    "error", certId, cert.getAcmeCertPrimaryDomain());
+        } catch (Throwable t) {
+            // 兜底逻辑自身不能再向线程抛出异常
+            log.error("[ACME-ASYNC] {}兜底标记失败异常: certId={}", stage, certId, t);
+        }
     }
 
     /**
