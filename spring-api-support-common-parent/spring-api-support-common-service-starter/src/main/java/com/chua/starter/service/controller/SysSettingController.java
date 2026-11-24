@@ -24,6 +24,7 @@ import com.chua.starter.service.pojo.setting.SysSettingUpdate;
 import com.chua.starter.service.pojo.setting.SysSettingVO;
 import com.chua.starter.service.socket.SocketAggregate;
 import com.chua.starter.service.socket.SocketInstanceRegistrar;
+import com.chua.starter.service.socket.SocketInstances;
 import com.chua.starter.service.support.MailDeliveryCapability;
 import com.chua.starter.service.support.SmsDeliveryCapability;
 import com.chua.starter.service.support.SysSettingCacheView;
@@ -586,6 +587,23 @@ public class SysSettingController {
         body.put("source", aggregate.aliveUrls().isEmpty() ? "db" : "aggregate");
         body.put("lastError", aggregate.lastError() == null ? "" : aggregate.lastError());
         return ReturnResult.ok(body);
+    }
+
+    /**
+     * Socket 存活实例明细（只读，供参数配置页展示「谁在存活、地址、身份与权重」）。
+     *
+     * <p>与 {@code /socket/aggregate} 同一查询源与同一粘性口径：{@code instances}
+     * 为当前服务发现里的存活实例明细列表（空表示无存活实例、展示端按 DB 兜底值展示），
+     * {@code lastError} 为最近一次注册失败的原因（无失败为空）。仅暴露只读信息，
+     * 不参与注册 / 心跳 / 摘除等生命周期逻辑。</p>
+     *
+     * @return 存活实例明细快照
+     */
+    @Operation(summary = "Socket 存活实例明细")
+    @GetMapping("/socket/instances")
+    @Permission(role = {ADMIN, SUPER_ADMIN})
+    public ReturnResult<SocketInstances> socketInstances() {
+        return ReturnResult.ok(socketInstanceRegistrar.resolveInstanceDetails());
     }
 
     /**

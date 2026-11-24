@@ -13,8 +13,10 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -132,6 +134,9 @@ public class SocketInstanceRegistrar {
 
     /** 最近一次非空聚合快照（粘性窗口内空结果回退用）；从未有过非空结果为 null */
     private volatile Set<String> lastAliveSnapshot;
+
+    /** 最近一次非空实例明细快照（与地址聚合共用同一粘性时钟）；从未有过非空结果为 null */
+    private volatile List<SocketInstanceDetail> lastInstanceDetailSnapshot;
 
     /** 最近一次非空聚合快照的记录时间（毫秒时间戳）；0 表示从未有过 */
     private volatile long lastAliveSnapshotAtMillis;
@@ -411,9 +416,14 @@ public class SocketInstanceRegistrar {
      * @return 存活实例地址集合；无存活实例、查询失败或粘性窗口已过返回空集合
      */
     public Set<String> resolveAliveSocketUrls() {
-        Set<String> urls = queryAliveSocketUrls();
-        if (!urls.isEmpty()) {
+        List<SocketInstanceDetail> details = queryAliveSocketInstances();
+        if (!details.isEmpty()) {
+            Set<String> urls = new LinkedHashSet<>(details.size());
+            for (SocketInstanceDetail detail : details) {
+                urls.add(detail.url());
+            }
             lastAliveSnapshot = urls;
+            lastInstanceDetailSnapshot = details;
             lastAliveSnapshotAtMillis = System.currentTimeMillis();
             return urls;
         }
@@ -429,28 +439,94 @@ public class SocketInstanceRegistrar {
     }
 
     /**
-     * 直接查询服务发现中的存活 Socket 实例（不做粘性回退）。
+     * 解析当前存活 Socket 实例明细快照（只读列表 + 最近注册错误）。
      *
-     * @return 存活实例地址集合；无存活实例或查询失败返回空集合
+     * <p>取数与 {@link #resolveAliveSocketUrls()} 同一查询源与同一粘性时钟：查询成功且
+     * 非空时同时刷新地址聚合快照与明细快照；查询为空或失败时，若处于
+     * {@link #discoveryStickySeconds} 粘性窗口内则返回最近一次非空明细快照，把服务发现
+     * 短暂抖动挡在展示层之外，窗口过后才如实回落空列表。</p>
+     *
+     * @return 明细快照；无存活实例、查询失败或粘性窗口已过为空列表
      */
-    private Set<String> queryAliveSocketUrls() {
+    public SocketInstances resolveInstanceDetails() {
+        List<SocketInstanceDetail> details = queryAliveSocketInstances();
+        if (!details.isEmpty()) {
+            Set<String> urls = new LinkedHashSet<>(details.size());
+            for (SocketInstanceDetail detail : details) {
+                urls.add(detail.url());
+            }
+            lastAliveSnapshot = urls;
+            lastInstanceDetailSnapshot = details;
+            lastAliveSnapshotAtMillis = System.currentTimeMillis();
+            return new SocketInstances(Collections.unmodifiableList(details), lastRegisterError.get());
+        }
+        if (discoveryStickySeconds > 0 && lastAliveSnapshotAtMillis > 0
+                && lastInstanceDetailSnapshot != null) {
+            long elapsed = System.currentTimeMillis() - lastAliveSnapshotAtMillis;
+            if (elapsed <= discoveryStickySeconds * 1000L) {
+                log.debug("[Socket注册] 存活明细为空, 命中{}秒粘性窗口, 回退最近一次快照({}个实例)",
+                        discoveryStickySeconds, lastInstanceDetailSnapshot.size());
+                return new SocketInstances(Collections.unmodifiableList(lastInstanceDetailSnapshot),
+                        lastRegisterError.get());
+            }
+        }
+        return SocketInstances.empty();
+    }
+
+    /**
+     * 直接查询服务发现中的存活 Socket 实例明细（不做粘性回退）。
+     *
+     * <p>一次 {@code getDiscoveryAll} 查询同时投影出明细列表与对外地址集合，
+     * 地址列表仍由明细回退解析；查询失败返回空列表。</p>
+     *
+     * @return 存活实例明细列表；无存活实例或查询失败为空列表
+     */
+    private List<SocketInstanceDetail> queryAliveSocketInstances() {
         try {
             Set<Discovery> all = discoveryService.getDiscoveryAll(SOCKET_SERVICE_PATH);
             if (all == null || all.isEmpty()) {
-                return Collections.emptySet();
+                return Collections.emptyList();
             }
-            Set<String> urls = new LinkedHashSet<>();
+            List<SocketInstanceDetail> details = new ArrayList<>(all.size());
             for (Discovery item : all) {
-                String url = resolveInstanceUrl(item);
-                if (StringUtils.isNotBlank(url)) {
-                    urls.add(url);
+                if (item == null) {
+                    continue;
                 }
+                String url = resolveInstanceUrl(item);
+                if (StringUtils.isBlank(url)) {
+                    // 无法解析对外地址的实例不进存活明细（与地址聚合同口径）
+                    continue;
+                }
+                details.add(toInstanceDetail(item, url));
             }
-            return urls;
+            return details;
         } catch (Exception e) {
-            log.debug("[Socket注册] 查询存活Socket实例失败: {}", e.getMessage());
-            return Collections.emptySet();
+            log.debug("[Socket注册] 查询存活Socket实例明细失败: {}", e.getMessage());
+            return Collections.emptyList();
         }
+    }
+
+    /**
+     * 把注册实例投影为只读明细。
+     *
+     * @param discovery 注册实例
+     * @param url       已解析的对外地址
+     * @return 明细视图
+     */
+    private SocketInstanceDetail toInstanceDetail(Discovery discovery, String url) {
+        Map<String, String> metadata = discovery.getMetadata();
+        return new SocketInstanceDetail(
+                discovery.getId(),
+                discovery.getServerId(),
+                discovery.getScatterId(),
+                discovery.getProtocol(),
+                discovery.getTimeout(),
+                discovery.getWeight(),
+                discovery.getHost(),
+                discovery.getPort(),
+                discovery.getEnv(),
+                metadata == null ? Collections.emptyMap() : Collections.unmodifiableMap(metadata),
+                url);
     }
 
     /**
