@@ -140,7 +140,7 @@ public class Tiles3dServiceImpl implements Tiles3dService {
      */
     private JsonNode fetchTileset(Tiles3dSource source, String proxy) throws Exception {
          JsonNode tileset = objectMapper.readTree(doHttpGet(resolveTilesetQueryUrl(source, proxy), proxy, source != null ?
-             source.getHeaders() : null));
+             source.headers() : null));
          return tileset;
      }
 
@@ -153,22 +153,22 @@ public class Tiles3dServiceImpl implements Tiles3dService {
      * @throws Exception 解析失败
      */
     private String resolveTilesetQueryUrl(Tiles3dSource source, String proxy) throws Exception {
-        if ("url".equals(source.getType())) {
-            if (source.getTilesetQueryUrl() == null || source.getTilesetQueryUrl().isBlank()) {
+        if ("url".equals(source.type())) {
+            if (source.tilesetQueryUrl() == null || source.tilesetQueryUrl().isBlank()) {
                 throw new IllegalArgumentException("tilesetQueryUrl不能为空");
             }
-            return source.getTilesetQueryUrl();
+            return source.tilesetQueryUrl();
         }
-        if ("cesium_ion".equals(source.getType())) {
-            if (source.getAssetId() == null) {
+        if ("cesium_ion".equals(source.type())) {
+            if (source.assetId() == null) {
                 throw new IllegalArgumentException("assetId不能为空");
             }
-            if (source.getAccessToken() == null || source.getAccessToken().isBlank()) {
+            if (source.accessToken() == null || source.accessToken().isBlank()) {
                 throw new IllegalArgumentException("accessToken不能为空");
             }
             return resolveIonEndpoint(source, proxy);
         }
-        throw new IllegalArgumentException("Unknown 3D Tiles source type: " + source.getType());
+        throw new IllegalArgumentException("Unknown 3D Tiles source type: " + source.type());
     }
 
     /**
@@ -180,9 +180,9 @@ public class Tiles3dServiceImpl implements Tiles3dService {
      * @throws Exception API 请求失败
      */
     private String resolveIonEndpoint(Tiles3dSource source, String proxy) throws Exception {
-        String url = CESIUM_ION_API + "/v1/assets/" + source.getAssetId() + "/endpoint";
+        String url = CESIUM_ION_API + "/v1/assets/" + source.assetId() + "/endpoint";
         Map<String, String> headers = new HashMap<>();
-        headers.put("Authorization", "Bearer " + source.getAccessToken());
+        headers.put("Authorization", "Bearer " + source.accessToken());
         String body = doHttpGet(url, proxy, headers);
         JsonNode node = objectMapper.readTree(body);
         String endpointUrl = node.path("url").asText(null);
@@ -274,7 +274,7 @@ public class Tiles3dServiceImpl implements Tiles3dService {
                             continue; // 避免循环
                         }
                         try {
-                            String body = doHttpGet(resolved, proxy, source.getHeaders());
+                            String body = doHttpGet(resolved, proxy, source.headers());
                             JsonNode externalTileset = objectMapper.readTree(body);
                             downloadTilesetContent(externalTileset, resolved, rootDir,
                                     allUris, visited, proxy, source);

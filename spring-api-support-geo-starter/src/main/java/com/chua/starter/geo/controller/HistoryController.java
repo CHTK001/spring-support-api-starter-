@@ -67,7 +67,7 @@ public class HistoryController {
     @PostMapping
     @Operation(summary = "添加下载记录")
     public ResponseEntity<OperationMessageVO> add(@RequestBody DownloadHistoryRecord record) {
-        if ("completed".equals(record.getStatus())) {
+        if ("completed".equals(record.status())) {
             historyService.save(record);
         } else {
             historyService.saveFailed(record);

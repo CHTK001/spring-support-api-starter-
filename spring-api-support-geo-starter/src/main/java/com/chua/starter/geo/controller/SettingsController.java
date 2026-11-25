@@ -35,17 +35,16 @@ public class SettingsController {
     @GetMapping
     @Operation(summary = "获取全局设置")
     public AppSettings getSettings() {
-        AppSettings settings = new AppSettings();
-        settings.setTiandituToken(geoProperties.getTiandituToken());
-        settings.setProxyEnabled(geoProperties.getProxy().isEnabled());
-        settings.setProxyUrl(geoProperties.getProxy().getUrl());
-        settings.setDefaultConcurrency(geoProperties.getTile().getMaxConcurrency());
-        settings.setDefaultZoom(geoProperties.getTile().getDefaultZoom());
-        settings.setDefaultFormat("geotiff");
-        settings.setAllowInvalidCerts(geoProperties.isAllowInvalidCerts());
-        settings.setTileCacheEnabled(geoProperties.getTile().isCacheEnabled());
-        settings.setTileCacheMaxSizeMb(geoProperties.getTile().getCacheMaxSizeMb());
-        return settings;
+        return AppSettings.of(
+                geoProperties.getTiandituToken(),
+                geoProperties.getProxy().isEnabled(),
+                geoProperties.getProxy().getUrl(),
+                geoProperties.getTile().getMaxConcurrency(),
+                geoProperties.getTile().getDefaultZoom(),
+                "geotiff",
+                geoProperties.isAllowInvalidCerts(),
+                geoProperties.getTile().isCacheEnabled(),
+                geoProperties.getTile().getCacheMaxSizeMb());
     }
 
     /**
@@ -58,23 +57,23 @@ public class SettingsController {
     @Operation(summary = "保存全局设置")
     public OperationMessageVO saveSettings(@RequestBody AppSettings settings) {
         if (settings != null) {
-            if (settings.getTiandituToken() != null) {
-                geoProperties.setTiandituToken(settings.getTiandituToken());
+            if (settings.tiandituToken() != null) {
+                geoProperties.setTiandituToken(settings.tiandituToken());
             }
-            if (settings.getProxyEnabled() != null) {
-                geoProperties.getProxy().setEnabled(settings.getProxyEnabled());
+            if (settings.proxyEnabled() != null) {
+                geoProperties.getProxy().setEnabled(settings.proxyEnabled());
             }
-            if (settings.getProxyUrl() != null) {
-                geoProperties.getProxy().setUrl(settings.getProxyUrl());
+            if (settings.proxyUrl() != null) {
+                geoProperties.getProxy().setUrl(settings.proxyUrl());
             }
-            if (settings.getDefaultConcurrency() > 0) {
-                geoProperties.getTile().setMaxConcurrency(settings.getDefaultConcurrency());
+            if (settings.defaultConcurrency() > 0) {
+                geoProperties.getTile().setMaxConcurrency(settings.defaultConcurrency());
             }
-            if (settings.getDefaultZoom() > 0) {
-                geoProperties.getTile().setDefaultZoom(settings.getDefaultZoom());
+            if (settings.defaultZoom() > 0) {
+                geoProperties.getTile().setDefaultZoom(settings.defaultZoom());
             }
-            if (settings.getDefaultFormat() != null) {
-                geoProperties.getExport().setCompression(settings.getDefaultFormat());
+            if (settings.defaultFormat() != null) {
+                geoProperties.getExport().setCompression(settings.defaultFormat());
             }
         }
         log.info("全局设置已更新");

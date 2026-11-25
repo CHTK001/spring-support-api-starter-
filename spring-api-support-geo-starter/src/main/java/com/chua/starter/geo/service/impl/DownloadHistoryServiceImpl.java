@@ -78,12 +78,11 @@ public class DownloadHistoryServiceImpl implements DownloadHistoryService {
      */
     @Override
     public void save(DownloadHistoryRecord record) {
-        record.setCreatedAt(LocalDateTime.now());
-        record.setStatus("completed");
+        DownloadHistoryRecord stored = record.withResult("completed", LocalDateTime.now());
         List<DownloadHistoryRecord> records = readAll();
-        records.add(0, record);
+        records.add(0, stored);
         writeAll(records);
-        log.info("[历史] 保存成功记录: {} tiles={}", record.getName(), record.getTileCount());
+        log.info("[历史] 保存成功记录: {} tiles={}", stored.name(), stored.tileCount());
     }
 
     /**
@@ -93,12 +92,11 @@ public class DownloadHistoryServiceImpl implements DownloadHistoryService {
      */
     @Override
     public void saveFailed(DownloadHistoryRecord record) {
-        record.setCreatedAt(LocalDateTime.now());
-        record.setStatus("failed");
+        DownloadHistoryRecord stored = record.withResult("failed", LocalDateTime.now());
         List<DownloadHistoryRecord> records = readAll();
-        records.add(0, record);
+        records.add(0, stored);
         writeAll(records);
-        log.info("[历史] 保存失败记录: {} error={}", record.getName(), record.getFilePath());
+        log.info("[历史] 保存失败记录: {} error={}", stored.name(), stored.filePath());
     }
 
     /**
@@ -136,7 +134,7 @@ public class DownloadHistoryServiceImpl implements DownloadHistoryService {
     @Override
     public boolean delete(String id) {
         List<DownloadHistoryRecord> records = readAll();
-        boolean removed = records.removeIf(r -> id.equals(r.getId()));
+        boolean removed = records.removeIf(r -> id.equals(r.id()));
         if (removed) {
             writeAll(records);
         }

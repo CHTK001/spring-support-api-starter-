@@ -113,7 +113,7 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
                     }
                 } catch (Exception e) {
                     failed.incrementAndGet();
-                    log.warn("[{}] 瓦片下载异常: x={} y={} z={}: {}", source.getId(),
+                    log.warn("[{}] 瓦片下载异常: x={} y={} z={}: {}", source.id(),
                             tl[0] + (i / rowWidth), tl[1] + (i % rowWidth), zoom, e.getMessage());
                 } finally {
                     sem.release();
@@ -137,7 +137,7 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
          * @param proxy 代理
          * @return 执行download的结果
          */
-        log.info("[{}] 瓦片下载完成: {}/{} 成功, {} 失败", source.getId(),
+        log.info("[{}] 瓦片下载完成: {}/{} 成功, {} 失败", source.id(),
                 completed.get(), total, failed.get());
         return new DownloadResult(results, total, completed.get(), failed.get());
     }
@@ -186,10 +186,10 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
             if (response.statusCode() == 200 && response.body() != null) {
                 return response.body();
             }
-            log.warn("[{}] HTTP {} for {}", source.getId(), response.statusCode(), url);
+            log.warn("[{}] HTTP {} for {}", source.id(), response.statusCode(), url);
             return null;
         } catch (Exception e) {
-            log.warn("[{}] 下载失败 {}: {}", source.getId(), url, e.getMessage());
+            log.warn("[{}] 下载失败 {}: {}", source.id(), url, e.getMessage());
             return null;
         }
     }
@@ -204,10 +204,10 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
      * @return 结果字符串
      */
     private String buildTileUrl(TileSource source, int x, int y, int z) {
-        String url = source.getUrl();
-        if (source.getSubdomains() != null && !source.getSubdomains().isEmpty()) {
-            int idx = (x + y + z) % source.getSubdomains().size();
-            url = url.replace("{s}", source.getSubdomains().get(idx));
+        String url = source.url();
+        if (source.subdomains() != null && !source.subdomains().isEmpty()) {
+            int idx = (x + y + z) % source.subdomains().size();
+            url = url.replace("{s}", source.subdomains().get(idx));
         }
         url = url.replace("{x}", String.valueOf(x));
         url = url.replace("{y}", String.valueOf(y));

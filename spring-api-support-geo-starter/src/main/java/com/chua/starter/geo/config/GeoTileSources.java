@@ -108,14 +108,7 @@ public class GeoTileSources {
      * @return 图源配置对象
      */
     private TileSource make(String id, String name, String url, List<String> subdomains, int maxZoom, String attribution) {
-        TileSource s = new TileSource();
-        s.setId(id);
-        s.setName(name);
-        s.setUrl(url);
-        s.setSubdomains(subdomains);
-        s.setMaxZoom(maxZoom);
-        s.setAttribution(attribution);
-        return s;
+        return new TileSource(id, name, url, subdomains, maxZoom, attribution);
     }
 
     /**

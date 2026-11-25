@@ -107,16 +107,12 @@ public class TileDownloadController {
 
         TileSource source = tileSources.getByName(request.source(), request.tiandituToken());
         if (source == null) {
-            TileEstimate error = new TileEstimate();
-            error.setTileCount(-1);
-            error.setMessage("Unknown source: " + request.source());
+            TileEstimate error = TileEstimate.error("Unknown source: " + request.source());
             return ResponseEntity.badRequest().body(error);
         }
         long count = TileMathUtils.estimateTileCount(request.bounds(), request.zoom());
-        TileEstimate estimate = new TileEstimate();
-        estimate.setTileCount((int) Math.min(count, Integer.MAX_VALUE));
-        estimate.setZoom(request.zoom());
-        estimate.setEstimatedOutputMb(count * 0.08);
+        TileEstimate estimate = TileEstimate.of(
+                (int) Math.min(count, Integer.MAX_VALUE), request.zoom(), count * 0.08);
         return ResponseEntity.ok(estimate);
     }
 
@@ -144,7 +140,7 @@ public class TileDownloadController {
         int total = (int) Math.min(count, Integer.MAX_VALUE);
         String taskId = taskManager.createTask(
                 request.sourceName() != null ? request.sourceName() : "download_task",
-                request.source(), source.getName(), request.zoom(),
+                request.source(), source.name(), request.zoom(),
                 request.format(),
                 request.savePath() != null ? request.savePath() : "/tmp",
                 total);
@@ -216,8 +212,8 @@ public class TileDownloadController {
         for (Map.Entry<String, TileSource> entry : all.entrySet()) {
             TileSource s = entry.getValue();
             result.put(entry.getKey(), Map.of(
-                    "id", s.getId(), "name", s.getName(),
-                    "maxZoom", s.getMaxZoom(), "attribution", s.getAttribution()));
+                    "id", s.id(), "name", s.name(),
+                    "maxZoom", s.maxZoom(), "attribution", s.attribution()));
         }
         return ResponseEntity.ok(result);
     }

@@ -89,17 +89,10 @@ public class Tiles3dController {
      * @return Tiles3dSource
      */
     private Tiles3dSource buildSourceFromMap(Map<String, Object> map) {
-        Tiles3dSource source = new Tiles3dSource();
-        source.setType(map.containsKey("type") ? String.valueOf(map.get("type")) : "url");
-        if (map.containsKey("assetId")) {
-            source.setAssetId(Long.valueOf(String.valueOf(map.get("assetId"))));
-        }
-        if (map.containsKey("accessToken")) {
-            source.setAccessToken(String.valueOf(map.get("accessToken")));
-        }
-        if (map.containsKey("tilesetQueryUrl")) {
-            source.setTilesetQueryUrl(String.valueOf(map.get("tilesetQueryUrl")));
-        }
-        return source;
+        String type = map.containsKey("type") ? String.valueOf(map.get("type")) : "url";
+        Long assetId = map.containsKey("assetId") ? Long.valueOf(String.valueOf(map.get("assetId"))) : null;
+        String accessToken = map.containsKey("accessToken") ? String.valueOf(map.get("accessToken")) : null;
+        String tilesetQueryUrl = map.containsKey("tilesetQueryUrl") ? String.valueOf(map.get("tilesetQueryUrl")) : null;
+        return new Tiles3dSource(type, assetId, accessToken, tilesetQueryUrl, null);
     }
 }

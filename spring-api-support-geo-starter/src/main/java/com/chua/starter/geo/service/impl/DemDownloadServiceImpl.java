@@ -126,14 +126,9 @@ public class DemDownloadServiceImpl implements DemDownloadService {
      * @return TileSource 配置
      */
     private TileSource buildDemTileSource(DemSource source, int zoom) {
-        TileSource ts = new TileSource();
-        ts.setId(source.getId());
-        ts.setName(source.getDisplayName());
-        ts.setUrl("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png");
-        ts.setSubdomains(List.of());
-        ts.setMaxZoom(source.getMaxZoom());
-        ts.setAttribution("© NASA/SRTM");
-        return ts;
+        return new TileSource(source.getId(), source.getDisplayName(),
+                "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+                List.of(), source.getMaxZoom(), "© NASA/SRTM");
     }
 
     /**

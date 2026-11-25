@@ -50,8 +50,8 @@ public class SourceController {
         for (Map.Entry<String, TileSource> entry : sources.entrySet()) {
             TileSource s = entry.getValue();
             result.put(entry.getKey(), new GeoTileSourceVO(
-                    s.getId(), s.getName(), s.getUrl(),
-                    s.getSubdomains(), s.getMaxZoom(), s.getAttribution()));
+                    s.id(), s.name(), s.url(),
+                    s.subdomains(), s.maxZoom(), s.attribution()));
         }
         return result;
     }
