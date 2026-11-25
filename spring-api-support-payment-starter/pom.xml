@@ -63,6 +63,14 @@
       <artifactId>mysql-connector-j</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <!-- wechatpay-java-core 0.2.17（经 spring-support-tencent-starter 传递）依赖 okhttp 4.10.0，
+         本仓父链（spring-support-api-parent）未管理 okhttp 版本且本地仓无 4.10.0；
+         显式钉到与 spring-support-parent-starter 一致的 4.12.0（就近覆盖传递版本）。 -->
+    <dependency>
+      <groupId>com.squareup.okhttp3</groupId>
+      <artifactId>okhttp</artifactId>
+      <version>4.12.0</version>
+    </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
