@@ -13,6 +13,23 @@ spring:
   main:
     # 允许Bean定义覆盖，解决Bean名称冲突问题
     allow-bean-definition-overriding: true
+  autoconfigure:
+    # 本宿主只承载 payment（及 job/infra 自动装配）。collect 依赖宇宙里的
+    # datapool / datasource-hub 两个 starter 的自动装配各自 @ComponentScan
+    # 自己的包，会把两个不同包的同名 @RestController("datasourceController")
+    # 一起注册进来，组件扫描阶段直接 ConflictingBeanDefinitionException。
+    # 组件扫描冲突不受 allow-bean-definition-overriding 影响，只能排除装配源。
+    exclude:
+      - com.chua.starter.datapool.support.config.DatapoolAutoConfiguration
+      - com.chua.starter.datasourcehub.support.config.DatasourceHubAutoConfiguration
+      # system starter 的 @ComponentScan("com.chua.starter.system") 会扫入公告定时任务
+      # SysAnnouncementScheduleTask，其 cacheManager 字段按类型注入时命中 10 个
+      # CacheManager 候选（ai/system 两套缓存并存）而失败；payment 不需要公告任务。
+      - com.chua.starter.system.configuration.SystemAutoConfiguration
+      # SsoLoginBridge 的实现 SystemSsoLoginBridge 在 system-starter 里；system 装配
+      # 被排除后，sso 的 ThirdPartyLoginOrchestrator 缺桥。payment 不需要第三方登录，
+      # 直接排除 sso 装配源。
+      - com.chua.starter.sso.configuration.SsoAutoConfiguration
 
 # ===========================================
 # 服务器配置
