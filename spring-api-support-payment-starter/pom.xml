@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.chua</groupId>
+    <artifactId>spring-support-api-parent</artifactId>
+    <version>4.0.0.51</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+  <artifactId>spring-api-support-payment-starter</artifactId>
+  <description>支付系统可部署载体：启动类 + 鉴权装配 + 打包形态。
+    商户 / 渠道 / 订单 / 钱包等业务由 spring-support-payment-starter 提供，
+    本模块只做装配与打包，不含业务实现。</description>
+
+  <dependencies>
+    <!-- 支付模块：商户、渠道、订单、退款、钱包、对账、分账、状态机与 db/init（pay_* 表幂等创建）。
+         RPC 门面（订单 + 钱包）随本依赖进入 classpath，plugin.rpc.enable=true 时对外暴露。 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-payment-starter</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-common-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-mybatis-starter</artifactId>
+    </dependency>
+    <!-- 调度模块：payment 的对账 / 超时关单等作业台账（sys_job）依赖 job-starter；
+         其 store 包 mapper 由启动类手工注册（mybatis-spring 4.1.0 扫描器 + Spring 7 组合下
+         扫描注册的 MapperFactoryBean 构造实参被误解析，见启动类注释）。 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-job-starter</artifactId>
+    </dependency>
+    <!-- OAuth 客户端契约：启动类鉴权过滤器直接 import UserResume / OAuthHttpServletRequestWrapper。
+         payment-starter 已传递该依赖，此处显式声明以固化宿主对鉴权契约的直接引用。 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-oauth-client-starter</artifactId>
+    </dependency>
+    <!-- 数据源运行时（分库分表 / Calcite 联邦）的类硬引用 com.chua.shardingv5.** 与
+         calcite，而 datasource-starter 把两者声明为 optional（不随依赖传递）。
+         本应用组件扫描会装配这些 Bean，缺 jar 时 Spring 内省即抛 NoClassDefFoundError
+         整体启动失败，故可部署形态必须自带。
+         版本显式声明：本模块父链是 spring-support-api-parent，构建时从 m2 解析的
+         parent pom 未必含二者的 dependencyManagement 条目，不能省略 version。 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-shardingv5-starter</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-calcite-starter</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- 可部署形态自带驱动：外部库与零依赖演示两种启动方式都开箱可用 -->
+    <dependency>
+      <groupId>com.mysql</groupId>
+      <artifactId>mysql-connector-j</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!--
+        可执行薄 jar：classpath 指向 lib/，配置外置到 config/，
+        与 monitor / collect-scheduler 同一套部署形态。
+        启动类：com.chua.starter.payment.PaymentServerApplication
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>*.yml</exclude>
+            <exclude>*.yaml</exclude>
+            <exclude>*.properties</exclude>
+            <exclude>logback*.xml</exclude>
+            <exclude>log4j2*.xml</exclude>
+            <exclude>config/**</exclude>
+          </excludes>
+          <archive>
+            <manifest>
+              <mainClass>com.chua.starter.payment.PaymentServerApplication</mainClass>
+              <addClasspath>true</addClasspath>
+              <classpathPrefix>lib/</classpathPrefix>
+            </manifest>
+            <manifestEntries>
+              <Class-Path>config/</Class-Path>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-dependencies</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-dependencies</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/lib</outputDirectory>
+              <excludeTransitive>false</excludeTransitive>
+              <stripVersion>false</stripVersion>
+              <includeScope>runtime</includeScope>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-resources</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/config</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>src/main/resources</directory>
+                  <includes>
+                    <include>*.yml</include>
+                    <include>*.yaml</include>
+                    <include>*.properties</include>
+                    <include>logback*.xml</include>
+                    <include>log4j2*.xml</include>
+                    <include>config/**</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>src/main/java</directory>
+        <includes>
+          <include>**/*.xml</include>
+        </includes>
+      </resource>
+    </resources>
+  </build>
+</project>

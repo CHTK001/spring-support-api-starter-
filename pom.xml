@@ -20,6 +20,9 @@
         <module>spring-api-support-geo-starter</module>
         <module>spring-api-support-monitor-starter</module>
         <module>spring-api-support-oauth-starter</module>
+        <!-- 支付系统：可部署载体，依赖支付模块；商户/渠道/订单/钱包业务实现在
+             spring-support-payment-starter，本模块只做装配与打包 -->
+        <module>spring-api-support-payment-starter</module>
         <module>spring-api-support-system-starter</module>
         <module>spring-api-support-tenanted-starter</module>
         <module>spring-api-support-video-starter</module>

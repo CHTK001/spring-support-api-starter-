@@ -1,0 +1,34 @@
+# ===========================================
+# 支付系统基础配置
+# ===========================================
+spring:
+  application:
+    # 应用名称
+    name: payment
+  profiles:
+    # 当前激活的配置文件
+    active: mysql
+    # 包含的配置文件列表
+    include: mybatis
+  main:
+    # 允许Bean定义覆盖，解决Bean名称冲突问题
+    allow-bean-definition-overriding: true
+
+# ===========================================
+# 服务器配置
+# ===========================================
+server:
+  # 服务端口
+  port: 19127
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+plugin:
+  oauth:
+    # OAuth 客户端鉴权开关
+    enable: true
+    # 本地管理员兜底：配合 PaymentHostAuthFilterConfig 的最高优先级包装过滤器，
+    # 让无令牌请求以管理员身份穿过鉴权（仅限内网验收 / 联调环境）。
+    local-admin-fallback: true
