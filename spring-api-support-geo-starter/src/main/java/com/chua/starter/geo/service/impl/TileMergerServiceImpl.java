@@ -41,8 +41,8 @@ public class TileMergerServiceImpl implements TileMergerService {
         if (tiles == null || tiles.isEmpty()) {
             return new BufferedImage(DEFAULT_TILE_SIZE, DEFAULT_TILE_SIZE, BufferedImage.TYPE_INT_RGB);
         }
-        int[] tl = TileMathUtils.toTile(bounds.getNorth(), bounds.getWest(), zoom);
-        int[] br = TileMathUtils.toTile(bounds.getSouth(), bounds.getEast(), zoom);
+        int[] tl = TileMathUtils.toTile(bounds.north(), bounds.west(), zoom);
+        int[] br = TileMathUtils.toTile(bounds.south(), bounds.east(), zoom);
         int cols = br[0] - tl[0] + 1;
         int rows = br[1] - tl[1] + 1;
 

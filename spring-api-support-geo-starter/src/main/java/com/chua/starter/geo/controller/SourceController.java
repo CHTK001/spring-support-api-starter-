@@ -84,8 +84,8 @@ public class SourceController {
     @Operation(summary = "添加自定义图源")
     public OperationMessageVO addCustom(@RequestBody CustomTileSource custom) {
         if (custom != null) {
-            log.info("添加自定义图源: id={} name={}", custom.getId(), custom.getName());
+            log.info("添加自定义图源: id={} name={}", custom.id(), custom.name());
         }
-        return new OperationMessageVO("Custom source added: " + (custom != null ? custom.getId() : "unknown"));
+        return new OperationMessageVO("Custom source added: " + (custom != null ? custom.id() : "unknown"));
     }
 }

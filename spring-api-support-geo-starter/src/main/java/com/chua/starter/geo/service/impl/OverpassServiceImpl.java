@@ -97,8 +97,8 @@ public class OverpassServiceImpl implements OverpassService {
             return baseQuery;
         }
         String bbox = String.format("%.6f,%.6f,%.6f,%.6f",
-                bounds.getSouth(), bounds.getWest(),
-                bounds.getNorth(), bounds.getEast());
+                bounds.south(), bounds.west(),
+                bounds.north(), bounds.east());
         String modified = baseQuery.replaceFirst(
                 "(;\\s*out\\b)",
                 ";(nwr[\"\"\"](bbox:" + bbox + "););out center;");

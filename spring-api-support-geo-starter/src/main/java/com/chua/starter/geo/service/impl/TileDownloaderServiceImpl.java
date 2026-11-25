@@ -62,8 +62,8 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
 
     @Override
     public DownloadResult downloadTiles(TileSource source, Bounds bounds, int zoom, String proxy, boolean parallel) {
-        int[] tl = TileMathUtils.toTile(bounds.getNorth(), bounds.getWest(), zoom);
-        int[] br = TileMathUtils.toTile(bounds.getSouth(), bounds.getEast(), zoom);
+        int[] tl = TileMathUtils.toTile(bounds.north(), bounds.west(), zoom);
+        int[] br = TileMathUtils.toTile(bounds.south(), bounds.east(), zoom);
         int rowWidth = br[0] - tl[0] + 1;
         int total = rowWidth * (br[1] - tl[1] + 1);
 

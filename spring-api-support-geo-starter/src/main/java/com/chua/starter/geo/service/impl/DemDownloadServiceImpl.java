@@ -84,8 +84,8 @@ public class DemDownloadServiceImpl implements DemDownloadService {
         }
 
         // 构建 DEM 瓦片 URL（Terrarium 专用）
-        int[] tl = TileMathUtils.toTile(bounds.getNorth(), bounds.getWest(), zoom);
-        int[] br = TileMathUtils.toTile(bounds.getSouth(), bounds.getEast(), zoom);
+        int[] tl = TileMathUtils.toTile(bounds.north(), bounds.west(), zoom);
+        int[] br = TileMathUtils.toTile(bounds.south(), bounds.east(), zoom);
         int rowWidth = br[0] - tl[0] + 1;
         long total = (long) rowWidth * (br[1] - tl[1] + 1);
 

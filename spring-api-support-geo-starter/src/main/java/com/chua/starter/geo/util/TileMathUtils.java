@@ -83,8 +83,8 @@ public class TileMathUtils {
      */
     public static TileCoord[] getTilesInBounds(Bounds bounds, int zoom) {
         zoom = clampZoom(zoom);
-        int[] tl = toTile(bounds.getNorth(), bounds.getWest(), zoom);
-        int[] br = toTile(bounds.getSouth(), bounds.getEast(), zoom);
+        int[] tl = toTile(bounds.north(), bounds.west(), zoom);
+        int[] br = toTile(bounds.south(), bounds.east(), zoom);
         List<TileCoord> tiles = new ArrayList<>();
         for (int x = tl[0]; x <= br[0]; x++) {
             for (int y = tl[1]; y <= br[1]; y++) {
@@ -103,8 +103,8 @@ public class TileMathUtils {
      */
     public static long estimateTileCount(Bounds bounds, int zoom) {
         zoom = clampZoom(zoom);
-        int[] tl = toTile(bounds.getNorth(), bounds.getWest(), zoom);
-        int[] br = toTile(bounds.getSouth(), bounds.getEast(), zoom);
+        int[] tl = toTile(bounds.north(), bounds.west(), zoom);
+        int[] br = toTile(bounds.south(), bounds.east(), zoom);
         long cols = (long) br[0] - tl[0] + 1;
         long rows = (long) br[1] - tl[1] + 1;
         return Math.max(0, cols * rows);
