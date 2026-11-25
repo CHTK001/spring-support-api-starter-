@@ -61,7 +61,7 @@ public class NoneSystemMetricProvider implements SystemMetricProvider {
 
     @Override
     public SystemMetricResponse forward(SystemMetricRequest request, SystemMetricProperties properties) {
-        String path = request.getPath();
+        String path = request.path();
         if (path == null) {
             path = "/";
         }

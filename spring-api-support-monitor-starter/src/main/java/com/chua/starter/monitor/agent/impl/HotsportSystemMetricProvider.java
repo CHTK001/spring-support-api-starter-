@@ -19,6 +19,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -96,9 +97,9 @@ public class HotsportSystemMetricProvider implements SystemMetricProvider {
         if (StrUtil.isBlank(baseUrl)) {
             throw new IllegalStateException("hotsport.base-url 未配置");
         }
-        String url = buildUrl(baseUrl, request.getPath(), request.querySuffix());
+        String url = buildUrl(baseUrl, request.path(), request.querySuffix());
 
-        boolean stream = isStream(request.getPath());
+        boolean stream = isStream(request.path());
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(properties.getForwardTimeoutMs()))
                 .followRedirects(HttpClient.Redirect.NORMAL)
@@ -107,7 +108,7 @@ public class HotsportSystemMetricProvider implements SystemMetricProvider {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofMillis(properties.getForwardTimeoutMs()));
         // 透传少量白名单请求头（认证 / 内容类型等）
-        Map<String, String> headers = request.getHeaders();
+        Map<String, String> headers = request.headers();
         String contentType = headers.getOrDefault("Content-Type", headers.get("content-type"));
         String accept = headers.getOrDefault("Accept", headers.get("accept"));
         String authorization = headers.getOrDefault("Authorization", headers.get("authorization"));
@@ -118,7 +119,7 @@ public class HotsportSystemMetricProvider implements SystemMetricProvider {
             builder.header("Authorization", authorization);
         }
 
-        byte[] body = request.getBody();
+        byte[] body = request.body();
         boolean hasBody = body != null && body.length > 0;
         if (hasBody) {
             if (StrUtil.isNotBlank(contentType)) {
@@ -126,9 +127,9 @@ public class HotsportSystemMetricProvider implements SystemMetricProvider {
             } else {
                 builder.header("Content-Type", "application/json;charset=UTF-8");
             }
-            builder.method(request.getMethod().name(), HttpRequest.BodyPublishers.ofByteArray(body));
+            builder.method(request.method().name(), HttpRequest.BodyPublishers.ofByteArray(body));
         } else {
-            String method = request.getMethod().name();
+            String method = request.method().name();
             if ("POST".equals(method)) {
                 builder.header("Content-Type", contentType == null ? "application/json;charset=UTF-8" : contentType);
                 builder.POST(HttpRequest.BodyPublishers.noBody());
@@ -149,11 +150,9 @@ public class HotsportSystemMetricProvider implements SystemMetricProvider {
 
         HttpRequest upstream = builder.build();
         HttpResponse<byte[]> response = client.send(upstream, HttpResponse.BodyHandlers.ofByteArray());
-        SystemMetricResponse result = new SystemMetricResponse();
-        result.setStatus(response.statusCode());
-        result.getHeaders().put("Content-Type", response.headers().firstValue("Content-Type").orElse("application/json;charset=UTF-8"));
-        result.setBody(response.body());
-        return result;
+        Map<String, String> respHeaders = new LinkedHashMap<>();
+        respHeaders.put("Content-Type", response.headers().firstValue("Content-Type").orElse("application/json;charset=UTF-8"));
+        return new SystemMetricResponse(response.statusCode(), respHeaders, response.body(), null);
     }
 
     /**

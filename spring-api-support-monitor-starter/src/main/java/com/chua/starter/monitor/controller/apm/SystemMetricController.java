@@ -79,8 +79,7 @@ public class SystemMetricController {
             return ResponseEntity.ok(ReturnResult.ok(registry.providerInfo()));
         }
 
-        SystemMetricRequest metricRequest = toMetricRequest(request);
-        metricRequest.setPath(path);
+        SystemMetricRequest metricRequest = toMetricRequest(request, path);
 
         SystemMetricResponse response = registry.forward(metricRequest);
         return toResponseEntity(response);
@@ -111,16 +110,15 @@ public class SystemMetricController {
      */
     @RequestMapping(value = "/stream", method = {RequestMethod.GET, RequestMethod.POST})
     public void stream(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        SystemMetricRequest metricRequest = toMetricRequest(request);
-        metricRequest.setPath("/stream");
+        SystemMetricRequest metricRequest = toMetricRequest(request, "/stream");
 
         SystemMetricResponse metricResponse = registry.forward(metricRequest);
 
-        Consumer<OutputStream> streamBody = metricResponse.getStreamBody();
+        Consumer<OutputStream> streamBody = metricResponse.streamBody();
         if (streamBody == null) {
             // 数据源未提供流（降级/异常）：回一帧后正常关闭，EventSource 会按 retry 重连，
             // 页面保持空态而不是一直转圈
-            byte[] body = metricResponse.getBody();
+            byte[] body = metricResponse.body();
             streamBody = out -> {
                 try {
                     if (body != null && body.length > 0) {
@@ -135,8 +133,8 @@ public class SystemMetricController {
             };
         }
 
-        String contentType = metricResponse.getHeaders().get("Content-Type");
-        response.setStatus(metricResponse.getStatus());
+        String contentType = metricResponse.headers().get("Content-Type");
+        response.setStatus(metricResponse.status());
         response.setContentType(contentType == null ? "text/event-stream;charset=UTF-8" : contentType);
         // 关掉各级缓存与反代缓冲，否则 SSE 帧会被攒着不下发
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-cache, no-transform");
@@ -162,19 +160,20 @@ public class SystemMetricController {
     // ---- 内部工具 ----
 
     /**
-     * 把原始 HTTP 请求翻译成数据源无关的请求对象（不含 path，由调用方补齐）。
+     * 把原始 HTTP 请求翻译成数据源无关的请求对象。
      *
      * @param request 原始 HTTP 请求
+     * @param path    去掉前缀后的接口路径
      * @return 指标请求
      * @throws IOException 请求体读取失败
      */
-    private SystemMetricRequest toMetricRequest(HttpServletRequest request) throws IOException {
-        SystemMetricRequest metricRequest = new SystemMetricRequest();
-        metricRequest.setMethod(HttpMethod.valueOf(request.getMethod()));
-        metricRequest.setQuery(request.getQueryString());
-        metricRequest.setBody(readBody(request));
-        metricRequest.setHeaders(readAllowedHeaders(request));
-        return metricRequest;
+    private SystemMetricRequest toMetricRequest(HttpServletRequest request, String path) throws IOException {
+        return new SystemMetricRequest(
+                HttpMethod.valueOf(request.getMethod()),
+                path,
+                request.getQueryString(),
+                readBody(request),
+                readAllowedHeaders(request));
     }
 
     /**
@@ -233,21 +232,21 @@ public class SystemMetricController {
      * @return Spring 响应实体
      */
     private ResponseEntity<Object> toResponseEntity(SystemMetricResponse response) {
-        ResponseEntity.BodyBuilder builder = ResponseEntity.status(response.getStatus());
-        for (Map.Entry<String, String> header : response.getHeaders().entrySet()) {
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(response.status());
+        for (Map.Entry<String, String> header : response.headers().entrySet()) {
             builder.header(header.getKey(), header.getValue());
         }
-        if (response.getStreamBody() != null) {
+        if (response.streamBody() != null) {
             // 统一入口返回 ResponseEntity<Object>，泛型解析不到 StreamingResponseBody，
             // Spring 不会走流式处理器（会报 No converter）。SSE 已由上面的 stream()
             // 独占 /stream，这里只可能是「一次性可结束」的导出类流，直接缓冲成字节后返回。
             log.warn("[系统指标] 非 /stream 路径返回流式响应，已缓冲为普通响应");
-            return builder.body(bufferStream(response.getStreamBody()));
+            return builder.body(bufferStream(response.streamBody()));
         }
-        if (response.getBody() == null) {
+        if (response.body() == null) {
             return builder.build();
         }
-        return builder.body(response.getBody());
+        return builder.body(response.body());
     }
 
     /**

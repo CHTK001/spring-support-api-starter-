@@ -1,6 +1,5 @@
 package com.chua.starter.monitor.agent;
 
-import lombok.Data;
 import org.springframework.http.HttpMethod;
 
 import java.util.LinkedHashMap;
@@ -13,36 +12,35 @@ import java.util.Map;
  * {@code /trace/{traceId}/waterfall}；查询串保留原始 {@code a=b&c=d} 形式，
  * 便于直接透传给 hotsport 后端。</p>
  *
+ * @param method  HTTP 方法
+ * @param path    接口路径（不含统一前缀）
+ * @param query   原始查询串，可为 {@code null}
+ * @param body    请求体，可为 {@code null} 或空数组
+ * @param headers 需要透传的请求头（白名单过滤后）
  * @author CH
  * @since 4.0.0.42
  */
-@Data
-public class SystemMetricRequest {
+public record SystemMetricRequest(HttpMethod method, String path, String query,
+                                  byte[] body, Map<String, String> headers) {
 
     /**
-     * HTTP 方法。
+     * 规整构造：补齐缺省值并对请求头做防御性拷贝。
+     *
+     * @param method  HTTP 方法
+     * @param path    接口路径
+     * @param query   原始查询串
+     * @param body    请求体
+     * @param headers 请求头
      */
-    private HttpMethod method = HttpMethod.GET;
-
-    /**
-     * 接口路径（不含统一前缀）。
-     */
-    private String path = "/";
-
-    /**
-     * 原始查询串，可为 {@code null}。
-     */
-    private String query;
-
-    /**
-     * 请求体，可为 {@code null} 或空数组。
-     */
-    private byte[] body;
-
-    /**
-     * 需要透传的请求头（白名单过滤后）。
-     */
-    private Map<String, String> headers = new LinkedHashMap<>();
+    public SystemMetricRequest {
+        if (method == null) {
+            method = HttpMethod.GET;
+        }
+        if (path == null || path.isEmpty()) {
+            path = "/";
+        }
+        headers = headers == null ? new LinkedHashMap<>() : new LinkedHashMap<>(headers);
+    }
 
     /**
      * 根据查询参数构造可拼接的 URL 尾串。

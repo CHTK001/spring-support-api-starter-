@@ -101,11 +101,11 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
         if (StrUtil.isBlank(oapUrl)) {
             throw new IllegalStateException("skywalker.oap-url 未配置");
         }
-        if (!"GET".equalsIgnoreCase(request.getMethod().name())) {
+        if (!"GET".equalsIgnoreCase(request.method().name())) {
             return jsonEmpty(request);
         }
 
-        String path = request.getPath();
+        String path = request.path();
         Object data;
         if ("/stats".equals(path)) {
             data = buildStats(oapUrl, properties);
@@ -608,7 +608,7 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
      * @return 空数据响应
      */
     private SystemMetricResponse jsonEmpty(SystemMetricRequest request) {
-        Object data = "GET".equalsIgnoreCase(request.getMethod().name())
+        Object data = "GET".equalsIgnoreCase(request.method().name())
                 ? JSONUtil.createArray()
                 : null;
         return json(data);
