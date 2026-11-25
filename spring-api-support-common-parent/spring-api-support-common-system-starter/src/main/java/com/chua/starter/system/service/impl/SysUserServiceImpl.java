@@ -665,7 +665,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             return ReturnResult.illegal("当前账号已禁用，请联系管理员！");
         }
 
-        String oldPassword = sysUserPasswordUpdate.getOldPassword();
+        String oldPassword = sysUserPasswordUpdate.oldPassword();
         if (StringUtils.isNotBlank(oldPassword)) {
             if (!PasswordUtils.matches(oldPassword, sysUser.getSysUserSalt(), sysUser.getSysUserPassword())) {
                 return ReturnResult.illegal("当前密码错误！");
@@ -674,9 +674,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             return ReturnResult.illegal("当前密码不能为空！");
         }
 
-        if (StringUtils.isNotBlank(sysUserPasswordUpdate.getNewPassword())) {
+        if (StringUtils.isNotBlank(sysUserPasswordUpdate.newPassword())) {
             sysUser.setSysUserSalt(java.util.UUID.randomUUID().toString().replace("-", "").substring(0, securityProperties.getSaltLength()));
-            sysUser.setSysUserPassword(PasswordUtils.encrypt(sysUserPasswordUpdate.getNewPassword(), sysUser.getSysUserSalt()));
+            sysUser.setSysUserPassword(PasswordUtils.encrypt(sysUserPasswordUpdate.newPassword(), sysUser.getSysUserSalt()));
         } else {
             return ReturnResult.illegal("新密码不能为空！");
         }

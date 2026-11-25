@@ -169,11 +169,11 @@ public class SysOrnamentController {
         if (userId == null) {
             return ReturnResult.illegal("请先登录");
         }
-        if (request == null || request.getOrnamentId() == null) {
+        if (request == null || request.ornamentId() == null) {
             return ReturnResult.illegal("参数不能为空");
         }
         Integer uid = toUserId(userId);
-        SysOrnament item = ornamentMapper.selectById(request.getOrnamentId());
+        SysOrnament item = ornamentMapper.selectById(request.ornamentId());
         if (item == null || !isEnabled(item)) {
             return ReturnResult.illegal("饰品不存在或已下架");
         }
@@ -218,12 +218,12 @@ public class SysOrnamentController {
         if (request == null) {
             return ReturnResult.illegal("参数不能为空");
         }
-        String slot = trimToNull(request.getSlot());
+        String slot = trimToNull(request.slot());
         if (slot == null || !SLOTS.contains(slot)) {
             return ReturnResult.illegal("不支持的饰品槽位");
         }
         Integer uid = toUserId(userId);
-        Integer ornamentId = request.getOrnamentId();
+        Integer ornamentId = request.ornamentId();
 
         if (ornamentId == null) {
             userOrnamentMapper.delete(
@@ -342,14 +342,14 @@ public class SysOrnamentController {
             return ReturnResult.illegal("参数不能为空");
         }
         Integer uid = toUserId(userId);
-        String name = trimToNull(request.getName());
+        String name = trimToNull(request.name());
         if (name == null) {
             return ReturnResult.illegal("方案名称不能为空");
         }
-        Integer frameId = request.getFrameId() == null ? Integer.valueOf(0) : request.getFrameId();
-        String codes = joinCodes(request.getOrnamentCodes());
+        Integer frameId = request.frameId() == null ? Integer.valueOf(0) : request.frameId();
+        String codes = joinCodes(request.ornamentCodes());
 
-        if (request.getId() == null) {
+        if (request.id() == null) {
             Long count = outfitMapper.selectCount(
                     new LambdaQueryWrapper<SysUserAvatarOutfit>()
                             .eq(SysUserAvatarOutfit::getSysUserId, uid));
@@ -363,7 +363,7 @@ public class SysOrnamentController {
             outfit.setOrnamentCodes(codes);
             outfitMapper.insert(outfit);
         } else {
-            SysUserAvatarOutfit outfit = outfitMapper.selectById(request.getId());
+            SysUserAvatarOutfit outfit = outfitMapper.selectById(request.id());
             if (outfit == null || !Objects.equals(outfit.getSysUserId(), uid)) {
                 return ReturnResult.illegal("搭配方案不存在");
             }

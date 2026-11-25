@@ -191,12 +191,12 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     */
     public ReturnResult<Boolean> updateMenu(Set<String> roles, RoleMenuUpdate roleMenuUpdate) {
         return ReturnResult.of(Optional.ofNullable(transactionTemplate.execute(status -> {
-            sysRoleMenuService.remove(Wrappers.<SysRoleMenu>lambdaQuery().eq(SysRoleMenu::getSysRoleId, roleMenuUpdate.getRoleId()));
-            List<Integer> menuId = roleMenuUpdate.getMenuId();
+            sysRoleMenuService.remove(Wrappers.<SysRoleMenu>lambdaQuery().eq(SysRoleMenu::getSysRoleId, roleMenuUpdate.roleId()));
+            List<Integer> menuId = roleMenuUpdate.menuId();
             if(CollectionUtils.isNotEmpty(menuId)) {
                 return sysRoleMenuService.saveBatch(menuId.stream().map(menuId1 -> {
                     SysRoleMenu sysRoleMenu = new SysRoleMenu();
-                    sysRoleMenu.setSysRoleId(roleMenuUpdate.getRoleId());
+                    sysRoleMenu.setSysRoleId(roleMenuUpdate.roleId());
                     sysRoleMenu.setSysMenuId(menuId1);
                     return sysRoleMenu;
                 }).toList());
@@ -211,7 +211,7 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     */
     public ReturnResult<Set<Integer>> getMenu(RoleMenuUpdate roleMenuUpdate) {
         List<SysRoleMenu> list = sysRoleMenuService.list(Wrappers.<SysRoleMenu>lambdaQuery().eq(SysRoleMenu::getSysRoleId,
-            roleMenuUpdate.getRoleId()));
+            roleMenuUpdate.roleId()));
         return ReturnResult.ok(list.stream().map(SysRoleMenu::getSysMenuId).collect(Collectors.toUnmodifiableSet()));
     }
 }

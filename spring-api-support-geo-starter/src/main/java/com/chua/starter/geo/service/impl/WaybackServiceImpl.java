@@ -69,14 +69,13 @@ public class WaybackServiceImpl implements WaybackService {
                     var entry = fields.next();
                     JsonNode node = entry.getValue();
                     String title = node.path("itemTitle").asText();
-                    WaybackVersion v = new WaybackVersion();
-                    v.setId(node.path("itemID").asText());
-                    v.setTitle(title);
-                    v.setLayerId(node.path("layerIdentifier").asText());
-                    v.setDate(extractDate(title));
-                    versions.add(v);
+                    versions.add(new WaybackVersion(
+                            node.path("itemID").asText(),
+                            extractDate(title),
+                            title,
+                            node.path("layerIdentifier").asText()));
                 }
-                versions.sort((a, b) -> b.getDate().compareTo(a.getDate()));
+                versions.sort((a, b) -> b.date().compareTo(a.date()));
             }
             log.info("Wayback 版本列表获取完成: {} 条", versions.size());
             return versions;

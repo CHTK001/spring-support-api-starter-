@@ -247,7 +247,7 @@ public class SysWallpaperController {
         if (request == null) {
             return ReturnResult.illegal("参数不能为空");
         }
-        String url = trimToNull(request.getUrl());
+        String url = trimToNull(request.url());
         if (!isOwnFileUrl(url)) {
             return ReturnResult.illegal("图片地址不合法，请重新上传");
         }
@@ -276,7 +276,7 @@ public class SysWallpaperController {
         SysUserWallpaperUpload row = new SysUserWallpaperUpload();
         row.setSysUserId(uid);
         row.setUrl(url);
-        row.setName(truncate(trimToNull(request.getName()), MAX_NAME_LENGTH));
+        row.setName(truncate(trimToNull(request.name()), MAX_NAME_LENGTH));
         uploadMapper.insert(row);
         return ReturnResult.ok(row);
     }

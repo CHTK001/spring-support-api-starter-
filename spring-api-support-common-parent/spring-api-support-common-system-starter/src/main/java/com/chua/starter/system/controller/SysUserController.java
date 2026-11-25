@@ -192,7 +192,7 @@ public class SysUserController {
     @Transactional(rollbackFor = Exception.class)
     @Permission("sys:login:delete")
     public ReturnResult<Boolean> deleteBatch(@RequestBody SysUserBatchUpdate sysUserBatchUpdate) {
-        return sysUserService.deleteBatch(null == sysUserBatchUpdate ? null : sysUserBatchUpdate.getSysUserIds());
+        return sysUserService.deleteBatch(null == sysUserBatchUpdate ? null : sysUserBatchUpdate.sysUserIds());
     }
 
     /**
@@ -209,7 +209,7 @@ public class SysUserController {
     public ReturnResult<Boolean> updateStatusBatch(@RequestBody SysUserBatchUpdate sysUserBatchUpdate) {
         return null == sysUserBatchUpdate
                 ? ReturnResult.illegal("请选择要操作的用户")
-                : sysUserService.updateStatusBatch(sysUserBatchUpdate.getSysUserIds(), sysUserBatchUpdate.getSysUserStatus());
+                : sysUserService.updateStatusBatch(sysUserBatchUpdate.sysUserIds(), sysUserBatchUpdate.sysUserStatus());
     }
 
     /**
