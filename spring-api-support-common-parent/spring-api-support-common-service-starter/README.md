@@ -9,7 +9,7 @@ flowchart TB
     APP["宿主应用<br/>common-system / signin / video / achievement ..."]
 
     subgraph MOD["spring-api-support-common-service-starter"]
-        CONF["configuration<br/>ServiceConfiguration / CommonServiceSchemaInitializer"]
+        CONF["装配入口（根包 com.chua.starter.service）<br/>ServiceConfiguration / CommonServiceSchemaInitializer"]
         PROPS["properties<br/>FileSystemProperties / SysFileUploadProperties"]
         CTRL["controller ×13<br/>/v2/setting /v2/dict /v2/file /v2/log /v1/option ..."]
         SVC["service + impl ×15<br/>SysSettingService / SysFileSystemService / SimpleSysUserService ..."]

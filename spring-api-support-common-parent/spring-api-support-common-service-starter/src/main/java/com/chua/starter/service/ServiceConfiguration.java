@@ -1,4 +1,4 @@
-package com.chua.starter.service.configuration;
+package com.chua.starter.service;
 
 import com.chua.starter.common.support.api.properties.ApiProperties;
 import com.chua.starter.service.properties.FileSystemProperties;

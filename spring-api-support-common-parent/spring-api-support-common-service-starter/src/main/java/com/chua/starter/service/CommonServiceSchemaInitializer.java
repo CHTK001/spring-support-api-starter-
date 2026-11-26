@@ -1,4 +1,4 @@
-package com.chua.starter.service.configuration;
+package com.chua.starter.service;
 
 import com.chua.common.support.lang.datasource.dialect.SqlName;
 import lombok.RequiredArgsConstructor;
