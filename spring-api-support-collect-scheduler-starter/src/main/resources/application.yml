@@ -27,6 +27,11 @@ server:
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
 
+# 数据中台沿用宿主认证与 HTTP 端口；启用后开放管线管理与「数据中台投递」节点。
+# 由部署环境明确开启，避免升级时直接启动数据面或改变已有任务的运行环境。
+datalake:
+  enabled: ${DATALAKE_ENABLED:false}
+
 # ===========================================
 # 插件开关
 # ===========================================

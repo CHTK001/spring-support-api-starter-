@@ -19,6 +19,12 @@
       <artifactId>spring-support-collect-starter</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- 数据中台管理由独立模块提供；本宿主只装配管线管理与采集投递，业务不进入采集模块。 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-datalake-starter</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- OSGi 插件框架：/osgi/** 提供 bundle 清单与上传安装/升级/启停/卸载/下载，
          前端「插件中心」直接使用。Felix 启动失败只记日志、不阻断采集与调度。 -->
     <dependency>
