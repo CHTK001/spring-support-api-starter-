@@ -20,7 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import static com.chua.common.support.lang.code.ReturnCode.REQUEST_PARAM_ERROR;
 import static com.chua.common.support.lang.code.ReturnCode.USERNAME_OR_PASSWORD_ERROR;
-import static com.chua.starter.common.support.utils.RequestUtils.getIpAddress;
+import static com.chua.spring.support.utils.RequestUtils.getIpAddress;
 
 /**
  * 默认登录处理器

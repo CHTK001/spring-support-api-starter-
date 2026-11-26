@@ -41,7 +41,7 @@ import com.chua.starter.system.constant.SystemConstant;
 import com.chua.starter.system.service.SysLoginService;
 import com.chua.starter.system.service.SysUserLogService;
 import com.chua.starter.system.service.SysUserService;
-import com.chua.starter.common.support.utils.IpUtils;
+import com.chua.spring.support.utils.IpUtils;
 import com.chua.common.support.network.net.UserAgent;
 import com.chua.starter.entity.system.SysUserLog;
 import com.chua.starter.system.util.BirthdayFramePolicy;

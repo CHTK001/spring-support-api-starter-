@@ -12,7 +12,7 @@ import com.chua.starter.account.mail.MailboxService;
 import com.chua.starter.account.manage.store.AccountKind;
 import com.chua.starter.account.manage.store.SysAccount;
 import com.chua.starter.common.support.utils.CookieUtil;
-import com.chua.starter.common.support.utils.RequestUtils;
+import com.chua.spring.support.utils.RequestUtils;
 import com.chua.starter.common.support.service.IptablesService;
 import com.chua.starter.entity.project.SysSmsLog;
 import com.chua.starter.entity.system.SysUser;

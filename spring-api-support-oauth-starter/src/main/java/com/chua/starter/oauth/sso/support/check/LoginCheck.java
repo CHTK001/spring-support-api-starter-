@@ -441,7 +441,7 @@ public class LoginCheck {
             return null;
         }
         
-        String address = com.chua.starter.common.support.utils.RequestUtils.getIpAddress(request);
+        String address = com.chua.spring.support.utils.RequestUtils.getIpAddress(request);
         String platform = authUser.getSource();
         
         log.info("第三方登录检查: platform={}, uuid={}, username={}", 

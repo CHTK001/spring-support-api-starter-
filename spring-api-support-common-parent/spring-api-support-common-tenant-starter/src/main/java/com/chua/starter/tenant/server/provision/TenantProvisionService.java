@@ -4,7 +4,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.utils.IdUtils;
 import com.chua.socket.support.session.SocketSessionTemplate;
-import com.chua.starter.common.support.utils.RequestUtils;
+import com.chua.spring.support.utils.RequestUtils;
 import com.chua.starter.tenant.entity.SysTenant;
 import com.chua.starter.tenant.properties.TenantProperties;
 import com.chua.starter.tenant.server.service.SysTenantService;

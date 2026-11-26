@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.annotation.Ignore;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.common.support.utils.CookieUtil;
-import com.chua.starter.common.support.utils.RequestUtils;
+import com.chua.spring.support.utils.RequestUtils;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.system.SysUserThirdParty;
 import com.chua.starter.oauth.client.support.enums.AuthType;
