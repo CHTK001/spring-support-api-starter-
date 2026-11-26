@@ -19,7 +19,9 @@ import com.chua.common.support.application.GlobalSettingFactory;
 import com.chua.spring.support.utils.RequestUtils;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.oauth.client.support.constants.AuthConstant;
+import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.provider.ThirdLoginData;
+import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.service.SysSettingHistoryService;
 import com.chua.starter.service.SysSettingService;
 import com.chua.starter.service.mapper.SysSettingMapper;
@@ -76,6 +78,10 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
     ApplicationListener<ApplicationReadyEvent> {
     private static final Set<String> HOT_RELOAD_VALUE_TYPES = Set.of("string", "number", "boolean", "json");
     private static final long THIRD_PARTY_AUTH_STATE_TTL_MILLIS = 15 * 60 * 1000L;
+    /**
+     * 绑定场景的三方登录类型标识（与各平台回调控制器的 binder 分支一致）
+     */
+    private static final String THIRD_PARTY_BIND_TYPE = "0";
     private static final AuthStateCache THIRD_PARTY_AUTH_STATE_CACHE = new AuthStateCache() {
         @Override
         public void cache(String key, String value) {
@@ -810,7 +816,7 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         }
 
         String state = AuthStateUtils.createState();
-        authStateCache.cache(state + "_userId", RequestUtils.getUserId());
+        authStateCache.cache(state + "_userId", resolveAuthStateUserId(loginData));
         authStateCache.cache(state + "_thirdType", loginData.thirdType());
         authStateCache.cache(state + "_info", loginData.loginCode());
         authStateCache.cache(state + "_clientId", authConfig.getClientId());
@@ -835,6 +841,36 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
  // TODO(CH): 迁移到 服务提供者（第三方 just认证 OAuth 实现需先建立 SPI 扩展点）
         AuthRequest authRequest = AuthRequestFactory.createAuthRequest(loginType, authConfig, authStateCache, oidcIssuerUri, oidcScope);
         return authRequest == null ? null : new SysSettingThirdPartyRequest<>(authRequest, authStateCache, state);
+    }
+
+    /**
+     * 解析三方授权 state 需要携带的当前登录用户标识。
+     *
+     * <p>优先取请求属性/网关注入头（{@link RequestUtils#getUserId()}）。单体部署下本服务本身就是
+     * OAuth 认证服务端：oauth-client 的 {@code AuthFilter} 因 {@code SsoServer} 标记类互斥而不注册，
+     * 请求上既没有 {@code X-User-Id} 头也没有 {@code userId} 属性，令牌身份只存在于认证结果里，
+     * 此时按令牌还原用户（与 {@code @UserValue} 参数的解析路径一致）。
+     * 缺了这层兜底，绑定回调取到的 userId 恒为空，三方绑定必然回「请重新登录重试」。</p>
+     *
+     * @param loginData 三方登录凭证（thirdType 为 {@code 0} 表示绑定）
+     * @return 用户标识，取不到返回 null
+     */
+    private String resolveAuthStateUserId(ThirdLoginData loginData) {
+        String userId = RequestUtils.getUserId();
+        if (StringUtils.isNotBlank(userId)) {
+            return userId;
+        }
+        // 仅绑定场景需要：登录场景此时尚未认证，做令牌还原没有意义且会凭空建会话
+        if (null == loginData || !StringUtils.equals(THIRD_PARTY_BIND_TYPE, loginData.thirdType())) {
+            return null;
+        }
+        try {
+            UserResult userResult = AuthClientExecute.getInstance().getSafeUserResult();
+            return null == userResult ? null : userResult.getUserId();
+        } catch (Exception e) {
+            log.warn("三方绑定解析当前用户失败: {}", e.getMessage());
+            return null;
+        }
     }
 
     @Override

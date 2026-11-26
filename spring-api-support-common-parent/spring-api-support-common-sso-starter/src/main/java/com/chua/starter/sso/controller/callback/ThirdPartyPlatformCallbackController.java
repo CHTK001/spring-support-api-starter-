@@ -5,11 +5,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.annotation.Ignore;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.common.support.utils.CookieUtil;
-import com.chua.spring.support.utils.RequestUtils;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.entity.system.SysUserThirdParty;
-import com.chua.starter.oauth.client.support.enums.AuthType;
-import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.service.SysSettingService;
@@ -41,7 +38,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.view.RedirectView;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -196,13 +192,10 @@ public class ThirdPartyPlatformCallbackController {
             return errorView;
         }
 
-        Map<String, Object> ext = new HashMap<>();
-        // 小写平台名（对齐 gitee 模式，SPI 解析大小写不敏感）
-        ext.put("loginType", normalized);
-        ext.put("thirdPartyType", normalized);
-        ext.put("address", RequestUtils.getIpAddress(request));
-        LoginAuthResult accessToken = AuthClientExecute.getInstance()
-                .getAccessToken(String.valueOf(userThirdParty.getSysUserId()), null, AuthType.THIRD_PARTY, ext);
+        // 令牌签发统一走编排器：static 协议下本地用户不在 plugin.oauth.temp.user 静态账号名单内，
+        // 直连 AuthClientExecute 必然换取不到令牌，必须回落到与密码登录同源的本地签发链路
+        LoginAuthResult accessToken = thirdPartyLoginOrchestrator
+                .issueThirdPartyToken(userThirdParty.getSysUserId(), normalized, request);
         if (null == accessToken || StringUtils.isBlank(accessToken.getToken())) {
             log.warn("{}三方登录换取令牌失败: userId={}", label, userThirdParty.getSysUserId());
             ThirdPartyCallbackSupport.markFailure(attributes, errorView, label + "登录失败，请重试");
