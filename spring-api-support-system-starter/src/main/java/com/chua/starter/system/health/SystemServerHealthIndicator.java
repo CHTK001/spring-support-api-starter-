@@ -1,6 +1,6 @@
 package com.chua.starter.system.health;
 
-import com.chua.starter.system.properties.SystemProperties;
+import com.chua.starter.system.config.SystemProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.health.contributor.Health;

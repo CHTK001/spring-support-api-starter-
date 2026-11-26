@@ -1,4 +1,4 @@
-package com.chua.starter.system.controller;
+package com.chua.starter.system.web;
 import com.chua.starter.common.support.annotations.SysLog;
 
 import com.chua.common.support.lang.code.ReturnResult;
@@ -8,7 +8,7 @@ import com.chua.starter.system.pojo.admin.JvmMetricsVO;
 import com.chua.starter.system.pojo.admin.ServerStatusVO;
 import com.chua.starter.system.pojo.admin.SystemInfoVO;
 import com.chua.starter.system.pojo.admin.TempClearResultVO;
-import com.chua.starter.system.properties.SystemProperties;
+import com.chua.starter.system.config.SystemProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

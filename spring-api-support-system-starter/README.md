@@ -8,15 +8,15 @@
 flowchart TB
     subgraph APP["spring-api-support-system-starter（平台端应用宿主，:18170 /system/api）"]
         MAIN["SystemApplication<br/>@SpringBootApplication + @MapperScan + @Import"]
-        CTL["controller/<br/>SystemAdminController · WechatMiniQrLoginController"]
-        CFG["configuration/ + config/<br/>EnableSystemServerConfiguration · OAuthClientFallbackConfiguration<br/>H2DataInitializer · DataSeeder · FileSystemBeanRemover"]
+        CTL["web/<br/>SystemAdminController · WechatMiniQrLoginController"]
+        CFG["config/<br/>EnableSystemServerConfiguration · OAuthClientFallbackConfiguration<br/>SystemProperties（plugin.system.server）<br/>H2DataInitializer · DataSeeder · FileSystemBeanRemover"]
         FIX["fix/（H2 档位兜底）<br/>MockRedisConfiguration · MockRedisTemplateConfiguration<br/>EarlyH2DdlRunner · H2TableEnsure · CaptchaPropertiesFix"]
         JOB["job/<br/>SystemJobWebhookAlarmNotifier · SystemJobEmailAlarmNotifier"]
         HEALTH["health/<br/>SystemServerHealthIndicator"]
-        PROPS["properties/<br/>SystemProperties（plugin.system.server）"]
+        POJO["pojo/admin/ + pojo/wechat/<br/>SystemAdminController 状态 VO · WechatMiniQrCodeVO"]
         MAIN --> CTL
         MAIN --> CFG
-        MAIN --> PROPS
+        MAIN --> POJO
         CFG --> FIX
         CFG --> JOB
         CFG --> HEALTH

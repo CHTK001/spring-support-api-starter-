@@ -4,7 +4,7 @@ import com.chua.starter.oauth.sso.support.configuration.AuthServerConfigValidato
 import com.chua.starter.oauth.sso.support.configuration.DefaultAuthService;
 import com.chua.starter.oauth.sso.support.configuration.OAuthTraceConfiguration;
 import com.chua.starter.oauth.sso.support.configuration.SsoRedisConfiguration;
-import com.chua.starter.system.properties.SystemProperties;
+import com.chua.starter.system.config.SystemProperties;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Info;
 import org.mybatis.spring.annotation.MapperScan;

@@ -1,4 +1,4 @@
-package com.chua.starter.system.controller;
+package com.chua.starter.system.web;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.utils.StringUtils;
@@ -9,7 +9,7 @@ import com.chua.starter.oauth.sso.support.properties.ThirdPartyLoginProperties;
 import com.chua.starter.service.SysSettingService;
 import com.chua.starter.service.dto.setting.SysSettingThirdPartyCredential;
 import com.chua.starter.sso.pojo.LoginResult;
-import com.chua.starter.system.pojo.WechatMiniQrCodeVO;
+import com.chua.starter.system.pojo.wechat.WechatMiniQrCodeVO;
 import com.chua.starter.system.service.SysLoginService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

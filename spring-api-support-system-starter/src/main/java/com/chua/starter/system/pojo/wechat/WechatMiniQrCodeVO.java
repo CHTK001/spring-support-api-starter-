@@ -1,4 +1,4 @@
-package com.chua.starter.system.pojo;
+package com.chua.starter.system.pojo.wechat;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

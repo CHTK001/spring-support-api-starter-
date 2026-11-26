@@ -1,4 +1,4 @@
-package com.chua.starter.system.properties;
+package com.chua.starter.system.config;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;

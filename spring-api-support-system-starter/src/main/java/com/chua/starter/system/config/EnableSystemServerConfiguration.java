@@ -1,7 +1,6 @@
-package com.chua.starter.system.configuration;
+package com.chua.starter.system.config;
 
 import com.chua.starter.common.support.serviceinfo.ServiceInfoRegistry;
-import com.chua.starter.system.properties.SystemProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;

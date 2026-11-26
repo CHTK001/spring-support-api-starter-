@@ -1,4 +1,4 @@
-package com.chua.starter.system.configuration;
+package com.chua.starter.system.config;
 
 import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.oauth.client.support.runtime.OauthClientRuntimeContext;
