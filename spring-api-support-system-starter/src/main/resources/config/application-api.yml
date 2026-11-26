@@ -6,6 +6,5 @@ plugin:
       enable: true
       allow-credentials: false
       allowed-origins:
-        - http://localhost:8096
         - http://127.0.0.1:8096
-        - http://192.168.50.101:8096
+        - http://localhost:8096
