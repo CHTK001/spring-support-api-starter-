@@ -278,6 +278,11 @@ public class GithubCallbackController {
         String clientSecret = AuthDefaultStateCache.INSTANCE.get(authCallback.getState() + "_clientSecret");
         String clientId = AuthDefaultStateCache.INSTANCE.get(authCallback.getState() + "_clientId");
         String callback = AuthDefaultStateCache.INSTANCE.get(authCallback.getState() + "_callback");
+        if (StringUtils.isBlank(clientId) || StringUtils.isBlank(clientSecret) || StringUtils.isBlank(callback)) {
+            log.warn("Github回调授权上下文不完整: clientIdPresent={}, clientSecretPresent={}, callbackPresent={}",
+                    StringUtils.isNotBlank(clientId), StringUtils.isNotBlank(clientSecret), StringUtils.isNotBlank(callback));
+            return null;
+        }
         AuthConfig authConfig = AuthConfig.builder()
                 .clientId(clientId)
                 .clientSecret(clientSecret)

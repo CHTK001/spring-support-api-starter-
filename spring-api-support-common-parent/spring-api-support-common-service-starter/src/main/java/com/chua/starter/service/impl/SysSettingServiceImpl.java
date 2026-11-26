@@ -75,6 +75,28 @@ import static com.chua.starter.common.support.constant.CacheConstant.REDIS_CACHE
 public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSetting> implements SysSettingService, InitializingBean,
     ApplicationListener<ApplicationReadyEvent> {
     private static final Set<String> HOT_RELOAD_VALUE_TYPES = Set.of("string", "number", "boolean", "json");
+    private static final long THIRD_PARTY_AUTH_STATE_TTL_MILLIS = 15 * 60 * 1000L;
+    private static final AuthStateCache THIRD_PARTY_AUTH_STATE_CACHE = new AuthStateCache() {
+        @Override
+        public void cache(String key, String value) {
+            AuthDefaultStateCache.INSTANCE.cache(key, value, THIRD_PARTY_AUTH_STATE_TTL_MILLIS);
+        }
+
+        @Override
+        public void cache(String key, String value, long timeout) {
+            AuthDefaultStateCache.INSTANCE.cache(key, value, timeout);
+        }
+
+        @Override
+        public String get(String key) {
+            return AuthDefaultStateCache.INSTANCE.get(key);
+        }
+
+        @Override
+        public boolean containsKey(String key) {
+            return AuthDefaultStateCache.INSTANCE.containsKey(key);
+        }
+    };
 
     @Autowired
     @Lazy
@@ -766,7 +788,7 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
                 .filter(item -> StringUtils.equals(item.getSysSettingGroup(), loginType))
                 .toList();
 
-        AuthStateCache authStateCache = AuthDefaultStateCache.INSTANCE;
+        AuthStateCache authStateCache = THIRD_PARTY_AUTH_STATE_CACHE;
 
         AuthConfig authConfig = AuthConfig.builder()
                 .clientId(ObjectUtils.firstNonNull(providerSettings.stream().filter(item -> ArrayUtils.containsIgnoreCase(APP_KEY,
