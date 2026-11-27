@@ -32,6 +32,15 @@
 - 模块自足：`@ComponentScan(本模块包)` + `@MapperScan(本模块 mapper 包)` 写在本模块自动配置类里（`SystemAutoConfiguration` / `SsoAutoConfiguration` 口径），宿主不补扫描包。
 - 改包名时同步 grep 注解里的字符串：`@ComponentScan`、`scanBasePackages`、`@MapperScan`、`@ConditionalOnClass(name=...)`、`@ImportResource`、切点表达式。包不存在时扫描为 0 候选、无任何告警。
 
+## 端点鉴权口径（2026-11-27 定版）
+
+- 平台**不默认拒绝**：端点靠方法上的 `@Permission` 保护，公开端点才显式 `@TokenForIgnore`；新模块新增端点必须选一边，不允许两边都不写（反例：`common-achievement-starter` / `common-signin-starter` 自建模块起两端点全裸，装配恢复后才暴露出来）。
+- 管理类端点：`@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})`；用户类端点：控制器内 `requireLogin()`（401）+ `requireSelfOrAdmin(userId)`（403）。校验用户身份**不能只判 `getCurrentUser() == null`**——兜底实现 `DefaultAuthService` 在匿名时也返回 `userId="0"` 的对象，必须显式判空串与 `"0"`。
+- 拒绝用 `org.springframework.web.server.ResponseStatusException`（common-starter 的 `ApiExceptionAdvice` 按声明状态码返回）；`ReturnResult.error` 会得到 HTTP 200 的弱语义。
+- 管理员判定用 `CurrentUser#hasRole(new String[]{PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})`——`CurrentUser#isAdmin()` 只 `contains("ADMIN")`，不含 SUPER_ADMIN。
+- 契约取 `spring-support-common-starter` 的 `AuthService` / `CurrentUser` / `PermissionRules`，用 `ObjectProvider<AuthService>` 注入以便宿主未接鉴权时降级；不要为鉴权引入 `spring-support-oauth-client-starter`（`@UserValue` 是客户端实现，api 层不该绑死一种鉴权端）。
+- 匿名探端点时：**匿名 POST 会先撞 `OauthCsrfFilter` 的 double-submit（403 CSRF校验失败），请求到不了控制器**；要断言控制器层的 401，需带一个非 Cookie 凭据头（如 `Authorization: Bearer <无效值>`）绕过 CSRF 再测。
+
 ## 提交
 
 只提交自己的文件，避开其它会话的在途改动。
