@@ -84,7 +84,7 @@ public class TokenSocketAuthFactory implements SocketAuthFactory {
     }
 
     /**
-     * 从请求头或查询参数提取令牌。
+     * 从请求头、查询参数或 Cookie 提取令牌，显式凭据优先于自动携带的 Cookie。
      *
      * @param handshakeData 握手数据
      * @return 令牌，缺失返回 null
@@ -98,20 +98,14 @@ public class TokenSocketAuthFactory implements SocketAuthFactory {
             }
             String authorization = headerValue(headers, AUTHORIZATION_HEADER);
             if (!isBlank(authorization) && authorization.toLowerCase(Locale.ROOT).startsWith(BEARER_PREFIX)) {
-                return authorization.substring(BEARER_PREFIX.length()).trim();
-            }
-            String cookieToken = cookieToken(headerValue(headers, COOKIE_HEADER));
-            if (!isBlank(cookieToken)) {
-                return cookieToken;
+                String bearerToken = authorization.substring(BEARER_PREFIX.length()).trim();
+                if (!isBlank(bearerToken)) {
+                    return bearerToken;
+                }
             }
         }
 
-        // 部分 Socket.IO 适配器把 Cookie 放在握手数据根节点，而不是 headers map。
-        String handshakeCookie = cookieToken(handshakeData.get(COOKIE_HEADER));
-        if (!isBlank(handshakeCookie)) {
-            return handshakeCookie;
-        }
-
+        // 纯 WebSocket 的新令牌在 query 中；旧 Cookie 不能遮蔽已刷新的显式凭据。
         Object queryValue = handshakeData.get(SocketSessionTemplate.HANDSHAKE_QUERY);
         if (queryValue instanceof Map<?, ?> query) {
             String token = firstValue(query.get(TOKEN_HEADER));
@@ -125,7 +119,14 @@ public class TokenSocketAuthFactory implements SocketAuthFactory {
                 return token;
             }
         }
-        return null;
+        if (headersValue instanceof Map<?, ?> headers) {
+            String token = cookieToken(headerValue(headers, COOKIE_HEADER));
+            if (!isBlank(token)) {
+                return token;
+            }
+        }
+        // 部分 Socket.IO 适配器把 Cookie 放在握手数据根节点，而不是 headers map。
+        return cookieToken(handshakeData.get(COOKIE_HEADER));
     }
 
     // [P3C MJ-方法注释 豁免]
