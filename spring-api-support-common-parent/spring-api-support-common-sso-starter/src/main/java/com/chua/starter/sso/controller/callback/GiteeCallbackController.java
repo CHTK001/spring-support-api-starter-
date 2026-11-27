@@ -62,6 +62,16 @@ public class GiteeCallbackController {
     */
     private static final String SSO_GROUP = "sso";
 
+    /**
+     * Gitee 登录开关配置名
+     */
+    private static final String SSO_NAME = "Gitee";
+
+    /**
+     * Gitee 自动注册开关配置名
+     */
+    private static final String SSO_AUTO_REGISTER_NAME = "GiteeAutoRegister";
+
     @Autowired(required = false)
     /**
      * SSO 登录桥（宿主实现，允许缺省）
@@ -204,6 +214,19 @@ public class GiteeCallbackController {
             Wrappers.<SysUserThirdParty>lambdaQuery()
                 .eq(SysUserThirdParty::getSysUserThirdPartyUid, authUser.getUuid()));
         if(null == userThirdParty) {
+            // 自动注册开启时：首次 Gitee 登录直接创建本地账号并绑定（用户名=Gitee uid，不加前缀），
+            // 注册失败回落到原有待绑定流程
+            if (isAutoRegisterEnabled()) {
+                ThirdPartyPendingBindStore.PendingBind pending = new ThirdPartyPendingBindStore.PendingBind(
+                        THIRD_PARTY_TYPE, THIRD_PARTY_TYPE, authUser.getUuid(),
+                        authUser.getUsername(), authUser.getNickname(), authUser.getAvatar(), authUser.getEmail());
+                SysUser registered = ssoLoginBridge == null ? null
+                        : ssoLoginBridge.registerThirdPartyUser(pending, request);
+                if (registered != null && registered.getSysUserId() != null) {
+                    return issueLoginRedirect(registered, request, response, attributes, systemCallback);
+                }
+                log.warn("Gitee自动注册未成功，回落到绑定流程: uid={}", authUser.getUuid());
+            }
             // 未绑定：暂存三方身份为一次性待绑定凭证，引导前端绑定页完成账密核验后再签发令牌
             String bindToken = ThirdPartyPendingBindStore.create(THIRD_PARTY_TYPE, THIRD_PARTY_TYPE, authUser);
             errorView.addStaticAttribute("bindToken", bindToken);
@@ -253,5 +276,63 @@ public class GiteeCallbackController {
             log.error("Gitee登录开关检查失败: {}", e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Gitee 自动注册开关是否开启
+     *
+     * <p>读取 sys_setting {@code sso}/{@code GiteeAutoRegister}，行缺失、停用或异常均视为关闭（fail-safe）。</p>
+     *
+     * @return true-开启，false-关闭
+     */
+    private boolean isAutoRegisterEnabled() {
+        try {
+            SysSetting setting = sysSettingService.getOne(
+                    Wrappers.<SysSetting>lambdaQuery()
+                            .eq(SysSetting::getSysSettingGroup, SSO_GROUP)
+                            .eq(SysSetting::getSysSettingName, SSO_AUTO_REGISTER_NAME)
+                            .eq(SysSetting::getSysSettingStatus, 1)
+            );
+            return setting != null && "true".equalsIgnoreCase(setting.getSysSettingValue());
+        } catch (Exception e) {
+            log.error("Gitee自动注册开关检查失败: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 自动注册成功后签发令牌并生成换票凭证重定向
+     *
+     * @param user           自动注册出来的本地用户
+     * @param request        请求
+     * @param response       响应
+     * @param attributes     重定向属性
+     * @param systemCallback 前端回跳地址
+     * @return 重定向视图
+     */
+    private RedirectView issueLoginRedirect(SysUser user, HttpServletRequest request, HttpServletResponse response,
+                                            RedirectAttributes attributes, String systemCallback) {
+        RedirectView view = new RedirectView();
+        view.setUrl(ThirdPartyCallbackSupport.safeSystemCallback(systemCallback, securityProperties));
+        LoginAuthResult accessToken = thirdPartyLoginOrchestrator.issueThirdPartyToken(user.getSysUserId(), THIRD_PARTY_TYPE, request);
+        if (null == accessToken || StringUtils.isBlank(accessToken.getToken())) {
+            log.warn("Gitee自动注册后登录签发令牌失败: userId={}", user.getSysUserId());
+            ThirdPartyCallbackSupport.markFailure(attributes, view, "Gitee登录失败，请重试");
+            return view;
+        }
+        LoginResult loginResult = LoginResult.builder()
+                .userInfo(accessToken.getUserResume() != null
+                        ? thirdPartyLoginOrchestrator.buildUserInfo(accessToken.getUserResume())
+                        : thirdPartyLoginOrchestrator.getUserLoginInfo(accessToken.getToken()))
+                .tokenType("Bearer")
+                .accessToken(accessToken.getToken())
+                .build();
+        CookieUtil.set(response, "x-oauth-cookie", accessToken.getToken(), true);
+        String nanoTime = StringUtils.padAfter(System.nanoTime() + "", 16, '0');
+        // 加密登录结果 + 登记一次性 nonce（供 /v2/user/third/login/exchange 兑换）
+        String encrypt = ThirdPartyCallbackSupport.encryptRedirectParam(loginResult, securityProperties);
+        response.setHeader("x-response-time", nanoTime);
+        view.addStaticAttribute("redirectParam", encrypt);
+        return view;
     }
 }

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import com.chua.common.support.utils.ObjectUtils;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 请求追踪配置服务。
@@ -178,7 +179,7 @@ public class RequestTraceStrategyConfigService {
      */
     private void validateStorageType(String fieldName, String value, List<String> supportedTypes, String defaultType) {
         String normalized = lowerCase(value);
-        if (!ObjectUtils.nullSafeEquals(normalized, defaultType)) {
+        if (StringUtils.isEmpty(normalized) || ObjectUtils.nullSafeEquals(normalized, defaultType)) {
             return;
         }
         if (supportedTypes.contains(normalized)) {
