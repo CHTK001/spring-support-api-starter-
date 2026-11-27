@@ -5,7 +5,7 @@ spring:
       # profile 里的 exclude 是整体覆盖而非合并，故基础配置中的排除项要在此重复
       - com.chua.starter.oauth.sso.support.configuration.EnableAuthServerConfiguration
       - com.chua.starter.system.configuration.SystemAutoConfiguration
-      - com.chua.starter.server.support.config.ServerManagementConfiguration
+      - com.chua.starter.server.support.config.ServerAutoConfiguration
   datasource:
     driver-class-name: com.p6spy.engine.spy.P6SpyDriver
     url: jdbc:p6spy:mysql://172.16.0.40:3306/report?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true

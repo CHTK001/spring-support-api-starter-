@@ -12,8 +12,6 @@ spring:
       database: 15
   autoconfigure:
     exclude:
-      - com.chua.starter.ai.support.configuration.RagAutoConfiguration
-      - com.chua.starter.ai.support.configuration.AiConfiguration
-      - com.chua.starter.ai.support.configuration.AiProtocolServerConfiguration
-      - com.chua.starter.ai.support.configuration.AiCacheKeyGeneratorAliasConfiguration
-      - com.chua.starter.ai.support.configuration.AiCacheManagerFallbackConfiguration
+      - com.chua.starter.ai.support.configuration.core.AiConfiguration
+      - com.chua.starter.ai.support.configuration.protocol.AiProtocolServerConfiguration
+      - com.chua.starter.ai.support.configuration.cache.AiCacheAutoConfiguration
