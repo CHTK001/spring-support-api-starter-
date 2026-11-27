@@ -40,6 +40,7 @@
 - 管理员判定用 `CurrentUser#hasRole(new String[]{PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})`——`CurrentUser#isAdmin()` 只 `contains("ADMIN")`，不含 SUPER_ADMIN。
 - 契约取 `spring-support-common-starter` 的 `AuthService` / `CurrentUser` / `PermissionRules`，用 `ObjectProvider<AuthService>` 注入以便宿主未接鉴权时降级；不要为鉴权引入 `spring-support-oauth-client-starter`（`@UserValue` 是客户端实现，api 层不该绑死一种鉴权端）。
 - 匿名探端点时：**匿名 POST 会先撞 `OauthCsrfFilter` 的 double-submit（403 CSRF校验失败），请求到不了控制器**；要断言控制器层的 401，需带一个非 Cookie 凭据头（如 `Authorization: Bearer <无效值>`）绕过 CSRF 再测。
+- **`/v2/**` 上的「未知路由」可能不再回 404**：嗅探挑战（bot-sniff）在路由前拦受保护前缀，未持票据请求得到 `428` + `X-Bot-Sniff-Challenge: 1` + `application/javascript` 挑战体（豁免路径如 `/v2/setting/default`、`/v2/user/login` 不受影响）。断言「路由兜底仍在」要用**不带 `/v2` 前缀**的未知路径（如 `/nonexistent-xyz` → 404），`/v2/<不存在>` 应断言 `428`（挑战接管）；两条同时成立才排除「我方 catch-all 吞了路由」。
 
 ## 提交
 
