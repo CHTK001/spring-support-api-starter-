@@ -21,9 +21,9 @@ import java.util.Map;
  * <p>幂等补齐 group=config 的三行（均可在设置页修改，inSystem=0）：</p>
  * <ul>
  *     <li>{@code CodecType}：请求/响应 codec 算法类型，默认 {@code keylog}
- *         （X25519 临时密钥交换 + HKDF + AES-256-GCM；sm2/sm4 等历史类型仍可选）。</li>
+ *         （X25519 临时密钥交换 + HKDF + AES-256-GCM），另支持共享密钥 AES。</li>
  *     <li>{@code CodecServerPublicKey}：keylog 服务端长期公钥（X.509 hex），
- *         公钥可公开下发（isSensitive=0），前端据此封装每请求一次性会话密钥；
+ *         公钥可公开下发（isSensitive=0），前端据此与临时私钥共同派生请求密钥；
  *         服务端私钥只存本地密钥文件，绝不进设置表。行值与服务端实际密钥不一致时
  *         以服务端为准自愈更新，避免前端加密到失效公钥。</li>
  *     <li>{@code ApiSignOpen}：接口强制签名开关，默认 {@code false}
@@ -51,7 +51,7 @@ public class CodecKeylogSettingInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         try {
             upsert("CodecType", "keylog", "String", 5,
-                    "请求/响应 codec 算法类型（aes/sm4/keylog，默认 keylog）", 0, false);
+                    "请求/响应 codec 算法类型（keylog/aes，默认 keylog）", 0, false);
             upsert("CodecServerPublicKey", keyLogServerKeyProvider.getPublicKeyHex(), "String", 6,
                     "keylog 服务端长期公钥（X.509 hex，前端加密用；私钥不出服务器）", 0, true);
             upsert("ApiSignOpen", "false", "Boolean", 7,
@@ -85,6 +85,18 @@ public class CodecKeylogSettingInitializer implements ApplicationRunner {
         );
         if (existed != null) {
             boolean changed = false;
+            if ("CodecType".equals(name)) {
+                String currentType = existed.getSysSettingValue();
+                if (!"aes".equalsIgnoreCase(currentType) && !"keylog".equalsIgnoreCase(currentType)) {
+                    existed.setSysSettingValue(value);
+                    changed = true;
+                    log.info("[CodecKeylog] unsupported codec type migrated to default: {}", name);
+                }
+                if (!remark.equals(existed.getSysSettingRemark())) {
+                    existed.setSysSettingRemark(remark);
+                    changed = true;
+                }
+            }
             if (existed.getSysSettingInSystem() != null && existed.getSysSettingInSystem() == 1) {
                 existed.setSysSettingInSystem(0);
                 changed = true;
