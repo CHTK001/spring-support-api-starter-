@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 配置组工具类
@@ -30,7 +31,7 @@ public class SettingGroupUtils {
      * @return true: 使用项目接口, false: 不使用项目接口
      */
     public boolean isUseProjectInterface(String groupCode) {
-        if (groupCode == null || groupCode.isEmpty()) {
+        if (StringUtils.isEmpty(groupCode)) {
             // 编码为空时默认使用项目接口
             return true;
         }

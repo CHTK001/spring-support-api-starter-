@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 import java.util.regex.Pattern;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * OAuth追踪日志服务
@@ -180,7 +181,7 @@ public class OAuthTraceLogService {
      * @return 映射转为maskedjson的结果
      */
     public String mapToMaskedJson(Map<String, Object> params) {
-        if (params == null || params.isEmpty()) {
+        if (CollectionUtils.isEmpty(params)) {
             return null;
         }
         JSONObject json = new JSONObject(params);

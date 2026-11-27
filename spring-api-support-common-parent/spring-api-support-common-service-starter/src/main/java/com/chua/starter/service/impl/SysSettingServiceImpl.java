@@ -63,6 +63,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 import static com.chua.starter.common.support.constant.CacheConstant.REDIS_CACHE_ALWAYS;
 
@@ -278,7 +279,7 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
                     .collect(Collectors.toUnmodifiableSet());
         }
         return baseMapper.selectList(Wrappers.<SysSetting>lambdaQuery()
-                .in(groupSet != null && !groupSet.isEmpty(), SysSetting::getSysSettingGroup, groupSet)
+                .in(CollectionUtils.isNotEmpty(groupSet), SysSetting::getSysSettingGroup, groupSet)
                 .orderByAsc(SysSetting::getSysSettingSort)
                 .orderByDesc(SysSetting::getCreateTime)
         );
@@ -1374,7 +1375,7 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
             return ReturnResult.error("JSON格式错误: " + e.getMessage());
         }
 
-        if (importList == null || importList.isEmpty()) {
+        if (CollectionUtils.isEmpty(importList)) {
             return ReturnResult.error("导入内容为空");
         }
 

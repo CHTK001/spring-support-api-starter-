@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 租户服务器地址解析器。
@@ -116,7 +117,7 @@ public class TenantEndpointResolver {
      */
     private TenantEndpoint resolveFromSync(String tenantId) {
         Map<String, ClientInfo> clients = clientDirectory.registeredClients();
-        if (clients == null || clients.isEmpty()) {
+        if (CollectionUtils.isEmpty(clients)) {
             return null;
         }
         Set<String> connected = clientDirectory.connectedSessions();

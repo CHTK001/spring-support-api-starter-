@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * ACME 订单服务实现，提供订单按账户/证书/状态查询、幂等获取、保存、状态更新、证书绑定与删除能力。
@@ -61,7 +62,7 @@ public class MonitorAcmeOrderServiceImpl
      */
     @Override
     public List<MonitorAcmeOrder> listByStatus(String status) {
-        if (status == null || status.isEmpty()) {
+        if (StringUtils.isEmpty(status)) {
             return Collections.emptyList();
         }
         return list(Wrappers.<MonitorAcmeOrder>lambdaQuery()
@@ -76,7 +77,7 @@ public class MonitorAcmeOrderServiceImpl
      */
     @Override
     public MonitorAcmeOrder getByOrderUrl(String orderUrl) {
-        if (orderUrl == null || orderUrl.isEmpty()) {
+        if (StringUtils.isEmpty(orderUrl)) {
             return null;
         }
         return getOne(Wrappers.<MonitorAcmeOrder>lambdaQuery()

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * ACME 证书公共支持类，集中提供域名列表构建、错误信息截断与签发结果回填等公共逻辑，
@@ -260,7 +261,7 @@ public final class AcmeCertificateSupport {
      * @return 首个非空订单地址，不存在时返回 {@code null}
      */
     public static String resolveOrderUrl(List<AcmeValidationInfo> validationInfos) {
-        if (validationInfos == null || validationInfos.isEmpty()) {
+        if (CollectionUtils.isEmpty(validationInfos)) {
             return null;
         }
         for (AcmeValidationInfo info : validationInfos) {
@@ -285,7 +286,7 @@ public final class AcmeCertificateSupport {
         if (StringUtils.isEmpty(webrootPath)) {
             return false;
         }
-        if (validationInfos == null || validationInfos.isEmpty()) {
+        if (CollectionUtils.isEmpty(validationInfos)) {
             return true;
         }
         boolean allSuccess = true;

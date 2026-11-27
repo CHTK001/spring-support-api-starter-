@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import com.chua.common.support.utils.ObjectUtils;
 
 /**
  * 请求追踪配置服务。
@@ -177,7 +178,7 @@ public class RequestTraceStrategyConfigService {
      */
     private void validateStorageType(String fieldName, String value, List<String> supportedTypes, String defaultType) {
         String normalized = lowerCase(value);
-        if (normalized == null || normalized.equals(defaultType)) {
+        if (!ObjectUtils.nullSafeEquals(normalized, defaultType)) {
             return;
         }
         if (supportedTypes.contains(normalized)) {

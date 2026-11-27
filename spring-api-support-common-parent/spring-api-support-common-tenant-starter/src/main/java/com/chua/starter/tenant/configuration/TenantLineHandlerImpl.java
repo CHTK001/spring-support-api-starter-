@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.chua.starter.tenant.properties.TenantProperties;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.StringValue;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 租户行处理器实现
@@ -73,7 +74,7 @@ public class TenantLineHandlerImpl implements TenantLineHandler {
         if (tenantId == null && clientMode) {
  // 客户端模式从配置获取默认租户标识（租户编码，字符串）
             String defaultTenantId = tenantProperties.getClient().getTenantId();
-            if (defaultTenantId != null && !defaultTenantId.isEmpty()) {
+            if (StringUtils.isNotEmpty(defaultTenantId)) {
                 tenantId = defaultTenantId;
             }
         }

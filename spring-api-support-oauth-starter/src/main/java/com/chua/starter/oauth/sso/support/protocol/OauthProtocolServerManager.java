@@ -26,6 +26,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import com.chua.common.support.utils.StringUtils;
+import com.chua.common.support.utils.CollectionUtils;
 
 import static com.chua.starter.oauth.sso.support.protocol.OauthProtocolConstants.AUTH_ROUTES;
 import static com.chua.starter.oauth.sso.support.protocol.OauthProtocolConstants.DEFAULT_CONTEXT_PATH;
@@ -247,7 +249,7 @@ public class OauthProtocolServerManager implements AutoCloseable {
                 final var finalTopic = rawTopic;
                 final var finalMessage = rawMessage;
                 // 仅处理配置的认证 topic,其余消息忽略
-                var routeTopics = routes != null && !routes.isEmpty()
+                var routeTopics = CollectionUtils.isNotEmpty(routes)
                         ? routes : Arrays.asList(AUTH_ROUTES);
                 if (routeTopics.stream().noneMatch(r -> r.equals("/" + finalTopic) || r.equals(finalTopic))) {
                     return;
@@ -285,7 +287,7 @@ public class OauthProtocolServerManager implements AutoCloseable {
      * @param routes        认证路由(topic)列表,为空时使用默认路由
      */
     private void startRsocketServer(RSocketServer rsocketServer, OauthProtocolHandler handler, List<String> routes) {
-        var routeTopics = routes != null && !routes.isEmpty()
+        var routeTopics = CollectionUtils.isNotEmpty(routes)
                 ? routes : Arrays.asList(AUTH_ROUTES);
         for (var topic : routeTopics) {
             // RSocket 客户端 route 不带前导斜杠(如 login),这里统一注册两种形式
@@ -310,7 +312,7 @@ public class OauthProtocolServerManager implements AutoCloseable {
      * @return 创建服务端的结果
      */
     private Server createServer(String type, ServerSetting setting) {
-        var serverType = (type == null || type.isEmpty()) ? DEFAULT_TYPE : type;
+        var serverType = (StringUtils.isEmpty(type)) ? DEFAULT_TYPE : type;
         var server = ServiceProvider.of(Server.class).getNewExtension(serverType, setting);
         if (server == null) {
             log.warn("[OauthProtocolServer] 未找到 Server 类型: {}, 回退到 {} Server", serverType, DEFAULT_TYPE);

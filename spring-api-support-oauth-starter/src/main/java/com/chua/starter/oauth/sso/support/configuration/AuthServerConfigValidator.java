@@ -12,6 +12,7 @@ import org.springframework.core.env.Environment;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * OAuth服务端配置校验器
@@ -245,7 +246,7 @@ public class AuthServerConfigValidator {
         // 若真没配任何协议，应当在 protocol-server 那一层报错，而不是报一个不生效的字段。
         List<String> protocols = authServerProperties.resolveEnabledProtocols();
 
-        if (protocols == null || protocols.isEmpty()) {
+        if (CollectionUtils.isEmpty(protocols)) {
             errors.add("plugin.oauth.protocol-server.protocols 必须至少启用一个协议！");
             return;
         }

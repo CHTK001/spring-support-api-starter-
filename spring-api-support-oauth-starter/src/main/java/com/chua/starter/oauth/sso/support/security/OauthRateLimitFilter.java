@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * OAuth IP 级请求限流过滤器
@@ -300,7 +301,7 @@ public class OauthRateLimitFilter implements Filter, Ordered {
         }
 
         List<String> paths = rateLimit.getPaths();
-        if (paths == null || paths.isEmpty()) {
+        if (CollectionUtils.isEmpty(paths)) {
             return true;
         }
         return OauthUriMatcher.matchesAny(logicalPath, paths);
@@ -322,7 +323,7 @@ public class OauthRateLimitFilter implements Filter, Ordered {
     private String resolveClientIp(HttpServletRequest request) {
         String remoteAddr = request.getRemoteAddr();
         List<String> trustedProxies = securityProperties.getRateLimit().getTrustedProxies();
-        if (trustedProxies == null || trustedProxies.isEmpty()) {
+        if (CollectionUtils.isEmpty(trustedProxies)) {
             // 未配置可信代理：直连部署，禁止采信任何可伪造的转发头
             return StringUtils.hasText(remoteAddr) ? remoteAddr : "unknown";
         }

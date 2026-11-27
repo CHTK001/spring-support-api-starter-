@@ -3,6 +3,7 @@ package com.chua.starter.service.configuration.trace;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 请求追踪分析快照。
@@ -140,7 +141,7 @@ public record RequestTraceAnalyticsSnapshot(
             Set<RequestTraceSignal> signals
     ) {
         public SuspiciousTrace {
-            signals = signals == null || signals.isEmpty() ? Set.of() : Set.copyOf(signals);
+            signals = CollectionUtils.isEmpty(signals) ? Set.of() : Set.copyOf(signals);
         }
     }
 }

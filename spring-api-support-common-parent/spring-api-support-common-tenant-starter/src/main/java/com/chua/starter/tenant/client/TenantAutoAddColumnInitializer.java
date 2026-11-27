@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 租户端自动补齐租户字段初始化器
@@ -70,7 +71,7 @@ public class TenantAutoAddColumnInitializer implements ApplicationRunner {
         }
 
         String schema = resolveSchema();
-        if (schema == null || schema.isEmpty()) {
+        if (StringUtils.isEmpty(schema)) {
             log.warn("[租户自动加字段] 获取数据库 schema 失败，跳过自动加字段");
             return;
         }
@@ -115,14 +116,14 @@ public class TenantAutoAddColumnInitializer implements ApplicationRunner {
         try (Connection connection = dataSource.getConnection()) {
  // 优先使用 catalog（MySQL、SQL 服务端 等使用 catalog）
             String catalog = connection.getCatalog();
-            if (catalog != null && !catalog.isEmpty()) {
+            if (StringUtils.isNotEmpty(catalog)) {
                 log.debug("[租户自动加字段] 使用 catalog: {}", catalog);
                 return catalog;
             }
 
  // 其次使用 模式（PostgreSQL、Oracle 等使用 模式）
             String schema = connection.getSchema();
-            if (schema != null && !schema.isEmpty()) {
+            if (StringUtils.isNotEmpty(schema)) {
                 log.debug("[租户自动加字段] 使用 schema: {}", schema);
                 return schema;
             }

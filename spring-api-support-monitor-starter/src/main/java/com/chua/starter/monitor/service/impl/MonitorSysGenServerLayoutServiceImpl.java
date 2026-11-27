@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 服务器布局配置服务实现，负责布局的增删改查、默认布局管理、
@@ -253,7 +254,7 @@ public class MonitorSysGenServerLayoutServiceImpl
         ReturnResult<List<MonitorSysGenServerComponentLayout>> componentsResult =
                 componentLayoutService.listEnabledByServer(serverId);
         List<MonitorSysGenServerComponentLayout> components = componentsResult.getData();
-        if (components == null || components.isEmpty()) {
+        if (CollectionUtils.isEmpty(components)) {
             return ReturnResult.illegal("该服务器没有启用的组件布局，无法生成");
         }
         // 将组件布局转换为布局节点

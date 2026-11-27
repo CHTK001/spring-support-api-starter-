@@ -1,5 +1,7 @@
 package com.chua.starter.oauth.sso.support.resolver;
 
+import com.chua.common.support.utils.ObjectUtils;
+
 /**
  * SK密钥解析器接口
  * <p>
@@ -28,6 +30,6 @@ public interface SecretKeyResolver {
      */
     default boolean verify(String accessKey, String secretKey) {
         String sk = getSecretKey(accessKey);
-        return sk != null && sk.equals(secretKey);
+        return ObjectUtils.nullSafeEquals(sk, secretKey);
     }
 }

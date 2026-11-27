@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 直播目录（分组 + 频道）。
@@ -33,6 +34,6 @@ public class LiveCatalog {
      * @return 无频道返回 true
      */
     public boolean isEmpty() {
-        return channels == null || channels.isEmpty();
+        return CollectionUtils.isEmpty(channels);
     }
 }

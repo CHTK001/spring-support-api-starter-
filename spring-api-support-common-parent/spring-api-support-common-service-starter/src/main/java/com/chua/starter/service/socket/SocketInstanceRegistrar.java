@@ -25,6 +25,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * Socket 服务实例自注册。
@@ -484,7 +485,7 @@ public class SocketInstanceRegistrar {
     private List<SocketInstanceDetail> queryAliveSocketInstances() {
         try {
             Set<Discovery> all = discoveryService.getDiscoveryAll(SOCKET_SERVICE_PATH);
-            if (all == null || all.isEmpty()) {
+            if (CollectionUtils.isEmpty(all)) {
                 return Collections.emptyList();
             }
             List<SocketInstanceDetail> details = new ArrayList<>(all.size());

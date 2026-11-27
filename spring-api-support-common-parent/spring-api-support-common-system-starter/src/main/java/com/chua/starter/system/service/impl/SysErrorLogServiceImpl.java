@@ -26,6 +26,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.chua.common.support.utils.CollectionUtils;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 前端异常上报日志服务实现
@@ -95,7 +97,7 @@ public class SysErrorLogServiceImpl extends ServiceImpl<SysErrorLogMapper, SysEr
         return list(
                 Wrappers.<SysErrorLog>lambdaQuery()
                         .eq(
-                                source != null && !source.isEmpty(),
+                                StringUtils.isNotEmpty(source),
                                 SysErrorLog::getSysErrorSource,
                                 source
                         )
@@ -177,7 +179,7 @@ public class SysErrorLogServiceImpl extends ServiceImpl<SysErrorLogMapper, SysEr
      * 按ID批量删除
     */
     public ReturnResult<Boolean> deleteByIds(List<Long> sysErrorLogIds) {
-        if (sysErrorLogIds == null || sysErrorLogIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(sysErrorLogIds)) {
             return ReturnResult.illegal("异常日志ID不能为空");
         }
         return ReturnResult.of(baseMapper.deleteBatchIds(sysErrorLogIds) > 0);

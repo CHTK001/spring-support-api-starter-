@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 服务器组件布局服务实现，基于 MyBatis-Plus 提供组件布局的
@@ -144,7 +145,7 @@ public class MonitorSysGenServerComponentLayoutServiceImpl
      * @return batch更新位置的结果
      */
     public ReturnResult<Integer> batchUpdatePosition(List<MonitorSysGenServerComponentLayout> layouts) {
-        if (layouts == null || layouts.isEmpty()) {
+        if (CollectionUtils.isEmpty(layouts)) {
             return ReturnResult.ok(0);
         }
         int updated = 0;

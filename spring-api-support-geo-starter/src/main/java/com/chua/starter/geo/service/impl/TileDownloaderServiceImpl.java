@@ -30,6 +30,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import com.chua.common.support.utils.StringUtils;
+import com.chua.common.support.utils.ArrayUtils;
 
 /**
  * 瓦片下载服务实现，使用 虚拟 Thread + Semaphore 控制并发。
@@ -93,7 +95,7 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
 
                     if (properties.getTile().isCacheEnabled()) {
                         byte[] cached = cacheService.get(key);
-                        if (cached != null && cached.length > 0) {
+                        if (ArrayUtils.isNotEmpty(cached)) {
                             results.put(key, cached);
                             completed.incrementAndGet();
                             latch.countDown();
@@ -102,7 +104,7 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
                     }
 
                     byte[] data = doDownload(url, source, proxy);
-                    if (data != null && data.length > 0) {
+                    if (ArrayUtils.isNotEmpty(data)) {
                         if (properties.getTile().isCacheEnabled()) {
                             cacheService.put(key, data);
                         }
@@ -160,7 +162,7 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
                      * @return 选择的结果
                      */
                     .followRedirects(HttpClient.Redirect.NORMAL);
-            if (proxy != null && !proxy.isEmpty() && !url.contains("tianditu")) {
+            if (StringUtils.isNotEmpty(proxy) && !url.contains("tianditu")) {
                 URI proxyUri = new URI(proxy);
                 builder.proxy(new ProxySelector() {
                     @Override

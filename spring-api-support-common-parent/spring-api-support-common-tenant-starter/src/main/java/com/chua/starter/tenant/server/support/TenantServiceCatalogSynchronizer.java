@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 把平台分配给租户的服务目录同步到租户自己的库。
@@ -244,7 +245,7 @@ public class TenantServiceCatalogSynchronizer {
         List<SysTenantService> binds = sysTenantServiceMapper.selectList(
                 Wrappers.<SysTenantService>lambdaQuery()
                         .eq(SysTenantService::getSysTenantId, tenantId));
-        if (binds == null || binds.isEmpty()) {
+        if (CollectionUtils.isEmpty(binds)) {
             return List.of();
         }
         return binds.stream()

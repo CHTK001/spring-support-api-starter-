@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 在线用户服务实现
@@ -418,7 +419,7 @@ public class SysOnlineServiceImpl implements SysOnlineService {
      * kick用户
     */
     public ReturnResult<Integer> kickUsers(List<String> userIds) {
-        if (userIds == null || userIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(userIds)) {
             return ReturnResult.ok(0);
         }
 

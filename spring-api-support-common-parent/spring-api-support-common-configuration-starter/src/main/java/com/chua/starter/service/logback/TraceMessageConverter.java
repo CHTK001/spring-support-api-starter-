@@ -4,6 +4,7 @@ import ch.qos.logback.classic.pattern.ClassicConverter;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * Logback日志追踪id转换器
@@ -37,14 +38,14 @@ public class TraceMessageConverter extends ClassicConverter {
     public String convert(ILoggingEvent event) {
  // 优先从MDC中获取追踪id
         String traceId = MDC.get(TRACE_ID_KEY);
-        if (traceId != null && !traceId.isEmpty()) {
+        if (StringUtils.isNotEmpty(traceId)) {
             return traceId;
         }
 
         // 尝试从事件的MDC属性中获取
         if (event.getMDCPropertyMap() != null) {
             traceId = event.getMDCPropertyMap().get(TRACE_ID_KEY);
-            if (traceId != null && !traceId.isEmpty()) {
+            if (StringUtils.isNotEmpty(traceId)) {
                 return traceId;
             }
         }

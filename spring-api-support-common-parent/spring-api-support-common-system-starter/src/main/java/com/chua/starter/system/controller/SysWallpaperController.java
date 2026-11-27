@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 壁纸接口
@@ -358,7 +359,7 @@ public class SysWallpaperController {
         SysWallpaper preset = null;
         if (presetId != null) {
             preset = wallpaperMapper.selectById(presetId);
-        } else if (presetCode != null && !presetCode.isEmpty()) {
+        } else if (StringUtils.isNotEmpty(presetCode)) {
             preset = wallpaperMapper.selectOne(
                     new LambdaQueryWrapper<SysWallpaper>()
                             .eq(SysWallpaper::getSysWallpaperCode, presetCode));
@@ -423,7 +424,7 @@ public class SysWallpaperController {
      * @return 是否合法
      */
     private boolean isOwnFileUrl(String url) {
-        if (url == null || url.isEmpty() || url.length() > MAX_URL_LENGTH) {
+        if (StringUtils.isEmpty(url) || url.length() > MAX_URL_LENGTH) {
             return false;
         }
         String lower = url.toLowerCase(Locale.ROOT);

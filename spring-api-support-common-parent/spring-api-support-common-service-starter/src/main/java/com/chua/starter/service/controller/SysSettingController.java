@@ -54,6 +54,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.chua.common.support.utils.StringUtils;
 
 import static com.chua.starter.common.support.constant.CacheConstant.REDIS_CACHE_ALWAYS;
 import static com.chua.starter.oauth.client.support.constants.AuthConstant.SUPER_ADMIN;
@@ -323,7 +324,7 @@ public class SysSettingController {
             }
         }
         String server = resolveFileStorageServer(mode, contextPath, pathPrefix, port, host);
-        if (server == null || server.isEmpty()) {
+        if (StringUtils.isEmpty(server)) {
             return null;
         }
         String remark = standalone

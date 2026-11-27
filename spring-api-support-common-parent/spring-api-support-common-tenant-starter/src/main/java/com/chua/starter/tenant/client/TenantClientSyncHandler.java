@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 租户客户端同步处理器
@@ -189,7 +190,7 @@ public class TenantClientSyncHandler implements SyncMessageHandler {
      * @return 获取提供者的结果
      */
     private TenantDataSyncProvider getProvider() {
-        if (syncProviders == null || syncProviders.isEmpty()) {
+        if (CollectionUtils.isEmpty(syncProviders)) {
             log.warn("[租户客户端] 未找到 TenantDataSyncProvider 实现");
             return null;
         }
@@ -296,7 +297,7 @@ public class TenantClientSyncHandler implements SyncMessageHandler {
                 result = provider.syncServiceData(buildTenant(tenantId), services, modules, items,
                         TenantSyncMessageSupport.OP_REPLACE) && result;
             }
-            if (menus != null && !menus.isEmpty()) {
+            if (CollectionUtils.isNotEmpty(menus)) {
                 result = provider.syncMenuData(tenantId, menus, TenantSyncMessageSupport.OP_REPLACE) && result;
             } else {
                 result = provider.syncTenantMenu(tenantId, menuIds);
@@ -561,7 +562,7 @@ public class TenantClientSyncHandler implements SyncMessageHandler {
      * @param result 结果
      */
     private void sendAck(String topic, Map<String, Object> data, Object result) {
-        if (!tenantProperties.isClientSyncAckEnabled() || !shouldTrackOrdering(topic) || data == null || data.isEmpty()) {
+        if (!tenantProperties.isClientSyncAckEnabled() || !shouldTrackOrdering(topic) || CollectionUtils.isEmpty(data)) {
             return;
         }
 

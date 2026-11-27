@@ -45,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.chua.common.support.utils.CollectionUtils;
 
 import static com.chua.starter.oauth.client.support.constants.AuthConstant.TOKEN_PRE;
 import static com.chua.starter.oauth.client.support.constants.AuthConstant.TOKEN_REFRESH_PRE;
@@ -531,7 +532,7 @@ public class RedisTokenResolver implements TokenResolver {
      */
     private void sanitizeExt(UserResult userResult) {
         Map<String, Object> ext = userResult.getExt();
-        if (ext == null || ext.isEmpty()) {
+        if (CollectionUtils.isEmpty(ext)) {
             return;
         }
 

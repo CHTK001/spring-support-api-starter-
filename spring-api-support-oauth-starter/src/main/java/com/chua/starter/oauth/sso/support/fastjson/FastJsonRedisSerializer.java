@@ -7,6 +7,7 @@ import com.alibaba.fastjson2.filter.Filter;
 import lombok.Data;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.SerializationException;
+import com.chua.common.support.utils.ArrayUtils;
 
 /**
  * @author CH
@@ -72,7 +73,7 @@ public class FastJsonRedisSerializer<T> implements RedisSerializer<T> {
      * @return deserialize的结果
      */
     public T deserialize(byte[] bytes) throws SerializationException {
-        if (bytes != null && bytes.length != 0) {
+        if (ArrayUtils.isNotEmpty(bytes)) {
             try {
                 return JSON.parseObject(bytes, type, features);
             } catch (Exception var3) {

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * RESTful 实时请求统计（内存环形缓冲，方案 A 旁路采集）。
@@ -139,11 +140,11 @@ public final class RestfulStatsCollector {
      * @param ip       来源 IP，可为空
      */
     public void record(String url, String method, long duration, boolean success, String ip) {
-        if (url == null || url.isEmpty()) {
+        if (StringUtils.isEmpty(url)) {
             return;
         }
-        String m = method == null || method.isEmpty() ? "GET" : method;
-        String clientIp = ip == null || ip.isEmpty() ? null : ip;
+        String m = StringUtils.isEmpty(method) ? "GET" : method;
+        String clientIp = StringUtils.isEmpty(ip) ? null : ip;
         long second = System.currentTimeMillis() / 1000L;
 
         synchronized (this) {
@@ -449,7 +450,7 @@ public final class RestfulStatsCollector {
             } else {
                 fail.incrementAndGet();
             }
-            if (ip != null && !ip.isEmpty() && (ipCounts.size() < ipLimit || ipCounts.containsKey(ip))) {
+            if (StringUtils.isNotEmpty(ip) && (ipCounts.size() < ipLimit || ipCounts.containsKey(ip))) {
                 ipCounts.computeIfAbsent(ip, k -> new AtomicLong()).incrementAndGet();
             }
         }
@@ -513,7 +514,7 @@ public final class RestfulStatsCollector {
                 fail.incrementAndGet();
             }
             lastTime = System.currentTimeMillis();
-            if (url != null && !url.isEmpty() && (urls.size() < 10 || urls.containsKey(url))) {
+            if (StringUtils.isNotEmpty(url) && (urls.size() < 10 || urls.containsKey(url))) {
                 urls.computeIfAbsent(url, k -> new AtomicLong()).incrementAndGet();
             }
         }

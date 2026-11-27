@@ -23,6 +23,7 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * JWT 令牌生成器
@@ -88,7 +89,7 @@ public class JwtTokenGeneration implements TokenGeneration {
         }
 
         // 添加自定义声明
-        if (claims != null && !claims.isEmpty()) {
+        if (CollectionUtils.isNotEmpty(claims)) {
             claims.forEach(builder::claim);
         }
 

@@ -9,6 +9,7 @@ import com.chua.starter.service.query.SysCityQuery;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 区域规划
@@ -50,7 +51,7 @@ public class SysCityServiceImpl extends ServiceImpl<SysCityMapper, SysCity> impl
      * @return 构建树的结果
      */
     private List<SysCity> buildTree(List<SysCity> all) {
-        if (all == null || all.isEmpty()) {
+        if (CollectionUtils.isEmpty(all)) {
             return Collections.emptyList();
         }
         Map<String, SysCity> map = new LinkedHashMap<>();

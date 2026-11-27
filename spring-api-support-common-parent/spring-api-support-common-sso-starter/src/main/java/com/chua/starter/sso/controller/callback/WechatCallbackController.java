@@ -286,7 +286,7 @@ public class WechatCallbackController {
         }
 
         String openId = authUser.getUuid();
-        if (openId == null || openId.isEmpty()) {
+        if (StringUtils.isEmpty(openId)) {
             return;
         }
 

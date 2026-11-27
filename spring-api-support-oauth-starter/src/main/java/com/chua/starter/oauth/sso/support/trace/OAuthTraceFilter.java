@@ -13,6 +13,7 @@ import org.springframework.core.Ordered;
 import java.io.IOException;
 import java.util.Set;
 import org.slf4j.MDC;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * OAuth追踪过滤器
@@ -66,7 +67,7 @@ public class OAuthTraceFilter implements Filter, Ordered {
         String clientIp = request.getHeader("x-trace-client-ip");
         
         // 如果没有客户端IP，使用请求的远程地址
-        if (clientIp == null || clientIp.isEmpty()) {
+        if (StringUtils.isEmpty(clientIp)) {
             clientIp = getClientIp(request);
         }
 
@@ -94,7 +95,7 @@ public class OAuthTraceFilter implements Filter, Ordered {
             
  // 记录访问密钥
             String accessKey = request.getHeader("x-oauth-ak");
-            if (accessKey != null && !accessKey.isEmpty()) {
+            if (StringUtils.isNotEmpty(accessKey)) {
                 traceLog.setSysAccessKey(accessKey);
             }
 
@@ -166,19 +167,19 @@ public class OAuthTraceFilter implements Filter, Ordered {
      */
     private String getClientIp(HttpServletRequest request) {
         String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+        if (StringUtils.isEmpty(ip) || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getHeader("Proxy-Client-IP");
         }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+        if (StringUtils.isEmpty(ip) || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getHeader("WL-Proxy-Client-IP");
         }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+        if (StringUtils.isEmpty(ip) || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getHeader("HTTP_CLIENT_IP");
         }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+        if (StringUtils.isEmpty(ip) || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getHeader("HTTP_X_FORWARDED_FOR");
         }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+        if (StringUtils.isEmpty(ip) || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getRemoteAddr();
         }
         // 多级代理时取第一个IP

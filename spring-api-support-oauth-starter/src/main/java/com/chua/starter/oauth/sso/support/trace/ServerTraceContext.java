@@ -7,6 +7,7 @@ import org.slf4j.MDC;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 服务端追踪上下文
@@ -89,7 +90,7 @@ public class ServerTraceContext {
     public static ServerTraceContext create(String traceId, String timestampStr, 
                                             String clientAppName, String clientIp) {
         long clientTimestamp = 0;
-        if (timestampStr != null && !timestampStr.isEmpty()) {
+        if (StringUtils.isNotEmpty(timestampStr)) {
             try {
                 clientTimestamp = Long.parseLong(timestampStr);
             } catch (NumberFormatException e) {

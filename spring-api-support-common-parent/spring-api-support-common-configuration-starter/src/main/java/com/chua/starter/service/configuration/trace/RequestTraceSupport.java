@@ -2,6 +2,7 @@ package com.chua.starter.service.configuration.trace;
 
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 请求追踪工具方法。
@@ -57,7 +58,7 @@ public final class RequestTraceSupport {
      * @return 标志编码的结果
      */
     public static String signalCodes(Set<RequestTraceSignal> signals) {
-        if (signals == null || signals.isEmpty()) {
+        if (CollectionUtils.isEmpty(signals)) {
             return null;
         }
         return signals.stream()
@@ -138,7 +139,7 @@ public final class RequestTraceSupport {
      * @return resolverisk级别的结果
      */
     public static String resolveRiskLevel(Set<RequestTraceSignal> signals) {
-        if (signals == null || signals.isEmpty()) {
+        if (CollectionUtils.isEmpty(signals)) {
             return "normal";
         }
         if (signals.contains(RequestTraceSignal.CRAWLER)

@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 系统公告服务实现
@@ -211,7 +212,7 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
         wrapper.orderByDesc(SysAnnouncement::getSysAnnouncementPublishTime);
 
         List<SysAnnouncement> all = baseMapper.selectList(wrapper);
-        if (all == null || all.isEmpty()) {
+        if (CollectionUtils.isEmpty(all)) {
             return Collections.emptyList();
         }
 
@@ -231,7 +232,7 @@ public class SysAnnouncementServiceImpl extends ServiceImpl<SysAnnouncementMappe
             try {
                 @SuppressWarnings("unchecked")
                 List<Integer> targetRoles = Json.fromJsonToList(a.getSysAnnouncementTargetRoles(), Integer.class);
-                if (targetRoles == null || targetRoles.isEmpty()) {
+                if (CollectionUtils.isEmpty(targetRoles)) {
                     return false;
                 }
                 return targetRoles.stream().anyMatch(userRoleIds::contains);

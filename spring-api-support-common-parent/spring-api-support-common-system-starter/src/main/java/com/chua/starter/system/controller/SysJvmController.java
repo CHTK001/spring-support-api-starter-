@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.lang.management.*;
 import java.util.*;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.ArrayUtils;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * JVM 信息控制器
@@ -621,7 +623,7 @@ public class SysJvmController {
                     String className = element.getClassName();
                     
                     // 包过滤
-                    if (packageFilter != null && !packageFilter.isEmpty()) {
+                    if (StringUtils.isNotEmpty(packageFilter)) {
                         if (!className.startsWith(packageFilter)) {
                             continue;
                         }
@@ -856,7 +858,7 @@ public class SysJvmController {
                     String className = parts[idx];
                     
                     // 包过滤
-                    if (packageFilter != null && !packageFilter.isEmpty()) {
+                    if (StringUtils.isNotEmpty(packageFilter)) {
                         String normalizedClass = normalizeClassName(className);
                         if (!normalizedClass.startsWith(packageFilter)) {
                             continue;
@@ -2057,7 +2059,7 @@ public class SysJvmController {
         
         // 检查死锁
         long[] deadlockedThreads = threadMXBean.findDeadlockedThreads();
-        if (deadlockedThreads != null && deadlockedThreads.length > 0) {
+        if (ArrayUtils.isNotEmpty(deadlockedThreads)) {
             healthScore -= 25;
             diagnostics.add("❌ 检测到死锁线程: " + deadlockedThreads.length + " 个");
             

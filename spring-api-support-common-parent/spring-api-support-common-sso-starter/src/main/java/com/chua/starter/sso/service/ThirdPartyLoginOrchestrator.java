@@ -41,6 +41,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import com.chua.common.support.utils.ObjectUtils;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 第三方登录编排器
@@ -206,7 +208,7 @@ public class ThirdPartyLoginOrchestrator {
      * @return 绑定记录列表
      */
     public ReturnResult<List<ThirdBindingVO>> listBindingsByUserIds(List<Integer> userIds) {
-        if (userIds == null || userIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(userIds)) {
             return ReturnResult.error("用户ID列表不能为空");
         }
         if (userIds.size() > MAX_BINDINGS_BATCH_SIZE) {
@@ -297,7 +299,7 @@ public class ThirdPartyLoginOrchestrator {
                 Wrappers.<SysUserThirdParty>lambdaQuery()
                         .eq(SysUserThirdParty::getSysUserThirdPartyUid, pending.uid()));
         if (null != existed) {
-            if (null != existed.getSysUserId() && existed.getSysUserId().equals(user.getSysUserId())) {
+            if (ObjectUtils.nullSafeEquals(existed.getSysUserId(), user.getSysUserId())) {
                 return issueThirdBindToken(user, pending, request, response);
             }
             return ReturnResult.error("该第三方账号已绑定其他用户");

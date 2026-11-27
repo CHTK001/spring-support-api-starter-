@@ -15,6 +15,7 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.util.List;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * OAuth 会话 Fixation 防护过滤器
@@ -116,7 +117,7 @@ public class OauthSessionFixationFilter implements Filter, Ordered {
         }
         String uri = OauthUriMatcher.stripContextPath(request.getRequestURI(), request.getContextPath());
         List<String> loginPaths = securityProperties.getSessionFixation().getLoginPaths();
-        if (loginPaths == null || loginPaths.isEmpty()) {
+        if (CollectionUtils.isEmpty(loginPaths)) {
             return uri.endsWith("/login");
         }
         for (String path : loginPaths) {

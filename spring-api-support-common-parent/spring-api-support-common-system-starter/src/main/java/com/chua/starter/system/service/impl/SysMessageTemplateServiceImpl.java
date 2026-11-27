@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 消息模板服务实现 —— 账号侧统一模板库的代理门面。
@@ -132,7 +133,7 @@ public class SysMessageTemplateServiceImpl implements SysMessageTemplateService 
                 (String) rendered.get("subject"),
                 (String) rendered.get("content"),
                 unresolvedParams,
-                unresolvedParams == null || unresolvedParams.isEmpty(),
+                CollectionUtils.isEmpty(unresolvedParams),
                 List.of(VAR_DATE, VAR_TIME));
         return ReturnResult.ok(response);
     }

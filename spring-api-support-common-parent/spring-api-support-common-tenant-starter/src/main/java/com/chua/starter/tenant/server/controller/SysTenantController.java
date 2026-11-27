@@ -39,6 +39,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 租户管理接口
@@ -125,7 +126,7 @@ public class SysTenantController {
         Page<com.chua.starter.tenant.entity.SysTenantService> page =
                 sysTenantServiceMapper.selectPage(query.createPage(), wrapper);
         List<com.chua.starter.tenant.entity.SysTenantService> records = page.getRecords();
-        if (records != null && !records.isEmpty()) {
+        if (CollectionUtils.isNotEmpty(records)) {
             List<Integer> serviceIds = records.stream()
                     .map(com.chua.starter.tenant.entity.SysTenantService::getSysServiceId)
                     .filter(java.util.Objects::nonNull)

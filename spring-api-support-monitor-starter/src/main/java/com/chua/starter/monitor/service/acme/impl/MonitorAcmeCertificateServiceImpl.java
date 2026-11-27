@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * ACME 证书服务实现，提供证书按账户/域名查询、过期监测、保存、状态更新与删除能力。
@@ -51,7 +52,7 @@ public class MonitorAcmeCertificateServiceImpl
      */
     @Override
     public List<MonitorAcmeCertificate> listByDomain(String domain) {
-        if (domain == null || domain.isEmpty()) {
+        if (StringUtils.isEmpty(domain)) {
             return Collections.emptyList();
         }
         return list(Wrappers.<MonitorAcmeCertificate>lambdaQuery()

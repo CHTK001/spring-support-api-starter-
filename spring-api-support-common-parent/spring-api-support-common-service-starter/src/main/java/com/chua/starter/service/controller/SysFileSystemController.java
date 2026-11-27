@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import com.chua.common.support.utils.StringUtils;
 
 /**
 * 文件系统管理接口
@@ -313,7 +314,7 @@ public class SysFileSystemController {
         IPage<SysFileSystem> result = sysFileSystemService.page(pageParam, Wrappers.<SysFileSystem>lambdaQuery()
                 .eq(groupId != null, SysFileSystem::getSysFileSystemGroupId, groupId)
                 .eq(status != null, SysFileSystem::getSysFileSystemStatus, status)
-                .and(keyword != null && !keyword.isEmpty(), wrapper -> wrapper
+                .and(StringUtils.isNotEmpty(keyword), wrapper -> wrapper
                         .like(SysFileSystem::getSysFileSystemName, keyword)
                         .or()
                         .like(SysFileSystem::getSysFileSystemOriginalName, keyword))

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 文件系统配置服务实现类
@@ -108,13 +109,13 @@ public class SysFileSystemSettingServiceImpl extends ServiceImpl<SysFileSystemSe
         String host = setting.getSysFileSystemSettingHttpServerHost();
         Integer port = setting.getSysFileSystemSettingHttpServerPort();
         String context = setting.getSysFileSystemSettingHttpServerContext();
-        if (host == null || host.isEmpty()) {
+        if (StringUtils.isEmpty(host)) {
             host = "0.0.0.0";
         }
         if (port == null || port <= 0) {
             return ReturnResult.error("HTTP 服务端口未配置");
         }
-        if (context == null || context.isEmpty()) {
+        if (StringUtils.isEmpty(context)) {
             context = "/";
         }
         try {

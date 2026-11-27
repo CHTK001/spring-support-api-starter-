@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 默认租户数据同步提供者。
@@ -258,7 +259,7 @@ public class DefaultTenantDataSyncProvider implements TenantDataSyncProvider {
         String tenantIdColumn = sanitizeTenantColumn(tenantProperties.getEffectiveTenantIdColumn());
 
         try {
-            if (menuIds == null || menuIds.isEmpty()) {
+            if (CollectionUtils.isEmpty(menuIds)) {
                 log.info("[租户同步] 清空租户菜单: tenantId={}", tenantId);
             }
             int rows = sysTenantSyncCommandService.deleteMenusNotIn(jdbcTemplate, tenantId, tenantIdColumn, menuIds);

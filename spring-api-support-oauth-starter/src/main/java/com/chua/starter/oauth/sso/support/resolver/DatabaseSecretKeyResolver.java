@@ -8,6 +8,7 @@ import com.chua.starter.oauth.sso.support.token.TokenBlacklistService;
 import com.chua.starter.system.service.SysAppKeyService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 基于数据库的 密钥 解析器
@@ -49,7 +50,7 @@ public class DatabaseSecretKeyResolver implements SecretKeyResolver {
      * @return 获取secret键的结果
      */
     public String getSecretKey(String accessKey) {
-        if (accessKey == null || accessKey.isEmpty()) {
+        if (StringUtils.isEmpty(accessKey)) {
             return null;
         }
         

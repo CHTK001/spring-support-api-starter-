@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 服务管理接口
@@ -365,7 +366,7 @@ public class SysServiceController {
      * @return 错误提示；通过返回 {@code null}
      */
     private String validateModules(List<Integer> tags) {
-        if (tags == null || tags.isEmpty()) {
+        if (CollectionUtils.isEmpty(tags)) {
             return null;
         }
         List<Integer> ids = tags.stream().filter(Objects::nonNull).distinct().toList();
@@ -383,7 +384,7 @@ public class SysServiceController {
      * @param services 服务
      */
     private void fillServiceTags(List<SysService> services) {
-        if (services == null || services.isEmpty()) {
+        if (CollectionUtils.isEmpty(services)) {
             return;
         }
         for (SysService service : services) {
@@ -391,7 +392,7 @@ public class SysServiceController {
                     Wrappers.<SysServiceModuleItem>lambdaQuery()
                             .eq(SysServiceModuleItem::getSysServiceId, service.getSysServiceId())
             );
-            if (items != null && !items.isEmpty()) {
+            if (CollectionUtils.isNotEmpty(items)) {
                 service.setSysServiceTags(
                         items.stream()
                                 .map(SysServiceModuleItem::getSysServiceModuleId)
@@ -416,7 +417,7 @@ public class SysServiceController {
         );
         // 添加新的关联
         List<Integer> tags = sysService.getSysServiceTags();
-        if (tags != null && !tags.isEmpty()) {
+        if (CollectionUtils.isNotEmpty(tags)) {
             for (Integer moduleId : tags) {
                 SysServiceModuleItem item = new SysServiceModuleItem();
                 item.setSysServiceId(sysService.getSysServiceId());
@@ -436,7 +437,7 @@ public class SysServiceController {
      * @param services 服务列表
      */
     private void fillServiceMenuIds(List<SysService> services) {
-        if (services == null || services.isEmpty()) {
+        if (CollectionUtils.isEmpty(services)) {
             return;
         }
         List<Integer> serviceIds = services.stream()

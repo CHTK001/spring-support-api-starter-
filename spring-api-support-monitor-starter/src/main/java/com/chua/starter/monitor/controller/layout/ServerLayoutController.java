@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 服务器布局管理接口，提供布局列表、默认布局、保存/更新/删除、
@@ -272,7 +273,7 @@ public class ServerLayoutController {
     public ReturnResult<Integer> batchSaveComponentConfig(
             @ApiParam("服务器ID") @PathVariable Integer serverId,
             @RequestBody List<Map<String, Object>> configs) {
-        if (configs == null || configs.isEmpty()) {
+        if (CollectionUtils.isEmpty(configs)) {
             return ReturnResult.ok(0);
         }
         int saved = 0;

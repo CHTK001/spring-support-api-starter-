@@ -2,6 +2,7 @@ package com.chua.starter.service.configuration.trace;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 请求追踪策略配置编解码。
@@ -82,7 +83,7 @@ public final class RequestTraceStrategyConfigCodec {
      */
     public static RequestTraceStrategyConfig fromMap(Map<String, String> values) {
         RequestTraceStrategyConfig config = new RequestTraceStrategyConfig();
-        if (values == null || values.isEmpty()) {
+        if (CollectionUtils.isEmpty(values)) {
             return config.normalize();
         }
         config.setEnabled(parseBoolean(values.get("enabled"), config.getEnabled()));

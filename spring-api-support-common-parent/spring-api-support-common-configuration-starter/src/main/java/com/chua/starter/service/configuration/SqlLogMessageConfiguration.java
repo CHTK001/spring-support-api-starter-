@@ -2,6 +2,7 @@ package com.chua.starter.service.configuration;
 
 import com.p6spy.engine.spy.appender.MessageFormattingStrategy;
 import org.slf4j.MDC;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * SQL日志
@@ -32,7 +33,7 @@ public class SqlLogMessageConfiguration implements MessageFormattingStrategy {
         }
         String mapperMethod = MDC.get("mapper");
         String formattedSql = sql.replaceAll("[\\s]+", " ");
-        if (mapperMethod != null && !mapperMethod.isEmpty()) {
+        if (StringUtils.isNotEmpty(mapperMethod)) {
             return " 耗时: " + elapsed + " ms " + now + "\n 执行的方法 ：" + mapperMethod + " \n 执行的SQL ：" + formattedSql + "\n";
         }
         return " 耗时: " + elapsed + " ms " + now + "\n 执行的SQL：" + formattedSql + "\n";

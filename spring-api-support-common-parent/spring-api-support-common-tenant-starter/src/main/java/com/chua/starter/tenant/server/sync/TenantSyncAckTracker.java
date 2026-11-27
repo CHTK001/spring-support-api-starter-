@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 租户同步 ACK 跟踪器。
@@ -70,8 +71,7 @@ public class TenantSyncAckTracker {
                 || !TenantSyncMessageSupport.hasText(sessionId)
                 || !TenantSyncMessageSupport.hasText(tenantId)
                 || !TenantSyncMessageSupport.hasText(topic)
-                || payload == null
-                || payload.isEmpty()) {
+                || CollectionUtils.isEmpty(payload)) {
             return;
         }
 
@@ -105,7 +105,7 @@ public class TenantSyncAckTracker {
      * @return acknowledge的结果
      */
     public AckRecord acknowledge(String sessionId, Map<String, Object> payload) {
-        if (!TenantSyncMessageSupport.hasText(sessionId) || payload == null || payload.isEmpty()) {
+        if (!TenantSyncMessageSupport.hasText(sessionId) || CollectionUtils.isEmpty(payload)) {
             return null;
         }
 

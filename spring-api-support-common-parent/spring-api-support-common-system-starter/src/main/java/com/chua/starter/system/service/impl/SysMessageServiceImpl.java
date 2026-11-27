@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 系统消息服务实现
@@ -157,7 +158,7 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
      * 删除消息
     */
     public ReturnResult<Boolean> deleteMessage(List<Long> sysMessageIds) {
-        if (sysMessageIds == null || sysMessageIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(sysMessageIds)) {
             return ReturnResult.illegal("消息ID不能为空");
         }
         return ReturnResult.of(baseMapper.deleteBatchIds(sysMessageIds) > 0);
@@ -179,7 +180,7 @@ public class SysMessageServiceImpl extends ServiceImpl<SysMessageMapper, SysMess
             message.setSysMessageRead(0);
         }
         int count = 0;
-        if (targetUserIds == null || targetUserIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(targetUserIds)) {
             // 全局广播
             message.setSysMessageReceiverId(BROADCAST_RECEIVER_ID);
             baseMapper.insert(message);

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 租户服务到期清理。
@@ -88,7 +89,7 @@ public class TenantServiceExpiryJob {
                 Wrappers.<SysTenantService>lambdaQuery()
                         .isNotNull(SysTenantService::getSysTenantServiceValidTime)
                         .lt(SysTenantService::getSysTenantServiceValidTime, today));
-        if (expired == null || expired.isEmpty()) {
+        if (CollectionUtils.isEmpty(expired)) {
             return 0;
         }
 

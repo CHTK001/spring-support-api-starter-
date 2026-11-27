@@ -1,6 +1,7 @@
 package com.chua.starter.service.configuration.trace;
 
 import java.util.Set;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 请求追踪行为分析结果。
@@ -80,6 +81,6 @@ public record RequestTraceBehaviorRecord(
         summary = RequestTraceSupport.normalize(summary);
         aiSummary = RequestTraceSupport.normalize(aiSummary);
         extra = RequestTraceSupport.normalize(extra);
-        signals = signals == null || signals.isEmpty() ? Set.of() : Set.copyOf(signals);
+        signals = CollectionUtils.isEmpty(signals) ? Set.of() : Set.copyOf(signals);
     }
 }

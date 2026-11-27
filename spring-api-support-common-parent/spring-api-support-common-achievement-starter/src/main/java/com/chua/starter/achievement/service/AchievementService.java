@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 成就服务核心业务逻辑
@@ -110,7 +111,7 @@ public class AchievementService {
      * @return 新解锁的成就列表
      */
     public List<UnlockedAchievementDTO> reportStats(Long userId, Map<String, Object> stats) {
-        if (stats == null || stats.isEmpty()) {
+        if (CollectionUtils.isEmpty(stats)) {
             return new ArrayList<>();
         }
         String prefix = AchievementContextConstants.KEY_PREFIX + userId + ":";

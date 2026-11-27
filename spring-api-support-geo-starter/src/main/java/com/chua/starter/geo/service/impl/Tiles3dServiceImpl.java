@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 3D 瓷砖 下载服务实现。
@@ -394,7 +395,7 @@ public class Tiles3dServiceImpl implements Tiles3dService {
     private String doHttpGet(String url, String proxy, Map<String, String> extraHeaders) throws Exception {
         URL urlObj = new URL(url);
         HttpURLConnection conn;
-        if (proxy != null && !proxy.isEmpty()) {
+        if (StringUtils.isNotEmpty(proxy)) {
             URI proxyUri = new URI(proxy);
             Proxy proxyObj = new Proxy(Proxy.Type.HTTP, new InetSocketAddress(proxyUri.getHost(), proxyUri.getPort()));
             conn = (HttpURLConnection) urlObj.openConnection(proxyObj);

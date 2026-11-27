@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.util.List;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 文件系统清理定时任务
@@ -191,7 +192,7 @@ public class SysFileSystemCleanTask {
     private void deletePhysicalFile(SysFileSystem file) {
         try {
             String path = file.getSysFileSystemPath();
-            if (path != null && !path.isEmpty()) {
+            if (StringUtils.isNotEmpty(path)) {
                 File physicalFile = new File(path);
                 if (physicalFile.exists()) {
                     deleteDirectoryQuietly(physicalFile);

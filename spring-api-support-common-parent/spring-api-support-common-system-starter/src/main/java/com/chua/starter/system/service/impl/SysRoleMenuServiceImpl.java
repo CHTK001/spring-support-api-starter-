@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 角色-菜单关系服务实现
@@ -94,7 +95,7 @@ public class SysRoleMenuServiceImpl extends ServiceImpl<SysRoleMenuMapper, SysRo
             return false;
         }
         removeAllMenusOfRole(roleId);
-        if (menuIds == null || menuIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(menuIds)) {
             return true;
         }
         return addMenusToRole(roleId, menuIds) > 0;
@@ -110,7 +111,7 @@ public class SysRoleMenuServiceImpl extends ServiceImpl<SysRoleMenuMapper, SysRo
      * @return 添加menus转为角色的结果
      */
     public int addMenusToRole(Integer roleId, List<Integer> menuIds) {
-        if (roleId == null || menuIds == null || menuIds.isEmpty()) {
+        if (roleId == null || CollectionUtils.isEmpty(menuIds)) {
             return 0;
         }
         List<SysRoleMenu> list = new ArrayList<>(menuIds.size());

@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 系统公告接口
@@ -252,7 +253,7 @@ public class SysAnnouncementController {
                         .eq(SysAnnouncementRead::getSysAnnouncementId, announcementId)
                         .orderByDesc(SysAnnouncementRead::getReadTime));
         List<SysAnnouncementRead> records = page.getRecords();
-        if (records != null && !records.isEmpty()) {
+        if (CollectionUtils.isNotEmpty(records)) {
             Set<Integer> userIds = records.stream()
                     .map(SysAnnouncementRead::getSysUserId)
                     .filter(Objects::nonNull)

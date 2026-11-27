@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 瓦片拼接服务实现，将瓦片映射按坐标顺序合并为单张图像。
@@ -38,7 +39,7 @@ public class TileMergerServiceImpl implements TileMergerService {
 
     @Override
     public BufferedImage mergeTiles(Map<String, byte[]> tiles, Bounds bounds, int zoom) {
-        if (tiles == null || tiles.isEmpty()) {
+        if (CollectionUtils.isEmpty(tiles)) {
             return new BufferedImage(DEFAULT_TILE_SIZE, DEFAULT_TILE_SIZE, BufferedImage.TYPE_INT_RGB);
         }
         int[] tl = TileMathUtils.toTile(bounds.north(), bounds.west(), zoom);

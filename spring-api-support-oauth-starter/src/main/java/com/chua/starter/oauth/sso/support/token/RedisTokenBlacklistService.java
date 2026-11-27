@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 基于 Redis 的 令牌 黑名单服务实现
@@ -66,7 +67,7 @@ public class RedisTokenBlacklistService implements TokenBlacklistService {
      * @param username    用户名（可选）
      */
     public void addToBlacklist(String token, BlacklistReason reason, long expireTime, String userId, String username) {
-        if (token == null || token.isEmpty()) {
+        if (StringUtils.isEmpty(token)) {
             return;
         }
 
@@ -102,7 +103,7 @@ public class RedisTokenBlacklistService implements TokenBlacklistService {
      * @return true 表示已被拉黑，false 表示未找到
      */
     public boolean isBlacklisted(String token) {
-        if (token == null || token.isEmpty()) {
+        if (StringUtils.isEmpty(token)) {
             return false;
         }
 
@@ -125,7 +126,7 @@ public class RedisTokenBlacklistService implements TokenBlacklistService {
      * @param reason 加入黑名单的原因
      */
     public void addUserToBlacklist(String userId, String reason) {
-        if (userId == null || userId.isEmpty()) {
+        if (StringUtils.isEmpty(userId)) {
             return;
         }
 
@@ -152,7 +153,7 @@ public class RedisTokenBlacklistService implements TokenBlacklistService {
      * @param userId 用户标识
      */
     public void removeUserFromBlacklist(String userId) {
-        if (userId == null || userId.isEmpty()) {
+        if (StringUtils.isEmpty(userId)) {
             return;
         }
 
@@ -173,7 +174,7 @@ public class RedisTokenBlacklistService implements TokenBlacklistService {
      * @return true 表示已被拉黑，false 表示未找到
      */
     public boolean isUserBlacklisted(String userId) {
-        if (userId == null || userId.isEmpty()) {
+        if (StringUtils.isEmpty(userId)) {
             return false;
         }
 
@@ -194,7 +195,7 @@ public class RedisTokenBlacklistService implements TokenBlacklistService {
      * @param token 待移除的 令牌
      */
     public void removeFromBlacklist(String token) {
-        if (token == null || token.isEmpty()) {
+        if (StringUtils.isEmpty(token)) {
             return;
         }
 

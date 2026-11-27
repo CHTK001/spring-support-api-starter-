@@ -253,10 +253,10 @@ public class SysLogServiceImpl extends ServiceImpl<SysLogMapper, SysLog> impleme
             if (req != null) {
                 String uri = req.getRequestURI();
                 String ctx = req.getContextPath();
-                if (uri != null && ctx != null && !ctx.isEmpty() && uri.startsWith(ctx)) {
+                if (uri != null && StringUtils.isNotEmpty(ctx) && uri.startsWith(ctx)) {
                     uri = uri.substring(ctx.length());
                 }
-                if (uri != null && !uri.isEmpty()) {
+                if (StringUtils.isNotEmpty(uri)) {
                     return uri;
                 }
             }

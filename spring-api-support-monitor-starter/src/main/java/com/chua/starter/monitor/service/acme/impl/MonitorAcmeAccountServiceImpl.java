@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * ACME 账户服务实现，提供账户按邮箱/状态/服务器查询、保存、状态更新与删除能力。
@@ -35,7 +36,7 @@ public class MonitorAcmeAccountServiceImpl
      */
     @Override
     public List<MonitorAcmeAccount> listByEmail(String email) {
-        if (email == null || email.isEmpty()) {
+        if (StringUtils.isEmpty(email)) {
             return Collections.emptyList();
         }
         return list(Wrappers.<MonitorAcmeAccount>lambdaQuery()
@@ -50,7 +51,7 @@ public class MonitorAcmeAccountServiceImpl
      */
     @Override
     public List<MonitorAcmeAccount> listByStatus(String status) {
-        if (status == null || status.isEmpty()) {
+        if (StringUtils.isEmpty(status)) {
             return Collections.emptyList();
         }
         return list(Wrappers.<MonitorAcmeAccount>lambdaQuery()
@@ -65,7 +66,7 @@ public class MonitorAcmeAccountServiceImpl
      */
     @Override
     public List<MonitorAcmeAccount> listByServer(String server) {
-        if (server == null || server.isEmpty()) {
+        if (StringUtils.isEmpty(server)) {
             return Collections.emptyList();
         }
         return list(Wrappers.<MonitorAcmeAccount>lambdaQuery()

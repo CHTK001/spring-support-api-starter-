@@ -4,6 +4,7 @@ package com.chua.starter.system.support.restful;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.servlet.HandlerInterceptor;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * RESTful 请求旁路统计拦截器（方案 A）。
@@ -38,7 +39,7 @@ public class RestfulStatsInterceptor implements HandlerInterceptor {
             }
             String path = request.getRequestURI();
             String contextPath = request.getContextPath();
-            if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
+            if (StringUtils.isNotEmpty(contextPath) && path.startsWith(contextPath)) {
                 path = path.substring(contextPath.length());
             }
             path = path.replaceAll("/\\d+", "/{id}");

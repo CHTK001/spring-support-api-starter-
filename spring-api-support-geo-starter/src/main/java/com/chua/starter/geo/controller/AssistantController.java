@@ -16,6 +16,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * AI 助手控制器，提供聊天流式接口。
@@ -68,7 +69,7 @@ public class AssistantController {
     public SseEmitter chat(@RequestBody AssistantChatRequest body) {
         SseEmitter emitter = new SseEmitter(60_000L);
         java.util.List<AssistantChatRequest.ChatMessage> messages = body != null ? body.messages() : null;
-        String userMsg = messages != null && !messages.isEmpty()
+        String userMsg = CollectionUtils.isNotEmpty(messages)
                 ? messages.get(messages.size() - 1).content()
                 : "";
         log.info("[Assistant] chat: {}", userMsg != null ? userMsg.substring(0, Math.min(100, userMsg.length())) : "");

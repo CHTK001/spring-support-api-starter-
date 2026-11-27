@@ -20,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 视频本地索引仓储。
@@ -149,7 +150,7 @@ public class VideoCatalogRepository implements VideoIndex {
      */
     @Override
     public int upsertAll(Collection<VideoInfoResult> items) {
-        if (mapper == null || items == null || items.isEmpty()) {
+        if (mapper == null || CollectionUtils.isEmpty(items)) {
             return 0;
         }
         Map<String, VideoInfoEntity> existing = loadExisting(items);

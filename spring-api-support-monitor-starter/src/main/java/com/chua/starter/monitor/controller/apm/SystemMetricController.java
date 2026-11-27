@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import com.chua.common.support.utils.ArrayUtils;
 
 /**
  * 系统指标接口（统一前缀 {@code /api/apm}）。
@@ -121,7 +122,7 @@ public class SystemMetricController {
             byte[] body = metricResponse.body();
             streamBody = out -> {
                 try {
-                    if (body != null && body.length > 0) {
+                    if (ArrayUtils.isNotEmpty(body)) {
                         out.write("data: ".getBytes(StandardCharsets.UTF_8));
                         out.write(body);
                         out.write("\n\n".getBytes(StandardCharsets.UTF_8));

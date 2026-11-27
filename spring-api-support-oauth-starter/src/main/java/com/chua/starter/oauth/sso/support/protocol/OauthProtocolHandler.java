@@ -441,7 +441,7 @@ public class OauthProtocolHandler implements ServerHandler {
             return value;
         }
         return headers.toMap().entrySet().stream()
-                .filter(e -> e.getKey() != null && e.getKey().equalsIgnoreCase(name))
+                .filter(e -> StringUtils.equalsIgnoreCase(e.getKey(), name))
                 .map(Map.Entry::getValue)
                 .findFirst().orElse(null);
     }

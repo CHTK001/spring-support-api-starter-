@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 第三方登录「系统回调地址」校验策略（common 侧等价实现）
@@ -265,7 +266,7 @@ public final class SystemCallbackPolicy {
      * @return 归一化后的白名单
      */
     private static List<String> getAllowedHosts(List<String> allowedHosts) {
-        if (allowedHosts == null || allowedHosts.isEmpty()) {
+        if (CollectionUtils.isEmpty(allowedHosts)) {
             return List.of();
         }
         return allowedHosts.stream()

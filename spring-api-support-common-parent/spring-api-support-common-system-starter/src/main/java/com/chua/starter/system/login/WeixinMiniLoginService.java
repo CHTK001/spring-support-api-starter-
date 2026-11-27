@@ -19,6 +19,7 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Service;
 
 import java.util.concurrent.TimeUnit;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 微信小程序登录服务
@@ -166,7 +167,7 @@ public class WeixinMiniLoginService extends AbstractUserLoginService {
      * @param openId    微信打开id
      */
     private void saveOrUpdateWechatUser(Integer sysUserId, String openId) {
-        if (sysUserId == null || openId == null || openId.isEmpty()) {
+        if (sysUserId == null || StringUtils.isEmpty(openId)) {
             return;
         }
 

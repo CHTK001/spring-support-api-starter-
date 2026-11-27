@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 租户同步消息辅助类。
@@ -259,7 +260,7 @@ public final class TenantSyncMessageSupport {
      * @param secret 共享密钥
      */
     public static void sign(Map<String, Object> data, String secret) {
-        if (data == null || data.isEmpty() || !hasText(secret)) {
+        if (CollectionUtils.isEmpty(data) || !hasText(secret)) {
             return;
         }
 
@@ -289,7 +290,7 @@ public final class TenantSyncMessageSupport {
             return VerificationResult.skip("sign 未启用");
         }
 
-        if (data == null || data.isEmpty()) {
+        if (CollectionUtils.isEmpty(data)) {
             return VerificationResult.invalid("消息体为空");
         }
 
@@ -329,7 +330,7 @@ public final class TenantSyncMessageSupport {
      * @return HMAC-SHA256 十六进制摘要
      */
     public static String calculateSignature(Map<String, Object> data, String secret) {
-        if (data == null || data.isEmpty() || !hasText(secret)) {
+        if (CollectionUtils.isEmpty(data) || !hasText(secret)) {
             return null;
         }
         return HMacUtils.hmacSha256Hex(secret, canonicalPayload(data));
@@ -352,7 +353,7 @@ public final class TenantSyncMessageSupport {
      * @return 指纹
      */
     public static String payloadFingerprint(Map<String, Object> data) {
-        if (data == null || data.isEmpty()) {
+        if (CollectionUtils.isEmpty(data)) {
             return null;
         }
         return com.chua.common.support.utils.DigestUtils.sha256(canonicalPayload(data));
@@ -366,7 +367,7 @@ public final class TenantSyncMessageSupport {
      * @return resolveTargettenantid的结果
      */
     public static String resolveTargetTenantId(Map<String, Object> data) {
-        if (data == null || data.isEmpty()) {
+        if (CollectionUtils.isEmpty(data)) {
             return null;
         }
 
@@ -399,7 +400,7 @@ public final class TenantSyncMessageSupport {
      * @return resolve消息id的结果
      */
     public static String resolveMessageId(Map<String, Object> data) {
-        if (data == null || data.isEmpty()) {
+        if (CollectionUtils.isEmpty(data)) {
             return null;
         }
 
@@ -417,7 +418,7 @@ public final class TenantSyncMessageSupport {
      * @return resolve时间戳的结果
      */
     public static long resolveTimestamp(Map<String, Object> data) {
-        if (data == null || data.isEmpty()) {
+        if (CollectionUtils.isEmpty(data)) {
             return 0L;
         }
         return MapUtils.getLong(data, TIMESTAMP, 0L);

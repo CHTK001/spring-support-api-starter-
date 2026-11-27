@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 成就控制器
@@ -97,7 +98,7 @@ public class AchievementController {
                 .orderByAsc(AchievementTier::getType)
                 .orderByAsc(AchievementTier::getSort)
                 .orderByAsc(AchievementTier::getLevel);
-        if (type != null && !type.isEmpty()) {
+        if (StringUtils.isNotEmpty(type)) {
             wrapper.eq(AchievementTier::getType, type);
         }
         return ReturnResult.ok(tierMapper.selectPage(pageParam, wrapper));
@@ -179,7 +180,7 @@ public class AchievementController {
         LambdaQueryWrapper<UserAchievement> wrapper = new LambdaQueryWrapper<UserAchievement>()
                 .eq(UserAchievement::getUserId, userId)
                 .orderByDesc(UserAchievement::getUnlockedAt);
-        if (type != null && !type.isEmpty()) {
+        if (StringUtils.isNotEmpty(type)) {
             wrapper.eq(UserAchievement::getType, type);
         }
         return ReturnResult.ok(userAchievementMapper.selectPage(pageParam, wrapper));

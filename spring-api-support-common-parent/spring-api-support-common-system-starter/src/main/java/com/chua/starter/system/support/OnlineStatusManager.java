@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 在线状态管理
@@ -86,7 +87,7 @@ public class OnlineStatusManager {
      */
     @SuppressWarnings("unchecked")
     public Set<Integer> resolveOnlineIds(Collection<Integer> userIds) {
-        if (userIds == null || userIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(userIds)) {
             return Collections.emptySet();
         }
         List<Integer> ids = userIds.stream().filter(Objects::nonNull).distinct().toList();

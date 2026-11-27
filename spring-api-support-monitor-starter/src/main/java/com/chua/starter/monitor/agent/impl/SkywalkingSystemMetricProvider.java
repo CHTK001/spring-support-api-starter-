@@ -25,6 +25,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * {@code skywalker} 数据源 —— Apache SkyWalking OAP GraphQL 翻译层。
@@ -574,7 +575,7 @@ public class SkywalkingSystemMetricProvider implements SystemMetricProvider {
      * @return true 表示全为数字字符
      */
     private boolean isInteger(String value) {
-        if (value == null || value.isEmpty()) {
+        if (StringUtils.isEmpty(value)) {
             return false;
         }
         for (int i = 0; i < value.length(); i++) {

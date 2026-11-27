@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.Locale;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * OAuth 管理控制台鉴权过滤器
@@ -159,7 +160,7 @@ public class OauthAdminAuthFilter implements Filter, Ordered {
      * @return 允许返回 true
      */
     private boolean isIpAllowed(HttpServletRequest request, List<String> allowed) {
-        if (allowed == null || allowed.isEmpty()) {
+        if (CollectionUtils.isEmpty(allowed)) {
             return true;
         }
         String ip = request.getRemoteAddr();

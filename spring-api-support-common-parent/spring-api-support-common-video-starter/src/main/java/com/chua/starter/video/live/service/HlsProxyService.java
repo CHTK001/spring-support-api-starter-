@@ -15,6 +15,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * HLS 反向代理服务。
@@ -163,7 +164,7 @@ public class HlsProxyService {
             return false;
         }
         String sourceHost = source.getHost();
-        if (sourceHost != null && sourceHost.equalsIgnoreCase(targetHost)) {
+        if (StringUtils.equalsIgnoreCase(sourceHost, targetHost)) {
             return true;
         }
         String root = rootDomain(sourceHost);

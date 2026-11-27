@@ -6,6 +6,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import com.chua.common.support.utils.ObjectUtils;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 通用树形结构构建工具
@@ -40,7 +42,7 @@ public class TreeUtils {
      * @return 根节点扩展对象列表（已构建完整的树）
      */
     public static <S, T> List<T> toTree(List<S> sources, Function<S, TreeNode<T>> mapper) {
-        if (sources == null || sources.isEmpty()) {
+        if (CollectionUtils.isEmpty(sources)) {
             return new ArrayList<>(0);
         }
         List<TreeNode<T>> nodes = new ArrayList<>(sources.size());
@@ -119,7 +121,7 @@ public class TreeUtils {
      * @return true 表示是子节点
      */
     private static <T> boolean isChildOf(TreeNode<T> node, TreeNode<T> candidate) {
-        return node.getPid() != null && node.getPid().equals(candidate.getId());
+        return ObjectUtils.nullSafeEquals(node.getPid(), candidate.getId());
     }
 
     /**

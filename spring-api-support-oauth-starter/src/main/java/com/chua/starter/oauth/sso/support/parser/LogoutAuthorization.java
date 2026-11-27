@@ -12,6 +12,7 @@ import com.chua.starter.oauth.sso.support.token.TokenResolver;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 鉴权信息
@@ -147,7 +148,7 @@ public final class LogoutAuthorization implements Authorization {
      * @return 是否jwt令牌的结果
      */
     private boolean isJwtToken(String token) {
-        if (token == null || token.isEmpty()) {
+        if (StringUtils.isEmpty(token)) {
             return false;
         }
         // 移除 Bearer 前缀

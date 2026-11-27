@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.StringUtils;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 视频平台业务服务。
@@ -215,7 +217,7 @@ public class VideoPlatformService {
      */
     public List<String> sources() {
         Map<String, ResourceProvider> providers = ServiceProvider.of(ResourceProvider.class).list();
-        if (providers == null || providers.isEmpty()) {
+        if (CollectionUtils.isEmpty(providers)) {
             return List.of();
         }
         return providers.keySet().stream().sorted().collect(Collectors.toList());
@@ -299,7 +301,7 @@ public class VideoPlatformService {
      * @param items 条目
      */
     private void persist(List<VideoInfoResult> items) {
-        if (repository == null || !repository.available() || items == null || items.isEmpty()) {
+        if (repository == null || !repository.available() || CollectionUtils.isEmpty(items)) {
             return;
         }
         try {
@@ -459,7 +461,7 @@ public class VideoPlatformService {
      * @return 相等返回 true
      */
     private boolean equalsIgnoreCase(String actual, String expected) {
-        return actual != null && actual.equalsIgnoreCase(expected);
+        return StringUtils.equalsIgnoreCase(actual, expected);
     }
 
     /**

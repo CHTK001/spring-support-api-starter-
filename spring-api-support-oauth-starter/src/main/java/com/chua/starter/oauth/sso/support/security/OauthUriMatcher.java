@@ -5,6 +5,7 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * OAuth 服务端路径匹配工具
@@ -85,7 +86,7 @@ public final class OauthUriMatcher {
      * @return 命中返回 true
      */
     public static boolean matchesAny(String logicalPath, List<String> patterns) {
-        if (patterns == null || patterns.isEmpty() || !StringUtils.hasLength(logicalPath)) {
+        if (CollectionUtils.isEmpty(patterns) || !StringUtils.hasLength(logicalPath)) {
             return false;
         }
         for (String pattern : patterns) {

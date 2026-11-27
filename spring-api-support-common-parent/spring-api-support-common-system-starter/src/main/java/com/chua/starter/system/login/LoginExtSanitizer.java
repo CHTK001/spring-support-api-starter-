@@ -3,6 +3,7 @@ package com.chua.starter.system.login;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 登录用户扩展信息脱敏。
@@ -41,7 +42,7 @@ public final class LoginExtSanitizer {
      * @return 同一个 Map 实例，便于链式使用
      */
     public static Map<String, Object> sanitize(Map<String, Object> ext) {
-        if (ext == null || ext.isEmpty()) {
+        if (CollectionUtils.isEmpty(ext)) {
             return ext;
         }
         ext.keySet().removeIf(LoginExtSanitizer::isSensitiveKey);

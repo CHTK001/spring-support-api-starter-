@@ -42,6 +42,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 租户服务端同步发布器
@@ -294,7 +295,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
 
         try {
             List<String> tenantIds = sysTenantServiceMapper.findTenantIdsByMenuId(menuId);
-            if (tenantIds == null || tenantIds.isEmpty()) {
+            if (CollectionUtils.isEmpty(tenantIds)) {
                 log.debug("[租户同步] 菜单变更无关联租户: menuId={}, operation={}", menuId, operation);
                 return;
             }
@@ -591,7 +592,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
     private List<Integer> loadTenantServiceIds(String tenantId) {
         List<SysTenantService> binds = sysTenantServiceMapper.selectList(Wrappers.lambdaQuery(SysTenantService.class)
                 .eq(SysTenantService::getSysTenantId, tenantId));
-        if (binds == null || binds.isEmpty()) {
+        if (CollectionUtils.isEmpty(binds)) {
             return List.of();
         }
         return binds.stream()
@@ -608,11 +609,11 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
      * @return 加载tenant服务的结果
      */
     private List<Map<String, Object>> loadTenantServices(List<Integer> serviceIds) {
-        if (serviceIds == null || serviceIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(serviceIds)) {
             return List.of();
         }
         List<SysService> services = sysServiceMapper.selectBatchIds(serviceIds);
-        if (services == null || services.isEmpty()) {
+        if (CollectionUtils.isEmpty(services)) {
             return List.of();
         }
         return services.stream().map(this::convertServiceToMap).toList();
@@ -625,12 +626,12 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
      * @return 加载tenantmodules的结果
      */
     private List<Map<String, Object>> loadTenantModules(List<Integer> serviceIds) {
-        if (serviceIds == null || serviceIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(serviceIds)) {
             return List.of();
         }
         List<SysServiceModuleItem> items = sysServiceModuleItemMapper.selectList(Wrappers.lambdaQuery(SysServiceModuleItem.class)
                 .in(SysServiceModuleItem::getSysServiceId, serviceIds));
-        if (items == null || items.isEmpty()) {
+        if (CollectionUtils.isEmpty(items)) {
             return List.of();
         }
         List<Integer> moduleIds = items.stream()
@@ -642,7 +643,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
             return List.of();
         }
         List<SysServiceModule> modules = sysServiceModuleMapper.selectBatchIds(moduleIds);
-        if (modules == null || modules.isEmpty()) {
+        if (CollectionUtils.isEmpty(modules)) {
             return List.of();
         }
         return modules.stream().map(this::convertModuleToMap).toList();
@@ -655,12 +656,12 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
      * @return 加载tenant服务items的结果
      */
     private List<Map<String, Object>> loadTenantServiceItems(List<Integer> serviceIds) {
-        if (serviceIds == null || serviceIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(serviceIds)) {
             return List.of();
         }
         List<SysServiceModuleItem> items = sysServiceModuleItemMapper.selectList(Wrappers.lambdaQuery(SysServiceModuleItem.class)
                 .in(SysServiceModuleItem::getSysServiceId, serviceIds));
-        if (items == null || items.isEmpty()) {
+        if (CollectionUtils.isEmpty(items)) {
             return List.of();
         }
         return items.stream().map(this::convertItemToMap).toList();
@@ -727,7 +728,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
      */
     private List<Integer> loadTenantMenuIds(String tenantId) {
         List<Integer> menuIds = sysTenantServiceMapper.getMenuByTenantId(tenantId);
-        if (menuIds == null || menuIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(menuIds)) {
             return List.of();
         }
         return menuIds.stream().filter(Objects::nonNull).distinct().toList();
@@ -740,12 +741,12 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
      * @return 加载tenantmenus的结果
      */
     private List<Map<String, Object>> loadTenantMenus(List<Integer> menuIds) {
-        if (menuIds == null || menuIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(menuIds)) {
             return List.of();
         }
 
         List<SysMenu> selectedMenus = sysMenuService.listByIds(menuIds);
-        if (selectedMenus == null || selectedMenus.isEmpty()) {
+        if (CollectionUtils.isEmpty(selectedMenus)) {
             return List.of();
         }
 
@@ -923,7 +924,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
      * @return prepareoutbound消息的结果
      */
     private Map<String, Object> prepareOutboundMessage(Map<String, Object> data) {
-        if (data == null || data.isEmpty()) {
+        if (CollectionUtils.isEmpty(data)) {
             return data;
         }
         if (tenantProperties.isServerSyncSignEnabled()) {

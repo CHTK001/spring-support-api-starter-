@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.chua.common.support.utils.ArrayUtils;
 
 /**
  * {@code hotsport} 数据源 —— 到 hotsport 观测后端的整体反向代理。
@@ -120,7 +121,7 @@ public class HotsportSystemMetricProvider implements SystemMetricProvider {
         }
 
         byte[] body = request.body();
-        boolean hasBody = body != null && body.length > 0;
+        boolean hasBody = ArrayUtils.isNotEmpty(body);
         if (hasBody) {
             if (StrUtil.isNotBlank(contentType)) {
                 builder.header("Content-Type", contentType);

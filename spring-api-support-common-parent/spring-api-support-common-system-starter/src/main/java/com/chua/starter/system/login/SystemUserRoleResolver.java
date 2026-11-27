@@ -10,6 +10,7 @@ import org.springframework.util.StringUtils;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 系统用户角色解析器
@@ -42,7 +43,7 @@ public class SystemUserRoleResolver implements UserRoleResolver {
         try {
             Integer uid = Integer.valueOf(userId.trim());
             List<String> codes = sysUserRoleMapper.selectRoleCodesByUserId(uid);
-            if (codes == null || codes.isEmpty()) {
+            if (CollectionUtils.isEmpty(codes)) {
                 return null;
             }
             return new HashSet<>(codes);

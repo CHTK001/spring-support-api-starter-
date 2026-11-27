@@ -37,6 +37,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * ACME 证书服务实现，提供账户保存、证书申请（异步）、续签、吊销、详情、统计、
@@ -526,7 +527,7 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
 
         // 1) 证书链 PEM 可解析（chain_pem 含完整链；key_pem 为私钥）
         List<java.security.cert.X509Certificate> chain = parsePemCertificates(cert.getAcmeCertChainPem());
-        if (chain == null || chain.isEmpty()) {
+        if (CollectionUtils.isEmpty(chain)) {
             messages.add("证书链 PEM 为空或无法解析");
         } else {
             pemParsable = true;
@@ -551,7 +552,7 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
         }
 
         // 3) 域名覆盖：证书 CN/SAN 是否覆盖主域名 + 备用域名
-        if (chain != null && !chain.isEmpty()) {
+        if (CollectionUtils.isNotEmpty(chain)) {
             try {
                 java.security.cert.X509Certificate leaf = chain.get(0);
                 List<String> certDomains = new ArrayList<>();
@@ -596,7 +597,7 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
         if (StringUtils.isNotEmpty(cert.getAcmeCertKeyPem())) {
             try {
                 java.security.PrivateKey privateKey = parsePrivateKey(cert.getAcmeCertKeyPem());
-                if (privateKey != null && chain != null && !chain.isEmpty()) {
+                if (privateKey != null && CollectionUtils.isNotEmpty(chain)) {
                     privateKeyMatches = publicKeysMatch(privateKey, chain.get(0).getPublicKey());
                 } else {
                     messages.add("私钥 PEM 无法解析");

@@ -29,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 系统管理接口
@@ -296,7 +297,7 @@ public class SystemAdminController {
     public ReturnResult<TempClearResultVO> clearTemp(
             @RequestParam(required = false) String path,
             @RequestParam(defaultValue = "7") int olderThanDays) {
-        File root = new File(path != null && !path.isEmpty() ? path : System.getProperty("java.io.tmpdir"));
+        File root = new File(StringUtils.isNotEmpty(path) ? path : System.getProperty("java.io.tmpdir"));
         if (!root.exists() || !root.isDirectory()) {
             return ReturnResult.error("目录不存在: " + root.getAbsolutePath());
         }

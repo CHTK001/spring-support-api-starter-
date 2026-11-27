@@ -4,6 +4,7 @@ import org.springframework.http.HttpMethod;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 一次系统指标接口调用。控制器从 HTTP 请求还原后交给当前 SPI 数据源处理。
@@ -36,7 +37,7 @@ public record SystemMetricRequest(HttpMethod method, String path, String query,
         if (method == null) {
             method = HttpMethod.GET;
         }
-        if (path == null || path.isEmpty()) {
+        if (StringUtils.isEmpty(path)) {
             path = "/";
         }
         headers = headers == null ? new LinkedHashMap<>() : new LinkedHashMap<>(headers);
@@ -48,6 +49,6 @@ public record SystemMetricRequest(HttpMethod method, String path, String query,
      * @return 例如 {@code ?a=b&c=d}，无查询参数时为空串
      */
     public String querySuffix() {
-        return query == null || query.isEmpty() ? "" : "?" + query;
+        return StringUtils.isEmpty(query) ? "" : "?" + query;
     }
 }

@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 文件下载服务器 — 基于 {@link JdkHttpServer} 的轻量内嵌 HTTP 服务。
@@ -218,10 +219,10 @@ public class FileHttpServer {
      */
     private Path resolveLocalPath(SysFileSystem file) {
         String local = file.getSysFileSystemLocalPath();
-        if (local == null || local.isEmpty()) {
+        if (StringUtils.isEmpty(local)) {
             local = file.getSysFileSystemPath();
         }
-        if (local == null || local.isEmpty()) {
+        if (StringUtils.isEmpty(local)) {
             return null;
         }
         return Paths.get(local);

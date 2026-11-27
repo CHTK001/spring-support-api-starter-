@@ -182,7 +182,7 @@ public class SysPostServiceImpl extends ServiceImpl<SysPostMapper, SysPost> impl
      */
     @Override
     public ReturnResult<Boolean> updateSortBatch(List<SysPost> list) {
-        if (list == null || list.isEmpty()) {
+        if (CollectionUtils.isEmpty(list)) {
             return ReturnResult.illegal("参数不能为空");
         }
         for (SysPost post : list) {

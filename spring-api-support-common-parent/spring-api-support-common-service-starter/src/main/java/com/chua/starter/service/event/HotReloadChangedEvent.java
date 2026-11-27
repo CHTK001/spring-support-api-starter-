@@ -4,6 +4,7 @@ import org.springframework.context.ApplicationEvent;
 
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 热更新配置变更事件。
@@ -48,7 +49,7 @@ public class HotReloadChangedEvent extends ApplicationEvent {
         this.valueType = valueType;
         this.status = status;
         this.group = "hot_reload";
-        this.runtimeConsumers = runtimeConsumers == null || runtimeConsumers.isEmpty()
+        this.runtimeConsumers = CollectionUtils.isEmpty(runtimeConsumers)
                 ? Set.of()
                 : runtimeConsumers.stream().filter(item -> item != null && !item.isBlank())
                 .map(String::trim)

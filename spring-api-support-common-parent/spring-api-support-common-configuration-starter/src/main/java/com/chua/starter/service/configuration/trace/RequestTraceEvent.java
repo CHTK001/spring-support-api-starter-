@@ -1,6 +1,7 @@
 package com.chua.starter.service.configuration.trace;
 
 import java.util.Set;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 请求追踪事件。
@@ -83,7 +84,7 @@ public record RequestTraceEvent(
         fingerprint = RequestTraceSupport.normalize(fingerprint);
         tokenHash = RequestTraceSupport.normalize(tokenHash);
         strategyCode = RequestTraceSupport.normalize(strategyCode);
-        signals = signals == null || signals.isEmpty() ? Set.of() : Set.copyOf(signals);
+        signals = CollectionUtils.isEmpty(signals) ? Set.of() : Set.copyOf(signals);
     }
 
     /**

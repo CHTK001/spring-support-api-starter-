@@ -29,6 +29,7 @@ import org.springframework.data.redis.core.ValueOperations;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import com.chua.common.support.utils.CollectionUtils;
 
 import static com.chua.starter.common.support.constant.DataFilterTypeEnum.ALL;
 
@@ -328,7 +329,7 @@ public abstract class AbstractUserLoginService implements UserInfoService {
     private LoginAuthProfile doResolveProfile(SysUser user) {
         LoginAuthProfile profile = new LoginAuthProfile();
         List<Map<String, Object>> authRows = sysUserMapper.selectAuthRows(user.getSysUserId());
-        if (authRows == null || authRows.isEmpty()) {
+        if (CollectionUtils.isEmpty(authRows)) {
             return profile;
         }
 
@@ -458,7 +459,7 @@ public abstract class AbstractUserLoginService implements UserInfoService {
         try {
             // 复用 selectAuthRows(已在 resolveAuthProfile 中调用),替代独立的 selectPermission 查询
             List<Map<String, Object>> authRows = sysUserMapper.selectAuthRows(user.getSysUserId());
-            if (authRows == null || authRows.isEmpty()) {
+            if (CollectionUtils.isEmpty(authRows)) {
                 return Collections.emptySet();
             }
             Set<String> permissions = new java.util.LinkedHashSet<>();

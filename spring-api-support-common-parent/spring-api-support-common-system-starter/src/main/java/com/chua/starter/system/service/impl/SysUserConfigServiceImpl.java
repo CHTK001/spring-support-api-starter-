@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import com.chua.common.support.utils.StringUtils;
 
 /**
  * 用户个性化配置服务实现
@@ -35,7 +36,7 @@ public class SysUserConfigServiceImpl extends ServiceImpl<SysUserConfigMapper, S
      * 获取bywxunionid
     */
     public SysUserConfig getByWxUnionid(String unionid) {
-        if (unionid == null || unionid.isEmpty()) {
+        if (StringUtils.isEmpty(unionid)) {
             return null;
         }
         return getOne(Wrappers.<SysUserConfig>lambdaQuery()
@@ -48,7 +49,7 @@ public class SysUserConfigServiceImpl extends ServiceImpl<SysUserConfigMapper, S
      * 获取bywxopenid
     */
     public SysUserConfig getByWxOpenid(String openid) {
-        if (openid == null || openid.isEmpty()) {
+        if (StringUtils.isEmpty(openid)) {
             return null;
         }
         return getOne(Wrappers.<SysUserConfig>lambdaQuery()

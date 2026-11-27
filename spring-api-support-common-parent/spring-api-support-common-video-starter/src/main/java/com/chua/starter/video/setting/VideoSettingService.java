@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 视频配置数据库服务。
@@ -190,7 +191,7 @@ public class VideoSettingService {
         }
         try {
             Map<String, String> map = MAPPER.readValue(value, LinkedHashMap.class);
-            return map == null || map.isEmpty() ? fallback : map;
+            return CollectionUtils.isEmpty(map) ? fallback : map;
         } catch (Exception e) {
             log.warn("[Video] 配置 {} 解析失败: {}", name, e.getMessage());
             return fallback;
