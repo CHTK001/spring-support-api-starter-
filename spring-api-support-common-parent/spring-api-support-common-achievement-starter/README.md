@@ -89,7 +89,7 @@ flowchart TD
 | 用户成就记录管理（管理员） | `AchievementController` | `GET /achievement/records/page` |
 | 行为事件接入 | `UserActionEvent` + `AchievementEventListener` | 宿主 `ApplicationEventPublisher.publishEvent(new UserActionEvent(...))` |
 | 实时推送 | `AchievementPushService` + `SocketPushSupport` | `SocketSessionTemplate.sendToUser`，前端 `subscribe("achievement", "unlock", handler)` |
-| 自动装配 | `AchievementAutoConfiguration` | `META-INF/spring/.../EnableAutoConfiguration.imports` |
+| 自动装配 | `AchievementAutoConfiguration` | `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` |
 | 数据表初始化 | `db/init/V1.0__init_all_api_common_achievement.sql`（DDL 同步）、`V1.0__initdata_all_api_common_achievement.sql`（种子异步） | 启动时由底层脚本迁移机制执行 |
 
 行为类型 → 统计字段映射（`AchievementEventListener` 内置）：`sign_in→signInCount`、`login→loginCount`、`menu_visit→menuVisitedCount`、`message_sent→messageSentCount`、`frame_owned→frameOwnedCount`、`rogue_play→rogueCounter`；签到侧扩展字段见 `AchievementContextConstants`（`signInStreak` / `signInTotalPoints` / `signInMaxStreak`）。
@@ -99,10 +99,10 @@ flowchart TD
 | Bean 名 | 类型 | 装配条件 | 可否覆盖 | 典型用途 |
 |---|---|---|---|---|
 | `achievementService` | `AchievementService` | `AchievementAutoConfiguration` 的 `@Bean`；需 `KvEngine`、`AchievementTierMapper`、`UserAchievementMapper`、`AchievementPushService` 就绪 | 可（宿主定义同类型 `@Bean`；本模块未加 `@ConditionalOnMissingBean`） | 统计累计、规则判定、解锁落库 |
-| `achievementPushService` | `AchievementPushService` | `@Service` 组件扫描（`com.chua.starter.achievement`）+ 容器存在 `SocketSessionTemplate` | 可（同上） | 解锁成就实时推送 |
-| `achievementEventListener` | `AchievementEventListener` | `@Component` 组件扫描 + 宿主启用 `@Async` / `@EventListener` | 可（同上） | 异步消费 `UserActionEvent` |
-| `achievementController` | `AchievementController` | `@RestController` 组件扫描 + Web 环境 + `spring-support-swagger-starter` 生效 | 可（同上） | 成就查询与管理 REST 端点 |
-| `achievementTierMapper` / `userAchievementMapper` | MyBatis `@Mapper` 接口 | 由 `spring-support-mybatis-starter` 扫描注册 | 可（MyBatis 常规方式） | `achievement_tier` / `user_achievement` 读写 |
+| `achievementPushService` | `AchievementPushService` | `@Service` + 本模块自动配置的 `@ComponentScan(com.chua.starter.achievement)` + 容器存在 `SocketSessionTemplate` | 可（同上） | 解锁成就实时推送 |
+| `achievementEventListener` | `AchievementEventListener` | `@Component` + 同上组件扫描 + 宿主启用 `@Async` / `@EventListener` | 可（同上） | 异步消费 `UserActionEvent` |
+| `achievementController` | `AchievementController` | `@RestController` + 同上组件扫描 + Web 环境 + `spring-support-swagger-starter` 生效 | 可（同上） | 成就查询与管理 REST 端点 |
+| `achievementTierMapper` / `userAchievementMapper` | MyBatis `@Mapper` 接口 | 本模块自动配置的 `@MapperScan(com.chua.starter.achievement.mapper)` 注册 | 可（MyBatis 常规方式） | `achievement_tier` / `user_achievement` 读写 |
 
 除上述 Bean 外，模块内 `SocketPushSupport` 为静态工具类、`AchievementContextConstants` 为常量类，均不注册为 Bean。
 
@@ -135,7 +135,7 @@ Maven 坐标：
 
 接入步骤：
 
-1. 宿主应用引入上述依赖（建议经 `spring-api-support-common-parent` 统一管理版本）。
+1. 宿主应用引入上述依赖（建议经 `spring-api-support-common-parent` 统一管理版本）。**无需宿主补 `@ComponentScan` / `@MapperScan`**：`AchievementAutoConfiguration` 自带 `@ComponentScan(com.chua.starter.achievement)` 与 `@MapperScan(com.chua.starter.achievement.mapper)`，随 `.imports` 一起装配。
 2. 确保 MySQL 可用：首次启动由 `db/init/V1.0__init_all_api_common_achievement.sql` 同步建表（`achievement_tier`、`user_achievement`），种子段位由 `V1.0__initdata_all_api_common_achievement.sql` 异步幂等写入。
 3. 确保 Redis 可用：`spring-support-redis-starter` 注册 `KvEngine`（底层 `spring-boot-starter-data-redis` + `jedis`），成就统计数据全部存于 Redis。
 4. 确保 `spring-support-socket-starter` 的 socket 会话通道可用，前端与用户建立连接后 `subscribe("achievement", "unlock", handler)` 接收解锁弹窗。

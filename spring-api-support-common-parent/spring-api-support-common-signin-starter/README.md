@@ -98,19 +98,19 @@ sequenceDiagram
 | 签到成功实时推送 | `SignInPushService`、`SocketPushSupport` | Socket 订阅 `module=signin, event=done` |
 | 成就联动（事件 + KV 上下文） | `SignInService#writeAchievementContext`、`UserActionEvent` | Spring 事件 `sign_in` |
 | 管理员签到汇总分页 | `SignInService#getUserSummaryPage` | `GET /signin/users/page?page=&pageSize=` |
-| 自动装配入口 | `SignInAutoConfiguration` | `META-INF/spring/org.springframework.boot.autoconfigure.EnableAutoConfiguration.imports` |
+| 自动装配入口 | `SignInAutoConfiguration` | `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` |
 | 表结构与种子数据 | `V1.0__init_all_api_common_signin.sql`、`V1.0__initdata_all_api_common_signin.sql` | `src/main/resources/db/init/` |
 
 ## 4. Bean 能力矩阵
 
 | Bean 名 | 类型 | 装配条件 | 可否覆盖 | 典型用途 |
 |---|---|---|---|---|
-| `signInAutoConfiguration` | `@Configuration` | `.imports` 自动装配，无条件生效 | 可（排除该自动配置类） | 模块装配入口，启动时输出初始化日志 |
-| `signInController` | `@RestController` | 宿主组件扫描覆盖 `com.chua.starter.signin` | 可（重新定义同路径 Bean） | 暴露 `/signin` REST 接口 |
+| `signInAutoConfiguration` | `@Configuration` | `.imports` 自动装配，无条件生效（自带组件与 Mapper 扫描） | 可（排除该自动配置类） | 模块装配入口，启动时输出初始化日志 |
+| `signInController` | `@RestController` | 本模块自动配置的 `@ComponentScan(com.chua.starter.signin)` | 可（重新定义同路径 Bean） | 暴露 `/signin` REST 接口 |
 | `signInService` | `@Service` | 同上 | 可（`@Primary` / `@Bean` 覆盖） | 签到、日历、统计核心业务 |
 | `signInPointsService` | `@Service` | 同上 | 可 | 按规则计算积分并写流水 |
 | `signInPushService` | `@Service` | 同上 | 可 | Socket 推送签到结果 |
-| `signInRecordMapper` | `@Mapper`（继承 MyBatis-Plus `BaseMapper`） | 宿主 `@MapperScan` 覆盖 `com.chua.starter.signin.mapper` | 不建议 | 签到记录 CRUD 与自定义查询（XML：`SignInRecordMapper.xml`） |
+| `signInRecordMapper` | `@Mapper`（继承 MyBatis-Plus `BaseMapper`） | 本模块自动配置的 `@MapperScan(com.chua.starter.signin.mapper)` | 不建议 | 签到记录 CRUD 与自定义查询（XML：`SignInRecordMapper.xml`） |
 | `signInPointsRuleMapper` | `@Mapper`（同上） | 同上 | 不建议 | 积分规则 CRUD 与按状态查询（XML：`SignInPointsRuleMapper.xml`） |
 | `signInPointsRecordMapper` | `@Mapper`（同上） | 同上 | 不建议 | 积分流水插入 |
 
@@ -163,7 +163,7 @@ sequenceDiagram
 **接入步骤**
 
 1. 宿主 Spring Boot 应用引入上述依赖（版本随 `spring-support-api-parent` 统一管理）。
-2. 组件扫描覆盖 `com.chua.starter.signin` 包；`@MapperScan` 覆盖 `com.chua.starter.signin.mapper`（见 `SignInAutoConfiguration`：各服务通过 `@Service` 自动扫描，自动配置类仅做装配入口）。
+2. 无需宿主补扫描：`SignInAutoConfiguration` 自带 `@ComponentScan(com.chua.starter.signin)` 与 `@MapperScan(com.chua.starter.signin.mapper)`，控制器/服务/Mapper 随 `.imports` 一起装配。
 3. 准备 MySQL：模块自带 DDL `src/main/resources/db/init/V1.0__init_all_api_common_signin.sql`（INIT 通道同步建表、幂等补齐）与种子数据 `V1.0__initdata_all_api_common_signin.sql`（INITDATA 通道异步执行、不阻塞启动），由底层脚本迁移机制执行（见 `spring-support-mybatis-starter`）。
 4. 准备 Redis：防抖分布式锁与成就上下文 KV 依赖 `spring-support-redis-starter` 的 `LockTemplate` / `KvEngine`。
 5. 接入 Socket 推送：`SignInPushService` 构造注入 `SocketSessionTemplate`，宿主需开启 `plugin.socket.enable=true` 由 `spring-support-socket-starter` 的 `SocketConfiguration` 装配（或自行提供该 Bean）；前端通过 `subscribe("signin", "done", handler)` 接收签到成功消息，推送异常仅记录告警，不影响签到。
