@@ -742,7 +742,17 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         for (SysSetting setting : sysSettings) {
             sysSettingService.clearCache(setting);
         }
-        register(GlobalSettingFactory.getInstance(), sysSettings);
+        // 注册到运行时配置必须用库中已落地的完整记录：请求体允许只带 id + value（按 id 增量更新），
+        // 这类记录缺少分组/名称，直接拿请求体聚合分组会抛「element cannot be mapped to a null key」，
+        // 表现为「库已写入却返回 500」。version 记录只在内存里改过，按原样补进来。
+        List<SysSetting> registered = new LinkedList<>();
+        if (!updateIds.isEmpty()) {
+            registered.addAll(baseMapper.selectBatchIds(updateIds));
+        }
+        if (null != version) {
+            registered.add(version);
+        }
+        register(GlobalSettingFactory.getInstance(), registered);
 
         // 记录批量更新历史：同一次批量更新的多条历史共享一个批次号
         try {
@@ -1258,7 +1268,13 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
      * @param list 配置列表
      */
     private void register(GlobalSettingFactory globalSettingFactory, List<SysSetting> list) {
-        Map<String, List<SysSetting>> collect = list.stream().collect(Collectors.groupingBy(SysSetting::getSysSettingGroup));
+        if (null == list || list.isEmpty()) {
+            return;
+        }
+        Map<String, List<SysSetting>> collect = list.stream()
+                .filter(it -> null != it && StringUtils.isNotBlank(it.getSysSettingGroup()))
+                .filter(it -> StringUtils.isNotBlank(it.getSysSettingName()))
+                .collect(Collectors.groupingBy(SysSetting::getSysSettingGroup));
         for (Map.Entry<String, List<SysSetting>> entry : collect.entrySet()) {
             register(globalSettingFactory, entry.getKey(), entry.getValue());
         }
