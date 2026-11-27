@@ -68,6 +68,11 @@ public class GoogleCallbackController {
     private static final String SSO_NAME = "Google";
 
     /**
+     * 自动注册开关配置名
+     */
+    private static final String SSO_AUTO_REGISTER_NAME = "GoogleAutoRegister";
+
+    /**
      * 登录回调服务（允许缺省）
      */
     @Autowired(required = false)
@@ -209,6 +214,19 @@ public class GoogleCallbackController {
                         .eq(SysUserThirdParty::getSysUserThirdPartyType, SysUserThirdParty.Type.GOOGLE.name())
         );
         if (userThirdParty == null) {
+            // 自动注册开启时，首次 Google 登录直接创建本地账号并绑定，用户名=Google 账户标识（重复值加前缀区分）；
+            // 注册失败回落原有待绑定流程
+            if (isAutoRegisterEnabled()) {
+                ThirdPartyPendingBindStore.PendingBind pending = new ThirdPartyPendingBindStore.PendingBind(
+                        SysUserThirdParty.Type.GOOGLE.name(), THIRD_PARTY_TYPE, authUser.getUuid(),
+                        authUser.getUsername(), authUser.getNickname(), authUser.getAvatar(), authUser.getEmail());
+                SysUser registered = ssoLoginBridge == null ? null
+                        : ssoLoginBridge.registerThirdPartyUser(pending, request);
+                if (registered != null && registered.getSysUserId() != null) {
+                    return issueLoginRedirect(registered, request, response, attributes, systemCallback);
+                }
+                log.warn("Google自动注册未成功，回落到待绑定流程: uid={}", authUser.getUuid());
+            }
             // 未绑定：暂存三方身份为一次性待绑定凭证，引导前端绑定页完成账密核验后再签发令牌
             String bindToken = ThirdPartyPendingBindStore.create(SysUserThirdParty.Type.GOOGLE.name(), THIRD_PARTY_TYPE, authUser);
             errorView.addStaticAttribute("bindToken", bindToken);
@@ -286,5 +304,67 @@ public class GoogleCallbackController {
             log.error("Google登录开关检查失败: {}", e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Google 自动注册开关是否开启
+     *
+     * <p>读取 sys_setting {@code sso}/{@code GoogleAutoRegister}，行缺失、停用或异常一律视为关闭（fail-safe）。</p>
+     *
+     * @return 自动注册开关开启返回 {@code true}
+     */
+    private boolean isAutoRegisterEnabled() {
+        try {
+            SysSetting setting = sysSettingService.getOne(
+                    Wrappers.<SysSetting>lambdaQuery()
+                            .eq(SysSetting::getSysSettingGroup, SSO_GROUP)
+                            .eq(SysSetting::getSysSettingName, SSO_AUTO_REGISTER_NAME)
+                            .eq(SysSetting::getSysSettingStatus, 1)
+            );
+            return setting != null && "true".equalsIgnoreCase(setting.getSysSettingValue());
+        } catch (Exception e) {
+            log.error("Google自动注册开关检查失败: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 为新注册用户签发登录结果并重定向
+     *
+     * <p>与「已绑定」分支同源：{@code AuthType.THIRD_PARTY} 换票 + Bearer 头 +
+     * {@code x-oauth-cookie} + 加密 {@code redirectParam}，由 /v2/user/third/login/exchange 兑换，
+     * 避免在 static 协议下自动注册账号落不到密码登录同源的换票链路。</p>
+     *
+     * @param user            新注册用户
+     * @param request         HTTP 请求
+     * @param response        HTTP 响应
+     * @param attributes      重定向 attributes
+     * @param systemCallback  前端回调地址
+     * @return 携带登录凭证的重定向视图
+     */
+    private RedirectView issueLoginRedirect(SysUser user, HttpServletRequest request, HttpServletResponse response,
+                                            RedirectAttributes attributes, String systemCallback) {
+        RedirectView view = new RedirectView();
+        view.setUrl(ThirdPartyCallbackSupport.safeSystemCallback(systemCallback, securityProperties));
+        LoginAuthResult accessToken = thirdPartyLoginOrchestrator.issueThirdPartyToken(user.getSysUserId(), THIRD_PARTY_TYPE, request);
+        if (null == accessToken || StringUtils.isBlank(accessToken.getToken())) {
+            log.warn("Google自动注册后登录签发失败: userId={}", user.getSysUserId());
+            ThirdPartyCallbackSupport.markFailure(attributes, view, "Google登录失败，请重试");
+            return view;
+        }
+        LoginResult loginResult = LoginResult.builder()
+                .userInfo(accessToken.getUserResume() != null
+                        ? thirdPartyLoginOrchestrator.buildUserInfo(accessToken.getUserResume())
+                        : thirdPartyLoginOrchestrator.getUserLoginInfo(accessToken.getToken()))
+                .tokenType("Bearer")
+                .accessToken(accessToken.getToken())
+                .build();
+        CookieUtil.set(response, "x-oauth-cookie", accessToken.getToken(), true);
+        String nanoTime = StringUtils.padAfter(System.nanoTime() + "", 16, '0');
+        // 加密登录结果 + 登记一次性 nonce（供 /v2/user/third/login/exchange 兑换）
+        String encrypt = ThirdPartyCallbackSupport.encryptRedirectParam(loginResult, securityProperties);
+        response.setHeader("x-response-time", nanoTime);
+        view.addStaticAttribute("redirectParam", encrypt);
+        return view;
     }
 }
