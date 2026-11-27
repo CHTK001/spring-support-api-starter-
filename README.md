@@ -132,6 +132,7 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-common-entity-starter` | 基础层 | 统一实体定义，按业务域分包 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-entity-starter/README.md) |
 | `spring-api-support-common-service-starter` | 核心层 | 通用服务：OAuth 认证支撑、字典、文件、消息、设置等 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-service-starter/README.md) |
 | `spring-api-support-common-system-starter` | 核心层 | 系统服务：用户、角色、菜单、部门与 `/v2/user/**` 登录体系 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-system-starter/README.md) |
+| `spring-api-support-common-sso-starter` | 核心层 | 第三方登录（SSO）：Gitee / GitHub / Google / OIDC / 微信 / 11 个通用平台，绑定、解绑、已绑定登录、首次登录换票；本地账密与令牌经 `SsoLoginBridge` 委托宿主 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-sso-starter/README.md) |
 | `spring-api-support-common-tenant-starter` | 核心层 | 多租户：租户/服务/服务模块管理与租户数据同步 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md) |
 | `spring-api-support-common-video-starter` | 核心层 | 通用视频服务：多源聚合检索、分类浏览、在线播放 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-video-starter/README.md) |
 | `spring-api-support-common-achievement-starter` | 核心层 | 通用成就系统：KvEngine 统计 + 熔断判定 + WebSocket 推送 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-achievement-starter/README.md) |
@@ -150,7 +151,8 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 - `video-starter` → `common-video-starter`、`common-service-starter`
 - `collect-scheduler-starter` → `spring-support-collect-starter`、`common-tenant-starter`、`spring-support-job-starter`、`spring-support-ai-starter`、`spring-support-osgi-starter`
 - `geo-starter` → `spring-support-common-starter`、`spring-support-swagger-starter`
-- `common-system-starter` → `spring-support-account-starter`（邮件/短信发送能力）、`spring-support-oauth-client-starter`、`spring-support-redis-starter`、`spring-support-mybatis-starter`
+- `common-system-starter` → `spring-support-account-starter`（邮件/短信发送能力）、`spring-support-oauth-client-starter`、`spring-support-redis-starter`、`spring-support-mybatis-starter`、`common-sso-starter`（三方登录业务，宿主实现 `SsoLoginBridge`）
+- `common-sso-starter` → `common-entity-starter`、`common-service-starter`、`spring-support-oauth-client-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`（不反向依赖 system）
 - `common-tenant-starter` → `spring-support-mybatis-starter`、`spring-support-sync-starter`、`spring-support-datasource-starter`
 
 ## 快速开始
@@ -300,6 +302,7 @@ chore: 构建/工具链相关
 - [统一实体模块文档](./spring-api-support-common-parent/spring-api-support-common-entity-starter/README.md)
 - [通用服务模块文档](./spring-api-support-common-parent/spring-api-support-common-service-starter/README.md)
 - [系统服务模块文档](./spring-api-support-common-parent/spring-api-support-common-system-starter/README.md)
+- [第三方登录（SSO）模块文档](./spring-api-support-common-parent/spring-api-support-common-sso-starter/README.md)
 - [多租户模块文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md)
 - [视频公共模块文档](./spring-api-support-common-parent/spring-api-support-common-video-starter/README.md)
 - [成就系统模块文档](./spring-api-support-common-parent/spring-api-support-common-achievement-starter/README.md)
