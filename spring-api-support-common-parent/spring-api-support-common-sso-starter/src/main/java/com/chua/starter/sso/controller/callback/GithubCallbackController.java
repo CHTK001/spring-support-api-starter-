@@ -18,6 +18,7 @@ import com.chua.starter.sso.service.SsoLoginBridge;
 import com.chua.starter.sso.service.ThirdPartyLoginOrchestrator;
 import com.chua.starter.sso.service.SysUserThirdPartyService;
 import com.chua.starter.sso.support.ThirdPartyCallbackSupport;
+import com.chua.starter.sso.support.ThirdPartyHttpSupport;
 import com.chua.starter.sso.support.ThirdPartyPendingBindStore;
 import io.swagger.annotations.Api;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -280,6 +281,7 @@ public class GithubCallbackController {
                 .clientId(clientId)
                 .clientSecret(clientSecret)
                 .redirectUri(callback)
+                .httpConfig(ThirdPartyHttpSupport.httpConfig())
                 .build();
         AuthGithubRequest authRequest = new AuthGithubRequest(authConfig, AuthDefaultStateCache.INSTANCE);
         AuthResponse<?> login = authRequest.login(authCallback);

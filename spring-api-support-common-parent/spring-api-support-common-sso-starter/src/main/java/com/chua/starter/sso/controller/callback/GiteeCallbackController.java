@@ -17,6 +17,7 @@ import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.sso.service.SsoLoginBridge;
 import com.chua.starter.sso.service.SysUserThirdPartyService;
 import com.chua.starter.sso.support.ThirdPartyCallbackSupport;
+import com.chua.starter.sso.support.ThirdPartyHttpSupport;
 import com.chua.starter.sso.support.ThirdPartyPendingBindStore;
 import io.swagger.annotations.Api;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -117,6 +118,7 @@ public class GiteeCallbackController {
                 .clientId(clientId)
                 .clientSecret(clientSecret)
                 .redirectUri(callback)
+                .httpConfig(ThirdPartyHttpSupport.httpConfig())
                 .build();
         AuthGiteeRequest authGiteeRequest = new AuthGiteeRequest(authConfig, AuthDefaultStateCache.INSTANCE);
         AuthResponse login = authGiteeRequest.login(authCallback);
@@ -188,6 +190,7 @@ public class GiteeCallbackController {
                 .clientId(clientId)
                 .clientSecret(clientSecret)
                 .redirectUri(callback)
+                .httpConfig(ThirdPartyHttpSupport.httpConfig())
                 .build();
         AuthGiteeRequest authGiteeRequest = new AuthGiteeRequest(authConfig, AuthDefaultStateCache.INSTANCE);
         AuthResponse login = authGiteeRequest.login(authCallback);
