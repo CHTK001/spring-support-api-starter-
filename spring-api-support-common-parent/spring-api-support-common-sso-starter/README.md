@@ -89,9 +89,10 @@ Spring 精确路径优先，五个专用控制器不会被通用控制器抢占�
 3. `bind/complete` 顺序固定：**核销 bindToken → 校验本地账密 → 防重（该三方已绑他人 / 当前用户已绑同平台）→ 落绑定 → 签发令牌**；
    绑定与签发在同一请求内完成，不存在「先发 token 再补绑」的窗口。
 
-**GitHub 例外**：`sys_setting` 的 `sso/GithubAutoRegister=true` 时，首次 GitHub 登录直接由宿主
-`registerThirdPartyUser` 创建本地账号（用户名 = GitHub 内部数字 id）并落绑定，不进入绑定页；
-注册失败回落上面的 `bindToken` 流程。Gitee 无自动注册。
+**自动注册例外（GitHub / Gitee / Google 各一开关）**：`sys_setting` 的 `sso/GithubAutoRegister`、`sso/GiteeAutoRegister`、
+`sso/GoogleAutoRegister` 为 `true` 时，对应平台首次登录直接由宿主 `registerThirdPartyUser` 创建本地账号
+（用户名 = 平台侧标识，撞名加短后缀）并落绑定，不进入绑定页；注册失败回落上面的 `bindToken` 流程。
+开关行缺失、停用或读取异常一律按关闭处理（fail-safe），未绑定必走绑定页。
 
 ### 4.4 解绑
 
@@ -105,7 +106,7 @@ Spring 精确路径优先，五个专用控制器不会被通用控制器抢占�
 | 组（`sys_setting_group`） | 名称 | 值 | 说明 |
 |---|---|---|---|
 | `sso` | `Gitee` / `Github` / `Google` / `Oidc` / `Wechat` / `Qq` … `Feishu` | `true` / `false` | 平台登录开关；关闭时 `getAuthRequest` 返回 `null`，回调侧也会拒绝 |
-| `sso` | `GithubAutoRegister` | `true` / `false` | GitHub 首次登录是否自动注册本地账号（缺省/异常按关闭处理，fail-safe） |
+| `sso` | `GithubAutoRegister` / `GiteeAutoRegister` / `GoogleAutoRegister` | `true` / `false` | 对应平台首次登录是否自动注册本地账号（缺省/停用/异常按关闭处理，fail-safe）；为 `false` 时未绑定一律走 `bindToken` 绑定页 |
 | `gitee` / `github` / `google` … | `clientId` | — | OpenAPI 应用标识（`appKey` 同义） |
 | 同上 | `clientSecret` | — | 应用密钥（读回恒为掩码 `******`，不能靠回读明文判断是否写入） |
 | 同上 | `redirectUri` | — | 平台侧登记的**完全一致**回调地址，如 `http://<host>:18170/v2/third/login/gitee/callback` |
