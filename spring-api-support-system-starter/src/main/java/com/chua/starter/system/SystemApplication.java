@@ -27,7 +27,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @MapperScan({
         "com.chua.starter.system.mapper",
         "com.chua.starter.service.mapper",
-        "com.chua.starter.system.achievement.mapper",
+        "com.chua.starter.achievement.mapper",
         "com.chua.starter.job.support.store",
         "com.chua.starter.oauth.sso.support.mapper"
 })

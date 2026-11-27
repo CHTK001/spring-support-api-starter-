@@ -7,7 +7,9 @@ import com.chua.starter.achievement.service.AchievementPushService;
 import com.chua.starter.achievement.service.AchievementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
 /**
@@ -16,11 +18,18 @@ import org.springframework.context.annotation.Configuration;
  * <p>注册 {@link AchievementService} Bean，注入上游 {@link KvEngine}（由 spring-support-redis-starter 注册），
  * 以及 MyBatis 映射器 和推送服务。无需额外配置，依赖 spring-boot-启动-数据-Redis 即可。</p>
  *
+ * <p>本模块自带 {@code @ComponentScan} / {@code @MapperScan}：只要宿主依赖本 starter，
+ * 控制器、推送服务、事件监听器与映射器即被完整装配，不需要宿主再补扫描包。</p>
+ *
  * @since 2026-08-07
  * @author CH
  */
 @Slf4j
 @Configuration
+@ComponentScan(basePackages = {
+        "com.chua.starter.achievement"
+})
+@MapperScan(basePackages = "com.chua.starter.achievement.mapper")
 @RequiredArgsConstructor
 public class AchievementAutoConfiguration {
 
