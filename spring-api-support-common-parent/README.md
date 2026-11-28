@@ -2,11 +2,11 @@
 
 API 通用模块聚合器。本模块是 `spring-support-api-starter` 仓库 API 反应堆的**核心层聚合**：`packaging=pom`，自身不含代码，继承根 POM `com.chua:spring-support-api-parent:4.0.0.51`，统一管理被应用层复用的 `common-*` 系列基础模块。
 
-当前在构建子模块共 **8** 个，见下文清单。
+当前在构建子模块共 **6** 个，见下文清单。
 
 ## 分层依赖关系
 
-应用层 starter 依赖 `common-*` 基础层；`common-*` 之间同样保持单向分层（`entity` / `configuration` 最底层，`service` 居中；`system` 依赖 `service`，`tenant` 依赖 `system`；`achievement` 只依赖基础层，`signin` 依赖 `achievement`；`video` 直接依赖 `service`）。依赖边均来自各模块 `pom.xml` 的真实声明：
+应用层 starter 依赖 `common-*` 基础层；`common-*` 之间同样保持单向分层（`entity` / `configuration` 最底层，`service` 居中；`system` 依赖 `service`，`tenant` 依赖 `system`；`signin` 只依赖基础层与 `spring-support-*`，不反向依赖其它 `common-*`）。依赖边均来自各模块 `pom.xml` 的真实声明：
 
 ```mermaid
 graph TB
@@ -21,7 +21,6 @@ graph TB
     subgraph COMMON["common-* 核心层"]
         SYSTEM["common-system"]
         TENANT["common-tenant"]
-        ACHIEVEMENT["common-achievement"]
         SIGNIN["common-signin"]
         SERVICE["common-service"]
         ENTITY["common-entity"]
@@ -42,7 +41,6 @@ graph TB
     SYSTEM --> ENTITY
     SYSTEM --> CONFIG
     TENANT --> SYSTEM
-    SIGNIN --> ACHIEVEMENT
     SERVICE --> ENTITY
     SERVICE --> CONFIG
 ```
@@ -56,8 +54,7 @@ graph TB
 | spring-api-support-common-service-starter | 通用服务模块：字典、文件系统、设置、日志等基础通用服务 | [README](./spring-api-support-common-service-starter/README.md) |
 | spring-api-support-common-tenant-starter | 多租户管理：租户、服务、菜单的管理与同步 | [README](./spring-api-support-common-tenant-starter/README.md) |
 | spring-api-support-common-system-starter | 系统服务模块：用户、角色、菜单、部门等基础系统服务 | [README](./spring-api-support-common-system-starter/README.md) |
-| spring-api-support-common-achievement-starter | 通用成就系统：基于 KvEngine 统计 + CircuitBreaker 判定 + WebSocket 推送 | [README](./spring-api-support-common-achievement-starter/README.md) |
-| spring-api-support-common-signin-starter | 通用签到模块：每日签到 + 连续天数 + 积分 + 成就联动 | [README](./spring-api-support-common-signin-starter/README.md) |
+| spring-api-support-common-signin-starter | 通用签到模块：每日签到 + 连续天数 + 积分 + 签到成功事件（推送协议可配） | [README](./spring-api-support-common-signin-starter/README.md) |
 
 > 无 README 的模块，职责摘自其 `pom.xml` 的 `<description>`。
 
@@ -72,8 +69,7 @@ graph TB
 | spring-api-support-common-service-starter | `plugin.filesystem`、`plugin.filesystem.upload` | `FileSystemProperties`、`SysFileUploadProperties`、`SysDictService`、`SysFileSystemService`、`SysSettingService` |
 | spring-api-support-common-tenant-starter | `plugin.mybatis-plus.tenant` | `TenantProperties`、`TenantAutoConfiguration` |
 | spring-api-support-common-system-starter | `plugin.system.security`、`plugin.system.header-policy` | `SystemSecurityProperties`、`HeaderPolicyProperties`、`SysUserService`、`SystemAutoConfiguration` |
-| spring-api-support-common-achievement-starter | 无 `@ConfigurationProperties`（Redis KV + 事件驱动） | `AchievementService`、`AchievementEventListener`、`AchievementAutoConfiguration` |
-| spring-api-support-common-signin-starter | 无 `@ConfigurationProperties`（Redis 防抖 + 表结构脚本） | `SignInController`、`SignInAutoConfiguration` |
+| spring-api-support-common-signin-starter | `plugin.signin.push` | `SignInPushProperties`、`SignInService`、`SignInPushService`、`SignInAutoConfiguration` |
 
 ## 如何新增子模块
 

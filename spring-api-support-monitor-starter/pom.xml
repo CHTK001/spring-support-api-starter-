@@ -81,11 +81,6 @@
         <!-- Swagger 注解（v1 与 v3）统一由 spring-support-swagger-starter 提供，
              本模块经 spring-support-monitor-starter 传递获得，不再单独声明。 -->
         <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
             <groupId>com.chua</groupId>
             <artifactId>utils-support-deeplearning-starter</artifactId>
             <version>${utils.version}</version>

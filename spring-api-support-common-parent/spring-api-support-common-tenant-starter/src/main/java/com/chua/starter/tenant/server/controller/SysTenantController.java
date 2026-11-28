@@ -21,7 +21,7 @@ import com.chua.starter.tenant.server.mapper.SysTenantServiceMapper;
 import com.chua.starter.tenant.server.pojo.SysTenantBindServiceV1Request;
 import com.chua.starter.tenant.server.service.SysTenantService;
 import com.chua.starter.tenant.server.support.TenantDataSourceResolver;
-import com.chua.starter.tenant.server.support.TenantDatasourceOption;
+import com.chua.starter.common.support.tenant.TenantDatasourceOption;
 import com.chua.starter.tenant.server.support.TenantDatasourceView;
 import com.chua.starter.tenant.server.support.TenantDedicatedAccountBackfill;
 import com.chua.starter.tenant.server.support.TenantEndpoint;

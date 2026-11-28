@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart TB
-    APP["宿主应用<br/>common-system / signin / video / achievement ..."]
+    APP["宿主应用<br/>common-system / signin / video ..."]
 
     subgraph MOD["spring-api-support-common-service-starter"]
         CONF["装配入口（根包 com.chua.starter.service）<br/>ServiceConfiguration / CommonServiceSchemaInitializer"]

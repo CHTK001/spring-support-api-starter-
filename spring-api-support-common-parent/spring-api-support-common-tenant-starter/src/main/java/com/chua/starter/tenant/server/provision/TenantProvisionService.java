@@ -9,7 +9,7 @@ import com.chua.starter.tenant.entity.SysTenant;
 import com.chua.starter.tenant.properties.TenantProperties;
 import com.chua.starter.tenant.server.service.SysTenantService;
 import com.chua.starter.tenant.server.support.TenantDataSourceResolver;
-import com.chua.starter.tenant.server.support.TenantDatasourceInfo;
+import com.chua.starter.common.support.tenant.TenantDatasourceInfo;
 import com.chua.starter.tenant.server.support.TenantDatabaseAdminSynchronizer;
 import com.chua.starter.tenant.server.support.TenantDatabaseInitializer;
 import com.chua.starter.tenant.server.support.TenantDatabaseProvisioner;

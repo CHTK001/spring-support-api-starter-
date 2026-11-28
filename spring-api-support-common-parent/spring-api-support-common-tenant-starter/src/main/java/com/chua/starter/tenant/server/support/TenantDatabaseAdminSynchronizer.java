@@ -1,5 +1,7 @@
 package com.chua.starter.tenant.server.support;
 
+import com.chua.starter.common.support.tenant.TenantDatasourceInfo;
+
 import com.chua.starter.system.service.SysTenantSyncCommandService;
 import com.chua.starter.tenant.entity.SysTenant;
 import com.chua.starter.tenant.properties.TenantProperties;

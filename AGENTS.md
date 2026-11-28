@@ -17,6 +17,35 @@
 
 `spring-support-api-*` → `spring-support-parent` → `utils-*`。本层只能向下依赖，能力优先取用底层已有工具。
 
+## 依赖归属：公共模块 vs 部署壳（2026-11-28 定版）
+
+**公共模块（`common-*-starter`）**——被多个宿主复用的业务/契约层：
+
+- 声明**自己源码直接使用的全部依赖**（业务 starter、基础能力、三方库），不许把必需实现留给宿主拼装。
+- **不声明**：数据库驱动（R7 归部署壳）、web 容器（`spring-boot-starter-web`）、health、实现选择（socket-io 等）。
+- **不声明**其它 starter 已传递的重复依赖（例：声明了 `spring-support-datasource-starter` 就不再写 `utils-support-datasource-starter`）。
+- **不声明源码零引用的依赖**：先 `grep` 再删，禁止「怕以后要用」留着。
+- 三方库按「谁直接用谁声明」归属：只被本模块使用的（如 `easy-captcha`）落在本模块，不许塞进部署壳。
+
+**部署壳（可执行 starter，如 `system-starter` / `tenanted-starter` / `collect-scheduler-starter`）**：
+
+- 只声明五类：①数据库驱动（`runtime`）；②web 容器 / health；③自己源码直接引用的业务 starter；④部署级实现选择（socket-io、sharding、osgi 等）与必需运行时；⑤**一个**聚合入口 `common-*-starter`。
+- 不声明业务细节三方库、子模块已传递的重复声明、无引用依赖。
+- **禁止用 `exclusions` / `optional` 掩盖冗余**：要删就回到声明该依赖的根/业务模块删；可选能力拆独立 starter 或 OSGi bundle（R6）。
+
+现状口径（本轮定版）：
+
+- `common-system-starter`：account / socket / redis / swagger / mybatis / oauth / oauth-third / common-service / common-configuration / oshi + datasource（compile）+ easy-captcha，`spring-web`/`spring-webmvc` 为 `provided`。
+- `system-starter`（部署壳）：mysql 驱动、job、`common-system-starter`、common-service、oauth、tenant、socket-io、web、health——不再声明 easy-captcha / shardingv5 / filesystem / datasource / redis。
+- `common-tenant-starter`：`common-system-starter` 为唯一聚合入口 + mybatis / sync / 租户自身引用；`tenanted-starter` 只补驱动、web/health、聚合入口与部署级实现。
+- `common-entity-starter`：**纯实体**，只有 lombok / mybatis-plus-annotation 这类编译期依赖，不得出现 oauth、discovery 等运行时能力。
+
+## 发现服务优先、oauth 优先（2026-11-28 定版）
+
+- **凡「配置里要写对端地址」的能力，优先走服务发现**，不要写死地址：解析器只此一份，在 `spring-support-discovery-starter` 的 `DiscoveryAddressResolver`（`discovery://<服务名>` 或裸服务名 → 实例地址列表；解析不到回落配置值，5 秒缓存）。其它模块不得再实现第二套解析（R4）。
+- **oauth**：`plugin.oauth.address` / `login-address` 支持 `discovery://<服务名>` 与裸服务名；未装配发现能力时行为与静态地址完全一致。oauth 服务端可以独立部署（静态地址仍受支持），但**能走 oauth 的能力尽量走 oauth**——鉴权、用户、权限、渠道 AppKey 统一由 `spring-support-common-starter` 的 oauth 契约提供，不要各模块自建鉴权端或自带用户表。
+- **租户**：`plugin.mybatis-plus.tenant.client.discovery-name` 串联到 `plugin.sync.client.discovery-name`，同步客户端按发现中心寻址；`client.server-host` 也可写 `discovery://<服务名>`／裸服务名。`discovery-name` 优先级高于 `server-host`/`server-port`，后两者只作兜底。租户模块自身不依赖 discovery，寻址由 sync-starter 完成。
+
 ## 渠道口径
 
 渠道管理整体属于 `spring-support-account-starter`；`spring-support-ai-starter` 只是 `FreeChatClient` 消费方。本层只做装配，不实现渠道规则。
@@ -27,7 +56,7 @@
 
 ## 自动配置注册（易踩坑）
 
-- 注册文件名必须是 **`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`**（Boot 4.2 `ImportCandidates.LOCATION = "META-INF/spring/%s.imports"`，注解参数固定为 `AutoConfiguration`）。写成 `EnableAutoConfiguration.imports` 整份文件无人读取，模块自动配置静默不装配（真实缺陷：`common-achievement-starter` / `common-signin-starter`）。
+- 注册文件名必须是 **`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`**（Boot 4.2 `ImportCandidates.LOCATION = "META-INF/spring/%s.imports"`，注解参数固定为 `AutoConfiguration`）。写成 `EnableAutoConfiguration.imports` 整份文件无人读取，模块自动配置静默不装配（真实缺陷：`common-signin-starter`；同病的 `common-achievement-starter` 已于 4.0.0.51 删除）。
 - 文件内容必须是**每行一个类 FQN**（`#` 可注释）；`spring.factories` 的 `Key=\` 续行格式被读取时会被当成类名，只改文件名不改内容等于把静默失效换成启动失败。
 - 模块自足：`@ComponentScan(本模块包)` + `@MapperScan(本模块 mapper 包)` 写在本模块自动配置类里（`SystemAutoConfiguration` / `SsoAutoConfiguration` 口径），宿主不补扫描包。
 - 改包名时同步 grep 注解里的字符串：`@ComponentScan`、`scanBasePackages`、`@MapperScan`、`@ConditionalOnClass(name=...)`、`@ImportResource`、切点表达式。包不存在时扫描为 0 候选、无任何告警。

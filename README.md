@@ -44,7 +44,6 @@ graph TB
         CSYS["common-system-starter<br/>用户/角色/菜单/登录"]
         CSVC["common-service-starter<br/>字典/文件/消息/设置"]
         CTEN["common-tenant-starter<br/>多租户"]
-        CACH["common-achievement-starter<br/>成就系统"]
         CSIG["common-signin-starter<br/>签到"]
     end
 
@@ -99,7 +98,6 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 │   ├── spring-api-support-common-service-starter        # 核心层：通用服务
 │   ├── spring-api-support-common-tenant-starter         # 核心层：多租户
 │   ├── spring-api-support-common-system-starter         # 核心层：系统服务与登录
-│   ├── spring-api-support-common-achievement-starter    # 核心层：成就系统
 │   ├── spring-api-support-common-signin-starter         # 核心层：签到
 ├── spring-api-support-oauth-starter/                  # 应用层：OAuth 单点登录服务端
 ├── spring-api-support-system-starter/                 # 应用层：平台端
@@ -127,8 +125,7 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-common-system-starter` | 核心层 | 系统服务：用户、角色、菜单、部门与 `/v2/user/**` 登录体系 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-system-starter/README.md) |
 | `spring-support-oauth-third-starter` | 核心层 | 第三方登录（SSO）：Gitee / GitHub / Google / OIDC / 微信 / 11 个通用平台，绑定、解绑、已绑定登录、首次登录换票；本地账密与令牌经 `SsoLoginBridge` 委托宿主 | — | [📖 文档](../spring-support-parent-starter/spring-support-oauth-third-starter/README.md) |
 | `spring-api-support-common-tenant-starter` | 核心层 | 多租户：租户/服务/服务模块管理与租户数据同步 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md) |
-| `spring-api-support-common-achievement-starter` | 核心层 | 通用成就系统：KvEngine 统计 + 熔断判定 + WebSocket 推送 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-achievement-starter/README.md) |
-| `spring-api-support-common-signin-starter` | 核心层 | 通用签到：每日签到 + 连续天数 + 积分 + 成就联动 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md) |
+| `spring-api-support-common-signin-starter` | 核心层 | 通用签到：每日签到 + 连续天数 + 积分 + 签到成功事件（推送协议可配） | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md) |
 
 ## 依赖关系
 
@@ -278,7 +275,6 @@ chore: 构建/工具链相关
 - [系统服务模块文档](./spring-api-support-common-parent/spring-api-support-common-system-starter/README.md)
 - [第三方登录（SSO）模块文档](../spring-support-parent-starter/spring-support-oauth-third-starter/README.md)
 - [多租户模块文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md)
-- [成就系统模块文档](./spring-api-support-common-parent/spring-api-support-common-achievement-starter/README.md)
 - [签到模块文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md)
 - [核心层聚合器文档](./spring-api-support-common-parent/README.md)
 - [采集调度载体文档](./spring-api-support-collect-scheduler-starter/README.md)
