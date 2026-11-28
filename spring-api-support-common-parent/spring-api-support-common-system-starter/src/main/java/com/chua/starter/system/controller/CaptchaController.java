@@ -7,7 +7,7 @@ import com.chua.common.support.utils.IdUtils;
 import com.chua.common.support.utils.RandomUtils;
 import com.chua.starter.common.support.constant.CaptchaTypeEnum;
 import com.chua.starter.common.support.properties.CaptchaProperties;
-import com.chua.starter.oauth.client.support.annotation.TokenForIgnore;
+import com.chua.starter.common.support.api.annotation.TokenForIgnore;
 import com.wf.captcha.*;
 import com.wf.captcha.base.Captcha;
 import io.swagger.annotations.Api;

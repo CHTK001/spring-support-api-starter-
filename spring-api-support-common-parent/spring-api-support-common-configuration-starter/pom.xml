@@ -33,12 +33,6 @@
       <artifactId>spring-support-mybatis-starter</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!-- OAuth 客户端契约：AuthClientProperties / AuthClientExecute / UserResult（版本参数解析、追踪上下文） -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-oauth-starter</artifactId>
-      <scope>provided</scope>
-    </dependency>
     <!-- 数据湖装配：DatalakeServerBuilder / DatalakeServer / PipelineManager 在本模块装配，属源码直用依赖 -->
     <dependency>
       <groupId>com.chua</groupId>

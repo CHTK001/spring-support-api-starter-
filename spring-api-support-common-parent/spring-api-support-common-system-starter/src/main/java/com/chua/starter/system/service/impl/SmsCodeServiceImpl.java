@@ -2,27 +2,23 @@
 package com.chua.starter.system.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.chua.common.support.lang.json.Json;
-import com.chua.common.support.lang.json.JsonObject;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.network.ip.GeoCity;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.account.mail.MailboxSendRequest;
-import com.chua.starter.account.mail.MailboxService;
-import com.chua.starter.account.manage.store.AccountKind;
-import com.chua.starter.account.manage.store.SysAccount;
 import com.chua.starter.common.support.utils.CookieUtil;
 import com.chua.spring.support.utils.RequestUtils;
 import com.chua.starter.common.support.service.IptablesService;
-import com.chua.starter.entity.project.SysSmsLog;
 import com.chua.starter.entity.system.SysUser;
-import com.chua.starter.system.async.SmsLogAsyncWriter;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.sso.pojo.LoginResult;
+import com.chua.starter.sso.service.SsoSettingService;
+import com.chua.starter.sso.support.ThirdPartyPendingBindStore;
+import com.chua.starter.system.pojo.verify.VerifyCodeSentVO;
+import com.chua.starter.system.service.VerifyCodeService;
 import com.chua.starter.system.pojo.SmsCodeRequest;
 import com.chua.starter.system.pojo.SmsLoginRequest;
 import com.chua.starter.system.properties.SystemSecurityProperties;
@@ -37,20 +33,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.TransactionDefinition;
 
-import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 短信验证码服务实现
- * <p>使用 Redis 存储验证码；发信通道取账号管理中 kind={@code SMS} 的默认账号，
- * 由 {@link MailboxService} 统一选厂商并注入密钥 / 签名 / 模板，本类不再读取 sms 分组。</p>
+ * <p>验证码生成、存储、限频与消费复用通用验证码服务；本类负责本地账号登录与注册。</p>
  *
  * @since 2024/12/11
  * @author CH
@@ -61,48 +54,14 @@ import java.util.concurrent.TimeUnit;
 public class SmsCodeServiceImpl implements SmsCodeService {
 
     /**
-     * Redis 验证码 键 前缀
-     */
-    private static final String SMS_CODE_KEY_PREFIX = "sms:code:";
-
-    /**
-     * 验证码有效期（分钟）
-     */
-    private static final int CODE_EXPIRE_MINUTES = 5;
-
-    /**
-     * 验证码长度
-     */
-    private static final int CODE_LENGTH = 6;
-
-    /**
-     * 发送间隔时间（秒）
-     */
-    private static final int SEND_INTERVAL_SECONDS = 60;
-
-    /**
-     * 日志_消息_最大_长度
-    */
-    private static final int LOG_MESSAGE_MAX_LENGTH = 255;
-    /**
-     * 日志_参数_最大_长度
-    */
-    private static final int LOG_PARAM_MAX_LENGTH = 255;
-
-    /**
      * 短信注册账号的默认角色编码（sys_role.sys_role_code 的「普通用户」）
      */
     private static final String SMS_REGISTER_DEFAULT_ROLE_CODE = "USER";
 
-    /**
-     * 验证码随机源（SecureRandom，替代可预测的 {@code Math.random()}）
-     */
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-
-    /**
-     * 字符串Redis模板
-    */
-    private final StringRedisTemplate stringRedisTemplate;
+    /** 共用验证码策略。 */
+    private final VerifyCodeService verifyCodeService;
+    /** 手机号自动注册开关。 */
+    private final SsoSettingService ssoSettingService;
     /**
      * SYS用户映射器
     */
@@ -112,18 +71,9 @@ public class SmsCodeServiceImpl implements SmsCodeService {
     */
     private final SysLoginService sysLoginService;
     /**
-     * 短信日志异步写入器
-    */
-    private final SmsLogAsyncWriter smsLogAsyncWriter;
-    /**
      * 认证客户端配置（用于判断 static / 远程协议）
     */
     private final AuthClientProperties authClientProperties;
-
-    /**
-     * 账号模块的发信门面：短信通道与账号由它统一维护
-     */
-    private final MailboxService mailboxService;
 
     /**
      * 用户角色服务：自动注册时给新账号授予默认角色
@@ -149,26 +99,12 @@ public class SmsCodeServiceImpl implements SmsCodeService {
     /**
      * 发送编码
     */
-    public ReturnResult<Boolean> sendCode(SmsCodeRequest request) {
+    public ReturnResult<VerifyCodeSentVO> sendCode(SmsCodeRequest request) {
         String phone = request.phone();
         String bizType = request.bizType();
         log.debug("发送短信验证码: phone={}, bizType={}", phone, bizType);
 
-        // 检查发送频率
-        String intervalKey = SMS_CODE_KEY_PREFIX + "interval:" + phone;
-        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(intervalKey))) {
-            log.warn("短信验证码发送过于频繁: phone={}", phone);
-            return ReturnResult.error("验证码发送过于频繁，请稍后再试");
-        }
-
-        // 短信发信账号由账号管理统一维护（kind=SMS 的默认账号）
-        if (!mailboxService.sendable(AccountKind.SMS)) {
-            log.error("短信账号未配置或不可用");
-            return ReturnResult.error("短信服务未配置，请联系管理员在账号管理中添加短信账号并设为默认");
-        }
-        SysAccount account = mailboxService.defaultAccount(AccountKind.SMS);
-
-        // 登录业务：未注册手机号也允许获取验证码（登录验证通过后自动注册）；
+        // 登录业务：未注册手机号也允许获取验证码（验证后按开关自动注册或绑定已有账号）；
         // 同手机号已存在账号但处于禁用态时仍拦截，避免给禁用账号发码
         if ("login".equals(bizType)) {
             SysUser user = sysUserMapper.selectList(
@@ -181,39 +117,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
             }
         }
 
-        // 生成验证码(6位数字)
-        String code = String.format("%0" + CODE_LENGTH + "d", SECURE_RANDOM.nextInt((int) Math.pow(10, CODE_LENGTH)));
-        log.info("生成短信验证码: phone={}, bizType={}", phone, bizType);
-
-        // 发送短信：模板码与签名取账号配置，验证码作为模板变量传入
-        Map<String, Object> result = null;
-        try {
-            MailboxSendRequest sendRequest = new MailboxSendRequest();
-            sendRequest.setTo(phone);
-            sendRequest.setContent("您的验证码是：" + code + "，5分钟内有效。");
-            sendRequest.setTemplateParams(Map.of("code", code));
-            result = mailboxService.sendByKind(AccountKind.SMS, sendRequest);
-            saveSmsLog(phone, code, bizType, account, result);
-            if (!isSuccess(result)) {
-                log.error("短信发送失败: phone={}, msg={}", phone, messageOf(result));
-                return ReturnResult.error("短信发送失败: " + messageOf(result));
-            }
-
-            log.info("短信发送成功: phone={}", phone);
-        } catch (Exception e) {
-            log.error("短信发送异常: phone={}", phone, e);
-            saveSmsLog(phone, code, bizType, account, result);
-            return ReturnResult.error("短信发送失败: " + e.getMessage());
-        }
-
-        // 存储验证码到 Redis
-        String codeKey = SMS_CODE_KEY_PREFIX + bizType + ":" + phone;
-        stringRedisTemplate.opsForValue().set(codeKey, code, CODE_EXPIRE_MINUTES, TimeUnit.MINUTES);
-
-        // 设置发送间隔
-        stringRedisTemplate.opsForValue().set(intervalKey, "1", SEND_INTERVAL_SECONDS, TimeUnit.SECONDS);
-
-        return ReturnResult.ok(true);
+        return verifyCodeService.send("SMS", bizType, phone);
     }
 
     @Override
@@ -221,29 +125,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
      * 验证编码
     */
     public boolean verifyCode(String phone, String code, String bizType) {
-        if (StringUtils.isEmpty(phone) || StringUtils.isEmpty(code)) {
-            return false;
-        }
-
-        String codeKey = SMS_CODE_KEY_PREFIX + bizType + ":" + phone;
-        String storedCode = stringRedisTemplate.opsForValue().get(codeKey);
-
-        if (StringUtils.isEmpty(storedCode)) {
-            log.warn("验证码不存在或已过期: phone={}", phone);
-            return false;
-        }
-
-        boolean valid = code.equals(storedCode);
-        if (valid) {
-            // 验证成功后删除验证码
-            stringRedisTemplate.delete(codeKey);
-            log.info("短信验证码验证成功: phone={}", phone);
-        } else {
- // 不打印用户输入的 编码,只记录失败次数
-            log.warn("短信验证码验证失败: phone={}", phone);
-        }
-
-        return valid;
+        return verifyCodeService.verify("SMS", bizType, phone, code);
     }
 
     @Override
@@ -260,22 +142,25 @@ public class SmsCodeServiceImpl implements SmsCodeService {
             return ReturnResult.error("验证码错误或已过期");
         }
 
-        // 根据手机号查询启用中的用户；未注册时自动注册（验证码校验通过即视为机主本人）
-        SysUser user = sysUserMapper.selectList(
+        // 不允许历史重复手机号随机命中一个账号。
+        var owners = sysUserMapper.selectList(
                 Wrappers.<SysUser>lambdaQuery()
                         .eq(SysUser::getSysUserPhone, phone)
-                        .eq(SysUser::getSysUserStatus, USER_STATUS_ENABLED)
-        ).stream().findFirst().orElse(null);
+        );
+        if (owners.size() > 1) {
+            return ReturnResult.error("手机号关联多个账号，请联系管理员处理");
+        }
+        SysUser user = owners.isEmpty() ? null : owners.getFirst();
+        if (user != null && !Integer.valueOf(USER_STATUS_ENABLED).equals(user.getSysUserStatus())) {
+            return ReturnResult.error("该账号已被禁用，请联系管理员");
+        }
 
         if (user == null) {
-            // 同手机号已有账号但非启用态：不自动注册，直接拒绝
-            SysUser existing = sysUserMapper.selectList(
-                    Wrappers.<SysUser>lambdaQuery()
-                            .eq(SysUser::getSysUserPhone, phone)
-            ).stream().findFirst().orElse(null);
-            if (existing != null) {
-                log.warn("手机号对应账号已被禁用: phone={}", phone);
-                return ReturnResult.error("该账号已被禁用，请联系管理员");
+            if (!ssoSettingService.isAutoRegisterEnabled("Phone")) {
+                String bindToken = ThirdPartyPendingBindStore.create(new ThirdPartyPendingBindStore.PendingBind(
+                        "PHONE", "phone", phone, "****" + phone.substring(phone.length() - 4),
+                        "手机用户", null, null));
+                return ReturnResult.ok(LoginResult.builder().bindToken(bindToken).build());
             }
             // 自动注册：以手机号创建账号并授予默认角色
             user = autoRegisterByPhone(phone, httpRequest);
@@ -331,7 +216,18 @@ public class SmsCodeServiceImpl implements SmsCodeService {
      */
     private SysUser autoRegisterByPhone(String phone, HttpServletRequest request) {
         try {
-            return transactionTemplate.execute(status -> {
+            // 串行化范围锁覆盖“未找到手机号”的间隙，与绑定路径使用同一索引范围。
+            TransactionTemplate phoneTransaction = new TransactionTemplate(transactionTemplate.getTransactionManager());
+            phoneTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            phoneTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_SERIALIZABLE);
+            return phoneTransaction.execute(status -> {
+                var owners = sysUserMapper.selectList(Wrappers.<SysUser>lambdaQuery()
+                        .eq(SysUser::getSysUserPhone, phone).last("FOR UPDATE"));
+                if (!owners.isEmpty()) {
+                    return owners.size() == 1
+                            && Integer.valueOf(USER_STATUS_ENABLED).equals(owners.getFirst().getSysUserStatus())
+                            ? owners.getFirst() : null;
+                }
                 SysUser user = new SysUser();
                 user.setSysUserUsername(generateUsername(phone));
                 user.setSysUserNickname("用户" + phone.substring(Math.max(0, phone.length() - 4)));
@@ -401,90 +297,4 @@ public class SmsCodeServiceImpl implements SmsCodeService {
         }
     }
 
-    /**
-     * 保存sms日志（异步落库，不阻塞发送主流程）
-     * @param phone phone
-     * @param code 编码
-     * @param bizType biz类型
-     * @param account 发信账号（可为空）
-     * @param result 发送结果
-     */
-    private void saveSmsLog(String phone,
-                            String code,
-                            String bizType,
-                            SysAccount account,
-                            Map<String, Object> result) {
-        try {
-            SysSmsLog sysSmsLog = new SysSmsLog();
-            sysSmsLog.setSysSmsLogTarget(phone);
-            sysSmsLog.setSysSmsLogContent("bizType=" + bizType);
-            sysSmsLog.setSysSmsLogParam(truncate(Json.toJson(JsonObject.create()
-                    .fluentPut("bizType", bizType)
-                    .fluentPut("code", code)), LOG_PARAM_MAX_LENGTH));
-            // 账号上的厂商 / 签名 / 应用 ID 回填到日志列（列名沿用历史口径）
-            sysSmsLog.setSysSmsAppType(account == null ? null : account.getVendor());
-            sysSmsLog.setSysSmsAppId(account == null ? null : configString(account, "appId"));
-            sysSmsLog.setSysSmsAppSign(account == null ? null : configString(account, "signName"));
-            sysSmsLog.setSysSmsCode(isSuccess(result) ? "SUCCESS" : "FAILURE");
-            sysSmsLog.setSysSmsMessage(truncate(isSuccess(result) ? "发送成功" : messageOf(result), LOG_MESSAGE_MAX_LENGTH));
-            smsLogAsyncWriter.write(sysSmsLog);
-        } catch (Exception e) {
-            log.warn("保存短信发送日志失败: phone={}, error={}", phone, e.getMessage());
-        }
-    }
-
-    /**
-     * 发送结果是否成功
-     *
-     * @param result 发信门面返回的结果
-     * @return 成功返回 {@code true}
-     */
-    private boolean isSuccess(Map<String, Object> result) {
-        return result != null && Boolean.TRUE.equals(result.get("success"));
-    }
-
-    /**
-     * 取发信结果里的失败原因
-     *
-     * @param result 发信门面返回的结果
-     * @return 原因文本；无返回时为默认文案
-     */
-    private String messageOf(Map<String, Object> result) {
-        Object message = result == null ? null : result.get("message");
-        if (message == null) {
-            return "短信发送失败";
-        }
-        String text = String.valueOf(message).trim();
-        return text.isEmpty() ? "短信发送失败" : text;
-    }
-
-    /**
-     * 读取账号配置字符串
-     *
-     * @param account 账号
-     * @param key     配置键
-     * @return 配置值；不存在返回 {@code null}
-     */
-    private String configString(SysAccount account, String key) {
-        Object value = account == null || account.getConfig() == null ? null : account.getConfig().get(key);
-        if (value == null) {
-            return null;
-        }
-        String text = String.valueOf(value).trim();
-        return text.isEmpty() ? null : text;
-    }
-
-    /**
-     * Truncate
-     *
-     * @param value 值
-     * @param maxLength 最大长度
-     * @return truncate的结果
-     */
-    private String truncate(String value, int maxLength) {
-        if (StringUtils.isEmpty(value) || value.length() <= maxLength) {
-            return value;
-        }
-        return value.substring(0, maxLength);
-    }
 }

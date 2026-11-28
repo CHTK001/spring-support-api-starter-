@@ -4,6 +4,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.system.pojo.SmsCodeRequest;
 import com.chua.starter.system.pojo.SmsLoginRequest;
+import com.chua.starter.system.pojo.verify.VerifyCodeSentVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -21,7 +22,7 @@ public interface SmsCodeService {
      * @param request 发送请求
      * @return 发送结果
      */
-    ReturnResult<Boolean> sendCode(SmsCodeRequest request);
+    ReturnResult<VerifyCodeSentVO> sendCode(SmsCodeRequest request);
 
     /**
      * 验证短信验证码

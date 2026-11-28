@@ -17,30 +17,21 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-collect-starter</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <!-- 数据中台管理面（/ms/datalake/** 管线管理）：本宿主只做装配，管线执行在 utils datalake -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datalake-starter</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <!-- OSGi 插件框架（/osgi/** 与前端「插件中心」）：部署级能力选择，Felix 启动失败只记日志不阻断采集 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-osgi-starter</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <!-- 调度模块：启动类 @MapperScan 与控制台直接使用；collect 侧声明为 optional，故此处必须显式声明 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
-    </dependency>
-    <!-- 租户契约：datapool 的 DatasourceTenantLookupAdapter 实现 TenantDatasourceLookup，hub 侧 optional 不传递 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-api-support-common-tenant-starter</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <!-- AI 模块：datapool 的 DbConsoleController 构造参数泛型引用 AiChatFacadeService，hub 侧 optional 不传递 -->
     <dependency>
@@ -48,11 +39,9 @@
       <artifactId>spring-support-ai-starter</artifactId>
     </dependency>
     <!-- 分库分表运行时（/ms/ds-runtime/**）：datasource-starter 硬引用 shardingv5 但声明为 optional -->
-    <!-- 本模块父链是 spring-support-api-parent，parent pom 未必含 shardingv5 的版本条目，故显式声明 version -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-shardingv5-starter</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <!-- 生产库驱动：部署壳自带，外部库启动开箱可用（R7：H2/SQLite 等嵌入式库不进生产部署壳） -->
     <dependency>

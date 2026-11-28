@@ -1,17 +1,15 @@
 package com.chua.starter.system.login;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.DigestUtils;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserThirdParty;
-import com.chua.starter.entity.system.SysWechatUser;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.system.constant.SystemConstant;
-import com.chua.starter.sso.mapper.SysUserThirdPartyMapper;
-import com.chua.starter.sso.mapper.SysWechatUserMapper;
+import com.chua.starter.sso.service.SysUserThirdPartyService;
+import com.chua.starter.sso.service.SysWechatUserService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +17,6 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Service;
 
 import java.util.concurrent.TimeUnit;
-import com.chua.common.support.utils.StringUtils;
 
 /**
  * 微信小程序登录服务
@@ -54,13 +51,13 @@ public class WeixinMiniLoginService extends AbstractUserLoginService {
     /**
      * SYS用户thirdpartymapper
     */
-    private SysUserThirdPartyMapper sysUserThirdPartyMapper;
+    private SysUserThirdPartyService sysUserThirdPartyService;
 
     @Autowired
     /**
      * syswechat用户映射器
     */
-    private SysWechatUserMapper sysWechatUserMapper;
+    private SysWechatUserService sysWechatUserService;
 
     @Override
     /**
@@ -101,12 +98,8 @@ public class WeixinMiniLoginService extends AbstractUserLoginService {
             sysUserId = Integer.valueOf(cachedUserId);
         } else {
             long startTime = System.currentTimeMillis();
-            SysUserThirdParty thirdPartyUser = sysUserThirdPartyMapper.selectOne(
-                    Wrappers.<SysUserThirdParty>lambdaQuery()
-                            .eq(SysUserThirdParty::getSysUserThirdPartyUid, openId)
-                            .eq(SysUserThirdParty::getSysUserThirdPartyType, SysUserThirdParty.Type.WX_MINI_APP.name())
-                            .last("LIMIT 1")
-            );
+            SysUserThirdParty thirdPartyUser = sysUserThirdPartyService.getByThirdPartyUid(
+                    SysUserThirdParty.Type.WX_MINI_APP.name(), openId);
             log.debug("小程序用户查询耗时: {}ms", System.currentTimeMillis() - startTime);
 
             if (thirdPartyUser == null) {
@@ -137,7 +130,7 @@ public class WeixinMiniLoginService extends AbstractUserLoginService {
         }
 
         // 记录或更新微信用户基础信息
-        saveOrUpdateWechatUser(sysUserId, openId);
+        sysWechatUserService.saveOrUpdateForUser(sysUserId, openId);
 
         log.info("微信小程序登录成功: {} (ID:{}), OpenID={}", user.getSysUserUsername(), user.getSysUserId(), openId);
         return loginInfo(user.getSysUserUsername(), user, address);
@@ -160,33 +153,4 @@ public class WeixinMiniLoginService extends AbstractUserLoginService {
         return result;
     }
 
-    /**
-     * 保存或更新微信用户信息
-     *
-     * @param sysUserId 系统用户标识
-     * @param openId    微信打开id
-     */
-    private void saveOrUpdateWechatUser(Integer sysUserId, String openId) {
-        if (sysUserId == null || StringUtils.isEmpty(openId)) {
-            return;
-        }
-
-        SysWechatUser wechatUser = sysWechatUserMapper.selectOne(
-                Wrappers.<SysWechatUser>lambdaQuery()
-                        .eq(SysWechatUser::getSysWechatOpenId, openId)
-        );
-
-        if (wechatUser == null) {
-            var newWechatUser = new SysWechatUser();
-            newWechatUser.setSysUserId(sysUserId);
-            newWechatUser.setSysWechatOpenId(openId);
-            sysWechatUserMapper.insert(newWechatUser);
-            return;
-        }
-
-        if (!sysUserId.equals(wechatUser.getSysUserId())) {
-            wechatUser.setSysUserId(sysUserId);
-            sysWechatUserMapper.updateById(wechatUser);
-        }
-    }
 }

@@ -123,7 +123,7 @@ flowchart LR
 | `plugin.socket.enable` | boolean | `true`（mysql）/ `false`（dev） | Socket.IO 开关；ACME 部分链路依赖 Socket.IO |
 | `plugin.api.platform.name` | String | `MONITOR` | 平台标识 |
 
-ACME 默认配置由 server 的 `AcmeProperties` 提供（`enabled=true`、`renewDaysBefore=30`、`applyTimeoutMinutes=15`），本应用不再附带重复的 `application-acme.yml`；dev/h2 profile 中的 `monitor.acme.enabled=false` 仅用于关闭宿主中的该能力。
+ACME 默认配置由 server 的 `AcmeProperties` 提供（`enabled=true`、`renewDaysBefore=30`、`applyTimeoutMinutes=15`）；dev/h2 profile 中的 `monitor.acme.enabled=false` 仅用于关闭宿主中的该能力。
 
 ## 6. 使用方式
 
@@ -137,20 +137,11 @@ Maven 坐标：
 </dependency>
 ```
 
-独立部署（可执行薄 jar，与 collect-scheduler 同一套部署形态）：
-
-1. `mvn package` 产出 `target/spring-api-support-monitor-starter-4.0.0.51.jar`，依赖位于 `target/lib/`，配置外置于 `target/config/`；
-2. 启动类 `com.chua.starter.monitor.MonitorServerApplication`，源码默认端口 `19170`，根上下文；
-3. 准备 MySQL（P6Spy 驱动，密码走 `MONITOR_DB_PASSWORD`）与 Redis；建表与种子数据由 datasource-starter 的 FlywayLike 机制执行 `classpath*:db/init/*.sql`。三张 `monitor_acme_*` 表仅由 server 的 `V3.2__init_acme_certificate.sql` 创建，其余监控表由本模块脚本维护；
-4. 需要证书自动化时保证出网可达 Let's Encrypt，且 HTTP-01 验证路径能被公网访问。
-
-嵌入主后端（推荐）：
+主后端装配：
 
 1. 本模块的 `SystemMetricAutoConfiguration` 与依赖 server 的 `AcmeAutoConfiguration` 各自通过所属模块的 `AutoConfiguration.imports` 装配；
 2. `/api/apm/**` 加依赖即生效；ACME 前后端统一使用 `/v1/cert/**`，Vite 直接转发到主后端，无路径剥离或别名过滤器；
 3. ACME 组件与三个 Mapper 由 server 自行扫描，宿主不补内部包名。
-
-当前共享环境统一使用 `MonitorBackend`（194:8082），独立 19170 部署已下线；上述独立应用配置仅说明源码，不作为当前部署操作指引。
 
 依赖的中间件/外部系统：MySQL 8、Redis、（可选）hotsport 或 SkyWalking OAP 观测后端、Let's Encrypt ACME 服务、SSH（证书自动部署）。
 

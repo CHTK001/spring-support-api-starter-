@@ -8,7 +8,7 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
     <artifactId>spring-api-support-monitor-starter</artifactId>
-    <description>SSL证书自动化管理(ACME)</description>
+    <description>服务器监控与系统指标 API</description>
     <dependencies>
         <dependency>
             <groupId>com.chua</groupId>

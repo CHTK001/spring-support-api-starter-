@@ -3,7 +3,7 @@ package com.chua.starter.service.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.storage.result.PutObjectResult;
-import com.chua.starter.oauth.client.support.annotation.TokenForIgnore;
+import com.chua.starter.common.support.api.annotation.TokenForIgnore;
 import com.chua.starter.service.storage.SysLocalFileStorage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

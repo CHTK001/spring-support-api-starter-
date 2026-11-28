@@ -20,6 +20,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.dao.DataAccessException;
 
 import java.util.UUID;
 
@@ -78,6 +80,41 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
     @Override
     public void updateUser(SysUser user) {
         simpleSysUserService.updateById(user);
+    }
+
+    @Override
+    public boolean bindVerifiedPhone(SysUser user, String phone) {
+        if (user == null || phone == null || !phone.matches("^1[3-9]\\d{9}$")) {
+            return false;
+        }
+        TransactionTemplate phoneTransaction = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        phoneTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        phoneTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_SERIALIZABLE);
+        try {
+            return Boolean.TRUE.equals(phoneTransaction.execute(status -> {
+            // 锁住完整手机号范围（包括未命中的间隙），防止跨用户同时绑定或同时注册。
+            var owners = simpleSysUserService.lambdaQuery().eq(SysUser::getSysUserPhone, phone)
+                    .last("FOR UPDATE").list();
+            if (owners.stream().anyMatch(owner -> !user.getSysUserId().equals(owner.getSysUserId()))) {
+                return false;
+            }
+            boolean updated = simpleSysUserService.lambdaUpdate()
+                    .eq(SysUser::getSysUserId, user.getSysUserId())
+                    .eq(SysUser::getSysUserStatus, SystemConstant.USER_STATUS_ENABLED)
+                    .and(query -> query.isNull(SysUser::getSysUserPhone)
+                            .or().eq(SysUser::getSysUserPhone, "")
+                            .or().eq(SysUser::getSysUserPhone, phone))
+                    .set(SysUser::getSysUserPhone, phone).update();
+            if (updated) {
+                user.setSysUserPhone(phone);
+            }
+            return updated;
+            }));
+        } catch (DataAccessException e) {
+            log.warn("手机号绑定事务冲突: userId={}, exception={}",
+                    user.getSysUserId(), e.getClass().getSimpleName());
+            return false;
+        }
     }
 
     @Override

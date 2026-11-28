@@ -1,20 +1,18 @@
 // [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.system.handler;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.reflection.ReflectUtils;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.spring.support.configuration.SpringBeanUtils;
 import com.chua.starter.common.support.utils.CookieUtil;
-import com.chua.starter.entity.system.SysUserThirdParty;
 import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.provider.LoginData;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
-import com.chua.starter.sso.mapper.SysUserThirdPartyMapper;
 import com.chua.starter.sso.pojo.LoginResult;
+import com.chua.starter.sso.service.SysUserThirdPartyService;
 import com.chua.starter.system.service.impl.SysLoginServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -138,7 +136,7 @@ public class WeixinMiniLoginHandler implements LoginHandler {
             }
 
             // 5. 更新或创建第三方绑定信息
-            updateThirdPartyBinding(sysLoginService, phoneNumber, openid);
+            updateThirdPartyBinding(phoneNumber, openid);
 
             // 6. 构建登录结果
             LoginResult loginResult = LoginResult.builder()
@@ -238,53 +236,18 @@ public class WeixinMiniLoginHandler implements LoginHandler {
     /**
      * 更新或创建第三方绑定信息
      *
-     * @param sysLoginService 登录服务
      * @param phoneNumber     手机号
      * @param openid          微信 openid
      */
-    private void updateThirdPartyBinding(SysLoginServiceImpl sysLoginService, String phoneNumber, String openid) {
+    private void updateThirdPartyBinding(String phoneNumber, String openid) {
         try {
-            SysUserThirdPartyMapper mapper = SpringBeanUtils.getBean(SysUserThirdPartyMapper.class);
-            if (mapper == null) {
-                log.warn("SysUserThirdPartyMapper 未找到，跳过第三方绑定更新");
+            SysUserThirdPartyService service = SpringBeanUtils.getBean(SysUserThirdPartyService.class);
+            if (service == null) {
+                log.warn("SysUserThirdPartyService 未找到，跳过第三方绑定更新");
                 return;
             }
-
-            // 查找是否已存在绑定记录（通过 openid）
-            SysUserThirdParty existingByOpenid = mapper.selectOne(
-                    Wrappers.<SysUserThirdParty>lambdaQuery()
-                            .eq(SysUserThirdParty::getSysUserThirdPartyType, THIRD_PARTY_TYPE)
-                            .eq(SysUserThirdParty::getSysUserThirdPartyUid, openid)
-            );
-
-            if (existingByOpenid != null) {
-                log.debug("微信 openid 已绑定，无需更新");
-                return;
-            }
-
-            // 查找是否已存在该类型的绑定记录（通过手机号关联的用户）
- // 这里需要通过手机号找到用户标识，然后更新或创建绑定记录
-            SysUserThirdParty existingByPhone = mapper.selectOne(
-                    Wrappers.<SysUserThirdParty>lambdaQuery()
-                            .eq(SysUserThirdParty::getSysUserThirdPartyType, THIRD_PARTY_TYPE)
-                            .eq(SysUserThirdParty::getSysUserThirdPartyValue, phoneNumber)
-            );
-
-            if (existingByPhone != null) {
-                // 更新现有记录中的 openid
-                existingByPhone.setSysUserThirdPartyUid(openid);
-                mapper.updateById(existingByPhone);
-                log.info("更新微信第三方绑定，手机号: {}, openid: {}", phoneNumber, openid);
-            } else {
-                // 创建新的绑定记录
-                SysUserThirdParty newBinding = new SysUserThirdParty();
-                newBinding.setSysUserThirdPartyType(THIRD_PARTY_TYPE);
-                newBinding.setSysUserThirdPartyName("微信小程序");
-                newBinding.setSysUserThirdPartyValue(phoneNumber);
-                newBinding.setSysUserThirdPartyUid(openid);
-                mapper.insert(newBinding);
-                log.info("创建微信第三方绑定，手机号: {}, openid: {}", phoneNumber, openid);
-            }
+            service.bindMiniAppByValue(THIRD_PARTY_TYPE, "微信小程序", phoneNumber, openid);
+            log.info("微信小程序第三方绑定信息已处理，手机号: {}, openid: {}", phoneNumber, openid);
         } catch (Exception e) {
             log.error("更新第三方绑定信息失败: {}", e.getMessage(), e);
         }

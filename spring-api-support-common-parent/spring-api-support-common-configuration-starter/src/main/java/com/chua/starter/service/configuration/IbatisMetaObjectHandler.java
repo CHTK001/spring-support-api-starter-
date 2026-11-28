@@ -4,12 +4,11 @@ import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.chua.common.support.converter.Converter;
 import com.chua.common.support.enums.Action;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
-import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
-import com.chua.starter.oauth.client.support.user.UserResult;
+import com.chua.starter.common.support.oauth.AuthService;
+import com.chua.starter.common.support.oauth.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.reflection.MetaObject;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Date;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import static com.chua.common.support.enums.Action.CREATE;
@@ -30,13 +30,13 @@ import static com.chua.common.support.enums.Action.UPDATE;
  */
 @Component
 @ConditionalOnClass(name = {"com.baomidou.mybatisplus.core.handlers.MetaObjectHandler"})
+@RequiredArgsConstructor
 public class IbatisMetaObjectHandler implements MetaObjectHandler {
 
-    @Autowired(required = false)
     /**
-     * 认证属性
+     * 当前身份契约：由认证体系提供，未接入鉴权时自动为空。
     */
-    private AuthClientProperties authProperties;
+    private final ObjectProvider<AuthService> authServiceProvider;
 
     /**
      * 新增填充创建时间
@@ -53,28 +53,28 @@ public class IbatisMetaObjectHandler implements MetaObjectHandler {
             registerField(metaObject, "createdAt", CREATE);
         }
 
-        UserResult userLoginInfo = getCurrentUser();
-        if(null != userLoginInfo) {
+        CurrentUser currentUser = getCurrentUser();
+        if (currentUser != null) {
             if (metaObject.hasGetter("createBy")) {
-                registerField(metaObject, "createBy", option(userLoginInfo, "sysUserId", userLoginInfo.getUserId()), CREATE);
+                registerField(metaObject, "createBy", currentUser.getUserId(), CREATE);
             }
 
             if (metaObject.hasGetter("createName")) {
-                registerField(metaObject, "createName",  StringUtils.defaultString(option(userLoginInfo, "userRealName"),
-                    userLoginInfo.getUsername()), CREATE);
+                registerField(metaObject, "createName", StringUtils.defaultString(currentUser.getName(),
+                    currentUser.getUsername()), CREATE);
             }
 
             if (metaObject.hasGetter("operationUser")) {
-                registerField(metaObject, "operationUser", StringUtils.defaultString(option(userLoginInfo, "userRealName"),
-                    userLoginInfo.getUsername()), CREATE);
+                registerField(metaObject, "operationUser", StringUtils.defaultString(currentUser.getName(),
+                    currentUser.getUsername()), CREATE);
             }
 
             if (metaObject.hasGetter("sysDeptId")) {
-                registerField(metaObject, "sysDeptId", option(userLoginInfo, "sysDeptId"), CREATE);
+                registerField(metaObject, "sysDeptId", option(currentUser, "sysDeptId", currentUser.getDeptId()), CREATE);
             }
 
             if (metaObject.hasGetter("tenantId")) {
-                registerField(metaObject, "tenantId", option(userLoginInfo, "tenantId"), CREATE);
+                registerField(metaObject, "tenantId", option(currentUser, "tenantId", currentUser.getTenantId()), CREATE);
             }
         }
 
@@ -95,62 +95,53 @@ public class IbatisMetaObjectHandler implements MetaObjectHandler {
             registerField(metaObject, "updatedAt", UPDATE);
         }
 
-        UserResult userLoginInfo = getCurrentUser();
-        if(null != userLoginInfo) {
+        CurrentUser currentUser = getCurrentUser();
+        if (currentUser != null) {
             if (metaObject.hasGetter("updateBy")) {
-                registerField(metaObject, "updateBy", option(userLoginInfo, "sysUserId", userLoginInfo.getUserId()), UPDATE);
+                registerField(metaObject, "updateBy", currentUser.getUserId(), UPDATE);
             }
             if (metaObject.hasGetter("updateName")) {
-                registerField(metaObject, "updateName",  StringUtils.defaultString(option(userLoginInfo, "userRealName"),
-                    userLoginInfo.getUsername()), UPDATE);
+                registerField(metaObject, "updateName", StringUtils.defaultString(currentUser.getName(),
+                    currentUser.getUsername()), UPDATE);
             }
             if (metaObject.hasGetter("operationUser")) {
-                registerField(metaObject, "operationUser", StringUtils.defaultString(option(userLoginInfo, "userRealName"),
-                    userLoginInfo.getUsername()), UPDATE);
+                registerField(metaObject, "operationUser", StringUtils.defaultString(currentUser.getName(),
+                    currentUser.getUsername()), UPDATE);
             }
         }
     }
 
     /**
-     * 获取当前用户
+     * 获取当前用户。
      *
-     * @return 获取当前用户的结果
+     * @return 当前用户；未接入鉴权或匿名时返回 {@code null}
      */
-    private UserResult getCurrentUser() {
-        if (authProperties != null && !authProperties.isEnable()) {
+    private CurrentUser getCurrentUser() {
+        AuthService authService = authServiceProvider.getIfAvailable();
+        if (authService == null) {
             return null;
         }
-        AuthClientExecute clientExecute = AuthClientExecute.getInstance();
-        if (clientExecute.whiteList()) {
+        CurrentUser currentUser = authService.getCurrentUser();
+        if (currentUser == null) {
             return null;
         }
-        return clientExecute.getSafeUserResult();
-    }
-
-    /**
-     * 从用户扩展属性中取值（兼容旧版双参 获取期权 的语义）。
-     *
-     * @param userResult   用户信息
-     * @param optionKey    扩展属性键
-     * @param defaultValue 缺省值
-     * @return 属性值（null 时回退缺省值）
-     */
-    private String option(UserResult userResult, String optionKey, String defaultValue) {
-        Object value = userResult.getOption(optionKey);
-        String text = StringUtils.toString(value);
-        return StringUtils.defaultString(text, defaultValue);
+        String userId = currentUser.getUserId();
+        return userId == null || userId.isBlank() || "0".equals(userId) ? null : currentUser;
     }
 
     /**
      * 从用户扩展属性中取值。
      *
-     * @param userResult 用户信息
-     * @param optionKey  扩展属性键
-     * @return 属性值
+     * @param currentUser  当前用户
+     * @param optionKey    扩展属性键
+     * @param defaultValue 缺省值
+     * @return 属性值（null 时回退缺省值）
      */
-    private String option(UserResult userResult, String optionKey) {
-        Object value = userResult.getOption(optionKey);
-        return StringUtils.toString(value);
+    private String option(CurrentUser currentUser, String optionKey, String defaultValue) {
+        Map<String, Object> ext = currentUser.getExt();
+        Object value = ext == null ? null : ext.get(optionKey);
+        String text = StringUtils.toString(value);
+        return StringUtils.defaultString(text, defaultValue);
     }
 
     /**

@@ -189,6 +189,23 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- 采集与数据中台/OSGi 宿主能力：版本只在父 POM 托管，部署壳不写行内版本 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-collect-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-datalake-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-osgi-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-common-starter</artifactId>
@@ -265,6 +282,13 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-datalake-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
+            <!-- 分库分表运行时：由部署壳按实际数据源形态选择，版本随 utils 体系 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-shardingv5-starter</artifactId>
                 <version>${utils.version}</version>
             </dependency>
 

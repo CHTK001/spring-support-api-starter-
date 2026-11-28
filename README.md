@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-**Spring Boot 企业级 API 服务反应堆** —— 对外 API / 契约层，基于 **Spring Boot 4.1** 与 **Java 25**，按「应用层 → 核心层 → 基础层」三层组织，向下依赖 `spring-support-parent` 反应堆提供的各类能力 starter（mybatis、redis、socket、account、ai 等）。
+**Spring Boot 企业级 API 服务反应堆** —— 公共业务与部署层，基于 **Spring Boot 4.1** 与 **Java 25**：`common-*` 承载可复用业务/契约实现，可执行 `spring-api-support-*-starter` 只做装配与打包，向下依赖 `spring-support-parent` 提供的基础能力 starter（mybatis、redis、socket、account、ai 等）。
 
 - 仓库坐标：`com.chua:spring-support-api-parent:4.0.0.51`（packaging=pom，反应堆根）
 - 父 POM：`org.springframework.boot:spring-boot-starter-parent:4.1.2`

@@ -5,6 +5,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.sso.pojo.LoginResult;
 import com.chua.starter.system.pojo.SmsCodeRequest;
 import com.chua.starter.system.pojo.SmsLoginRequest;
+import com.chua.starter.system.pojo.verify.VerifyCodeSentVO;
 import com.chua.starter.system.service.SmsCodeService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -50,7 +51,7 @@ public class SmsLoginController {
     @PostMapping("/send")
     @ApiOperation("发送短信验证码")
     @Operation(summary = "发送短信验证码")
-    public ReturnResult<Boolean> sendCode(@Valid @RequestBody SmsCodeRequest request) {
+    public ReturnResult<VerifyCodeSentVO> sendCode(@Valid @RequestBody SmsCodeRequest request) {
         log.debug("发送短信验证码请求: phone={}, bizType={}", request.phone(), request.bizType());
         return smsCodeService.sendCode(request);
     }

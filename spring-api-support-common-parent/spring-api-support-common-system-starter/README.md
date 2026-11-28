@@ -156,6 +156,29 @@ Maven 坐标（版本随父 POM `spring-api-support-common-parent` 管理）：
 
 依赖的数据库/中间件：MySQL（必须）、Redis（必须）、SMTP/IMAP 邮件与短信通道（经 `spring-support-account-starter`，由 AccountMailDeliveryCapability / AccountSmsDeliveryCapability 桥接）、可选第二个 MySQL 库 eduai（学生登录，见 `plugin.edu-auth.datasource.url`）。
 
+### 手机号登录与验证码策略
+
+短信与邮件验证码共用 `VerifyCodeService`。部署配置示例：
+
+```yaml
+plugin:
+  system:
+    verify-code:
+      kv-engine: kvEngine
+      ttl: 5m
+      send-interval: 60s
+      length: 6
+      max-attempts: 5
+```
+
+`kv-engine` 是 Spring `KvEngine` Bean 名，Redis starter 的默认名称为 `kvEngine`。留空时按类型选择（存在多个候选时需有唯一默认 Bean，或明确指定名称）。引擎必须同时支持 TTL 与原子比较更新；缺失能力直接报配置错误，不回落进程内存储。多实例须连接同一共享存储。
+
+`ttl` 与 `send-interval` 支持 Duration 格式，范围均为 1 秒至 1 天；`length` 支持 4–6 位，`max-attempts` 支持 1–100 次。上述配置在应用启动时绑定。有效期从投递成功、验证码发布到存储后开始计算；错误次数更新保留原有效期，达到上限即失效，正确码只能成功消费一次。重发间隔按渠道与目标共享，不能通过切换业务场景绕过；验证码按渠道、目标与业务场景隔离。发送成功响应包含 `maskedTarget`、`expireSeconds` 和 `intervalSeconds`，前端按服务端重发间隔倒计时。
+
+手机号登录使用 `SysUser.sysUserPhone` 关联本地账号：已关联且启用的账号直接登录；历史重复号码拒绝登录。未关联时读取参数配置 `sso / PhoneAutoRegister`：`true` 创建账号并授予普通用户角色，`false` 或配置缺失时返回一次性 `bindToken`，进入已有账号密码绑定流程。绑定凭证先消费再校验账密，账密错误须重新获取短信验证码。当前账号已有其它手机号时拒绝覆盖，号码被其它账号占用时拒绝绑定。
+
+`PhoneAutoRegister` 的初始值为 `false`，种子归 common-service 的独立增量 `V1.3__initdata_phone_auto_register.sql`；已执行 V1.2 的存量库也能补齐，已有配置不被覆盖。开关通过参数配置接口修改。手机号注册和绑定使用独立串行化事务与手机号范围锁；部署后的实际并发、短信投递和登录链路仍需真实环境验收。
+
 ## 7. 使用场景
 
 **适用**：

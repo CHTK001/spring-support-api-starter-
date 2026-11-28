@@ -1,1 +1,2 @@
 com.chua.starter.system.support.verify.EmailVerifyCodeChannel
+com.chua.starter.system.support.verify.SmsVerifyCodeChannel

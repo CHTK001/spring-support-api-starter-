@@ -2,7 +2,7 @@
 <!--
     Spring API Support Common Parent - API 通用模块聚合
 
-    聚合 API 项目中复用的通用基础模块（common-* 系列），与业务模块分离管理。
+    聚合 API 项目中复用的业务/契约模块（common-* 系列），统一管理可被多个宿主复用的完整能力。
     继承根 POM（spring-support-api-parent）的全部依赖管理、属性与插件配置。
 
     @author CH

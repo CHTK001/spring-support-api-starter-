@@ -1,6 +1,5 @@
 package com.chua.starter.system.login;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.utils.DigestUtils;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.UserResult;
@@ -8,7 +7,7 @@ import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserThirdParty;
 import com.chua.starter.system.constant.SystemConstant;
-import com.chua.starter.sso.mapper.SysUserThirdPartyMapper;
+import com.chua.starter.sso.service.SysUserThirdPartyService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +35,7 @@ public class DingtalkLoginService extends AbstractUserLoginService {
     /**
      * SYS用户thirdpartymapper
     */
-    private SysUserThirdPartyMapper sysUserThirdPartyMapper;
+    private SysUserThirdPartyService sysUserThirdPartyService;
 
     @Override
     /**
@@ -72,12 +71,8 @@ public class DingtalkLoginService extends AbstractUserLoginService {
         log.debug("钉钉登录请求: dingtalkId={}, IP={}", dingtalkId, address);
 
         // 查询第三方绑定关系
-        SysUserThirdParty thirdParty = sysUserThirdPartyMapper.selectOne(
-                Wrappers.<SysUserThirdParty>lambdaQuery()
-                        .eq(SysUserThirdParty::getSysUserThirdPartyUid, dingtalkId)
-                        .eq(SysUserThirdParty::getSysUserThirdPartyType, SysUserThirdParty.Type.DINGTALK.name())
-                        .last("LIMIT 1")
-        );
+        SysUserThirdParty thirdParty = sysUserThirdPartyService.getByThirdPartyUid(
+                SysUserThirdParty.Type.DINGTALK.name(), dingtalkId);
 
         if (thirdParty == null || thirdParty.getSysUserId() == null) {
             log.warn("钉钉登录失败: 未找到关联用户 dingtalkId={}", dingtalkId);
