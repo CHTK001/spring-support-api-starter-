@@ -15,13 +15,7 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
-    <!-- MVC 配置与拦截器：请求追踪注册 WebMvcConfigurer / AsyncSupportConfigurer，编译期需要、运行时由宿主 Web 应用提供 -->
-    <dependency>
-      <groupId>org.springframework</groupId>
-      <artifactId>spring-web</artifactId>
-      <scope>provided</scope>
-    </dependency>
-    <!-- 同上：WebMvcConfigurer 与异步支持所在包 -->
+    <!-- WebMvcConfigurer 与异步支持：编译期需要，运行时由宿主 Web 应用提供 -->
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-webmvc</artifactId>
@@ -37,7 +31,6 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-datalake-starter</artifactId>
-      <version>${utils.version}</version>
     </dependency>
     <!-- 日志实现：ClassicConverter / ILoggingEvent（追踪 ID 日志转换器），编译期需要、运行时由宿主日志实现提供 -->
     <dependency>

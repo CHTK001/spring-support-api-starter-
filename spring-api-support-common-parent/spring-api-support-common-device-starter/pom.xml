@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Spring Support Device Starter - 设备管理模块
+
+    提供海康、大华等主流安防厂商设备的统一接入管理能力，
+    包含设备接入、通道管理、视频、云台、门禁、事件、地图位置、
+    离线检测定时调度与 Excel 导出等功能。
+
+    @author CH
+    @since 4.0.0.42
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- 继承父项目配置 -->
+    <parent>
+        <groupId>com.chua</groupId>
+        <artifactId>spring-api-support-common-parent</artifactId>
+        <version>4.0.0.51</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <!-- 项目基本信息 -->
+    <artifactId>spring-api-support-common-device-starter</artifactId>
+    <description>设备管理模块，支持海康/大华等多平台接入与视频、云台、门禁、事件、地图、离线检测能力</description>
+
+    <!-- 依赖配置 -->
+    <dependencies>
+        <!-- WebMVC 契约（RestController / SseEmitter）：编译期需要，运行时由部署壳提供 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Spring Support MyBatis(PageResult / 分页拦截器) -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-mybatis-starter</artifactId>
+        </dependency>
+
+        <!-- Spring Support Common -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-common-starter</artifactId>
+        </dependency>
+
+        <!-- Redis 时序引擎（plugin.device.timeseries.engine=redis）：设备模块完整能力的一部分 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- Swagger 注解（DeviceGroupController 文档注解）：库模块 provided -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-swagger-starter</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- 实时推送：设备事件经 SocketSessionTemplate 广播，协议实现由部署壳选择 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-socket-starter</artifactId>
+        </dependency>
+
+
+
+
+
+        <!-- 海康综合安防平台官方 SDK：artemis 网关签名（x-ca-*）由 SDK 内部完成。
+             官方只在 Maven Central 发布了这一个安防类 SDK；云曜/云眸/大华/乐橙均无官方 Java SDK，
+             由 provider.sdk 包内的统一门面按官方 OpenAPI 实现 -->
+        <dependency>
+            <groupId>com.hikvision.ga</groupId>
+            <artifactId>artemis-http-client</artifactId>
+        </dependency>
+
+        <!-- Excel 导出 -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+        </dependency>
+
+        <!-- JNA（海康/大华 SDK 本地调用） -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna-platform</artifactId>
+        </dependency>
+
+
+    </dependencies>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>src/test/resources</directory>
+            </resource>
+        </resources>
+    </build>
+</project>

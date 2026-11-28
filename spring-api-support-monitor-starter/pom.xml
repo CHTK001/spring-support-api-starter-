@@ -26,10 +26,6 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-datasource-starter</artifactId>
         </dependency>
-        <!-- dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-panel-starter</artifactId>
-        </dependency -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-server-starter</artifactId>
@@ -69,21 +65,33 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+        <!-- 数据库驱动只由部署壳声明，公共 monitor 业务模块不绑定数据库产品 -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
-            <version>5.8.47</version>
         </dependency>
         <dependency>
             <groupId>org.jsoup</groupId>
             <artifactId>jsoup</artifactId>
         </dependency>
-        <!-- Swagger 注解（v1 与 v3）统一由 spring-support-swagger-starter 提供，
-             本模块经 spring-support-monitor-starter 传递获得，不再单独声明。 -->
+        <!-- Swagger / Knife4j：部署壳显式提供运行时文档端点 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-swagger-starter</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>utils-support-deeplearning-starter</artifactId>
-            <version>${utils.version}</version>
         </dependency>
     </dependencies>
     <build>

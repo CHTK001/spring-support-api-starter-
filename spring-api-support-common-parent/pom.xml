@@ -31,6 +31,11 @@
         <module>spring-api-support-common-tenant-starter</module>
         <module>spring-api-support-common-system-starter</module>
         <module>spring-api-support-common-signin-starter</module>
+        <module>spring-api-support-common-eduai-starter</module>
+        <module>spring-api-support-common-device-starter</module>
+        <module>spring-api-support-common-message-starter</module>
+        <module>spring-api-support-common-payment-starter</module>
+        <module>spring-api-support-common-docker-starter</module>
     </modules>
 
     <!-- API 公共运行标准：健康检查由公共父模块统一提供，业务模块不重复声明。 -->

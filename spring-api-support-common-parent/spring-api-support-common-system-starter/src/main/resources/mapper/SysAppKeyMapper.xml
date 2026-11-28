@@ -51,9 +51,9 @@
     -->
     <update id="updateUseInfoByAppKey">
         UPDATE sys_app_key
-        SET sys_app_key_use_count        = sys_app_key_use_count + 1,
+        SET sys_app_key_use_count        = COALESCE(sys_app_key_use_count, 0) + 1,
             sys_app_key_last_used_time   = #{lastUsedTime}
-        WHERE sys_app_key_secret = #{appKey}
+        WHERE app_key = #{appKey}
           AND sys_app_key_delete = 0
     </update>
 

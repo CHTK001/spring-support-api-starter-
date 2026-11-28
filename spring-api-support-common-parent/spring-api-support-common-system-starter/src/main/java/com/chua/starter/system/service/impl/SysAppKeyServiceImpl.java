@@ -6,11 +6,12 @@ import com.chua.starter.system.mapper.SysAppKeyMapper;
 import com.chua.starter.system.service.SysAppKeyService;
 import com.chua.starter.entity.system.SysAppKey;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /**
  * 应用密钥 服务 实现
@@ -53,7 +54,6 @@ public class SysAppKeyServiceImpl extends ServiceImpl<SysAppKeyMapper, SysAppKey
     private static final String IP_WILDCARD = "*";
 
     @Override
-    @Cacheable(value = "appKey:secret", key = "#appKey", unless = "#result == null")
     /**
      * 获取byapp键
      *
@@ -72,34 +72,7 @@ public class SysAppKeyServiceImpl extends ServiceImpl<SysAppKeyMapper, SysAppKey
      * 验证
     */
     public boolean verify(String appKey, String secret) {
-        SysAppKey dbAppKey = getByAppKey(appKey);
-        if (dbAppKey == null) {
-            log.warn("AppKey不存在: appKey={}", maskAppKey(appKey));
-            return false;
-        }
-
-        // 检查状态（使用Integer.equals避免NPE）
-        if (!Integer.valueOf(STATUS_ENABLED).equals(dbAppKey.getSysAppKeyStatus())) {
-            log.warn("AppKey已禁用: appKey={}", maskAppKey(appKey));
-            return false;
-        }
-
-        // 检查过期时间
-        if (isExpired(dbAppKey)) {
-            log.warn("AppKey已过期: appKey={}, expireTime={}, validDays={}",
-                    maskAppKey(appKey),
-                    resolveExpireTime(dbAppKey),
-                    dbAppKey.getSysAppKeyValidDays());
-            return false;
-        }
-
- // 验证密钥（app键和secret应该相同，或者secret是app键对应的密钥）
-        boolean valid = appKey.equals(dbAppKey.getSysAppKeySecret()) || secret.equals(dbAppKey.getSysAppKeySecret());
-        if (!valid) {
-            log.warn("AppKey密钥验证失败: appKey={}", maskAppKey(appKey));
-        }
-
-        return valid;
+        return verify(appKey, secret, null);
     }
 
     @Override
@@ -108,47 +81,21 @@ public class SysAppKeyServiceImpl extends ServiceImpl<SysAppKeyMapper, SysAppKey
     */
     public boolean verify(String appKey, String secret, String ip) {
         SysAppKey dbAppKey = getByAppKey(appKey);
-        if (dbAppKey == null) {
-            log.warn("AppKey不存在: appKey={}", maskAppKey(appKey));
+        return isUsable(dbAppKey, ip) && matchesSecret(secret, dbAppKey.getSysAppKeySecret());
+    }
+
+    @Override
+    public boolean isUsable(SysAppKey appKey, String ip) {
+        if (appKey == null || !Integer.valueOf(0).equals(appKey.getSysAppKeyDelete())
+                || !Integer.valueOf(STATUS_ENABLED).equals(appKey.getSysAppKeyStatus())
+                || appKey.getSysUserId() == null || appKey.getSysUserId() <= 0 || isExpired(appKey)) {
             return false;
         }
-
-        // 检查状态（使用Integer.equals避免NPE）
-        if (!Integer.valueOf(STATUS_ENABLED).equals(dbAppKey.getSysAppKeyStatus())) {
-            log.warn("AppKey已禁用: appKey={}", maskAppKey(appKey));
-            return false;
-        }
-
-        // 检查过期时间
-        if (isExpired(dbAppKey)) {
-            log.warn("AppKey已过期: appKey={}, expireTime={}, validDays={}",
-                    maskAppKey(appKey),
-                    resolveExpireTime(dbAppKey),
-                    dbAppKey.getSysAppKeyValidDays());
-            return false;
-        }
-
- // 验证密钥（app键和secret应该相同，或者secret是app键对应的密钥）
-        if (!appKey.equals(dbAppKey.getSysAppKeySecret()) && !secret.equals(dbAppKey.getSysAppKeySecret())) {
-            log.warn("AppKey密钥验证失败: appKey={}", maskAppKey(appKey));
-            return false;
-        }
-
-        // 检查IP白名单
-        String whitelist = dbAppKey.getSysAppKeyIpWhitelist();
-        if (StringUtils.isNotBlank(whitelist)) {
-            String[] allowedIps = whitelist.split(IP_WHITELIST_SEPARATOR);
-            boolean ipAllowed = Arrays.stream(allowedIps)
-                    .map(String::trim)
-                    .anyMatch(allowedIp -> allowedIp.equals(ip) || IP_WILDCARD.equals(allowedIp));
-            
-            if (!ipAllowed) {
-                log.warn("IP不在白名单中: appKey={}, ip={}, whitelist={}", maskAppKey(appKey), ip, whitelist);
-                return false;
-            }
-        }
-
-        return true;
+        String whitelist = appKey.getSysAppKeyIpWhitelist();
+        return StringUtils.isBlank(whitelist) || Arrays.stream(whitelist.split(IP_WHITELIST_SEPARATOR))
+                .map(String::trim)
+                .anyMatch(allowed -> IP_WILDCARD.equals(allowed)
+                        || (StringUtils.isNotBlank(ip) && allowed.equals(ip)));
     }
 
     @Override
@@ -178,7 +125,7 @@ public class SysAppKeyServiceImpl extends ServiceImpl<SysAppKeyMapper, SysAppKey
             return false;
         }
         long currentTime = System.currentTimeMillis() / MILLIS_PER_SECOND;
-        return currentTime > expireTime;
+        return currentTime >= expireTime;
     }
 
     @Override
@@ -209,6 +156,18 @@ public class SysAppKeyServiceImpl extends ServiceImpl<SysAppKeyMapper, SysAppKey
         }
 
         return (appKey.getCreateTime().getTime() / MILLIS_PER_SECOND) + effectiveValidDays * SECONDS_PER_DAY;
+    }
+
+    /**
+     * 对非空凭据进行定时安全比较；空凭据不具备认证含义。
+     * @param supplied 请求提供的密钥
+     * @param expected 已登记的密钥
+     * @return 是否匹配
+     */
+    private boolean matchesSecret(String supplied, String expected) {
+        return StringUtils.isNotBlank(supplied) && StringUtils.isNotBlank(expected)
+                && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                supplied.getBytes(StandardCharsets.UTF_8));
     }
 
     /**

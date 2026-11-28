@@ -130,7 +130,8 @@ public class OauthSecurityProperties {
      * 但此前<b>没有任何认证与授权</b>——本服务作为认证服务端，通过标记类
      * {@code SsoServer} + {@code @ConditionalOnMissingClass} 主动关闭了自己的
      * {@code AuthFilter}，且未引入 Spring Security。结果是一次未授权的 POST 就能
-     * 把 {@code signVerify} 置为 false，摘掉所有协议入口唯一的请求真实性控制。</p>
+     * 修改 {@code signVerify} 等认证配置。无密钥传输摘要不证明调用方身份，管理接口
+     * 的授权必须独立于摘要开关。</p>
      * <p>本过滤器用独立的管理令牌保护该路径，且令牌为空时<b>默认拒绝一切</b>
      * （fail-closed），不会退化成「无令牌即放行」。</p>
      *

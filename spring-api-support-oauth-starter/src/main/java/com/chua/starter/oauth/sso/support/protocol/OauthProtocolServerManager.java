@@ -143,9 +143,9 @@ public class OauthProtocolServerManager implements AutoCloseable {
         var server = createServer(config.getType(), setting);
         // 注册 OAuth 认证路由(独立 UrlMappingServerFilter,避免依赖 Server 内部 urlMappingFilter 的初始化顺序)
         boolean requireSign = resolveRequireSign(config);
-        if (!requireSign && !isLoopback(config.getHost())) {
-            log.warn("[OauthProtocolServer] {} 监听 {}:{} 但未要求请求签名（TCP/KCP/RSocket 暂无签名头），"
-                            + "认证入口缺少请求真实性校验，请用网络 ACL 限制来源，或补齐签名后开启 require-sign",
+        if ((!requireSign || !authServerProperties.isSignVerify()) && !isLoopback(config.getHost())) {
+            log.warn("[OauthProtocolServer] {} 监听 {}:{}，传输摘要校验未启用；"
+                            + "无密钥摘要不能认证调用方，请使用 HTTPS、应用凭据与网络 ACL 保护入口",
                     config.getName(), config.getHost(), config.getPort());
         }
         var handler = new OauthProtocolHandler(authServerProperties, loginCheck, authCoreService, requireSign);
@@ -334,16 +334,15 @@ public class OauthProtocolServerManager implements AutoCloseable {
         config.setPort(DEFAULT_PORT);
         config.setEnable(true);
         config.setContextPath(DEFAULT_CONTEXT_PATH);
-        // 默认 HTTP 入口必须校验签名：客户端 HttpProtocol 本来就带 x-oauth-sign
-        config.setRequireSign(Boolean.TRUE);
+        // 未显式覆盖时跟随全局开关，默认不生成或校验传输摘要。
         return config;
     }
 
     /**
      * 解析该协议是否强制校验签名。
      *
-     * <p>未显式配置时：HTTP 默认要求（客户端本来就带签名），
-     * TCP/KCP/RSocket 默认不要求（当前没有承载签名头的通道）。</p>
+     * <p>未显式配置时，HTTP/HTTPS/RSocket 跟随全局开关；
+     * TCP/KCP 没有承载签名头的通道，须另行限制来源。</p>
      *
      * @param config 协议配置
      * @return 是否要求签名
@@ -353,7 +352,9 @@ public class OauthProtocolServerManager implements AutoCloseable {
             return config.getRequireSign();
         }
         String protocol = config.getProtocol();
-        return "http".equalsIgnoreCase(protocol) || "https".equalsIgnoreCase(protocol);
+        // 此处只解析协议能力；全局开关由处理器逐请求读取，避免启动时关闭后无法动态开启。
+        return "http".equalsIgnoreCase(protocol) || "https".equalsIgnoreCase(protocol)
+                || "rsocket".equalsIgnoreCase(protocol);
     }
 
     /**

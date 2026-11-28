@@ -45,6 +45,11 @@ graph TB
         CSVC["common-service-starter<br/>字典/文件/消息/设置"]
         CTEN["common-tenant-starter<br/>多租户"]
         CSIG["common-signin-starter<br/>签到"]
+        CEDU["common-eduai-starter<br/>教育 AI"]
+        CDEV["common-device-starter<br/>设备接入"]
+        CMSG["common-message-starter<br/>消息推送"]
+        CPAY["common-payment-starter<br/>支付业务"]
+        CDOCK["common-docker-starter<br/>Docker 管理"]
     end
 
     subgraph BASE["基础层"]
@@ -60,7 +65,7 @@ graph TB
         AIC["ai-starter"]
         JOB["job-starter"]
         DSC["datasource-starter"]
-        OTH["swagger / filesystem / oauth-client / collect / osgi / sync ..."]
+        OTH["swagger / filesystem / oauth / collect / osgi / sync ..."]
     end
 
     APP --> CORE
@@ -99,6 +104,11 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 │   ├── spring-api-support-common-tenant-starter         # 核心层：多租户
 │   ├── spring-api-support-common-system-starter         # 核心层：系统服务与登录
 │   ├── spring-api-support-common-signin-starter         # 核心层：签到
+│   ├── spring-api-support-common-eduai-starter          # 核心层：教育 AI
+│   ├── spring-api-support-common-device-starter         # 核心层：设备接入
+│   ├── spring-api-support-common-message-starter        # 核心层：消息推送
+│   ├── spring-api-support-common-payment-starter        # 核心层：支付业务
+│   ├── spring-api-support-common-docker-starter         # 核心层：Docker 管理
 ├── spring-api-support-oauth-starter/                  # 应用层：OAuth 单点登录服务端
 ├── spring-api-support-system-starter/                 # 应用层：平台端
 ├── spring-api-support-monitor-starter/                # 应用层：服务器监控 / ACME 证书
@@ -126,19 +136,29 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-support-oauth-third-starter` | 核心层 | 第三方登录（SSO）：Gitee / GitHub / Google / OIDC / 微信 / 11 个通用平台，绑定、解绑、已绑定登录、首次登录换票；本地账密与令牌经 `SsoLoginBridge` 委托宿主 | — | [📖 文档](../spring-support-parent-starter/spring-support-oauth-third-starter/README.md) |
 | `spring-api-support-common-tenant-starter` | 核心层 | 多租户：租户/服务/服务模块管理与租户数据同步 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md) |
 | `spring-api-support-common-signin-starter` | 核心层 | 通用签到：每日签到 + 连续天数 + 积分 + 签到成功事件（推送协议可配） | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md) |
+| `spring-api-support-common-eduai-starter` | 核心层 | 教育 AI：题库、组卷、阅卷、知识库、错题与考试 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-eduai-starter/README.md) |
+| `spring-api-support-common-device-starter` | 核心层 | 设备接入：多厂商设备、通道、视频、云台、门禁、事件与能力矩阵 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-device-starter/README.md) |
+| `spring-api-support-common-message-starter` | 核心层 | 消息推送：提供商、模板、日志与统一发送 SPI | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-message-starter/README.md) |
+| `spring-api-support-common-payment-starter` | 核心层 | 支付业务：商户、渠道、订单、退款、钱包与对账 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-payment-starter/README.md) |
+| `spring-api-support-common-docker-starter` | 核心层 | Docker 管理：容器、镜像、网络、卷、镜像库与 SSE 执行回显 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-docker-starter/README.md) |
 
 ## 依赖关系
 
-分层依赖方向见上方架构图：应用层 → 核心层 → 基础层，三层均按需依赖 parent 反应堆 starter（mybatis / redis / socket / socket-io / account / ai / job / datasource / filesystem / swagger / oauth-client 等）。
+分层依赖方向见上方架构图：应用层 → 核心层 → 基础层，三层均按需依赖 parent 反应堆 starter（mybatis / redis / socket / socket-io / account / ai / job / datasource / filesystem / swagger / oauth 等）。
 
 已核实的关键依赖（以各模块 `pom.xml` 为准）：
 
-- `oauth-starter` → `common-system-starter`、`common-service-starter`（并对 common-service-starter 排除 `spring-support-server-starter` 与 `spring-support-ai-starter`）
+- `oauth-starter` → `common-system-starter`、`common-service-starter`
 - `system-starter` → `common-system-starter`、`common-service-starter`、`common-tenant-starter`、`spring-support-job-starter`、`spring-support-filesystem-starter`、`spring-support-datasource-starter`、`spring-support-redis-starter`、`spring-support-socket-io-starter`
 - `tenanted-starter` → `common-system-starter`、`common-tenant-starter`
 - `collect-scheduler-starter` → `spring-support-collect-starter`、`common-tenant-starter`、`spring-support-job-starter`、`spring-support-ai-starter`、`spring-support-osgi-starter`
 - `geo-starter` → `spring-support-common-starter`、`spring-support-swagger-starter`
 - `common-system-starter` → `spring-support-account-starter`（邮件/短信发送能力）、`spring-support-oauth-starter`、`spring-support-redis-starter`、`spring-support-mybatis-starter`、`spring-support-oauth-third-starter`（三方登录业务，宿主实现 `SsoLoginBridge`）
+- `common-eduai-starter` → `spring-support-ai-starter`、`spring-support-account-starter`、`spring-support-collect-starter`、`spring-support-datalake-starter`
+- `common-device-starter` → `spring-support-common-starter`、`spring-support-mybatis-starter`、`spring-support-socket-starter`
+- `common-message-starter` → `spring-support-account-starter`、`spring-support-socket-starter`
+- `common-payment-starter` → `spring-support-common-starter`、`spring-support-mybatis-starter`、`spring-support-datasource-starter`
+- `common-docker-starter` → `spring-support-server-starter`（主机台账、凭据与 SSH 连接池）
 - `spring-support-oauth-third-starter` → `spring-support-oauth-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`、Nimbus/JustAuth（不反向依赖 API）
 - `common-tenant-starter` → `spring-support-mybatis-starter`、`spring-support-sync-starter`、`spring-support-datasource-starter`
 
@@ -276,6 +296,11 @@ chore: 构建/工具链相关
 - [第三方登录（SSO）模块文档](../spring-support-parent-starter/spring-support-oauth-third-starter/README.md)
 - [多租户模块文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md)
 - [签到模块文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md)
+- [教育 AI 模块文档](./spring-api-support-common-parent/spring-api-support-common-eduai-starter/README.md)
+- [设备接入模块文档](./spring-api-support-common-parent/spring-api-support-common-device-starter/README.md)
+- [消息推送模块文档](./spring-api-support-common-parent/spring-api-support-common-message-starter/README.md)
+- [支付业务模块文档](./spring-api-support-common-parent/spring-api-support-common-payment-starter/README.md)
+- [Docker 管理模块文档](./spring-api-support-common-parent/spring-api-support-common-docker-starter/README.md)
 - [核心层聚合器文档](./spring-api-support-common-parent/README.md)
 - [采集调度载体文档](./spring-api-support-collect-scheduler-starter/README.md)
 

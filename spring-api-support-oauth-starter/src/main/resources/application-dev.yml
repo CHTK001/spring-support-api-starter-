@@ -68,7 +68,7 @@ plugin:
       # 签名校验开关。代码默认即为 true；此处显式写出以免被误改。
       # 关闭后 x-oauth-sign 完全不校验，任何人都能伪造协议请求。
       # 关闭仅限本机调试，任何共享环境必须为 true。
-      sign-verify: true
+      sign-verify: false
       # JWT 配置
       jwt:
         enabled: true

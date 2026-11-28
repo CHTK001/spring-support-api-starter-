@@ -141,9 +141,8 @@ public class OauthProtocolServersProperties {
         /**
          * 是否强制校验请求签名（{@code x-oauth-sign}）
          *
-         * <p>为 {@code null} 时按协议取默认值：HTTP 默认 {@code true}（客户端本来就带签名），
-         * TCP / KCP / RSocket 默认 {@code false}（这些协议目前没有承载签名头，
-         * 只能靠监听回环/内网 ACL 保护）。跨机暴露消息型协议时请先补签名能力再置为 true。</p>
+         * <p>为 {@code null} 时，HTTP/HTTPS/RSocket 跟随全局 sign-verify（默认关闭）；
+         * TCP/KCP 默认关闭，须靠监听回环/内网 ACL 保护。</p>
          */
         private Boolean requireSign;
     }

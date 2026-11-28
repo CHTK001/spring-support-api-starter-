@@ -106,25 +106,24 @@ public final class OauthAuthorization implements Authorization {
      * <p>
      * 优先级：
      * 1. 根据sub协议精确匹配
-     * 2. 根据参数类型自动选择（用户编码→app键, 令牌→JWT）
-     * 3. 使用默认处理器
+     * 2. 未指定模式时根据参数选择；显式模式不允许降级
      * </p>
      *
      * @return 认证处理器
      */
     private AuthorizationHandler selectAuthorizationHandler() {
- // 1. 如果指定了sub协议，尝试精确匹配
+        ServiceProvider<AuthorizationHandler> provider = ServiceProvider.of(AuthorizationHandler.class);
         if (StringUtils.isNotBlank(subProtocol)) {
-            AuthorizationHandler handler = ServiceProvider.of(AuthorizationHandler.class)
-                    .getExtension(subProtocol);
-            if (handler != null) {
-                log.debug("根据subProtocol选择处理器: {}", subProtocol);
-                return handler;
+            // SPI 按名未命中会回退默认实现，必须先核对已登记名称。
+            for (String name : provider.getExtensions()) {
+                if (name.equalsIgnoreCase(subProtocol)) {
+                    return provider.getExtension(name);
+                }
             }
+            return null;
         }
         
         // 2. 根据参数类型自动选择
-        ServiceProvider<AuthorizationHandler> provider = ServiceProvider.of(AuthorizationHandler.class);
         for (String name : provider.getExtensions()) {
             AuthorizationHandler handler = provider.getExtension(name);
             if (handler != null && handler.supports(subProtocol, token, userCode)) {

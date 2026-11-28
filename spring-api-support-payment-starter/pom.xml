@@ -9,7 +9,7 @@
   </parent>
   <artifactId>spring-api-support-payment-starter</artifactId>
   <description>支付系统可部署载体：启动类 + 鉴权装配 + 打包形态。
-    商户 / 渠道 / 订单 / 钱包等业务由 spring-support-payment-starter 提供，
+    商户 / 渠道 / 订单 / 钱包等业务由 spring-api-support-common-payment-starter 提供，
     本模块只做装配与打包，不含业务实现。</description>
 
   <dependencies>
@@ -17,8 +17,7 @@
          RPC 门面（订单 + 钱包）随本依赖进入 classpath，plugin.rpc.enable=true 时对外暴露。 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-payment-starter</artifactId>
-      <version>${project.version}</version>
+      <artifactId>spring-api-support-common-payment-starter</artifactId>
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
@@ -50,12 +49,10 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-shardingv5-starter</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-calcite-starter</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <!-- 可部署形态自带驱动：外部库与零依赖演示两种启动方式都开箱可用 -->
     <dependency>

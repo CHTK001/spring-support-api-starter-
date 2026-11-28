@@ -16,10 +16,12 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
-    <!-- OpenAPI 注解：实体字段上的 @Schema 描述（注解由 swagger-starter 统一提供） -->
+    <!-- OpenAPI 注解：实体字段上的 @Schema 描述（注解由 swagger-starter 统一提供）；
+         纯实体模块按库口径用 provided —— 注解仅编译期需要，不把 knife4j 带进消费方运行时 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
     </dependency>
   </dependencies>
 </project>

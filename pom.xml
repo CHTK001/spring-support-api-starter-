@@ -21,7 +21,7 @@
         <module>spring-api-support-monitor-starter</module>
         <module>spring-api-support-oauth-starter</module>
         <!-- 支付系统：可部署载体，依赖支付模块；商户/渠道/订单/钱包业务实现在
-             spring-support-payment-starter，本模块只做装配与打包 -->
+             spring-api-support-common-payment-starter，本模块只做装配与打包 -->
         <module>spring-api-support-payment-starter</module>
         <module>spring-api-support-system-starter</module>
         <module>spring-api-support-tenanted-starter</module>
@@ -36,6 +36,16 @@
         <maven.compiler.target>25</maven.compiler.target>
         <module.version>${project.version}</module.version>
         <utils.version>4.0.0.51</utils.version>
+        <mybatis-plus.version>3.5.18</mybatis-plus.version>
+        <statemachine.version>4.0.2</statemachine.version>
+        <nullaway.version>0.13.8</nullaway.version>
+        <redisson.starter.version>4.8.0</redisson.starter.version>
+        <zxing.version>3.5.0</zxing.version>
+        <hikvision.artemis.version>1.1.3</hikvision.artemis.version>
+        <poi.version>5.5.1</poi.version>
+        <jna.version>5.19.1</jna.version>
+        <easy-captcha.version>1.6.2</easy-captcha.version>
+        <oshi.version>6.8.0</oshi.version>
         <lombok.version>1.18.48</lombok.version>
         <maven.compiler.proc>full</maven.compiler.proc>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
@@ -189,6 +199,13 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- Docker 公共业务模块 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-api-support-common-docker-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <!-- 采集与数据中台/OSGi 宿主能力：版本只在父 POM 托管，部署壳不写行内版本 -->
             <dependency>
                 <groupId>com.chua</groupId>
@@ -237,6 +254,112 @@
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-account-starter</artifactId>
                 <version>${module.version}</version>
+            </dependency>
+
+            <!-- 教育 AI 公共业务模块 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-api-support-common-eduai-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 设备接入公共业务模块 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-api-support-common-device-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 消息推送公共业务模块 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-api-support-common-message-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
+            <!-- 公共业务模块直接使用的基础能力 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-queue-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-rpc-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-aliyun-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-springboot-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.statemachine</groupId>
+                <artifactId>spring-statemachine-core</artifactId>
+                <version>${statemachine.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.statemachine</groupId>
+                <artifactId>spring-statemachine-starter</artifactId>
+                <version>${statemachine.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.redisson</groupId>
+                <artifactId>redisson-spring-boot-starter</artifactId>
+                <version>${redisson.starter.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.zxing</groupId>
+                <artifactId>core</artifactId>
+                <version>${zxing.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.zxing</groupId>
+                <artifactId>javase</artifactId>
+                <version>${zxing.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.hikvision.ga</groupId>
+                <artifactId>artemis-http-client</artifactId>
+                <version>${hikvision.artemis.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.java.dev.jna</groupId>
+                <artifactId>jna</artifactId>
+                <version>${jna.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.java.dev.jna</groupId>
+                <artifactId>jna-platform</artifactId>
+                <version>${jna.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.whvcse</groupId>
+                <artifactId>easy-captcha</artifactId>
+                <version>${easy-captcha.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.oshi</groupId>
+                <artifactId>oshi-core</artifactId>
+                <version>${oshi.version}</version>
             </dependency>
 
             <!-- 数据检索服务化（天气 / 定位 / 台风）：原在本 reactor 的 common-service-starter 内，
@@ -369,7 +492,7 @@
 
             <dependency>
                 <groupId>com.chua</groupId>
-                <artifactId>spring-support-payment-starter</artifactId>
+                <artifactId>spring-api-support-common-payment-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 
@@ -506,6 +629,23 @@
                 <groupId>jakarta.servlet</groupId>
                 <artifactId>jakarta.servlet-api</artifactId>
                 <version>${jakarta.servlet.version}</version>
+            </dependency>
+
+            <!-- ============ 版本单源：API 侧模块用到的三方运行时（2026-11-28） ============
+                 子模块只写 groupId + artifactId，不得再写 inline <version>。
+                 其余（oshi / jna / poi / zxing / redisson / hikvision）已在上面托管。 -->
+
+            <!-- Hutool 工具集：监控聚合端的通用工具（统一到父工程 hutool 版本） -->
+            <dependency>
+                <groupId>cn.hutool</groupId>
+                <artifactId>hutool-all</artifactId>
+                <version>5.8.48</version>
+            </dependency>
+            <!-- 图像元数据：地理模块读取 EXIF/ICC 等信息 -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-imaging</artifactId>
+                <version>1.0.0-alpha5</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

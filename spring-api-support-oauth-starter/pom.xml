@@ -49,16 +49,6 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-service-starter</artifactId>
-      <exclusions>
-        <exclusion>
-          <groupId>com.chua</groupId>
-          <artifactId>spring-support-server-starter</artifactId>
-        </exclusion>
-        <exclusion>
-          <groupId>com.chua</groupId>
-          <artifactId>spring-support-ai-starter</artifactId>
-        </exclusion>
-      </exclusions>
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
@@ -75,12 +65,6 @@
     <dependency>
       <groupId>redis.clients</groupId>
       <artifactId>jedis</artifactId>
-    </dependency>
-    <!-- 正式嵌入式数据库适配：application-h2.yml 提供免外部数据库启动配置 -->
-    <dependency>
-      <groupId>com.h2database</groupId>
-      <artifactId>h2</artifactId>
-      <scope>runtime</scope>
     </dependency>
     <dependency>
       <groupId>me.zhyd.oauth</groupId>
@@ -107,7 +91,7 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-network-starter</artifactId>
-      <version>4.0.0.51</version>
+      <version>${utils.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

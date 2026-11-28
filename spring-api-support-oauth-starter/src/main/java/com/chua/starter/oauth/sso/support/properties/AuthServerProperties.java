@@ -65,9 +65,9 @@ public class AuthServerProperties {
     private boolean enable = true;
 
     /**
-     * 签名验证
+     * OAuth 传输报文签名验证，默认关闭；不影响 AK/SK 等身份认证。
      */
-    private boolean signVerify = true;
+    private boolean signVerify = false;
     /**
      * 令牌请求头名称
      * <p>

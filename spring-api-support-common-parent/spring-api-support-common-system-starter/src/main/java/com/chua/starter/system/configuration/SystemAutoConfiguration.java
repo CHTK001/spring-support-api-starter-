@@ -7,6 +7,7 @@ import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.system.properties.HeaderPolicyProperties;
 import com.chua.starter.system.properties.SystemSecurityProperties;
 import com.chua.starter.system.properties.VerifyCodeProperties;
+import com.chua.starter.system.properties.VerifyCodeDeliveryProperties;
 import com.chua.starter.system.interceptor.PrivilegedVisibilityDataPermissionHandler;
 import com.chua.starter.system.interceptor.PrivilegedVisibilityInterceptor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,7 +44,8 @@ import java.util.function.Supplier;
  * @since 1.0.0
  */
 @MapperScan(basePackages = "com.chua.starter.system.mapper")
-@EnableConfigurationProperties({SystemSecurityProperties.class, HeaderPolicyProperties.class, VerifyCodeProperties.class})
+@EnableConfigurationProperties({SystemSecurityProperties.class, HeaderPolicyProperties.class,
+        VerifyCodeProperties.class, VerifyCodeDeliveryProperties.class})
 public class SystemAutoConfiguration {
 
     /**

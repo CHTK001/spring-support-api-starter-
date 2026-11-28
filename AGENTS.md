@@ -38,7 +38,13 @@
 - `common-system-starter`：account / socket / redis / swagger / mybatis / oauth / oauth-third / common-service / common-configuration / oshi + datasource（compile）+ easy-captcha，`spring-web`/`spring-webmvc` 为 `provided`。
 - `system-starter`（部署壳）：mysql 驱动、job、`common-system-starter`、common-service、oauth、common-tenant、socket-io、web、`spring-boot-health`，外加 `spring-support-filesystem-starter`（`FileStorage` SPI 的 FILESYSTEM 本地实现，是默认桶的唯一底座，`application.yml` 的 `plugin.filesystem.*` 与 `/manage/filestorage` 菜单都依赖它）——不再声明 easy-captcha / shardingv5 / datasource / redis。
 - `common-tenant-starter`：`common-system-starter` 为唯一聚合入口 + mybatis / sync / 租户自身引用；`tenanted-starter` 只补驱动、web/health、聚合入口与部署级实现。
-- `common-entity-starter`：**纯实体**，只有 lombok / mybatis-plus-annotation 这类编译期依赖，不得出现 oauth、discovery 等运行时能力。
+- `common-entity-starter`：**纯实体**，依赖只有 `spring-support-mybatis-starter`（`SysBase` 与映射注解的契约来源）与 `spring-support-swagger-starter`（`provided`，仅 `@Schema` 编译期需要，不把 knife4j 带进消费方）；不得出现 oauth / discovery / socket 等运行时能力。
+
+## 公共业务模块落点
+
+- `spring-api-support-common-parent` 承载 `eduai / monitor / device / message / payment / docker` 六个可复用业务域；对应 artifactId 为 `spring-api-support-common-<domain>-starter`。
+- `account` 与 `server` 保留在 `spring-support-parent-starter`：ai 依赖 account，docker 依赖 server；把二者上移会造成 parent → api 反向依赖。
+- 跨仓迁移不改 Java 包名与 SPI/自动配置 FQN，`com.chua.starter.<domain>.**` 保持稳定；只改 Maven 坐标、父 POM、模块清单与消费者依赖。
 
 ## 发现服务优先、oauth 优先（2026-11-28 定版）
 

@@ -21,10 +21,18 @@ public interface SysAppKeyService extends IService<SysAppKey> {
     SysAppKey getByAppKey(String appKey);
 
     /**
+     * 统一校验密钥记录的启用、删除、过期与来源限制。
+     * @param appKey 已查询的密钥记录
+     * @param ip 可信客户端地址；无法确定时不能通过非通配白名单
+     * @return 记录是否可用于认证
+     */
+    boolean isUsable(SysAppKey appKey, String ip);
+
+    /**
      * 验证 app键 和 secret
      *
      * @param appKey 应用密钥
-     * @param secret 应用密钥（与app键相同，用于兼容）
+     * @param secret 必须明确提供的应用密钥；不使用 appKey 代替
      * @return 是否验证通过
      */
     boolean verify(String appKey, String secret);
@@ -33,7 +41,7 @@ public interface SysAppKeyService extends IService<SysAppKey> {
      * 验证 app键、secret 和 IP
      *
      * @param appKey 应用密钥
-     * @param secret 应用密钥（与app键相同，用于兼容）
+     * @param secret 必须明确提供的应用密钥；不使用 appKey 代替
      * @param ip     客户端IP
      * @return 是否验证通过
      */
@@ -58,7 +66,7 @@ public interface SysAppKeyService extends IService<SysAppKey> {
     /**
      * 更新使用次数和最后使用时间（通过app键值）
      *
-     * @param appKey 应用密钥（sys_app_键_secret）
+     * @param appKey 应用密钥标识（app_key）
      */
     void updateUseInfoByAppKey(String appKey);
 }
