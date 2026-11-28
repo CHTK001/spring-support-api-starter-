@@ -11,10 +11,10 @@
   <description>通用服务模块，提供基础服务支持能力，包括OAuth认证、通用实体管理等功能</description>
   <name>Spring API Support Common Service Starter</name>
   <dependencies>
+    <!-- @Aspect 切面（HotReloadConfigAspect）需要 aspectjweaver，版本由 spring-boot-dependencies BOM 统一管理 -->
     <dependency>
       <groupId>org.aspectj</groupId>
       <artifactId>aspectjweaver</artifactId>
-      <version>1.9.25.1</version>
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
@@ -25,20 +25,21 @@
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
     <!-- Socket 多实例：Socket 实例把自身对外地址注册进服务发现，
-         /v2/setting 的 SocketUrl 由存活实例聚合覆盖（无存活实例时回落 DB 值） -->
+         /v2/setting 的 SocketUrl 由存活实例聚合覆盖（无存活实例时回落 DB 值）。
+         版本由 api 根 POM 的 dependencyManagement 统一管理 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-discovery-starter</artifactId>
-      <version>${module.version}</version>
     </dependency>
+    
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-oauth-starter</artifactId>
     </dependency>
+    
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-oauth-third-starter</artifactId>
-      <version>${module.version}</version>
     </dependency>
     <!-- 设置缓存键需要按租户库维度隔离（读线程上的数据源上下文）。
          作用域与合作方一致用 provided：运行期由宿主应用提供，未引入时
@@ -48,16 +49,12 @@
       <artifactId>spring-support-datasource-starter</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!-- IP 归属地查询的默认实现与备选实现随数据检索能力一起提供；xdb 资源只随默认实现携带。 -->
+    <!-- IP 归属地解析的默认实现（plugin.ip.ip-type=ip2region）：
+         IptablesServiceImpl 按名取 IpPosition，未声明实现时归属地翻译返回「解析失败」。
+         备选实现 geoip2 属宿主可选（换 ip-type 时才需要），不在本模块默认携带。 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-ip2region-starter</artifactId>
-      <version>${utils.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-geoip2-starter</artifactId>
-      <version>${utils.version}</version>
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
@@ -65,25 +62,7 @@
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>utils-support-ssh-starter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
       <artifactId>spring-support-redis-starter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-job-starter</artifactId>
-      <optional>true</optional>
-    </dependency>
-    <dependency>
-      <groupId>io.swagger</groupId>
-      <artifactId>swagger-annotations</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>jakarta.servlet</groupId>
-      <artifactId>jakarta.servlet-api</artifactId>
-      <scope>provided</scope>
     </dependency>
     </dependencies>
 </project>

@@ -14,7 +14,7 @@ flowchart TB
         CTRL["controller ×13<br/>/v2/setting /v2/dict /v2/file /v2/log /v1/option ..."]
         SVC["service + impl ×15<br/>SysSettingService / SysFileSystemService / SimpleSysUserService ..."]
         HR["hotreload + event<br/>@HotReloadConfig / Aspect / Service / Reader / EventBridge"]
-        TASK["task / job / server / storage<br/>合并任务 / FileHttpServer / SysLocalFileStorage"]
+        TASK["task / server / storage<br/>合并任务 / FileHttpServer / SysLocalFileStorage"]
         MAPPER["mapper ×17<br/>MyBatis-Plus"]
         CONF --> PROPS
         CONF --> CTRL
@@ -35,8 +35,7 @@ flowchart TB
         SEARCH["spring-support-datasearch-starter<br/>天气/定位/台风"]
         FSOPT["spring-support-filesystem-starter<br/>optional"]
         SOCK["spring-support-socket-io-starter<br/>optional"]
-        JOBOPT["spring-support-job-starter<br/>optional"]
-        SSH["utils-support-ssh-starter"]
+        IPR["utils-support-ip2region-starter<br/>IP 归属地默认实现"]
     end
 
     APP -->|引入即装配| CONF
@@ -49,8 +48,7 @@ flowchart TB
     CTRL --> SEARCH
     TASK --> FSOPT
     TASK --> SOCK
-    TASK --> JOBOPT
-    TASK --> SSH
+    SVC --> IPR
 ```
 
 ## 2. 核心流程图
@@ -94,7 +92,6 @@ flowchart TD
 | 天气查询 | `WeatherController`（wttr.in，本地缓存 10 分钟） | `GET /v1/weather/address`、`GET /v1/weather/city` |
 | SPI 选项查询 | `SpiOptionController` | `GET /v1/option/objects/get`、`/v1/option/get`、`/v1/option/list` |
 | 三方登录回调安全 | `SystemCallbackPolicy`（工具类） | 供 `/v2/third/login/**` 链路做开放重定向校验 |
-| SSH 协议客户端 | `ProtocolClientSupport`（工具类） | 供宿主创建/销毁 `SshClient` |
 | 用户 TOTP 契约 | `SimpleSysUserService`（接口，宿主实现） | `bind` / `unbind` / `status` / `generate` / `verify` / `generateUri` |
 
 ## 4. Bean 能力矩阵
@@ -110,7 +107,6 @@ flowchart TD
 | `HotReloadConfigAspect` | `@Aspect`、`@Component`、`@Order(-50)` | 无条件（aspectjweaver 已随 pom 引入） | 可同类型覆盖 | 拦截 `@HotReloadConfig` 方法并按返回类型转换配置值 |
 | `HotReloadConfigReader` | `@Component` | 无条件 | 可同类型覆盖 | 业务侧读取 `policy.*` 热配置的默认入口 |
 | `HotReloadConfigEventBridge` | `@Component` | 无条件 | 可同类型覆盖 | 监听 `HotReloadChangedEvent`，事务提交后清缓存 |
-| `FileSystemCleanJobHandler` | `@Component("fileSystemCleanJobHandler")` | `@ConditionalOnClass(name="com.chua.starter.job.support.handler.JobHandler")` | 可覆盖 | 清理任务桩，宿主接入 job 调度后可替换 |
 | `SpiOptionController` | `@RestController` | `@ConditionalOnProperty(prefix="plugin.optional", name="enable", havingValue="true", matchIfMissing=true)` | 可覆盖 | SPI 选项查询（缓存到 Redis） |
 | 其余 12 个 Controller | `@RestController` | 组件扫描，无条件 | 可 `@Primary`/同类型覆盖 | 各能力域 HTTP 入口 |
 | 其余 14 个 Service | `@Service` | 组件扫描，无条件 | 可 `@Primary`/同类型覆盖 | 业务实现（接口在 `com.chua.starter.service`） |
@@ -152,8 +148,8 @@ Maven 坐标（版本经父 POM `spring-api-support-common-parent` 管理）：
 2. 准备关系型数据库（MySQL/H2）：建表与种子脚本位于本模块 `src/main/resources/db/init`——`V1.2__init_all_api_common_service.sql`（并入原 V1.0）创建 19 张表（`sys_dict`、`sys_dict_item`、`sys_dict_item_property`、`sys_setting`、`sys_setting_group`、`sys_setting_history`、`sys_log`、`sys_holiday`、`sys_city`、`sys_bank_bins`、`sys_file_system`、`sys_file_system_part`、`sys_file_system_group`、`sys_file_system_setting`、`sys_request_trace_raw`、`sys_request_trace_behavior`、`sys_request_statistics`、`sys_limit_configuration`、`sys_limit_record`），`V1.2__initdata_all_api_common_service.sql`（并入原 V1.0 initdata 与原 `V1.1__initdata_smtp_sms_account.sql`——smtp/sms 旧凭据行停用并补 `accountId` 行）幂等写入字典种子（厂家、模板类型等）；存量库由 `CommonServiceSchemaInitializer` 自动补列。
 3. 配置数据源与 Redis：热更新配置（`sys:hot-reload:config`）、设置下发（`/v2/setting/default`）、SPI 选项等缓存均走 Redis CacheManager。
 4. 认证：接口普遍依赖 `spring-support-oauth-starter` 的登录态与 `@Permission` 注解；`GET /v2/setting/default`、`GET /v2/setting/sso/providers`、`GET /v2/file/view/{bucket}/{fileName}` 已通过 `@TokenForIgnore` 匿名放行。
-5. 可选集成：引入 `spring-support-filesystem-starter`、`spring-support-socket-io-starter`、`spring-support-job-starter` 分别启用对应能力；天气接口依赖外网 `wttr.in`（超时/离线返回降级数据）。
-6. 中间件清单：关系型数据库（必需）、Redis（必需）、可选 Socket.IO、可选任务调度、外网 HTTP（天气）。
+5. 可选集成：引入 `spring-support-filesystem-starter`、`spring-support-socket-io-starter` 分别启用对应能力；天气接口依赖外网 `wttr.in`（超时/离线返回降级数据）。IP 归属地默认实现 `utils-support-ip2region-starter` 已随本模块引入，需把 xdb 库文件放到 `classpath:ip2region.xdb` 并在 `plugin.ip.enable=true` 时生效；换用 `geoip2`（mmdb）时由宿主自行引入 `utils-support-geoip2-starter` 并设 `plugin.ip.ip-type=geoip2`。
+6. 中间件清单：关系型数据库（必需）、Redis（必需）、可选 Socket.IO、外网 HTTP（天气）。
 
 ## 7. 使用场景
 
@@ -181,7 +177,6 @@ Maven 坐标（版本经父 POM `spring-api-support-common-parent` 管理）：
 - `HotReloadRuntimeConsumer`：实现该接口并注册为 Bean，按 `consumerId()` 精准接收 `HotReloadChangedEvent`，用于限流参数、名单规则等运行期组件的即时联动。
 - `MailDeliveryCapability` / `SmsDeliveryCapability`：结论型 SPI，缺省 `NONE`（返回 `false`）；引入账号模块的宿主（system）提供真实实现，供登录页探测邮件/短信能力。
 - `FileStorage` 多存储类型：经 `FileStorageSupport` 按 `sys_file_system_setting` 动态创建本地或对象存储客户端，对接 common 层 storage SPI；本地类型无需密钥，远端类型校验 `accessKeyId/accessKeySecret`。
-- `FileSystemCleanJobHandler`：`@ConditionalOnClass(JobHandler)` 的清理任务桩，宿主接入 job 调度体系后可替换为真实实现。
 - SPI 选项别名：`plugin.api.spi.mapping` 支持把前端传入的别名映射到 SPI 类型名，供 `/v1/option/**` 查询实现列表。
 
 ## 9. Socket 实例注册（服务发现 Discovery）

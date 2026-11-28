@@ -26,23 +26,12 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-tenant-starter</artifactId>
     </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-datasource-starter</artifactId>
-    </dependency>
+    <!-- 数据源路由（spring-support-datasource-starter）已由 common-tenant 传递引入，
+         部署壳不再重复声明；Redis 客户端由 spring-support-redis-starter 传递提供
+         （utils-support-redis-starter → jedis），不再单独声明 Jedis。 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-socket-io-starter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>redis.clients</groupId>
-      <artifactId>jedis</artifactId>
-    </dependency>
-    <!-- 正式嵌入式数据库适配：application-h2.yml 提供租户端免外部数据库启动配置 -->
-    <dependency>
-      <groupId>com.h2database</groupId>
-      <artifactId>h2</artifactId>
-      <scope>runtime</scope>
     </dependency>
   </dependencies>
   <build>

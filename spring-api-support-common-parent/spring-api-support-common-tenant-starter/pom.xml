@@ -27,31 +27,14 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-sync-starter</artifactId>
     </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-datasource-starter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-mysql-starter</artifactId>
-    </dependency>
     <!-- 动态数据源路由：租户按库切换依赖 DataSourceContextSupport / DynamicDataSource。
-         该模块此前只经 common-system 的 optional 依赖间接可见，编译期拿不到，故显式声明。 -->
+         common-system 里它是 optional（不会传递），故本模块显式声明。
+         utils-support-datasource-starter（SqlName / KvEngine / Flyway）由它 compile 传递，
+         不再重复声明；数据库产品（MySQL / PostgreSQL / H2…）由部署方决定，本模块不绑定。 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datasource-starter</artifactId>
     </dependency>
-    <!-- 租户数据源过滤器需要 Servlet API（common-system 里是 provided，不会传递） -->
-    <dependency>
-      <groupId>jakarta.servlet</groupId>
-      <artifactId>jakarta.servlet-api</artifactId>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>io.swagger</groupId>
-      <artifactId>swagger-annotations</artifactId>
-    </dependency>
-    <!-- MockHttpServletRequest/Response：过滤器是 servlet 层行为，用真实 mock 对象比自造桩更可靠 -->
   </dependencies>
   <build>
     <resources>

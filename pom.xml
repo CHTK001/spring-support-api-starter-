@@ -75,6 +75,13 @@
             <version>${lombok.version}</version>
             <scope>provided</scope>
         </dependency>
+        <!-- Servlet 契约是全部 API 模块的通用编译期依赖：只在公共父模块声明一次，
+             运行时由宿主的 Servlet 容器提供，业务模块 POM 不再逐个重复。 -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
 
@@ -238,6 +245,14 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-common-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
+            <!-- IP 归属地解析默认实现（plugin.ip.ip-type=ip2region），
+                 由 common-service-starter 声明；备选实现 geoip2 属宿主可选，不在此托管 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-ip2region-starter</artifactId>
                 <version>${utils.version}</version>
             </dependency>
 

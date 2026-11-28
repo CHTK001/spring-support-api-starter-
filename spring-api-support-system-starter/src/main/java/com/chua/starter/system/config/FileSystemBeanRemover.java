@@ -24,7 +24,6 @@ public class FileSystemBeanRemover implements BeanFactoryPostProcessor {
                 "sysFileSystemGroupServiceImpl",
                 "sysFileSystemPartServiceImpl",
                 "sysFileSystemCleanTask",
-                "fileSystemCleanJobHandler",
                 "sysFileSystemMergeTaskRegistration"
             };
             for (String beanName : beansToRemove) {

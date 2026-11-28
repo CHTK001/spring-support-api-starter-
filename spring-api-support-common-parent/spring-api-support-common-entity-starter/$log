@@ -1,0 +1,19 @@
+com.chua:spring-api-support-common-entity-starter:jar:4.0.0.51
++- com.chua:spring-support-oauth-third-starter:jar:4.0.0.51:compile
+|  +- com.chua:spring-support-common-starter:jar:4.0.0.51:compile
+|  |  +- com.chua:spring-support-logger-starter:jar:4.0.0.51:compile
+|  |  |  \- com.chua:utils-support-datasource-starter:jar:4.0.0.51:compile
+|  |  +- com.chua:spring-support-osgi-starter:jar:4.0.0.51:compile
+|  |  |  \- com.chua:utils-support-osgi-starter:jar:4.0.0.51:compile
+|  |  +- com.chua:utils-support-httpclient-starter:jar:4.0.0.51:compile
+|  |  +- com.chua:utils-support-spring-starter:jar:4.0.0.51:compile
+|  |  |  \- com.chua:utils-support-network-starter:jar:4.0.0.51:compile
+|  |  +- com.chua:utils-support-jdk15on-starter:jar:4.0.0.51:compile
+|  |  \- com.chua:utils-support-captcha-starter:jar:4.0.0.51:compile
+|  \- com.chua:spring-support-oauth-starter:jar:4.0.0.51:compile
+|     +- com.chua:spring-support-cache-starter:jar:4.0.0.51:compile
+|     \- com.chua:utils-support-rsocket-starter:jar:4.0.0.51:compile
++- com.chua:spring-support-mybatis-starter:jar:4.0.0.51:compile
++- com.chua:spring-support-swagger-starter:jar:4.0.0.51:compile
+\- com.chua:utils-support-common-starter:jar:4.0.0.51:compile
+   \- com.chua:utils-support-osgi-bundle-starter:jar:4.0.0.51:compile

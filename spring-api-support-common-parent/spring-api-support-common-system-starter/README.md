@@ -31,7 +31,7 @@ flowchart TB
     SW["spring-support-swagger-starter"]
     ACC["spring-support-account-starter"]
     SOCK["spring-support-socket-starter"]
-    UTL["utils-support-geoip2-starter / utils-support-email-starter"]
+    UTL["utils-support-email-starter"]
     MOD --> ENT
     MOD --> CSVC
     MOD --> CCFG
