@@ -37,7 +37,6 @@ spring-support-api-starter/
 │   ├── spring-api-support-common-service-starter         # General services module
 │   ├── spring-api-support-common-system-starter          # System services module
 │   ├── spring-api-support-common-project-starter         # Project management module
-│   └── spring-api-support-common-video-starter           # Video services module
 │
 └── Application Layer
     ├── spring-api-support-oauth-starter                  # OAuth server application
@@ -45,7 +44,6 @@ spring-support-api-starter/
     ├── spring-api-support-monitor-starter                # Monitoring application
     ├── spring-api-support-tenanted-starter               # Multi-tenant application
     ├── spring-api-support-scheduler-starter              # Scheduler application
-    └── spring-api-support-video-starter                  # Video platform application
 ```
 
 ## Module Description
@@ -65,7 +63,6 @@ spring-support-api-starter/
 | **common-service-starter** | Dictionary, file, message, settings        | [view](./spring-api-support-common-service-starter/README.md) |
 | **common-system-starter**  | User, role, menu, department               | [view](./spring-api-support-common-system-starter/README.md) |
 | **common-project-starter** | AI, email, SMS, device project management | [view](./spring-api-support-common-project-starter/README.md) |
-| **common-video-starter**   | Video-related services                    | - |
 
 ### 🚀 Application Layer
 
@@ -76,7 +73,6 @@ spring-support-api-starter/
 | **monitor-starter**   | Monitoring & operations app | 8081  | - |
 | **tenanted-starter**  | Multi-tenant app            | 8082  | - |
 | **scheduler-starter** | Scheduler app               | 8083  | - |
-| **video-starter**     | Video platform app          | 18172 | [view](./spring-api-support-video-starter/README.md) |
 
 ## Dependencies
 

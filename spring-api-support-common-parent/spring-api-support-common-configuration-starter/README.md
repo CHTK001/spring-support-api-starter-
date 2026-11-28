@@ -45,7 +45,7 @@ flowchart TB
     subgraph deps["依赖模块（pom.xml）"]
         P1["spring-support-common-starter（compile）"]
         P2["spring-support-mybatis-starter（provided）"]
-        P3["spring-support-oauth-client-starter（provided）"]
+        P3["spring-support-oauth-starter（provided）"]
         P4["spring-support-redis-starter（provided）"]
         P5["utils-support-datalake-starter（optional）"]
         P6["spring-support-datasource / socket / socket-io（provided）"]
@@ -166,7 +166,7 @@ Maven 坐标（父 POM `spring-api-support-common-parent`，版本随体系 `4.0
 
 - 不提供渠道管理、账号体系等业务能力——渠道管理整体属 `spring-support-account-starter`。
 - 不实现 AI 模型调用、路由与指标——那属 `spring-support-ai-starter`；本模块只承载追踪策略的 AI 分析参数。
-- 不是 API 网关，也不做鉴权放行逻辑；OAuth 能力来自 `spring-support-oauth-client-starter`（`IbatisMetaObjectHandler` 仅消费其登录用户信息）。
+- 不是 API 网关，也不做鉴权放行逻辑；OAuth 能力来自 `spring-support-oauth-starter`（`IbatisMetaObjectHandler` 仅消费其登录用户信息）。
 
 **与相邻模块取舍**：
 

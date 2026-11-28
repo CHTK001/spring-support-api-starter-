@@ -30,9 +30,15 @@
         <module>spring-api-support-common-service-starter</module>
         <module>spring-api-support-common-tenant-starter</module>
         <module>spring-api-support-common-system-starter</module>
-        <module>spring-api-support-common-sso-starter</module>
         <module>spring-api-support-common-achievement-starter</module>
         <module>spring-api-support-common-signin-starter</module>
-        <module>spring-api-support-common-video-starter</module>
     </modules>
+
+    <!-- API 公共运行标准：健康检查由公共父模块统一提供，业务模块不重复声明。 -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-health</artifactId>
+        </dependency>
+    </dependencies>
 </project>

@@ -351,7 +351,7 @@ INSERT IGNORE INTO `sys_avatar_frame` (`sys_avatar_frame_id`, `sys_avatar_frame_
 (211, '戌狗', 'zodiac', '/assets/avatar-frames/zodiac-dog.apng', '#B88C60', '忠犬绕圈追逐', 'default', 211),
 (212, '亥猪', 'zodiac', '/assets/avatar-frames/zodiac-pig.apng', '#DE9CB0', '福猪上下慢晃', 'default', 212);
 
--- 根目录 data-h2.sql 的系统重复种子已由本模块与 common-service/common-system canonical 覆盖；旧乱码方言专用 SQL 不重复执行。
+-- 系统重复种子由本模块与 common-service/common-system canonical 覆盖；旧方言专用 SQL 不重复执行。
 
 -- =====================================================
 -- 7. 默认消息头拦截规则（User-Agent 拦爬虫与自动化客户端）

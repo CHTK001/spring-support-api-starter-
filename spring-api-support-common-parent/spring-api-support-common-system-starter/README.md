@@ -1,6 +1,6 @@
 # spring-api-support-common-system-starter
 
-系统通用能力底座：提供用户、角色、菜单、部门、登录认证、安全策略（限流/黑白名单/消息头拦截/接口停用转发）、消息公告、缓存与运行监控等系统管理域的完整实现。三方登录（SSO）业务已拆分至 `spring-api-support-common-sso-starter`，本模块只实现其 `SsoLoginBridge` 宿主桥（账密校验、令牌签发、自动注册）。在 spring-support-api 体系中属于**基础层（Common 层）**——被 `spring-api-support-system-starter`、monitor 等应用模块依赖；自身不含启动类，不可独立运行。
+系统通用能力底座：提供用户、角色、菜单、部门、登录认证、安全策略（限流/黑白名单/消息头拦截/接口停用转发）、消息公告、缓存与运行监控等系统管理域的完整实现。三方登录（SSO）业务已拆分至 `spring-support-oauth-third-starter`，本模块只实现其 `SsoLoginBridge` 宿主桥（账密校验、令牌签发、自动注册）。在 spring-support-api 体系中属于**基础层（Common 层）**——被 `spring-api-support-system-starter`、monitor 等应用模块依赖；自身不含启动类，不可独立运行。
 
 ## 1. 架构图
 
@@ -24,7 +24,7 @@ flowchart TB
     ENT["spring-api-support-common-entity-starter"]
     CSVC["spring-api-support-common-service-starter"]
     CCFG["spring-api-support-common-configuration-starter"]
-    OAUTH["spring-support-oauth-client-starter"]
+    OAUTH["spring-support-oauth-starter"]
     MB["spring-support-mybatis-starter"]
     REDIS["spring-support-redis-starter"]
     DS["spring-support-datasource-starter（optional）"]
@@ -75,7 +75,7 @@ flowchart TD
 | 角色与岗位 | SysRoleController、SysPostController | /v2/role、/v2/post |
 | 菜单权限 | SysMenuController、SysMiniMenuController、MenuVisibilityEvaluator | /v2/menu、/v2/mini-menu |
 | 部门与数据权限 | SysDeptController、PrivilegedVisibilityInterceptor | /v2/dept；MyBatis-Plus InnerInterceptor |
-| 三方登录（委托） | 已拆分至 `spring-api-support-common-sso-starter`（`ThirdLoginController`、6 个 `*CallbackController`、`ThirdPartyLoginOrchestrator`）；本模块只实现 `SsoLoginBridge` 宿主桥 | `/v2/third/login/{gitee,github,google,oidc,wechat,{platform}}`、`/v2/user/third/**`（由 sso 模块注册） |
+| 三方登录（委托） | 已拆分至 `spring-support-oauth-third-starter`（`ThirdLoginController`、6 个 `*CallbackController`、`ThirdPartyLoginOrchestrator`）；本模块只实现 `SsoLoginBridge` 宿主桥 | `/v2/third/login/{gitee,github,google,oidc,wechat,{platform}}`、`/v2/user/third/**`（由 sso 模块注册） |
 | 验证码 | CaptchaController、SmsLoginController、VerifyCodeServiceImpl、EmailCodeService、SmsCodeService | /v2/captcha、/v2/sms |
 | 消息中心 | SysMessageController、SysMessagePushController、SysMessageTemplateController、SysMessageLogController | /v2/message、/v2/message/admin、/v2/message/template、/v2/message/log |
 | 公告与动态调度 | SysAnnouncementController、SysAnnouncementScheduleTask、DynamicScheduleRegistry | /v2/announcement、/v2/schedule |
@@ -161,7 +161,7 @@ Maven 坐标（版本随父 POM `spring-api-support-common-parent` 管理）：
 **适用**：
 
 - 平台端 / 租户端等需要完整系统管理域（用户-角色-菜单-部门-岗位）能力的服务端应用；
-- 需要登录认证、三方登录（经 `spring-api-support-common-sso-starter` 传递引入，GitHub / Gitee 已真实链路验收）、验证码、限流黑白名单、消息头拦截、接口停用转发等安全治理能力的中台应用；
+- 需要登录认证、三方登录（经 `spring-support-oauth-third-starter` 传递引入，GitHub / Gitee 已真实链路验收）、验证码、限流黑白名单、消息头拦截、接口停用转发等安全治理能力的中台应用；
 - 作为 system-starter、monitor-starter 等应用模块的公共底座（Common 层被非 Common 模块依赖）。
 
 **不适用**：
@@ -171,8 +171,8 @@ Maven 坐标（版本随父 POM `spring-api-support-common-parent` 管理）：
 
 **与相邻模块取舍**：
 
-- 认证协议、token、AuthClient 细节归 `spring-support-oauth-client-starter`；本模块只做系统侧登录编排与账号数据落地；
-- 三方登录（授权码、绑定、解绑、换票、待绑定身份）归 `spring-api-support-common-sso-starter`；本模块只实现其 `SsoLoginBridge`，提供账密校验、本地令牌签发与 GitHub 首次登录自动注册；
+- 认证协议、token、AuthClient 细节归 `spring-support-oauth-starter`；本模块只做系统侧登录编排与账号数据落地；
+- 三方登录（授权码、绑定、解绑、换票、待绑定身份）归 `spring-support-oauth-third-starter`；本模块只实现其 `SsoLoginBridge`，提供账密校验、本地令牌签发与 GitHub 首次登录自动注册；
 - 邮件 / 短信发送通道归 `spring-support-account-starter`；本模块经 Account*Capability 调用，不再自研 MessagePush 发送实现；
 - 实体与跨模块契约在 `spring-api-support-common-entity-starter` / `spring-api-support-common-service-starter`；本模块专注系统业务规则与编排。
 
@@ -193,5 +193,5 @@ Maven 坐标（版本随父 POM `spring-api-support-common-parent` 管理）：
 
 1. **启动报 more than one 'primary' CacheManager / expected single matching bean but found 8**：redis-starter 注册了多个无 @Primary 的 CacheManager，本模块 DefaultCacheManagerConfiguration 已做兜底；若再引入 AI 模块自带 @Primary 的 Caffeine 管理器会二次冲突——h2 本地档不要同时启用 AI 缓存。
 2. **学生登录不可用，或 /actuator/health 报 HikariPool jdbcUrl is required**：学生库走条件装配，未配 `plugin.edu-auth.datasource.url` 时不创建 eduAuthDataSource；本模块已显式 setJdbcUrl 规避 Spring Boot 4.1 的 setUrl 缺失问题，出现报错先检查该前缀拼写。
-3. **三方登录回跳被拒**：`allowed-system-callback-hosts` 默认为空即 fail-closed，绝对地址一律拒绝；生产与开发都必须把前端 origin（如 http://localhost:8096）显式加入白名单。该属性由 sso 模块的 `SsoProperties` 绑定，排障细节见 [sso 模块 README](../spring-api-support-common-sso-starter/README.md)。
+3. **三方登录回跳被拒**：`allowed-system-callback-hosts` 默认为空即 fail-closed，绝对地址一律拒绝；生产与开发都必须把前端 origin（如 http://localhost:8096）显式加入白名单。该属性由 sso 模块的 `SsoProperties` 绑定，排障细节见 [sso 模块 README](../../../spring-support-parent-starter/spring-support-oauth-third-starter/README.md)。
 4. **租户写接口 500：Invalid AES key length**：`tenant-password-cipher-key` 长度不是 16/24/32 字节；注意换密钥后旧密文不可解，需同步重置租户口令。

@@ -23,7 +23,7 @@ flowchart TB
     OSGI["spring-support-osgi-starter<br/>/osgi/** 插件中心（Felix）"]
     AIS["spring-support-ai-starter<br/>AI 生成流程 / 数据库控制台依赖"]
     TEN["spring-api-support-common-tenant-starter<br/>仅提供租户契约类，不启用租户服务"]
-    DB[("MySQL / MariaDB，默认 127.0.0.1:3306/collect<br/>H2 文件库仅作演示")]
+    DB[("194 本机 MySQL，默认 127.0.0.1:3306/collectdb<br/>生产与验收使用真实数据库")]
     MAIN --> CONSOLE
     CONSOLE --> GOV
     MAIN --> CTL
@@ -146,11 +146,13 @@ cron 为空的流程只登记不派发（`JobSpec.TYPE_NONE`），"能不能定�
 
 | 配置路径 | profile | 实际值 |
 |---|---|---|
-| `spring.datasource.url` | mysql（默认） | `jdbc:mysql://127.0.0.1:3306/collect?...&serverTimezone=America/New_York` |
-| `spring.datasource.username` / `password` | mysql | `collect` / `Collect@2026` |
-| `spring.datasource.url` | dev | `jdbc:mysql://localhost:3306/serverdb?...`，口令取 `${COLLECT_DB_PASSWORD:}` |
+| `spring.datasource.url` | mysql（默认） | `${COLLECT_DB_URL:jdbc:mysql://127.0.0.1:3306/collectdb?...&serverTimezone=Asia/Shanghai}`；宿主部署于 194 |
+| `spring.datasource.username` / `password` | mysql | `${COLLECT_DB_USER:root}` / `${COLLECT_DB_PASSWORD}`，由部署环境注入 |
+| `spring.datasource.url` | dev | 同上，口令取 `${COLLECT_DB_PASSWORD:}` |
 | `spring.datasource.url` | h2 | `jdbc:h2:file:${collect.h2.path:./data/collect_h2};MODE=MySQL;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE;NON_KEYWORDS=VALUE` |
-| `spring.datasource.url` | prod | `${COLLECT_DB_URL:jdbc:mysql://127.0.0.1:3306/serverdb?...}`；口令 `${COLLECT_DB_PASSWORD}` 缺失即启动失败 |
+| `spring.datasource.url` | prod | 同 mysql；口令 `${COLLECT_DB_PASSWORD}` 缺失即启动失败 |
+| `spring.data.redis.host` / `port` | mysql / dev / prod | `${COLLECT_REDIS_HOST:127.0.0.1}` / `${COLLECT_REDIS_PORT:6379}`；宿主部署于 194，Redis 只监听同机回环地址 |
+| `spring.data.redis.password` | mysql / dev / prod | `${COLLECT_REDIS_PASSWORD:}`，由部署环境注入 |
 | `spring.sql.init.mode` | 全部 | `never`（建表交给 `plugin.datasource.script`，避免两套建表逻辑打架） |
 | `plugin.datasource.script.scan-mode` / `data-scan-mode` | 全部 | `ONCE` / `ONCE`（空库首次建表/初始化数据后不再动结构） |
 | `plugin.cache.enabled` / `levels` | mysql | `true` / `[caffeine]`（本机不跑 Redis 时必须显式声明） |
@@ -181,7 +183,7 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 
 接入步骤：
 
-1. 准备数据库：默认 `mysql` profile 连 `127.0.0.1:3306/collect`；空库即可，表结构由各模块 jar 内 `db/init` 脚本首次启动时按 `scan-mode=ONCE` 创建。
+1. 准备数据库：宿主部署于 194，默认 `mysql` profile 连同机 `127.0.0.1:3306/collectdb`，设置 `COLLECT_DB_PASSWORD`；表结构由各模块 jar 内 `db/init` 脚本首次启动时按 `scan-mode=ONCE` 创建。194 当前 root 仅允许 localhost，局域网能够连接 TCP 不代表账号允许远程登录；异机部署通过 `COLLECT_DB_URL` 与合适账号覆盖连接。Redis 仅监听 194 的 `127.0.0.1:6379`，勿修改对外监听范围。
 2. 启动后访问 `http://127.0.0.1:18190/collect/api`，接口文档在 `/doc.html`；先调 `/v2/user/login` 拿令牌，后续请求带 `x-oauth-token` 头。
 3. H2 演示模式加 `--spring.profiles.active=h2`，可用 `/collect/api/h2-console` 直接查看落库；生产用 `prod` profile + 环境变量 `COLLECT_DB_URL` / `COLLECT_DB_USER` / `COLLECT_DB_PASSWORD`。
 4. 多节点部署三条铁律（见 `application-prod.yml` 注释）：两节点必须连同一个库（`sys_job` 是采集与调度的唯一共享面）；`SCHEDULER` 角色必须配套 `EXECUTOR` 或同组 `SINGLE`；Redis 要么共用要么两边都关（`COLLECT_REDIS_ENABLE`）。

@@ -33,13 +33,14 @@
 #
 # 【部署铁律 3：Redis 要么共用，要么两边都关】
 # 两个节点各自带 Redis 会让令牌与分布式锁各持一份，表现为「A 节点登录、B 节点仍 401」。
+# MySQL 与 Redis 均归 172.16.9.194（2026-11-28 用户定版），Redis 仅监听回环地址。
 # 有统一 Redis 时用 COLLECT_REDIS_HOST 指向它并置 COLLECT_REDIS_ENABLE=true；
 # 没有就两边都关。
 # ===========================================
 spring:
   datasource:
     driver-class-name: ${COLLECT_DB_DRIVER:com.mysql.cj.jdbc.Driver}
-    url: ${COLLECT_DB_URL:jdbc:mysql://127.0.0.1:3306/serverdb?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}
+    url: ${COLLECT_DB_URL:jdbc:mysql://127.0.0.1:3306/collectdb?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}
     username: ${COLLECT_DB_USER:root}
     # 生产不得带默认口令：缺 COLLECT_DB_PASSWORD 即启动失败
     password: ${COLLECT_DB_PASSWORD}
@@ -53,6 +54,12 @@ spring:
   sql:
     init:
       mode: never                             # 建表交给 plugin.datasource.script
+  data:
+    redis:
+      host: ${COLLECT_REDIS_HOST:127.0.0.1}
+      port: ${COLLECT_REDIS_PORT:6379}
+      username: ${COLLECT_REDIS_USER:}
+      password: ${COLLECT_REDIS_PASSWORD:}
 
 plugin:
   datasource:

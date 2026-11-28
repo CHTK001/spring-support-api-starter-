@@ -11,12 +11,12 @@
 
 ### 核心特性
 
-- ✅ **模块化反应堆** - 1 个核心层聚合器 + 9 个核心/基础模块 + 7 个可部署应用
-- ✅ **OAuth 2.0 单点登录** - oauth-starter 认证服务端 + oauth-client-starter 客户端过滤器链
+- ✅ **模块化反应堆** - 1 个核心层聚合器 + 9 个核心/基础模块 + 6 个可部署应用
+- ✅ **OAuth 2.0 单点登录** - spring-api-support-oauth-starter 认证服务端 + spring-support-oauth-starter 客户端过滤器链
 - ✅ **系统管理** - 用户、角色、菜单、部门、字典、文件、消息、设置
 - ✅ **多租户** - 租户/服务/服务模块管理与租户数据同步
 - ✅ **监控运维** - 服务器监控中心、ACME 证书自动化、单文件监控 Agent
-- ✅ **场景应用** - 视频平台、采集调度、地理空间数据服务
+- ✅ **场景应用** - 采集调度、地理空间数据服务
 
 ### 技术栈
 
@@ -36,7 +36,6 @@ graph TB
         SYSTEM["system-starter<br/>平台端"]
         MONITOR["monitor-starter<br/>服务器监控 / ACME"]
         TENANTED["tenanted-starter<br/>租户端"]
-        VIDEO["video-starter<br/>视频平台 :18172"]
         CSCHED["collect-scheduler-starter<br/>采集调度载体"]
         GEO["geo-starter<br/>地理空间数据服务 :18171"]
     end
@@ -45,10 +44,8 @@ graph TB
         CSYS["common-system-starter<br/>用户/角色/菜单/登录"]
         CSVC["common-service-starter<br/>字典/文件/消息/设置"]
         CTEN["common-tenant-starter<br/>多租户"]
-        CVID["common-video-starter<br/>视频公共服务"]
         CACH["common-achievement-starter<br/>成就系统"]
         CSIG["common-signin-starter<br/>签到"]
-        CCOL["collect-starter<br/>采集编排（未登记 modules）"]
     end
 
     subgraph BASE["基础层"]
@@ -80,7 +77,7 @@ graph TB
 
 ```mermaid
 flowchart TD
-    A["Application#main<br/>（AuthApplication / SystemApplication / VideoApplication ...）"] --> B["@SpringBootApplication 按 scanBasePackages 扫描<br/>注册本模块与 common 模块的 Bean"]
+    A["Application#main<br/>（AuthApplication / SystemApplication / MonitorServerApplication ...）"] --> B["@SpringBootApplication 按 scanBasePackages 扫描<br/>注册本模块与 common 模块的 Bean"]
     B --> C["加载 application.yml<br/>+ application-{profile}.yml + config/*.yml"]
     C --> D["classpath 依赖的 spring-support-* starter<br/>自动配置进入容器"]
     D --> E{"plugin.* 功能开关裁决<br/>plugin.oauth / plugin.redis.server / plugin.job ..."}
@@ -88,7 +85,7 @@ flowchart TD
     E -->|"enable: false"| G["跳过装配，仅保留基础 Web 能力"]
     F --> H["数据源初始化 + db/init 建表脚本<br/>（构建期由 utils-support-flyway-maven-plugin 合并到 target/db）"]
     G --> H
-    H --> I["Web 容器监听模块端口<br/>video 18172 / geo 18171，其余见模块 application.yml"]
+    H --> I["Web 容器监听模块端口<br/>geo 18171，其余见模块 application.yml"]
     I --> J["Actuator / Swagger / 认证过滤器链就绪，对外提供服务"]
 ```
 
@@ -104,13 +101,10 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 │   ├── spring-api-support-common-system-starter         # 核心层：系统服务与登录
 │   ├── spring-api-support-common-achievement-starter    # 核心层：成就系统
 │   ├── spring-api-support-common-signin-starter         # 核心层：签到
-│   ├── spring-api-support-common-video-starter          # 核心层：视频公共服务
-│   └── spring-api-support-collect-starter               # 采集编排（目录存在，未登记 <modules>，不参与构建）
 ├── spring-api-support-oauth-starter/                  # 应用层：OAuth 单点登录服务端
 ├── spring-api-support-system-starter/                 # 应用层：平台端
 ├── spring-api-support-monitor-starter/                # 应用层：服务器监控 / ACME 证书
 ├── spring-api-support-tenanted-starter/               # 应用层：租户端
-├── spring-api-support-video-starter/                  # 应用层：视频平台（:18172）
 ├── spring-api-support-collect-scheduler-starter/      # 应用层：采集调度载体
 └── spring-api-support-geo-starter/                    # 应用层：地理空间数据服务（:18171）
 ```
@@ -125,19 +119,16 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-system-starter` | 应用层 | 平台端：RBAC、用户/角色/菜单/部门、文件服务、调度工作台（`SystemApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-system-starter/README.md) |
 | `spring-api-support-monitor-starter` | 应用层 | 服务器监控中心：主机管理、服务器/组件布局、ACME 证书自动化（`MonitorServerApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-monitor-starter/README.md) |
 | `spring-api-support-tenanted-starter` | 应用层 | 租户端（`TenantApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-tenanted-starter/README.md) |
-| `spring-api-support-video-starter` | 应用层 | 视频平台：多源检索、电视直播、配置库，对接 vue-support-video-starter（`VideoApplication`） | 18172 | [📖 文档](./spring-api-support-video-starter/README.md) |
 | `spring-api-support-collect-scheduler-starter` | 应用层 | 采集调度可部署载体：复用 `spring-support-collect-starter` 与 `spring-support-job-starter`（`CollectApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-collect-scheduler-starter/README.md) |
 | `spring-api-support-geo-starter` | 应用层 | Geo 地理空间数据下载服务（`GeoApplication`） | 18171 | [📖 文档](./spring-api-support-geo-starter/README.md) |
 | `spring-api-support-common-configuration-starter` | 基础层 | 全局配置、拦截器、过滤器等公共基础设施 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-configuration-starter/README.md) |
 | `spring-api-support-common-entity-starter` | 基础层 | 统一实体定义，按业务域分包 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-entity-starter/README.md) |
 | `spring-api-support-common-service-starter` | 核心层 | 通用服务：OAuth 认证支撑、字典、文件、消息、设置等 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-service-starter/README.md) |
 | `spring-api-support-common-system-starter` | 核心层 | 系统服务：用户、角色、菜单、部门与 `/v2/user/**` 登录体系 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-system-starter/README.md) |
-| `spring-api-support-common-sso-starter` | 核心层 | 第三方登录（SSO）：Gitee / GitHub / Google / OIDC / 微信 / 11 个通用平台，绑定、解绑、已绑定登录、首次登录换票；本地账密与令牌经 `SsoLoginBridge` 委托宿主 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-sso-starter/README.md) |
+| `spring-support-oauth-third-starter` | 核心层 | 第三方登录（SSO）：Gitee / GitHub / Google / OIDC / 微信 / 11 个通用平台，绑定、解绑、已绑定登录、首次登录换票；本地账密与令牌经 `SsoLoginBridge` 委托宿主 | — | [📖 文档](../spring-support-parent-starter/spring-support-oauth-third-starter/README.md) |
 | `spring-api-support-common-tenant-starter` | 核心层 | 多租户：租户/服务/服务模块管理与租户数据同步 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md) |
-| `spring-api-support-common-video-starter` | 核心层 | 通用视频服务：多源聚合检索、分类浏览、在线播放 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-video-starter/README.md) |
 | `spring-api-support-common-achievement-starter` | 核心层 | 通用成就系统：KvEngine 统计 + 熔断判定 + WebSocket 推送 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-achievement-starter/README.md) |
 | `spring-api-support-common-signin-starter` | 核心层 | 通用签到：每日签到 + 连续天数 + 积分 + 成就联动 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md) |
-| `spring-api-support-collect-starter` | 核心层（孤儿模块） | 采集调度一体化平台（可视化流程编排 + 复用调度平台作业台账）；目录存在但未登记进 common-parent 的 `<modules>`，不参与构建 | — | — |
 
 ## 依赖关系
 
@@ -146,13 +137,12 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 已核实的关键依赖（以各模块 `pom.xml` 为准）：
 
 - `oauth-starter` → `common-system-starter`、`common-service-starter`（并对 common-service-starter 排除 `spring-support-server-starter` 与 `spring-support-ai-starter`）
-- `system-starter` → `common-system-starter`、`common-service-starter`、`common-tenant-starter`、`common-achievement-starter`、`common-signin-starter`、`monitor-starter`
+- `system-starter` → `common-system-starter`、`common-service-starter`、`common-tenant-starter`、`spring-support-job-starter`、`spring-support-filesystem-starter`、`spring-support-datasource-starter`、`spring-support-redis-starter`、`spring-support-socket-io-starter`
 - `tenanted-starter` → `common-system-starter`、`common-tenant-starter`
-- `video-starter` → `common-video-starter`、`common-service-starter`
 - `collect-scheduler-starter` → `spring-support-collect-starter`、`common-tenant-starter`、`spring-support-job-starter`、`spring-support-ai-starter`、`spring-support-osgi-starter`
 - `geo-starter` → `spring-support-common-starter`、`spring-support-swagger-starter`
-- `common-system-starter` → `spring-support-account-starter`（邮件/短信发送能力）、`spring-support-oauth-client-starter`、`spring-support-redis-starter`、`spring-support-mybatis-starter`、`common-sso-starter`（三方登录业务，宿主实现 `SsoLoginBridge`）
-- `common-sso-starter` → `common-entity-starter`、`common-service-starter`、`spring-support-oauth-client-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`（不反向依赖 system）
+- `common-system-starter` → `spring-support-account-starter`（邮件/短信发送能力）、`spring-support-oauth-starter`、`spring-support-redis-starter`、`spring-support-mybatis-starter`、`spring-support-oauth-third-starter`（三方登录业务，宿主实现 `SsoLoginBridge`）
+- `spring-support-oauth-third-starter` → `spring-support-oauth-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`、Nimbus/JustAuth（不反向依赖 API）
 - `common-tenant-starter` → `spring-support-mybatis-starter`、`spring-support-sync-starter`、`spring-support-datasource-starter`
 
 ## 快速开始
@@ -174,20 +164,6 @@ mvn clean package -DskipTests     # 全量打包
 - 构建期由 `utils-support-flyway-maven-plugin` 将本模块 `db/init` 脚本合并输出到 `target/db/V{版本}__init_all.sql` 与 `V{版本}__initdata_all.sql`（仅输出到 target，不自动入库）
 
 ### 3. 功能开关（plugin.*）
-
-每个应用模块在 `application.yml` 中通过 `plugin.*` 键控制能力装配。以 video-starter 为例：
-
-```yaml
-plugin:
-  oauth:
-    enable: false          # 单机演示：关闭 oauth 客户端认证过滤（开放 /video/api）
-  redis:
-    server:
-      enable: false
-  job:
-    enable: true
-    role: SINGLE           # 单机自闭环（内置 Leader + 执行器）
-```
 
 system-starter 的调度工作台开关：
 
@@ -211,7 +187,6 @@ plugin:
 | 平台端 | `com.chua.starter.system.SystemApplication` |
 | 监控中心 | `com.chua.starter.monitor.MonitorServerApplication` |
 | 租户端 | `com.chua.starter.tenant.TenantApplication` |
-| 视频平台 | `com.chua.starter.video.app.VideoApplication` |
 | 采集调度 | `com.chua.starter.collect.scheduler.CollectApplication` |
 | 地理空间服务 | `com.chua.starter.geo.GeoApplication` |
 
@@ -219,7 +194,7 @@ plugin:
 
 ```bash
 cd spring-api-support-oauth-starter && mvn spring-boot:run
-cd spring-api-support-video-starter && mvn spring-boot:run
+cd spring-api-support-system-starter && mvn spring-boot:run
 ```
 
 ## 统一登录接口
@@ -239,7 +214,7 @@ cd spring-api-support-video-starter && mvn spring-boot:run
 
 ## OAuth 客户端接入
 
-应用作为 OAuth 客户端时，经 parent 反应堆的 `spring-support-oauth-client-starter` 装配统一认证过滤器，配置键位前缀为 `plugin.oauth.*`。示例取自 collect-scheduler-starter 的 `application.yml`：
+应用作为 OAuth 客户端时，经 parent 反应堆的 `spring-support-oauth-starter` 装配统一认证过滤器，配置键位前缀为 `plugin.oauth.*`。示例取自 collect-scheduler-starter 的 `application.yml`：
 
 ```yaml
 plugin:
@@ -296,15 +271,13 @@ chore: 构建/工具链相关
 - [平台端（system）文档](./spring-api-support-system-starter/README.md)
 - [监控中心（monitor）文档](./spring-api-support-monitor-starter/README.md)
 - [租户端（tenanted）文档](./spring-api-support-tenanted-starter/README.md)
-- [视频平台（video）文档](./spring-api-support-video-starter/README.md)
 - [地理空间服务（geo）文档](./spring-api-support-geo-starter/README.md)
 - [公共配置模块文档](./spring-api-support-common-parent/spring-api-support-common-configuration-starter/README.md)
 - [统一实体模块文档](./spring-api-support-common-parent/spring-api-support-common-entity-starter/README.md)
 - [通用服务模块文档](./spring-api-support-common-parent/spring-api-support-common-service-starter/README.md)
 - [系统服务模块文档](./spring-api-support-common-parent/spring-api-support-common-system-starter/README.md)
-- [第三方登录（SSO）模块文档](./spring-api-support-common-parent/spring-api-support-common-sso-starter/README.md)
+- [第三方登录（SSO）模块文档](../spring-support-parent-starter/spring-support-oauth-third-starter/README.md)
 - [多租户模块文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md)
-- [视频公共模块文档](./spring-api-support-common-parent/spring-api-support-common-video-starter/README.md)
 - [成就系统模块文档](./spring-api-support-common-parent/spring-api-support-common-achievement-starter/README.md)
 - [签到模块文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md)
 - [核心层聚合器文档](./spring-api-support-common-parent/README.md)

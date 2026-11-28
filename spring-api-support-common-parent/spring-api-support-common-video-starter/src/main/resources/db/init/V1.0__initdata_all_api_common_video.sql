@@ -1,9 +1,0 @@
--- =====================================================================
--- V1.0__initdata_all_api_common_video.sql - spring-api-support-common-video-starter 全量种子
--- 通道: INITDATA 虚拟线程异步。
--- 说明: 本模块无种子数据，按全仓 init + initdata 两文件制保留纯注释 initdata；
---   FlywayLike 对空/纯注释脚本安全跳过。
--- 口径: 本文件不含任何 SQL 语句；表结构见 V1.0__init_all_api_common_video.sql。
--- @author CH
--- @since 4.0.0
--- =====================================================================

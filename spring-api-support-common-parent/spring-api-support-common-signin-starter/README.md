@@ -194,7 +194,7 @@ sequenceDiagram
 **与相邻模块取舍**
 
 - `spring-api-support-common-achievement-starter`：成就规则判定、事件消费、推送支撑属成就模块；签到模块只发布 `UserActionEvent` 并写入 KV 上下文，不实现成就业务。
-- 其他 `common-*` 模块（`spring-api-support-common-system-starter`、`spring-api-support-common-tenant-starter`、`spring-api-support-common-video-starter` 等）：与本模块无依赖关系，按需组合引入。
+- 其他 `common-*` 模块（`spring-api-support-common-system-starter`、`spring-api-support-common-tenant-starter` 等）：与本模块无依赖关系，按需组合引入。
 
 ## 8. 扩展点
 

@@ -1,11 +1,11 @@
 # ===========================================
-# 开发环境：本地 MySQL
+# 开发环境：统一使用 194 的 MySQL 与 Redis
 # ===========================================
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/serverdb?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
-    username: root
+    url: ${COLLECT_DB_URL:jdbc:mysql://127.0.0.1:3306/collectdb?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}
+    username: ${COLLECT_DB_USER:root}
     # 不再写死 root：留空默认，需要时设 COLLECT_DB_PASSWORD
     password: ${COLLECT_DB_PASSWORD:}
     hikari:
@@ -15,6 +15,12 @@ spring:
   sql:
     init:
       mode: never
+  data:
+    redis:
+      host: ${COLLECT_REDIS_HOST:127.0.0.1}
+      port: ${COLLECT_REDIS_PORT:6379}
+      username: ${COLLECT_REDIS_USER:}
+      password: ${COLLECT_REDIS_PASSWORD:}
 
 plugin:
   datasource:

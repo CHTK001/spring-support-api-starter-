@@ -27,7 +27,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @MapperScan({
         "com.chua.starter.system.mapper",
         "com.chua.starter.service.mapper",
-        "com.chua.starter.achievement.mapper",
         "com.chua.starter.job.support.store",
         "com.chua.starter.oauth.sso.support.mapper"
 })
@@ -54,7 +53,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         info = @Info(
                 title = "系统管理服务API",
                 version = "4.0.0",
-                description = "提供用户管理、角色管理、菜单管理、部门管理、成就系统等系统管理功能"
+                description = "提供用户管理、角色管理、菜单管理、部门管理等系统管理功能"
         )
 )
 /**

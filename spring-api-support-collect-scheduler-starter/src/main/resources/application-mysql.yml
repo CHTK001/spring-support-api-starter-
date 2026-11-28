@@ -3,21 +3,15 @@
 #
 # 2026-10-07 起为默认激活 profile（application.yml 的 active: mysql）。
 # 在此之前默认是 H2 文件库 —— H2 只留作显式演示（--spring.profiles.active=h2），
-# 生产/验收一律真实库：198 上为 MariaDB（127.0.0.1:3306/collect）。
-#
-# 服务器上 /opt/collect/config/application-mysql.yml 是外部配置，优先级高于
-# 本包内同名文件；两份内容保持同形（库名 collect、时区对齐主机时区）。
-#
-# 时区说明：serverTimezone 必须与主机系统时区一致，否则 timestamp 列
-# （sys_job_log_trigger_time 等）会整体偏移数小时。198 主机为 America/New_York，
-# 若部署主机时区不同，用外部 config 覆盖即可，不必重新打包。
+# 生产/验收一律真实库。2026-11-28 用户指定 MySQL 与 Redis 均归 172.16.9.194。
+# 连接信息可通过环境变量覆盖，密码由部署环境注入，时区统一 Asia/Shanghai。
 # ===========================================
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/collect?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/New_York
-    username: collect
-    password: Collect@2026
+    url: ${COLLECT_DB_URL:jdbc:mysql://127.0.0.1:3306/collectdb?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai}
+    username: ${COLLECT_DB_USER:root}
+    password: ${COLLECT_DB_PASSWORD}
     hikari:
       maximum-pool-size: 16
       minimum-idle: 2
@@ -27,15 +21,25 @@ spring:
       # 结构由 flyway 统一编排（各模块 jar 内的 db/init/V1.0__init_all_*.sql），
       # 这里关掉 Spring 自带的 schema/data 初始化，避免两套建表逻辑打架。
       mode: never
+  data:
+    redis:
+      # Redis 仅在 194 本机监听，采集宿主也部署于 194。
+      host: ${COLLECT_REDIS_HOST:127.0.0.1}
+      port: ${COLLECT_REDIS_PORT:6379}
+      username: ${COLLECT_REDIS_USER:}
+      password: ${COLLECT_REDIS_PASSWORD:}
 
 plugin:
+  redis:
+    server:
+      enable: ${COLLECT_REDIS_ENABLE:false}
   datasource:
     script:
       enable: true
       scan-mode: ONCE                          # 空库首次建表后不再动结构
       data-scan-mode: ONCE
 
-  # 多级缓存：本机不跑 Redis，必须显式声明只启用 caffeine 级别。
+  # 多级缓存默认只启用 caffeine；Redis 使用 194 回环地址，待部署明确启用。
   # 不声明时 plugin.cache.enabled 默认 false，multiLevelCacheManager 不会被创建，
   # 于是容器里剩下 10 个无 @Primary 的 CacheManager（redis-cache-* / aiCacheManager 等），
   # SysAnnouncementScheduleTask 按类型注入 CacheManager 时直接

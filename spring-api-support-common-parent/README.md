@@ -14,7 +14,6 @@ graph TB
         SYSTEM_APP["spring-api-support-system-starter"]
         OAUTH["spring-api-support-oauth-starter"]
         TENANTED["spring-api-support-tenanted-starter"]
-        VIDEO_APP["spring-api-support-video-starter"]
         MONITOR_APP["spring-api-support-monitor-starter"]
         SCHEDULER["spring-api-support-collect-scheduler-starter"]
     end
@@ -24,7 +23,6 @@ graph TB
         TENANT["common-tenant"]
         ACHIEVEMENT["common-achievement"]
         SIGNIN["common-signin"]
-        VIDEO["common-video"]
         SERVICE["common-service"]
         ENTITY["common-entity"]
         CONFIG["common-configuration"]
@@ -33,14 +31,10 @@ graph TB
     SYSTEM_APP --> SYSTEM
     SYSTEM_APP --> SERVICE
     SYSTEM_APP --> TENANT
-    SYSTEM_APP --> ACHIEVEMENT
-    SYSTEM_APP --> SIGNIN
     OAUTH --> SYSTEM
     OAUTH --> SERVICE
     TENANTED --> SYSTEM
     TENANTED --> TENANT
-    VIDEO_APP --> VIDEO
-    VIDEO_APP --> SERVICE
     MONITOR_APP --> SERVICE
     SCHEDULER --> TENANT
 
@@ -49,7 +43,6 @@ graph TB
     SYSTEM --> CONFIG
     TENANT --> SYSTEM
     SIGNIN --> ACHIEVEMENT
-    VIDEO --> SERVICE
     SERVICE --> ENTITY
     SERVICE --> CONFIG
 ```
@@ -65,7 +58,6 @@ graph TB
 | spring-api-support-common-system-starter | 系统服务模块：用户、角色、菜单、部门等基础系统服务 | [README](./spring-api-support-common-system-starter/README.md) |
 | spring-api-support-common-achievement-starter | 通用成就系统：基于 KvEngine 统计 + CircuitBreaker 判定 + WebSocket 推送 | [README](./spring-api-support-common-achievement-starter/README.md) |
 | spring-api-support-common-signin-starter | 通用签到模块：每日签到 + 连续天数 + 积分 + 成就联动 | [README](./spring-api-support-common-signin-starter/README.md) |
-| spring-api-support-common-video-starter | 通用视频服务：面向 `vue-support-video-starter` 提供视频资源中心检索、分类、详情与数据源接口 | [README](./spring-api-support-common-video-starter/README.md) |
 
 > 无 README 的模块，职责摘自其 `pom.xml` 的 `<description>`。
 
@@ -82,11 +74,6 @@ graph TB
 | spring-api-support-common-system-starter | `plugin.system.security`、`plugin.system.header-policy` | `SystemSecurityProperties`、`HeaderPolicyProperties`、`SysUserService`、`SystemAutoConfiguration` |
 | spring-api-support-common-achievement-starter | 无 `@ConfigurationProperties`（Redis KV + 事件驱动） | `AchievementService`、`AchievementEventListener`、`AchievementAutoConfiguration` |
 | spring-api-support-common-signin-starter | 无 `@ConfigurationProperties`（Redis 防抖 + 表结构脚本） | `SignInController`、`SignInAutoConfiguration` |
-| spring-api-support-common-video-starter | `spring.video` | `VideoProperties`、`VideoSearchController`、`VideoAutoConfiguration` |
-
-## 孤儿模块说明
-
-`spring-api-support-collect-starter/`（采集调度一体化平台：可视化流程编排 + 复用调度平台作业台账）目录存在于本聚合器下，其 `pom.xml` 的 `<parent>` 也指向本聚合器，但**未列入本聚合器 `<modules>`**，因此当前不参与聚合构建。另：`backups/` 为本地备份目录，不参与构建。两者是否纳入构建，需在确认业务归属后另行决策。
 
 ## 如何新增子模块
 

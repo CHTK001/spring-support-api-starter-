@@ -30,7 +30,6 @@
 │   ├── application.yml         # base 配置（打包自带副本，外置优先）
 │   ├── application-server.yml  # ★server profile（datasource/redis/oauth 关键配置）
 │   ├── application-dev*.yml    # 打包携带，未被加载（server profile 生效）
-│   ├── application-h2.yml
 │   ├── application-verify-*.yml
 │   └── oauth.whitelist         # 空模板占位
 ├── logs/system.log             # 运行日志

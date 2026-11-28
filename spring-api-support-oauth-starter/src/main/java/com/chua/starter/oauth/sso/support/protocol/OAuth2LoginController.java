@@ -8,7 +8,7 @@ import com.chua.starter.oauth.client.support.user.LoginResult;
 import com.chua.starter.oauth.sso.support.check.LoginCheck;
 import com.chua.starter.oauth.sso.support.properties.AuthServerProperties;
 import com.chua.starter.oauth.sso.support.properties.ThirdPartyLoginProperties;
-import com.chua.starter.service.dto.setting.AuthRequestFactory;
+import com.chua.starter.sso.support.AuthRequestFactory;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;

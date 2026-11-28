@@ -39,7 +39,7 @@
          payment-starter 已传递该依赖，此处显式声明以固化宿主对鉴权契约的直接引用。 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-oauth-client-starter</artifactId>
+      <artifactId>spring-support-oauth-starter</artifactId>
     </dependency>
     <!-- 数据源运行时（分库分表 / Calcite 联邦）的类硬引用 com.chua.shardingv5.** 与
          calcite，而 datasource-starter 把两者声明为 optional（不随依赖传递）。

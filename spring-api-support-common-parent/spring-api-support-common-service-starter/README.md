@@ -1,6 +1,6 @@
 # spring-api-support-common-service-starter
 
-平台级通用服务 starter：提供系统设置/配置中心（含配置热更新）、数据字典、文件上传与分片文件系统、操作日志、节假日、行政区划、银行卡 BIN、天气、SPI 选项查询等基础能力。在 `spring-support-api-starter` 体系中属于**基础层（通用服务层）**：上承 `spring-support-parent` 公共层，下供 `common-system`、`common-video`/`video`、`monitor`、`system` 等上层 starter 复用；本模块只做「通用服务 + 装配」，不实现具体业务域规则。
+平台级通用服务 starter：提供系统设置/配置中心（含配置热更新）、数据字典、文件上传与分片文件系统、操作日志、节假日、行政区划、银行卡 BIN、天气、SPI 选项查询等基础能力。在 `spring-support-api-starter` 体系中属于**基础层（通用服务层）**：上承 `spring-support-parent` 公共层，下供 `common-system`、`monitor`、`system` 等上层 starter 复用；本模块只做「通用服务 + 装配」，不实现具体业务域规则。
 
 ## 1. 架构图
 
@@ -29,7 +29,7 @@ flowchart TB
         ENT["spring-api-support-common-entity-starter<br/>实体 + 表结构"]
         CFG["spring-api-support-common-configuration-starter<br/>配置定义"]
         COMMON["spring-support-common-starter<br/>ApiProperties / 缓存常量 / FileStorage / JdkHttpServer / SPI"]
-        OAUTH["spring-support-oauth-client-starter<br/>@Permission / @TokenForIgnore"]
+        OAUTH["spring-support-oauth-starter<br/>@Permission / @TokenForIgnore"]
         REDIS["spring-support-redis-starter"]
         DS["spring-support-datasource-starter<br/>provided"]
         SEARCH["spring-support-datasearch-starter<br/>天气/定位/台风"]
@@ -151,7 +151,7 @@ Maven 坐标（版本经父 POM `spring-api-support-common-parent` 管理）：
 1. 引入依赖，宿主应用自动装配（无需额外 `@ComponentScan`）。
 2. 准备关系型数据库（MySQL/H2）：建表与种子脚本位于本模块 `src/main/resources/db/init`——`V1.2__init_all_api_common_service.sql`（并入原 V1.0）创建 19 张表（`sys_dict`、`sys_dict_item`、`sys_dict_item_property`、`sys_setting`、`sys_setting_group`、`sys_setting_history`、`sys_log`、`sys_holiday`、`sys_city`、`sys_bank_bins`、`sys_file_system`、`sys_file_system_part`、`sys_file_system_group`、`sys_file_system_setting`、`sys_request_trace_raw`、`sys_request_trace_behavior`、`sys_request_statistics`、`sys_limit_configuration`、`sys_limit_record`），`V1.2__initdata_all_api_common_service.sql`（并入原 V1.0 initdata 与原 `V1.1__initdata_smtp_sms_account.sql`——smtp/sms 旧凭据行停用并补 `accountId` 行）幂等写入字典种子（厂家、模板类型等）；存量库由 `CommonServiceSchemaInitializer` 自动补列。
 3. 配置数据源与 Redis：热更新配置（`sys:hot-reload:config`）、设置下发（`/v2/setting/default`）、SPI 选项等缓存均走 Redis CacheManager。
-4. 认证：接口普遍依赖 `spring-support-oauth-client-starter` 的登录态与 `@Permission` 注解；`GET /v2/setting/default`、`GET /v2/setting/sso/providers`、`GET /v2/file/view/{bucket}/{fileName}` 已通过 `@TokenForIgnore` 匿名放行。
+4. 认证：接口普遍依赖 `spring-support-oauth-starter` 的登录态与 `@Permission` 注解；`GET /v2/setting/default`、`GET /v2/setting/sso/providers`、`GET /v2/file/view/{bucket}/{fileName}` 已通过 `@TokenForIgnore` 匿名放行。
 5. 可选集成：引入 `spring-support-filesystem-starter`、`spring-support-socket-io-starter`、`spring-support-job-starter` 分别启用对应能力；天气接口依赖外网 `wttr.in`（超时/离线返回降级数据）。
 6. 中间件清单：关系型数据库（必需）、Redis（必需）、可选 Socket.IO、可选任务调度、外网 HTTP（天气）。
 

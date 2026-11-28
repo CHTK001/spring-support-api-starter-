@@ -16,12 +16,6 @@
       <artifactId>aspectjweaver</artifactId>
       <version>1.9.25.1</version>
     </dependency>
-    <!-- OIDC 登录（Nimbus 官方 SDK：discovery / 授权 / token / id_token 校验 / userinfo） -->
-    <dependency>
-      <groupId>com.nimbusds</groupId>
-      <artifactId>oauth2-oidc-sdk</artifactId>
-      <version>11.38.2</version>
-    </dependency>
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-entity-starter</artifactId>
@@ -39,7 +33,12 @@
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-oauth-client-starter</artifactId>
+      <artifactId>spring-support-oauth-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-oauth-third-starter</artifactId>
+      <version>${module.version}</version>
     </dependency>
     <!-- 设置缓存键需要按租户库维度隔离（读线程上的数据源上下文）。
          作用域与合作方一致用 provided：运行期由宿主应用提供，未引入时
@@ -49,39 +48,20 @@
       <artifactId>spring-support-datasource-starter</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!-- 顶栏天气 / 定位 / 台风（/v2/weather、/v2/location、/v2/typhoon）：
-         实现已下沉到 spring 层共享模块，本模块只做依赖引入（自动配置注册控制器）。
-         版本显式写出：本模块的 parent relativePath 指向的是 common-parent（坐标不匹配），
-         Maven 会回落到仓库里的 api-parent pom，依赖管理里的版本可能陈旧。 -->
+    <!-- IP 归属地查询的默认实现与备选实现随数据检索能力一起提供；xdb 资源只随默认实现携带。 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-datasearch-starter</artifactId>
-      <version>${module.version}</version>
+      <artifactId>utils-support-ip2region-starter</artifactId>
+      <version>${utils.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-geoip2-starter</artifactId>
+      <version>${utils.version}</version>
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-configuration-starter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-filesystem-starter</artifactId>
-      <version>${module.version}</version>
-      <optional>true</optional>
-    </dependency>
-    <dependency>
-      <groupId>io.github.resilience4j</groupId>
-      <artifactId>resilience4j-ratelimiter</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>io.github.resilience4j</groupId>
-      <artifactId>resilience4j-annotations</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-socket-io-starter</artifactId>
-      <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>com.chua</groupId>
@@ -102,7 +82,7 @@
     </dependency>
     <dependency>
       <groupId>jakarta.servlet</groupId>
-<artifactId>jakarta.servlet-api</artifactId>
+      <artifactId>jakarta.servlet-api</artifactId>
       <scope>provided</scope>
     </dependency>
     </dependencies>
