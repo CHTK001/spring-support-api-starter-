@@ -1,6 +1,7 @@
 package com.chua.payment.support.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.payment.support.entity.PaymentOrder;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -16,4 +17,17 @@ import org.apache.ibatis.annotations.Mapper;
  */
 @Mapper
 public interface PaymentOrderMapper extends BaseMapper<PaymentOrder> {
+
+    /**
+     * 锁定最新订单，所有订单、退款与券联动先取订单锁，再取退款或券锁。
+     *
+     * @param id 订单标识
+     * @return 未删除订单，不存在时返回 null
+     */
+    default PaymentOrder selectForUpdate(Long id) {
+        return selectOne(new LambdaQueryWrapper<PaymentOrder>()
+                .eq(PaymentOrder::getId, id)
+                .and(w -> w.isNull(PaymentOrder::getDeleted).or().eq(PaymentOrder::getDeleted, 0))
+                .last("FOR UPDATE"));
+    }
 }

@@ -8,23 +8,19 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.spring.support.configuration.SpringBeanUtils;
 import com.chua.starter.common.support.utils.CookieUtil;
 import com.chua.starter.oauth.client.support.enums.AuthType;
-import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.provider.LoginData;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.sso.pojo.LoginResult;
-import com.chua.starter.sso.service.SysUserThirdPartyService;
+import com.chua.starter.sso.service.MiniAppIdentityService;
 import com.chua.starter.system.service.impl.SysLoginServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 
-import com.chua.common.support.reflection.ReflectUtils;
-
 import java.util.HashMap;
 import java.util.Map;
 
 import static com.chua.common.support.lang.code.ReturnCode.REQUEST_PARAM_ERROR;
-import static com.chua.common.support.lang.code.ReturnCode.USERNAME_OR_PASSWORD_ERROR;
 import static com.chua.spring.support.utils.RequestUtils.getIpAddress;
 
 /**
@@ -35,8 +31,8 @@ import static com.chua.spring.support.utils.RequestUtils.getIpAddress;
  * 2. 前端调用 wx.获取phone数字() 获取手机号加密数据（或直接传 phone编码）
  * 3. 后端通过 编码 换取 会话_键 与 openid
  * 4. 后端通过 phone编码 获取手机号
- * 5. 使用手机号作为用户名进行登录认证
- * 6. 更新或创建 sys用户thirdparty 记录，保存 openid
+ * 5. 原子关联手机号账号和 openid
+ * 6. 进入统一二次认证及令牌签发流程
  * </p>
  *
  * @since 2024/12/11
@@ -63,7 +59,7 @@ public class WeixinMiniLoginHandler implements LoginHandler {
     public ReturnResult<LoginResult> login(SysLoginServiceImpl sysLoginService, LoginData loginData,
                                            HttpServletRequest request, HttpServletResponse response,
                                            String fingerprint) {
-        log.info("微信小程序登录开始，用户: {}", loginData.getUsername());
+        log.debug("微信小程序登录开始");
 
         // 获取微信小程序处理器
         Object tencentMaHandler = getTencentMaHandler();
@@ -90,53 +86,47 @@ public class WeixinMiniLoginHandler implements LoginHandler {
                 return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "微信授权码无效");
             }
             String openid = getPropertyValue(sessionInfo, "openid");
-            String sessionKey = getPropertyValue(sessionInfo, "sessionKey");
-            log.debug("微信登录获取到 openid: {}, sessionKey: {}", openid, sessionKey);
+            if (StringUtils.isBlank(openid)) {
+                return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "微信身份缺失，请重新授权");
+            }
 
             // 3. 获取手机号
-            String phoneNumber = getPhoneNumber(tencentMaHandler, phoneCode, loginData);
+            String phoneNumber = getPhoneNumber(tencentMaHandler, phoneCode);
             if (StringUtils.isBlank(phoneNumber)) {
                 log.warn("微信登录无法获取手机号");
                 return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "无法获取手机号，请授权后重试");
             }
-            log.info("微信登录获取到手机号: {}", phoneNumber);
+            // 本入口未提供独立库租户定位，禁止误将租户用户注册到主库。
+            if (StringUtils.isNotBlank(loginData.getTenantId()) || StringUtils.isNotBlank(loginData.getTenantCode())) {
+                return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "小程序暂不支持租户登录");
+            }
+            MiniAppIdentityService identities = SpringBeanUtils.getBean(MiniAppIdentityService.class);
+            if (identities == null) {
+                return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "小程序身份关联服务未配置");
+            }
+            var user = identities.resolve(openid, phoneNumber, request);
 
-            // 4. 使用手机号作为用户名进行登录认证
+            // 身份事务已提交后才能进入二次认证或签发令牌。
             String address = getIpAddress(request);
-            AuthClientExecute clientExecute = AuthClientExecute.getInstance();
-            long startTime = System.currentTimeMillis();
-
- // 获取租户标识
-            var tenantId = loginData.getTenantId();
 
             Map<String, Object> wechatExt = new HashMap<>();
             wechatExt.put("address", address);
             wechatExt.put("fingerprint", fingerprint);
             wechatExt.put("ua", request.getHeader("User-Agent"));
             wechatExt.put("openid", openid);
-            wechatExt.put("sessionKey", sessionKey);
             wechatExt.put("thirdPartyType", THIRD_PARTY_TYPE);
-            wechatExt.put("tenantId", tenantId);
-
-            LoginAuthResult accessToken = clientExecute.getAccessToken(
-                    phoneNumber,
-                    openid,
-                    AuthType.WECHAT,
-                    wechatExt
-            );
-
-            log.info("微信登录认证耗时: {}ms", System.currentTimeMillis() - startTime);
+            LoginAuthResult accessToken = sysLoginService.issueVerifiedLogin(user, AuthType.THIRD_PARTY, wechatExt);
+            if (accessToken != null && accessToken.getSecondFactor() != null) {
+                return ReturnResult.ok(LoginResult.builder().secondFactor(accessToken.getSecondFactor()).build());
+            }
 
             if (accessToken == null) {
-                return ReturnResult.error(USERNAME_OR_PASSWORD_ERROR.getCode(), "微信登录失败，用户不存在");
+                return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "微信登录失败，请重新授权");
             }
 
-            if (accessToken.getCode() != 200) {
+            if (accessToken.getCode() != 200 || StringUtils.isBlank(accessToken.getToken())) {
                 return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), accessToken.getMessage());
             }
-
-            // 5. 更新或创建第三方绑定信息
-            updateThirdPartyBinding(phoneNumber, openid);
 
             // 6. 构建登录结果
             LoginResult loginResult = LoginResult.builder()
@@ -149,11 +139,11 @@ public class WeixinMiniLoginHandler implements LoginHandler {
                     .build();
 
             CookieUtil.set(response, "x-oauth-cookie", accessToken.getToken(), true);
-            log.info("微信小程序登录成功，手机号: {}", phoneNumber);
+            log.info("微信小程序登录成功，userId={}", user.getSysUserId());
             return ReturnResult.ok(loginResult);
 
         } catch (Exception e) {
-            log.error("微信小程序登录异常: {}", e.getMessage(), e);
+            log.warn("微信小程序登录未完成: exception={}", e.getClass().getSimpleName());
             return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "微信登录异常，请稍后重试");
         }
     }
@@ -163,10 +153,9 @@ public class WeixinMiniLoginHandler implements LoginHandler {
      *
      * @param tencentMaHandler 微信小程序处理器
      * @param phoneCode        手机号授权码
-     * @param loginData        登录数据
      * @return 手机号
      */
-    private String getPhoneNumber(Object tencentMaHandler, String phoneCode, LoginData loginData) {
+    private String getPhoneNumber(Object tencentMaHandler, String phoneCode) {
  // 优先使用 phone编码 获取手机号（新版微信接口）
         if (StringUtils.isNotBlank(phoneCode)) {
             try {
@@ -182,13 +171,8 @@ public class WeixinMiniLoginHandler implements LoginHandler {
                     }
                 }
             } catch (Exception e) {
-                log.warn("通过 phoneCode 获取手机号失败: {}", e.getMessage());
+                log.warn("微信手机号授权失败: {}", e.getClass().getSimpleName());
             }
-        }
-
-        // 兼容：直接传入的手机号（用于测试或已授权场景）
-        if (StringUtils.isNotBlank(loginData.getUsername())) {
-            return loginData.getUsername();
         }
 
         return null;
@@ -206,7 +190,7 @@ public class WeixinMiniLoginHandler implements LoginHandler {
         try {
             return ReflectUtils.invoke(target, methodName, Object.class, args);
         } catch (Exception e) {
-            log.error("反射调用方法 {} 失败: {}", methodName, e.getMessage(), e);
+            log.warn("微信平台方法调用失败: method={}, exception={}", methodName, e.getClass().getSimpleName());
             return null;
         }
     }
@@ -230,26 +214,6 @@ public class WeixinMiniLoginHandler implements LoginHandler {
         } catch (Exception e) {
             log.debug("获取属性 {} 失败: {}", propertyName, e.getMessage());
             return null;
-        }
-    }
-
-    /**
-     * 更新或创建第三方绑定信息
-     *
-     * @param phoneNumber     手机号
-     * @param openid          微信 openid
-     */
-    private void updateThirdPartyBinding(String phoneNumber, String openid) {
-        try {
-            SysUserThirdPartyService service = SpringBeanUtils.getBean(SysUserThirdPartyService.class);
-            if (service == null) {
-                log.warn("SysUserThirdPartyService 未找到，跳过第三方绑定更新");
-                return;
-            }
-            service.bindMiniAppByValue(THIRD_PARTY_TYPE, "微信小程序", phoneNumber, openid);
-            log.info("微信小程序第三方绑定信息已处理，手机号: {}, openid: {}", phoneNumber, openid);
-        } catch (Exception e) {
-            log.error("更新第三方绑定信息失败: {}", e.getMessage(), e);
         }
     }
 

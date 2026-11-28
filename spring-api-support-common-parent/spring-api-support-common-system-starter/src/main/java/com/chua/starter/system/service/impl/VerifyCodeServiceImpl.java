@@ -11,7 +11,7 @@ import com.chua.starter.system.support.verify.VerifyCodeChannel;
 import com.chua.starter.system.support.verify.VerifyCodeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationContext;
+import com.chua.starter.system.support.verify.VerifyCodeStorage;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -42,7 +42,7 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /** 引擎按配置 Bean 名选择，空配置使用默认类型装配。 */
-    private final ApplicationContext applicationContext;
+    private final VerifyCodeStorage storage;
     /** 共用配置。 */
     private final VerifyCodeProperties properties;
 
@@ -168,13 +168,7 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
      * @return 已校验能力的共享引擎
      */
     private KvEngine engine() {
-        KvEngine engine = properties.kvEngine().isEmpty()
-                ? applicationContext.getBean(KvEngine.class)
-                : applicationContext.getBean(properties.kvEngine(), KvEngine.class);
-        if (!engine.supportsTtl() || !engine.supportsCompareAndSet()) {
-            throw new IllegalStateException("验证码 KV 引擎必须支持 TTL 和原子比较更新: " + properties.kvEngine());
-        }
-        return engine;
+        return storage.engine();
     }
 
     /**

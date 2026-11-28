@@ -62,7 +62,7 @@ public class OrderStateMachineServiceImpl implements OrderStateMachineService {
      * @return 事件发送与状态落库的流转结果
      */
     public OrderTransitionResult sendEvent(Long orderId, OrderEvent event, String operator) {
-        PaymentOrder order = paymentOrderMapper.selectById(orderId);
+        PaymentOrder order = paymentOrderMapper.selectForUpdate(orderId);
         if (order == null) {
             return OrderTransitionResult.REJECTED;
         }
@@ -83,8 +83,9 @@ public class OrderStateMachineServiceImpl implements OrderStateMachineService {
         boolean accepted = stateMachine.sendEvent(message);
         if (!accepted) {
             stateMachine.stop();
-            PaymentOrder latest = paymentOrderMapper.selectById(orderId);
+            PaymentOrder latest = paymentOrderMapper.selectForUpdate(orderId);
             if (isDuplicateTargetState(event, latest)) {
+                syncCoupon(latest);
                 log.info("订单状态已由其他节点满足事件结果 orderId={}, event={}, state={}", orderId, event, latest.getStatus());
                 return OrderTransitionResult.DUPLICATED;
             }
@@ -100,8 +101,9 @@ public class OrderStateMachineServiceImpl implements OrderStateMachineService {
                     .and(wrapper -> wrapper.isNull(PaymentOrder::getDeleted).or().eq(PaymentOrder::getDeleted, 0))
                     .set(PaymentOrder::getStatus, toState.name()));
             if (updated == 0) {
-                PaymentOrder latest = paymentOrderMapper.selectById(orderId);
+                PaymentOrder latest = paymentOrderMapper.selectForUpdate(orderId);
                 if (latest != null && toState.name().equals(latest.getStatus())) {
+                    syncCoupon(latest);
                     log.info("订单状态已由其他节点完成流转 orderId={}, event={}, target={}", orderId, event, toState);
                     return OrderTransitionResult.DUPLICATED;
                 }
@@ -112,14 +114,21 @@ public class OrderStateMachineServiceImpl implements OrderStateMachineService {
             orderStateLogService.log(new com.chua.payment.support.dto.OrderStateLogRequest(
                     orderId, fromState.name(), toState.name(), event.name(), operator,
                     String.format("状态转换: %s -> %s", fromState.getDescription(), toState.getDescription())));
-            if (toState == OrderState.PAID) {
-                couponService.confirmUsed(order.getOrderNo());
-            } else if (toState == OrderState.CANCELLED || toState == OrderState.TIMEOUT || toState == OrderState.FAILED) {
-                couponService.restoreByOrder(order.getOrderNo());
-            }
+            order.setStatus(toState.name());
+            syncCoupon(order);
             return OrderTransitionResult.APPLIED;
         } finally {
             stateMachine.stop();
+        }
+    }
+
+    /** 重复通知也只按订单当前状态做幂等联动，不重复操作日志或支付流水。 */
+    private void syncCoupon(PaymentOrder order) {
+        OrderState state = OrderState.valueOf(order.getStatus());
+        if (state == OrderState.PAID || state == OrderState.COMPLETED) {
+            couponService.confirmUsed(order.getOrderNo());
+        } else if (state == OrderState.CANCELLED || state == OrderState.TIMEOUT || state == OrderState.FAILED) {
+            couponService.restoreByOrder(order.getOrderNo());
         }
     }
 

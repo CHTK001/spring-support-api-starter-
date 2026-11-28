@@ -7,8 +7,7 @@ import com.chua.starter.common.support.utils.CookieUtil;
 import com.chua.spring.support.utils.RequestUtils;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.system.mapper.SysUserMapper;
-import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
-import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
+import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.system.pojo.EmailCodeRequest;
 import com.chua.starter.system.pojo.EmailLoginRequest;
@@ -63,11 +62,6 @@ public class EmailCodeServiceImpl implements EmailCodeService {
      * 登录服务
      */
     private final SysLoginService sysLoginService;
-    /**
-     * 认证客户端配置（判断 static / 远程协议）
-     */
-    private final AuthClientProperties authClientProperties;
-
     @Override
     public ReturnResult<Boolean> sendCode(EmailCodeRequest request) {
         String email = request.email();
@@ -109,16 +103,12 @@ public class EmailCodeServiceImpl implements EmailCodeService {
             return ReturnResult.error("该邮箱未注册或账号已被禁用");
         }
 
-        // 签发令牌：static 复用本地令牌构建；远程协议经 OAuth 按账号签发
-        LoginAuthResult accessToken;
-        if (authClientProperties != null && "static".equalsIgnoreCase(authClientProperties.getProtocol())) {
-            accessToken = sysLoginService.issueLocalToken(user);
-        } else {
-            Map<String, Object> ext = new HashMap<>();
-            ext.put("loginType", "email");
-            ext.put("email", email);
-            ext.put("address", RequestUtils.getIpAddress(httpRequest));
-            accessToken = AuthClientExecute.getInstance().emailLogin(user.getSysUserUsername(), ext);
+        Map<String, Object> ext = new HashMap<>();
+        ext.put("loginType", "email");
+        ext.put("address", RequestUtils.getIpAddress(httpRequest));
+        LoginAuthResult accessToken = sysLoginService.issueVerifiedLogin(user, AuthType.EMAIL, ext);
+        if (accessToken != null && accessToken.getSecondFactor() != null) {
+            return ReturnResult.ok(LoginResult.builder().secondFactor(accessToken.getSecondFactor()).build());
         }
 
         if (accessToken == null || StringUtils.isEmpty(accessToken.getToken())) {

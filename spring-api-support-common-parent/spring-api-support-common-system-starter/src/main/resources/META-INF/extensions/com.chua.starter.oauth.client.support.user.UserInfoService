@@ -1,4 +1,7 @@
 com.chua.starter.system.login.UserLoginService
+com.chua.starter.system.login.SmsVerifiedLoginService
+com.chua.starter.system.login.EmailVerifiedLoginService
+com.chua.starter.system.login.ThirdPartyLoginService
 com.chua.starter.system.login.TenantUserLoginService
 com.chua.starter.system.login.DingtalkLoginService
 com.chua.starter.system.login.GiteeLoginService

@@ -41,6 +41,13 @@ public interface PaymentRefundOrderService {
     PaymentRefundOrder getByRefundNo(String refundNo);
 
     /**
+     * 在当前事务中依次锁定所属订单与退款单，供通知去重和聚合使用。
+     * @param refundNo 退款单号
+     * @return 当前退款单
+     */
+    PaymentRefundOrder lockByRefundNo(String refundNo);
+
+    /**
      * 根据第三方退款单号获取退款单。
      * @param thirdPartyRefundNo 第三方退款单号
      * @return 获取到的退款单

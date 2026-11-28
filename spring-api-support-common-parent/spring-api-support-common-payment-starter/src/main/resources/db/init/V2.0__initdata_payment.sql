@@ -1,5 +1,5 @@
 -- =====================================================================
--- V2.0__initdata_payment.sql - spring-support-payment-starter 全量种子（占位）
+-- V2.0__initdata_payment.sql - spring-api-support-common-payment-starter 全量种子（占位）
 -- 通道: INITDATA 虚拟线程异步；表结构就位后执行。
 -- 说明: 本模块暂无初始化数据，保留空脚本占位。
 --   此前分散的 V1.0__initdata_all_payment.sql 已在本次收敛中并入本文件并删除。

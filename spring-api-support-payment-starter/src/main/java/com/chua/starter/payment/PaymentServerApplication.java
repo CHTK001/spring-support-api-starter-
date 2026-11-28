@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Bean;
 /**
  * 支付系统可部署宿主。
  *
- * <p>通过自动装配加载 spring-support-payment-starter 的 PaymentAutoConfiguration
+ * <p>通过自动装配加载 spring-api-support-common-payment-starter 的 PaymentAutoConfiguration
  * （商户、渠道、订单、钱包、对账等完整支付业务），并提供本地管理员鉴权装配
  * （{@link com.chua.starter.payment.config.PaymentHostAuthFilterConfig}）。</p>
  *

@@ -17,6 +17,8 @@ public class SysUserRoleServiceImpl extends ServiceImpl<SysUserRoleMapper, SysUs
      * 保存用户角色
     */
     public void saveUserRole(Integer sysUserId, String roleCode) {
-        baseMapper.saveUserRole(sysUserId, roleCode);
+        if (baseMapper.saveUserRole(sysUserId, roleCode) != 1) {
+            throw new IllegalStateException("用户角色配置缺失或不唯一，无法完成注册");
+        }
     }
 }

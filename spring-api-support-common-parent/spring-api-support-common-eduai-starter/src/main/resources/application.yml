@@ -4,7 +4,7 @@ server:
 
 spring:
   application:
-    name: spring-support-eduai-starter
+    name: spring-api-support-common-eduai-starter
   main:
     allow-bean-definition-overriding: true
   servlet:

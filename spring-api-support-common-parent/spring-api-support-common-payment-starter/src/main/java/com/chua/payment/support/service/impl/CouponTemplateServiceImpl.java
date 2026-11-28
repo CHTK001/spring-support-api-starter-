@@ -203,8 +203,7 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
     /** 兼容旧版无限量发券未累加 issuedCount 的数据，不允许删除发券历史。 */
     private boolean hasIssued(CouponTemplate template) {
         return (template.getIssuedCount() != null && template.getIssuedCount() > 0)
-                || couponMapper.selectCount(new LambdaQueryWrapper<Coupon>()
-                .eq(Coupon::getTemplateId, template.getId())) > 0;
+                || couponMapper.countIssuedForUpdate(template.getId()) > 0;
     }
 
     /** 新增或尚未发放的模板不能设置为已过期。 */
@@ -262,7 +261,9 @@ public class CouponTemplateServiceImpl implements CouponTemplateService {
                 template.getAmount(),
                 template.getMinOrderAmount(),
                 template.getTotalCount(),
-                template.getIssuedCount(),
+                Math.max(template.getIssuedCount() == null ? 0 : template.getIssuedCount(),
+                        Math.toIntExact(couponMapper.selectCount(new LambdaQueryWrapper<Coupon>()
+                                .eq(Coupon::getTemplateId, template.getId())))),
                 template.getPerUserLimit(),
                 template.getValidDays(),
                 template.getValidStartAt(),

@@ -1,5 +1,5 @@
 -- =====================================================================
--- V2.8__init_all_device.sql - spring-support-device-starter 全量表结构（Flyway 收敛版）
+-- V2.8__init_all_device.sql - spring-api-support-common-device-starter 全量表结构（Flyway 收敛版）
 -- 通道: INIT 同步建表（表结构先于种子数据就位）
 -- 说明: 本文件是 device 模块唯一的建表入口。本次收敛把
 --   V2.6__init_all_device.sql（全量建表）与 db/migration 下
@@ -15,7 +15,7 @@
 -- >>>>>>> merged from V2.6__init_all_device.sql <<<<<<<
 
 -- =====================================================================
--- V2.6__init_all_device.sql - spring-support-device-starter 全量表结构
+-- V2.6__init_all_device.sql - spring-api-support-common-device-starter 全量表结构
 -- 通道: INIT 同步建表（表结构先于种子数据就位）
 -- 版本递进原因: FlywayLike 按「脚本名 + 版本」记账，命中成功记录即跳过，
 --   故本次「清除动态 DDL + 审计列内联」必须递进版本号（V2.4/V2.5 -> V2.6），

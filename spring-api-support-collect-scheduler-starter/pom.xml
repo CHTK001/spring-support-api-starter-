@@ -13,6 +13,11 @@
     采集能力与调度台账分别由两个被依赖模块提供，本模块只做装配与打包，不含业务实现。</description>
 
   <dependencies>
+    <!-- 健康检查运行时：部署壳显式提供 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-health</artifactId>
+    </dependency>
     <!-- 采集模块：流程编排 / 执行引擎 / 任务与结果 / 变量与函数 / 通知 -->
     <dependency>
       <groupId>com.chua</groupId>
@@ -22,11 +27,6 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datalake-starter</artifactId>
-    </dependency>
-    <!-- OSGi 插件框架（/osgi/** 与前端「插件中心」）：部署级能力选择，Felix 启动失败只记日志不阻断采集 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-osgi-starter</artifactId>
     </dependency>
     <!-- 调度模块：启动类 @MapperScan 与控制台直接使用；collect 侧声明为 optional，故此处必须显式声明 -->
     <dependency>

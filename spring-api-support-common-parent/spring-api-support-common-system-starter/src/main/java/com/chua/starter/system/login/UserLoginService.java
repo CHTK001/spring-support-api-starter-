@@ -13,6 +13,10 @@ import com.chua.common.support.spi.annotations.Spi;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.chua.starter.oauth.client.support.enums.AuthType;
+import com.chua.starter.system.support.verify.VerifiedLoginGrantStore;
+import java.util.Map;
 
 
 /**
@@ -33,6 +37,10 @@ public class UserLoginService extends AbstractUserLoginService {
      * 登录类型前缀
      */
     private static final String LOGIN_TYPE_PREFIX = "system";
+
+    /** 统一登录流程签发的一次性证明，只有此处负责核销。 */
+    @Autowired
+    private VerifiedLoginGrantStore verifiedLoginGrants;
 
     @Override
     /**
@@ -56,6 +64,9 @@ public class UserLoginService extends AbstractUserLoginService {
      * 校验Login
     */
     public UserResume checkLogin(String principal, String credential, String address, Object ext) {
+        if (ext instanceof Map<?, ?> map && Boolean.TRUE.equals(map.get("verifiedLogin"))) {
+            return verifiedLogin(principal, credential, address, AuthType.WEB);
+        }
         String redisKey = LOGIN_TYPE_PREFIX + ":login_error:" + principal;
         long startTime = System.currentTimeMillis();
 
@@ -104,6 +115,32 @@ public class UserLoginService extends AbstractUserLoginService {
                 System.currentTimeMillis() - startTime);
 
         return loginInfo(principal, user, address);
+    }
+
+    /**
+     * 核销绑定用户及固定认证类型的可信凭证后，回读当前账号。
+     * @param principal 本地用户 ID
+     * @param credential 一次性可信凭证
+     * @param address 客户端地址
+     * @param type 实现固定的认证类型，不能由 ext 决定
+     * @return 当前身份或拒绝原因
+     */
+    protected UserResume verifiedLogin(String principal, String credential, String address, AuthType type) {
+        Integer userId;
+        try {
+            userId = Integer.valueOf(principal);
+        } catch (NumberFormatException e) {
+            return new UserResume("可信登录凭证无效");
+        }
+        if (!verifiedLoginGrants.consume(credential, userId, type)) {
+            return new UserResume("可信登录凭证无效或已使用");
+        }
+        SysUser user = sysUserMapper.selectById(userId);
+        if (user == null || !Integer.valueOf(SystemConstant.USER_STATUS_ENABLED).equals(user.getSysUserStatus())
+                || !Integer.valueOf(SystemConstant.NOT_DELETED).equals(user.getSysUserDelete())) {
+            return new UserResume("账号不存在或已被禁用");
+        }
+        return loginInfo(user.getSysUserUsername(), user, address);
     }
 
     @Override

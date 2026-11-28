@@ -16,48 +16,48 @@
       <artifactId>spring-webmvc</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- 共享契约：ReturnResult / 鉴权与异常 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
-    <!-- MyBatis Plus 依赖 -->
-    <dependency>
-      <groupId>com.baomidou</groupId>
-      <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.baomidou</groupId>
-      <artifactId>mybatis-plus-jsqlparser</artifactId>
-    </dependency>
+    <!-- 接口文档注解（@Tag / @Operation，provided） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-swagger-starter</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- MyBatis-Plus 映射与分页（商户 / 订单表） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
+    <!-- 统一鉴权客户端：令牌校验与当前用户 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-oauth-starter</artifactId>
     </dependency>
+    <!-- 数据源运行时：台账与连接池 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datasource-starter</artifactId>
     </dependency>
+    <!-- Redis 访问封装：支付幂等与分布式锁 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-redis-starter</artifactId>
     </dependency>
+    <!-- 腾讯支付网关：微信 APP / H5 / JSAPI 下单与回调 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-tencent-starter</artifactId>
     </dependency>
+    <!-- 支付宝网关：APP / WAP / Web 支付 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-aliyun-starter</artifactId>
     </dependency>
+    <!-- 任务调度：支付通知补偿清理任务 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
@@ -75,15 +75,12 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-rpc-starter</artifactId>
         </dependency>
+    <!-- Jackson XML 序列化（支付回调报文） -->
     <dependency>
       <groupId>com.fasterxml.jackson.dataformat</groupId>
       <artifactId>jackson-dataformat-xml</artifactId>
     </dependency>
-    <!-- Spring State Machine 状态机依赖 -->
-    <dependency>
-      <groupId>org.springframework.statemachine</groupId>
-      <artifactId>spring-statemachine-core</artifactId>
-    </dependency>
+    <!-- 订单支付状态机自动配置 -->
     <dependency>
       <groupId>org.springframework.statemachine</groupId>
       <artifactId>spring-statemachine-starter</artifactId>

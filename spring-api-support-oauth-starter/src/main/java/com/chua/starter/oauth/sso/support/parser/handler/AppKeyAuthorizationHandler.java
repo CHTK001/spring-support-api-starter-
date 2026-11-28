@@ -27,6 +27,9 @@ public class AppKeyAuthorizationHandler implements AuthorizationHandler {
         try {
             String key = credential(information, "appKey");
             if (StringUtils.isBlank(key)) {
+                key = credential(information, "ak");
+            }
+            if (StringUtils.isBlank(key)) {
                 key = userCode;
             }
             SysAppKeyService service = information.getApplicationContext().getBean(SysAppKeyService.class);
@@ -44,7 +47,7 @@ public class AppKeyAuthorizationHandler implements AuthorizationHandler {
             identity.setUserId(owner);
             identity.setLoginType("WEB");
             UserResume resume = information.getLoginCheck().getUserInfo(identity);
-            if (resume == null || !owner.equals(resume.getUserId())) {
+            if (resume == null || StringUtils.isNotBlank(resume.getMessage()) || !owner.equals(resume.getUserId())) {
                 return ReturnResult.error("密钥所属账号不可用");
             }
             // 不向返回对象写入 AppKey 或 secret。

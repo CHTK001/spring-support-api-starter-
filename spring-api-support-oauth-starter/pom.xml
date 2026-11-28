@@ -20,79 +20,97 @@
         <groupId>io.netty</groupId>
         <artifactId>netty-transport-native-epoll</artifactId>
       </dependency>
+      <!-- Netty macOS 原生传输（kqueue） -->
       <dependency>
         <groupId>io.netty</groupId>
         <artifactId>netty-transport-native-kqueue</artifactId>
       </dependency>
+      <!-- Netty Unix 域套接字公共层 -->
       <dependency>
         <groupId>io.netty</groupId>
         <artifactId>netty-transport-native-unix-common</artifactId>
       </dependency>
+    <!-- 系统业务聚合：用户 / 菜单 / 角色 / 参数 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-system-starter</artifactId>
     </dependency>
+    <!-- Redisson 客户端（分布式锁 / 限流）；版本由根 POM dependencyManagement 单源管理 -->
     <dependency>
       <groupId>org.redisson</groupId>
       <artifactId>redisson</artifactId>
-      <version>3.32.0</version>
     </dependency>
+    <!-- MyBatis-Plus 映射与分页（用户与令牌表） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
+    <!-- 接口文档注解（@Tag / @Operation，provided） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-swagger-starter</artifactId>
     </dependency>
 
+    <!-- 服务信息贡献：ServiceInfoContributor 与设置分组 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-service-starter</artifactId>
     </dependency>
+    <!-- 数据源运行时：台账与连接池 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datasource-starter</artifactId>
     </dependency>
+    <!-- Web 容器与 MVC（鉴权端点宿主） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <!-- MySQL 驱动（鉴权服务端本地库，版本由 Spring Boot BOM 单源管理） -->
     <dependency>
-      <groupId>mysql</groupId>
-      <artifactId>mysql-connector-java</artifactId>
+      <groupId>com.mysql</groupId>
+      <artifactId>mysql-connector-j</artifactId>
+      <scope>runtime</scope>
     </dependency>
+    <!-- Jedis 客户端（Redis 连接实现） -->
     <dependency>
       <groupId>redis.clients</groupId>
       <artifactId>jedis</artifactId>
     </dependency>
+    <!-- JustAuth 第三方登录 SDK -->
     <dependency>
       <groupId>me.zhyd.oauth</groupId>
       <artifactId>JustAuth</artifactId>
     </dependency>
+    <!-- 高性能 JSON 序列化（第三方返回体解析） -->
     <dependency>
       <groupId>com.alibaba.fastjson2</groupId>
       <artifactId>fastjson2</artifactId>
     </dependency>
+    <!-- JWT 签发 / 校验 API -->
     <dependency>
       <groupId>io.jsonwebtoken</groupId>
       <artifactId>jjwt-api</artifactId>
     </dependency>
+    <!-- JWT 运行实现 -->
     <dependency>
       <groupId>io.jsonwebtoken</groupId>
       <artifactId>jjwt-impl</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <!-- JWT 的 Jackson 序列化绑定 -->
     <dependency>
       <groupId>io.jsonwebtoken</groupId>
       <artifactId>jjwt-jackson</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <!-- 网络工具：TCP / UDP / HTTP 客户端与端口探测 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-network-starter</artifactId>
       <version>${utils.version}</version>
     </dependency>
+    <!-- RSocket 传输（鉴权会话，按需） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-rsocket</artifactId>
@@ -101,14 +119,21 @@
     
     
     
+          <!-- KCP 可靠 UDP 传输实现 -->
           <dependency>
             <groupId>com.chua</groupId>
             <artifactId>utils-support-kcp-starter</artifactId>
             <version>${utils.version}</version>
         </dependency>
+        <!-- 健康检查与运行指标端点 -->
         <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <!-- 健康检查端点与指示器（部署壳运行时） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-health</artifactId>
     </dependency>
       
       

@@ -68,6 +68,8 @@ public class AuthServerProperties {
      * OAuth 传输报文签名验证，默认关闭；不影响 AK/SK 等身份认证。
      */
     private boolean signVerify = false;
+    /** 显式 sign 认证的共享防重放 KV Bean 名，留空按类型取默认引擎。 */
+    private String signKvEngine = "";
     /**
      * 令牌请求头名称
      * <p>

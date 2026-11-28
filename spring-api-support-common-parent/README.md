@@ -1,6 +1,6 @@
 # spring-api-support-common-parent
 
-API 通用模块聚合器。本模块是 `spring-support-api-starter` 仓库 API 反应堆的**核心层聚合**：`packaging=pom`，自身不含代码，继承根 POM `com.chua:spring-support-api-parent:4.0.0.51`，统一管理被应用层复用的 `common-*` 系列基础模块。
+API 公共业务模块聚合器。本模块是 `spring-support-api-starter` 仓库 API 反应堆的**核心层聚合**：`packaging=pom`，自身不含代码，继承根 POM `com.chua:spring-support-api-parent:4.0.0.51`，统一管理被应用层复用的 `common-*` 业务/契约模块。
 
 当前在构建子模块共 **11** 个，见下文清单。
 

@@ -17,8 +17,9 @@ public interface SysUserRoleMapper extends BaseMapper<SysUserRole> {
      * 保存用户角色
      * @param sysUserId 用户标识
      * @param roleCode 角色编码
+     * @return 实际插入的角色关联数
      */
-    void saveUserRole(@Param("sysUserId") Integer sysUserId, @Param("roleCode") String roleCode);
+    int saveUserRole(@Param("sysUserId") Integer sysUserId, @Param("roleCode") String roleCode);
 
     /**
      * 一次 连接 查询用户全部角色编码，替代多次 选择列表

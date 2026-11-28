@@ -1,5 +1,5 @@
 -- =====================================================================
--- V3.1__init_all_eduai.sql - spring-support-eduai-starter 全量表结构
+-- V3.1__init_all_eduai.sql - spring-api-support-common-eduai-starter 全量表结构
 -- 通道: INIT 同步建表（表结构先于种子数据就位）
 -- 说明: 本文件是该模块唯一的建表入口。此前分散的
 --   V1.2 / V1.3 / V1.4 / V1.5 / V1.6 / V1.9 / V1.13 的 init_all

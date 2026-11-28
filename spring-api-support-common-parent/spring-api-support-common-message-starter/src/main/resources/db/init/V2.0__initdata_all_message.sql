@@ -1,5 +1,5 @@
 -- =====================================================================
--- V2.0__initdata_all_message.sql - spring-support-message-starter
+-- V2.0__initdata_all_message.sql - spring-api-support-common-message-starter
 --
 -- 本模块无初始化种子数据。
 --

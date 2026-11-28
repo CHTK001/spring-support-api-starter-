@@ -36,13 +36,6 @@
         <module>spring-api-support-common-message-starter</module>
         <module>spring-api-support-common-payment-starter</module>
         <module>spring-api-support-common-docker-starter</module>
+        <module>spring-api-support-common-monitor-starter</module>
     </modules>
-
-    <!-- API 公共运行标准：健康检查由公共父模块统一提供，业务模块不重复声明。 -->
-    <dependencies>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-health</artifactId>
-        </dependency>
-    </dependencies>
 </project>

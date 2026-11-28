@@ -41,6 +41,8 @@ import com.chua.starter.system.constant.SystemConstant;
 import com.chua.starter.system.service.SysLoginService;
 import com.chua.starter.system.service.SysUserLogService;
 import com.chua.starter.system.service.SysUserService;
+import com.chua.starter.system.service.SecondFactorService;
+import com.chua.starter.system.support.verify.VerifiedLoginGrantStore;
 import com.chua.spring.support.utils.IpUtils;
 import com.chua.common.support.network.net.UserAgent;
 import com.chua.starter.entity.system.SysUserLog;
@@ -213,6 +215,10 @@ public class SysLoginServiceImpl implements SysLoginService {
      * 取不到即保持改动前的行为（只认平台主库账号）。</p>
      */
     private final org.springframework.beans.factory.ObjectProvider<TenantLoginSupport> tenantLoginSupportProvider;
+    /** 统一二次认证策略。 */
+    private final SecondFactorService secondFactorService;
+    /** 远程签发的可信一次性凭证。 */
+    private final VerifiedLoginGrantStore verifiedLoginGrantStore;
 
     /**
      * 本次登录已切入的租户标识。
@@ -229,6 +235,14 @@ public class SysLoginServiceImpl implements SysLoginService {
     */
     public ReturnResult<LoginResult> login(LoginData loginData, HttpServletRequest request, HttpServletResponse response, String fingerprint) {
         log.info("\n登录信息包含 \n登录账号 -> {}\n登陆方式 -> {}", loginData.getUsername(), loginData.getLoginType());
+        if (StringUtils.isNotBlank(loginData.getAccountType()) && StringUtils.isBlank(loginData.getLoginType())) {
+            var provider = com.chua.starter.oauth.client.support.credential.CredentialResolver
+                    .resolve(loginData.getAccountType());
+            if (provider != null) {
+                return new com.chua.starter.system.handler.CredentialLoginHandler(loginData.getAccountType(), provider)
+                        .login(this, loginData, request, response, fingerprint);
+            }
+        }
         return ServiceProvider.of(LoginHandler.class).getNewExtension(Joiner.on("-").skipNulls().join(loginData.getLoginType(),
             loginData.getAccountType()))
                 .login(this, loginData, request, response, fingerprint);
@@ -242,34 +256,16 @@ public class SysLoginServiceImpl implements SysLoginService {
      * @return 登录认证结果
      */
     public LoginAuthResult authenticateLocal(LoginData loginData) {
-        // 远程 OAuth 认证(http / http-lite)：登录由 oauth 服务器(172.16.0.40)验证并签发 token
-        // 配合 http-lite 验签(RedisTokenResolver)；static 保持本地校验
-        if (authProperties != null && !"static".equalsIgnoreCase(authProperties.getProtocol())) {
-            return AuthClientExecute.getInstance().getAccessToken(
-                    loginData.getUsername(),
-                    loginData.getPassword(),
-                    AuthType.WEB,
-                    null);
+        try {
+            SysUser user = verifyLocalUser(loginData);
+            if (user == null) {
+                return null;
+            }
+            ReturnResult<LoginResult> totp = verifyBoundTotp(user, loginData);
+            return totp == null ? issueLocalToken(user) : new LoginAuthResult(403, totp.getMsg());
+        } finally {
+            clearLoginTenantContext();
         }
-        var user = simpleSysUserService.lambdaQuery()
-                .eq(SysUser::getSysUserUsername, loginData.getUsername())
-                .one();
-        if (user == null) {
-            log.warn("本地登录失败: 用户不存在 - {}", loginData.getUsername());
-            return null;
-        }
-        if (SystemConstant.USER_STATUS_ENABLED != user.getSysUserStatus()) {
-            log.warn("本地登录失败: 账户已禁用 - {}", loginData.getUsername());
-            return new LoginAuthResult(403, "账号已被禁用，请联系管理员");
-        }
-        // 锁定功能暂时下线：不再校验 sysUserLock（checkAndAutoUnlock），账号状态仅由 启用/禁用 控制
-        // 口令校验: 与 updateOwner/reset 写入端共用 PasswordUtils, 算法不一致会导致改密后无法登录
-        if (!PasswordUtils.matches(loginData.getPassword(), user.getSysUserSalt(), user.getSysUserPassword())) {
-            log.info("本地登录失败: 密码错误 - {}", loginData.getUsername());
-            return null;
-        }
-
-        return issueLocalToken(user);
     }
 
     /**
@@ -283,6 +279,93 @@ public class SysLoginServiceImpl implements SysLoginService {
      */
     @Override
     public LoginAuthResult issueLocalToken(SysUser user) {
+        return issueVerifiedLogin(user, AuthType.WEB, Map.of());
+    }
+
+    @Override
+    public LoginAuthResult issueVerifiedLogin(SysUser user, AuthType type, Map<String, Object> ext) {
+        if (!usableLoginUser(user)) {
+            return new LoginAuthResult(403, "账号不存在或已被禁用");
+        }
+        var challenge = secondFactorService.begin(user, LOGIN_TENANT_ID.get(), type, ext);
+        if (challenge != null) {
+            LoginAuthResult result = new LoginAuthResult(200, "需要二次认证");
+            result.setSecondFactor(challenge);
+            return result;
+        }
+        return issueVerifiedToken(user, type, ext);
+    }
+
+    /**
+     * 仅供已完成全部验证的本类流程调用，不对外暴露跳过二次认证的签发接口。
+     * @param user 已验证用户
+     * @param type 登录类型
+     * @param ext 服务端归因
+     * @return 认证结果
+     */
+    private LoginAuthResult issueVerifiedToken(SysUser user, AuthType type, Map<String, Object> ext) {
+        if (authProperties != null && "static".equalsIgnoreCase(authProperties.getProtocol())) {
+            return issueValidatedLocalToken(user);
+        }
+        if (LOGIN_TENANT_ID.get() != null) {
+            return new LoginAuthResult(503, "远程可信登录尚不支持独立库租户");
+        }
+        String grant = verifiedLoginGrantStore.issue(user.getSysUserId(), type);
+        Map<String, Object> verifiedExt = new HashMap<>(ext == null ? Map.of() : ext);
+        verifiedExt.put("verifiedLogin", true);
+        return AuthClientExecute.getInstance().getAccessToken(String.valueOf(user.getSysUserId()), grant, type, verifiedExt);
+    }
+
+    @Override
+    public ReturnResult<LoginResult> completeSecondFactor(String challengeToken, String code, HttpServletResponse response) {
+        clearLoginTenantContext();
+        try {
+            var pending = secondFactorService.pending(challengeToken);
+            if (pending == null) {
+                return ReturnResult.error("二次认证已失效，请重新登录");
+            }
+            if (pending.tenantId() != null) {
+                TenantLoginSupport support = tenantLoginSupportProvider.getIfAvailable();
+                if (support == null || !support.switchTo(pending.tenantId())) {
+                    return ReturnResult.error("租户数据库暂时不可用，请重新登录");
+                }
+                LOGIN_TENANT_ID.set(pending.tenantId());
+            }
+            SysUser user = simpleSysUserService.getById(pending.userId());
+            if (!usableLoginUser(user) || !Objects.equals(user.getSysUserPhone(), pending.target())) {
+                return ReturnResult.error("账号或绑定手机号已变化，请重新登录");
+            }
+            var verified = secondFactorService.consume(challengeToken, code);
+            if (verified == null || !Objects.equals(verified.userId(), pending.userId())
+                    || !Objects.equals(verified.tenantId(), pending.tenantId())) {
+                return ReturnResult.error("验证码错误、次数已用尽或二次认证已失效");
+            }
+            LoginAuthResult token = issueVerifiedToken(user, verified.authType(), verified.ext());
+            if (token == null || StringUtils.isBlank(token.getToken())) {
+                return ReturnResult.error("令牌签发失败，请重新登录");
+            }
+            LoginResult result = LoginResult.builder().accessToken(token.getToken()).refreshToken(token.getRefreshToken())
+                    .tokenType("Bearer").userInfo(token.getUserResume() != null ? buildUserInfo(token.getUserResume())
+                            : getUserLoginInfo(token.getToken())).build();
+            CookieUtil.set(response, "x-oauth-cookie", token.getToken(), true);
+            return ReturnResult.ok(result);
+        } finally {
+            clearLoginTenantContext();
+        }
+    }
+
+    /** @return 用户必须存在、启用且未删除 */
+    private boolean usableLoginUser(SysUser user) {
+        return user != null && Integer.valueOf(SystemConstant.USER_STATUS_ENABLED).equals(user.getSysUserStatus())
+                && Integer.valueOf(SystemConstant.NOT_DELETED).equals(user.getSysUserDelete());
+    }
+
+    /**
+     * 已完成验证后构造本地令牌与认证会话。
+     * @param user 已完成所有验证的账号
+     * @return 正式认证结果
+     */
+    private LoginAuthResult issueValidatedLocalToken(SysUser user) {
         // 一次 连接 查询用户全部角色编码（带缓存），替代原来的两次 选择列表
         var roleCodes = getCachedRoleCodes(user.getSysUserId());
 

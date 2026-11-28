@@ -333,7 +333,7 @@ CREATE TABLE IF NOT EXISTS `sys_sms_template` (
 -- 归口补齐：实体类在本模块（common-entity-starter），但 DDL 此前散落在
 -- 未被部署的模块里，导致全新库缺表、相关接口 500。
 --   sys_message_template / sys_message_log
---       原在 spring-support-message-starter（在本 reactor，但不是
+--       原在 spring-api-support-common-message-starter（在本 reactor，但不是
 --       spring-api-support-system-starter 的依赖，不进 lib/，
 --       其 db/init SQL 永远不会被迁移器扫到）
 --   app_id / sys_app_key

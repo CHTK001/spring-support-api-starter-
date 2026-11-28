@@ -10,10 +10,11 @@
   <artifactId>spring-api-support-system-starter</artifactId>
   <description>平台端</description>
   <dependencies>
-    <!-- 数据库驱动：按 R7 由可部署壳声明，公共业务模块不再写死数据库产品 -->
+    <!-- 数据库驱动：按 R7 由可部署壳声明，版本由 Spring Boot BOM 单源管理 -->
     <dependency>
-      <groupId>mysql</groupId>
-      <artifactId>mysql-connector-java</artifactId>
+      <groupId>com.mysql</groupId>
+      <artifactId>mysql-connector-j</artifactId>
+      <scope>runtime</scope>
     </dependency>
 
     <!-- 定时任务与告警：本壳源码直接使用 @Job 与 JobAlarmNotifier（SystemJob*AlarmNotifier） -->
@@ -21,7 +22,6 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
     </dependency>
-    <!-- Groovy 脚本引擎默认不随系统端打包，按需通过 OSGi 安装。 -->
 
     <!-- 平台业务聚合入口：系统管理、登录、菜单、角色等能力全部由它带入 -->
     <dependency>
@@ -44,7 +44,6 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-filesystem-starter</artifactId>
     </dependency>
-    <!-- Office → PDF 转换默认不随系统端打包，按需通过 OSGi 安装。 -->
 
     <!-- 租户管理：平台端装配租户开通 / 同步 / 租户库路由，属部署侧能力选择 -->
     <dependency>

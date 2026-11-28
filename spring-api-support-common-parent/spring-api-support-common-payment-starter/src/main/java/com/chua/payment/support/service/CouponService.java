@@ -71,6 +71,15 @@ public interface CouponService {
     void reserveForOrder(String couponNo, Long orderId, String orderNo);
 
     /**
+     * 重复下单时核对仍绑定在订单上的券，防止同业务单号更换或移除券。
+     * 已释放的券无法证明原下单参数，带券重试须使用新的业务订单号。
+     *
+     * @param orderNo 订单号
+     * @param couponNo 本次请求的券号，空值表示不使用券
+     */
+    void assertOrderCoupon(String orderNo, String couponNo);
+
+    /**
      * 支付成功核销：将订单关联的锁定券置为已核销
      *
      * @param orderNo 订单号

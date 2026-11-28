@@ -7,6 +7,7 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserThirdParty;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
+import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.user.OpenIdGenerator;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
@@ -23,26 +24,8 @@ import java.util.Map;
 /**
  * 第三方登录令牌签发服务（OIDC / Gitee / Github / Google / 微信 等统一入口）。
  *
- * <p><b>为什么需要这个实现</b>：所有第三方回调控制器（
- * {@code OidcCallbackController}、{@code GiteeCallbackController}、
- * {@code GithubCallbackController}、{@code GoogleCallbackController}、
- * {@code WechatCallbackController}、{@code ThirdPartyPlatformCallbackController}）
- * 在完成「第三方身份 → 本地账号」绑定校验后，统一调用
- * {@code AuthClientExecute#getAccessToken(sysUserId, null, AuthType.THIRD_PARTY, ext)}
- * 换取系统令牌，请求里的 {@code x-oauth-auth-type} 即 {@code THIRD_PARTY}。
- * 认证端 {@code LoginCheck#resolveUserInfoService} 按该值在 Spring 容器中查找
- * 带 {@code @Spi} 的 {@link com.chua.starter.oauth.client.support.user.UserInfoService}
- * 实现；此前容器里只有 WEB / tenant / TEMPORARY / gitee / github / google /
- * WECHAT / WECHAT_ENTERPRISE / DINGTALK / ALIPAY / WECHAT_MINI，
- * <b>没有任何实现注册 {@code THIRD_PARTY}</b>，于是每次第三方登录都止步于
- * 「不支持该登录/鉴权方式: THIRD_PARTY」，回调只能重定向回
- * {@code ?thirdMsg=xxx登录失败，请重试}。本类补齐这一环。</p>
- *
- * <p><b>principal 的语义</b>：这里是已通过第三方渠道校验的<b>本地用户ID</b>
- * （{@code sys_user_third_party.sys_user_id}），不是可被外部任意指定的用户名。
- * 为防止该入口被当成「按用户ID直接登录」的后门，本类额外做一次绑定关系校验：
- * {@code ext.loginType}（oidc / gitee / github / google / wechat ...）必须能在
- * {@code sys_user_third_party} 中命中该用户的一条绑定记录，否则拒绝签发。</p>
+ * <p>principal 为本地用户 ID，credential 必须是统一流程完成身份及二次认证后
+ * 签发的一次性可信凭证。绑定关系和 ext 只用于当前状态核对，不能证明身份。</p>
  *
  * <p><b>令牌签发不在这里</b>：{@code LoginCheck#doLogin} 拿到本类返回的
  * {@link UserResume} 后统一走 {@code TokenResolver} 签发，本类只负责
@@ -57,7 +40,7 @@ import java.util.Map;
 @Spi("THIRD_PARTY")
 @LoginType("THIRD_PARTY")
 @Tag(name = "第三方登录服务", description = "OIDC / Gitee / Github / Google / 微信等第三方登录的令牌签发")
-public class ThirdPartyLoginService extends AbstractUserLoginService {
+public class ThirdPartyLoginService extends UserLoginService {
 
     /**
      * 登录类型前缀（用于 Redis 中登录相关键的命名）
@@ -106,7 +89,7 @@ public class ThirdPartyLoginService extends AbstractUserLoginService {
      * 校验Login
      *
      * @param principal  已完成第三方校验的本地用户ID
-     * @param credential 不使用，可为空
+     * @param credential 服务端一次性可信凭证
      * @param address    客户端地址
      * @param ext        扩展参数，含 loginType / thirdPartyType 与回调侧地址
      * @return 用户resume的结果
@@ -133,20 +116,7 @@ public class ThirdPartyLoginService extends AbstractUserLoginService {
             return new UserResume("请先绑定第三方账号后再登录");
         }
 
-        SysUser user = sysUserMapper.selectById(userId);
-        if (null == user) {
-            log.warn("第三方登录失败: 账号不存在 userId={}", userId);
-            return new UserResume("账号不存在");
-        }
-        if (SystemConstant.USER_STATUS_ENABLED != user.getSysUserStatus()) {
-            log.warn("第三方登录失败: 账户已禁用 userId={}", userId);
-            return new UserResume("账号已被禁用");
-        }
-
-        String ip = resolveAddress(address, ext);
-        log.info("第三方登录成功: {} (ID:{}), 渠道: {}, IP: {}",
-                user.getSysUserUsername(), userId, loginType, ip);
-        return loginInfo(user.getSysUserUsername(), user, ip);
+        return verifiedLogin(principal, credential, resolveAddress(address, ext), AuthType.THIRD_PARTY);
     }
 
     @Override

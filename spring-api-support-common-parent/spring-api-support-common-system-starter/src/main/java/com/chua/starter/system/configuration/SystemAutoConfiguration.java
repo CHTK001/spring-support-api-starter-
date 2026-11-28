@@ -45,7 +45,8 @@ import java.util.function.Supplier;
  */
 @MapperScan(basePackages = "com.chua.starter.system.mapper")
 @EnableConfigurationProperties({SystemSecurityProperties.class, HeaderPolicyProperties.class,
-        VerifyCodeProperties.class, VerifyCodeDeliveryProperties.class})
+        VerifyCodeProperties.class, VerifyCodeDeliveryProperties.class,
+        com.chua.starter.system.properties.SecondFactorProperties.class})
 public class SystemAutoConfiguration {
 
     /**

@@ -52,15 +52,21 @@ public class DefaultLoginHandler implements LoginHandler {
         // 2) 先统一校验账号 / 口令（static 本地认证），不签发令牌
         //    独立库租户的账号会在这里切到租户库，登录结束必须无条件恢复主库：
         //    Tomcat 线程会被后续请求复用，残留的租户上下文等于串库。
-        com.chua.starter.entity.system.SysUser user;
         try {
-            user = sysLoginService.verifyLocalUser(loginData);
+            return loginVerifiedUser(sysLoginService, loginData, request, response, fingerprint, startTime, rateLimitService);
         } catch (SysLoginServiceImpl.LoginRejectException e) {
             sysLoginService.publishLoginLog(loginData, request, fingerprint, null, e.getMessage(), System.currentTimeMillis() - startTime);
             return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), e.getMessage());
+        } finally {
+            sysLoginService.clearLoginTenantContext();
         }
+    }
 
-        try {
+    /** 校验口令和附加因素，租户上下文由外层统一清理。 */
+    private ReturnResult<LoginResult> loginVerifiedUser(SysLoginServiceImpl sysLoginService, LoginData loginData,
+            HttpServletRequest request, HttpServletResponse response, String fingerprint, long startTime,
+            RateLimitService rateLimitService) {
+            var user = sysLoginService.verifyLocalUser(loginData);
             if (null == user) {
                 // 账号或口令不正确，记录失败次数（锁定功能暂时下线，不再镜像到 sys_user_lock）
                 rateLimitService.recordLoginFailure(loginData.getUsername());
@@ -78,6 +84,10 @@ public class DefaultLoginHandler implements LoginHandler {
 
             // 4) 校验全部通过，签发令牌
             LoginAuthResult accessToken = sysLoginService.issueLocalToken(user);
+
+            if (accessToken != null && accessToken.getSecondFactor() != null) {
+                return ReturnResult.ok(LoginResult.builder().secondFactor(accessToken.getSecondFactor()).build());
+            }
 
             log.info("登录耗时:{}ms", System.currentTimeMillis() - startTime);
             if (null == accessToken || accessToken.getCode() != SystemConstant.HTTP_STATUS_OK) {
@@ -102,9 +112,6 @@ public class DefaultLoginHandler implements LoginHandler {
                     .build();
             CookieUtil.set(response, "x-oauth-cookie", accessToken.getToken(), true);
             return ReturnResult.ok(loginResult);
-        } finally {
-            sysLoginService.clearLoginTenantContext();
-        }
     }
 
     /**

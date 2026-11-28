@@ -1,5 +1,5 @@
 -- =====================================================================
--- V3.0__initdata_all_eduai.sql - spring-support-eduai-starter 全量种子
+-- V3.0__initdata_all_eduai.sql - spring-api-support-common-eduai-starter 全量种子
 -- 通道: INITDATA 虚拟线程异步；表结构就位后执行。
 -- 说明: 本文件是该模块唯一的种子数据入口。此前分散的
 --   V1.1 / V1.7 / V1.8 / V1.10 / V1.11 / V1.12 已在本次收敛中并入本文件并删除。

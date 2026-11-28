@@ -2,7 +2,7 @@
 
 > 范围：设备资产台账、厂商接入、设备同步、实时状态、视频上墙、组织/门禁/停车场、任务调度、设备大屏。
 >
-> 代码基线：`spring-support-device-starter` + `vue-support-parent-starter/pages/device`。
+> 代码基线：`spring-api-support-common-device-starter` + `vue-support-parent-starter/pages/device`。
 >
 > 本文先给结论与设计，再给接口、数据模型、实施顺序和可扩展功能清单。
 
@@ -122,7 +122,7 @@
 └───────────────────────────────────┬──────────────────────────────────────────┘
                                     │
 ┌───────────────────────────────────▼──────────────────────────────────────────┐
-│ spring-support-device-starter                                                │
+│ spring-api-support-common-device-starter                                                │
 │  Controller  设备 / 凭据 / 同步 / 视频 / 门禁 / 停车场 / 任务 / 大屏聚合       │
 │  Service     台账、同步编排、会话管理、事件抽取、任务状态                      │
 │  Provider    DeviceProvider + 可选能力接口（目录/组织/门禁/停车场/媒体/事件）  │
@@ -904,7 +904,7 @@ AI 事件、视频质量诊断、资产全生命周期、移动端、开放平�
 后端：
 
 ```text
-spring-support-device-starter/
+spring-api-support-common-device-starter/
   src/main/java/com/chua/starter/device/spi/
     model/DeviceVendorDescriptor.java       新增
     model/PlatformDescriptor.java           新增

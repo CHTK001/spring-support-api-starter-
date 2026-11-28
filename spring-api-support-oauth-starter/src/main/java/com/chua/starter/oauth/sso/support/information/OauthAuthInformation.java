@@ -178,6 +178,10 @@ public class OauthAuthInformation extends BaseAuthInformation {
     public OauthAuthorization authorization() {
  // 从头部读取认证类型（x-OAuth-类型）
         String authType = getRequestHeader(request, "x-oauth-type");
+        String envelopeType = MapUtils.getString(this.getBodyData(), "x-oauth-type");
+        if (StringUtils.isNotBlank(envelopeType)) {
+            authType = envelopeType;
+        }
 
  // 从 主体数据 提取 令牌（客户端加密协议携带的 x-OAuth-令牌）
         String token = MapUtils.getString(this.getBodyData(), "x-oauth-token");

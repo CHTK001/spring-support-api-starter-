@@ -21,7 +21,8 @@
       <artifactId>spring-webmvc</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!-- MyBatis-Plus 契约：MetaObjectHandler 自动填充与 p6spy SQL 日志格式，由宿主持久层提供实现 -->
+    <!-- MyBatis-Plus 契约：MetaObjectHandler 自动填充与 p6spy SQL 日志格式（MessageFormattingStrategy
+         随本 provided 契约以 provided 传递），由宿主持久层提供实现 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>

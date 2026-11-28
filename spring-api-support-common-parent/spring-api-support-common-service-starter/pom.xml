@@ -16,10 +16,12 @@
       <groupId>org.aspectj</groupId>
       <artifactId>aspectjweaver</artifactId>
     </dependency>
+    <!-- 公共实体基类 SysBase 与映射注解契约 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-entity-starter</artifactId>
     </dependency>
+    <!-- 共享契约：ReturnResult / 鉴权与异常 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
@@ -32,11 +34,13 @@
       <artifactId>spring-support-discovery-starter</artifactId>
     </dependency>
     
+    <!-- 统一鉴权客户端：令牌校验与当前用户 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-oauth-starter</artifactId>
     </dependency>
     
+    <!-- 第三方登录：GitHub / Gitee / 微信 / OIDC 授权码流程 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-oauth-third-starter</artifactId>
@@ -56,10 +60,12 @@
       <groupId>com.chua</groupId>
       <artifactId>utils-support-ip2region-starter</artifactId>
     </dependency>
+    <!-- 运行期配置与参数定义（SysSetting 契约） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-configuration-starter</artifactId>
     </dependency>
+    <!-- Redis 访问封装：服务信息缓存与分布式锁 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-redis-starter</artifactId>

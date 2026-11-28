@@ -186,7 +186,7 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 2. 启动后访问 `http://127.0.0.1:18190/collect/api`，接口文档在 `/doc.html`；先调 `/v2/user/login` 拿令牌，后续请求带 `x-oauth-token` 头。
 3. 多节点部署三条铁律（见 `application-prod.yml` 注释）：两节点必须连同一个库（`sys_job` 是采集与调度的唯一共享面）；`SCHEDULER` 角色必须配套 `EXECUTOR` 或同组 `SINGLE`；Redis 要么共用要么两边都关（`COLLECT_REDIS_ENABLE`）。
 
-依赖的数据库/中间件：MySQL/MariaDB（必须）；Redis 可选（分布式锁与会话共享）；无消息队列等外部中间件（站内消息由 common-system-starter 消息中心提供，因此本模块不引 `spring-support-message-starter`，避免 `SysMessage*` 同名 Bean 冲突）；「AI 生成流程」需要同机部署 ai-starter（默认 `http://127.0.0.1:8787`）。
+依赖的数据库/中间件：MySQL/MariaDB（必须）；Redis 可选（分布式锁与会话共享）；无消息队列等外部中间件（站内消息由 common-system-starter 消息中心提供，因此本模块不引 `spring-api-support-common-message-starter`，避免 `SysMessage*` 同名 Bean 冲突）；「AI 生成流程」需要同机部署 ai-starter（默认 `http://127.0.0.1:8787`）。
 
 ## 7. 使用场景
 

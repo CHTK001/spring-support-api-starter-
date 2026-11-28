@@ -8,13 +8,13 @@ import com.chua.common.support.reflection.ReflectUtils;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.common.support.lang.algorithm.crypto.Codec;
 import com.chua.starter.oauth.client.support.user.LoginResult;
+import com.chua.starter.oauth.client.support.user.LoginIssuancePolicy;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.oauth.sso.support.properties.AuthServerProperties;
 import com.chua.starter.oauth.sso.support.security.LoginAttemptService;
 import com.chua.starter.oauth.sso.support.token.TokenResolver;
 import com.chua.starter.oauth.client.support.user.UserInfoService;
-import com.chua.starter.oauth.sso.support.token.TokenResolver;
 import com.google.common.base.Strings;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -139,6 +139,17 @@ public class LoginCheck {
  // 认证类型 为空或 无 时，降级 到默认的 WEB 登录
         String resolvedAuthType = (StringUtils.isBlank(authType) || "NONE".equalsIgnoreCase(authType))
                 ? "WEB" : authType;
+
+        // 宿主策略先拒绝未完成验证的入口；策略不核销凭证，由用户服务原子核销一次。
+        if (applicationContext != null) {
+            for (LoginIssuancePolicy policy : applicationContext.getBeansOfType(LoginIssuancePolicy.class).values()) {
+                String rejection = policy.rejectReason(principal, credential, resolvedAuthType, ext);
+                if (StringUtils.isNotBlank(rejection)) {
+                    recordLoginFailure(principal, address);
+                    return ReturnResult.error(rejection);
+                }
+            }
+        }
 
  // 使用 SPI 机制获取 用户信息服务 实现
         UserInfoService userInfoService = resolveUserInfoService(resolvedAuthType);

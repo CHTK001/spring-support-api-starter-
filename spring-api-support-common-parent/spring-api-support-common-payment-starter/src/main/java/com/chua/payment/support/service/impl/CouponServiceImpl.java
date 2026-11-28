@@ -95,7 +95,7 @@ public class CouponServiceImpl implements CouponService {
         }
         checkPerUserLimit(template, userIds);
         int issueCount = userIds.size();
-        reserveQuota(template.getId(), issueCount);
+        reserveQuota(template, issueCount);
         List<Coupon> issued = new ArrayList<>(issueCount);
         for (Long userId : userIds) {
             issued.add(insertCoupon(template, userId, expireAt));
@@ -192,7 +192,8 @@ public class CouponServiceImpl implements CouponService {
                 || !OrderState.PENDING.name().equals(order.getStatus())) {
             throw new PaymentException("优惠券占用订单不合法");
         }
-        CouponDiscountPreview preview = previewForOrder(order.getMerchantId(), order.getUserId(), couponNo, order.getOrderAmount());
+        BigDecimal originalAmount = order.getOrderAmount().add(order.getDiscountAmount() == null ? BigDecimal.ZERO : order.getDiscountAmount());
+        CouponDiscountPreview preview = previewForOrder(order.getMerchantId(), order.getUserId(), couponNo, originalAmount);
         if (order.getDiscountAmount() == null || order.getDiscountAmount().compareTo(preview.discountAmount()) != 0
                 || findOrderCoupon(order) != null) {
             throw new PaymentException("订单优惠金额或优惠券占用关系不合法");
@@ -208,6 +209,21 @@ public class CouponServiceImpl implements CouponService {
                 .gt(Coupon::getExpireAt, LocalDateTime.now()));
         if (updated == 0) {
             throw new PaymentException("优惠券已被使用，下单失败");
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void assertOrderCoupon(String orderNo, String couponNo) {
+        PaymentOrder order = requireOrder(orderNo);
+        if (order == null) {
+            throw new PaymentException("优惠券关联订单不存在");
+        }
+        Coupon coupon = findOrderCoupon(order);
+        String requested = StringUtils.hasText(couponNo) ? couponNo : null;
+        String bound = coupon == null ? null : coupon.getCouponNo();
+        if (!java.util.Objects.equals(bound, requested)) {
+            throw new PaymentException("业务订单号已存在且优惠券不一致，已释放优惠券的订单请使用新业务订单号");
         }
     }
 
@@ -299,15 +315,20 @@ public class CouponServiceImpl implements CouponService {
     /**
      * 原子预留发放名额，防止超发
      *
-     * @param templateId 模板标识
+     * @param template 已持有行锁的模板
      * @param issueCount 本次发放数量
      */
-    private void reserveQuota(Long templateId, int issueCount) {
+    private void reserveQuota(CouponTemplate template, int issueCount) {
+        long historicalCount = couponMapper.countIssuedForUpdate(template.getId());
+        long issuedCount = Math.max(template.getIssuedCount() == null ? 0 : template.getIssuedCount(), historicalCount);
+        if (issuedCount + issueCount > Integer.MAX_VALUE) {
+            throw new PaymentException("优惠券累计发放数量超过上限");
+        }
         int updated = couponTemplateMapper.update(null, new LambdaUpdateWrapper<CouponTemplate>()
-                .setSql("pay_coupon_template_issued_count = COALESCE(pay_coupon_template_issued_count, 0) + {0}", issueCount)
-                .eq(CouponTemplate::getId, templateId)
+                .set(CouponTemplate::getIssuedCount, issuedCount + issueCount)
+                .eq(CouponTemplate::getId, template.getId())
                 .apply("(pay_coupon_template_total_count IS NULL OR pay_coupon_template_total_count = 0"
-                        + " OR COALESCE(pay_coupon_template_issued_count, 0) + {0} <= pay_coupon_template_total_count)", issueCount));
+                        + " OR {0} <= pay_coupon_template_total_count)", issuedCount + issueCount));
         if (updated == 0) {
             throw new PaymentException("优惠券剩余发放数量不足");
         }

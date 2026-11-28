@@ -57,6 +57,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -186,6 +187,9 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         order.setChannelId(channel.getId());
         order.setChannelType(channel.getChannelType());
         order.setChannelSubType(channel.getChannelSubType());
+        order.setMerchantId(dto.merchantId());
+        order.setUserId(dto.userId());
+        order.setOrderAmount(payableAmount);
         order.setPaidAmount(BigDecimal.ZERO);
         order.setRefundAmount(BigDecimal.ZERO);
         order.setDiscountAmount(StringUtils.hasText(dto.couponNo())
@@ -199,7 +203,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         order.setExpireTime(LocalDateTime.now().plusMinutes(resolveExpireMinutes(dto, merchant)));
         order.setDeleted(0);
 
-        PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
         com.chua.payment.support.channel.OrderCreateRequest createRequest = new com.chua.payment.support.channel.OrderCreateRequest(
                 orderNo,
                 dto.userId(),
@@ -209,9 +212,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 order.getCurrency(),
                 businessOrderNo);
 
-        com.chua.payment.support.channel.OrderCreateResult createResult = paymentChannel.createOrder(channel, createRequest);
-        if (!createResult.success()) {
-            throw new PaymentException("订单创建失败: " + createResult.message());
+        if (payableAmount.signum() > 0) {
+            PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
+            com.chua.payment.support.channel.OrderCreateResult createResult = paymentChannel.createOrder(channel, createRequest);
+            if (!createResult.success()) {
+                throw new PaymentException("订单创建失败: " + createResult.message());
+            }
         }
 
         try {
@@ -319,8 +325,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         merchantPaymentConfigService.checkCanPayOrder(id);
 
         PaymentOrder order = requireOrder(id);
-        MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
         String operator = defaultOperator(dto != null ? dto.operator() : null);
           /**
            * 确保订单进入支付中状态
@@ -343,6 +347,8 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             return result;
         }
 
+        MerchantChannel channel = requireEnabledChannel(order.getChannelId());
+        PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
         String payerOpenId = dto != null ? dto.payerOpenId() : null;
         if (!StringUtils.hasText(payerOpenId)) {
             payerOpenId = userOpenIdResolver.resolveOpenId(order.getMerchantId(), order.getUserId(), order.getChannelType());
@@ -371,7 +377,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
         if ("PAID".equals(result.status())) {
             paySuccess(id,
-                    result.paidAmount() != null ? result.paidAmount() : latest.getOrderAmount(),
+                    result.paidAmount(),
                     result.tradeNo(),
                     operator);
             return result;
@@ -506,6 +512,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                * @param thirdPartyOrderNo 第三方订单号
                */
             backfillPaymentSuccess(order, paidAmount, thirdPartyOrderNo);
+            syncCouponForCurrentState(order);
             return true;
         }
         if (!(OrderState.PENDING.name().equals(order.getStatus()) || OrderState.PAYING.name().equals(order.getStatus()))) {
@@ -526,6 +533,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                * @param thirdPartyOrderNo 第三方订单号
                */
             backfillPaymentSuccess(order, paidAmount, thirdPartyOrderNo);
+            syncCouponForCurrentState(order);
             return true;
         }
         OrderTransitionResult transitionResult = sendStateEvent(order.getId(), OrderEvent.PAY_SUCCESS, defaultOperator(operator));
@@ -573,6 +581,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                * @param reason 失败原因
                */
             backfillRemark(order, reason);
+            couponService.restoreByOrder(order.getOrderNo());
             return true;
         }
         if (!(OrderState.PENDING.name().equals(order.getStatus()) || OrderState.PAYING.name().equals(order.getStatus()))) {
@@ -592,6 +601,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                * @param reason 失败原因
                */
             backfillRemark(order, reason);
+            couponService.restoreByOrder(order.getOrderNo());
             return true;
         }
         OrderTransitionResult transitionResult = sendStateEvent(order.getId(), OrderEvent.PAY_FAIL, defaultOperator(operator));
@@ -647,6 +657,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                * @param reason 取消原因
                */
             backfillRemark(order, reason);
+            couponService.restoreByOrder(order.getOrderNo());
             return true;
         }
 
@@ -707,8 +718,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             throw new PaymentException("存在处理中退款单，请稍后再试");
         }
 
-        BigDecimal refundAmount = nullToZero(order.getPaidAmount()).compareTo(BigDecimal.ZERO) > 0
-                ? order.getPaidAmount() : order.getOrderAmount();
+        BigDecimal refundAmount = refundableAmount(order);
+        if (refundAmount.signum() <= 0) {
+            throw new PaymentException("订单没有可退资金");
+        }
         String operatorVal = defaultOperator(operator);
 
           // 先标记为退款中
@@ -742,30 +755,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         String thirdPartyRefundNo = firstNonBlank(result.tradeNo(), result.refundNo());
 
         if ("REFUNDED".equals(result.status())) {
-              // 退款成功：标记退款成功，再补 CANCELLED
+            // 复用退款聚合与退券事务；已支付订单全退后保持 REFUNDED。
             BigDecimal actualAmount = result.refundAmount() != null ? result.refundAmount() : refundAmount;
-            paymentRefundOrderService.markRefunded(new MarkRefundedDTO(refundNo, actualAmount, thirdPartyRefundNo,
-                    responsePayload, operatorVal, "取消退款成功"));
-            PaymentOrder latestOrder = requireOrder(id);
-            BigDecimal totalRefunded = aggregateRefundedAmount(latestOrder);
-              /**
-               * 同步退款累计金额
-               * @param latestOrder 最新订单
-               * @param totalRefunded 累计已退金额
-               */
-            syncRefundAggregate(latestOrder, totalRefunded);
-              // 直接更新为 CANCELLED（不走状态机，因为订单流已定义 CANCELLED 状态）
-              /**
-               * 强制设置订单状态
-               * @param id 标识
-               * @param OrderState.CANCELLED.name() 已取消状态名称
-               */
-            forceOrderStatus(id, OrderState.CANCELLED.name());
-            orderStateLogService.log(new OrderStateLogRequest(id, OrderState.REFUNDED.name(), OrderState.CANCELLED.name(),
-                    "CANCEL", operatorVal, "退款方式取消"));
-            recordTransaction(latestOrder, "REFUND", actualAmount, 1,
-                    thirdPartyRefundNo, requestPayload, responsePayload, "取消退款");
-            return true;
+            return refundSuccess(new RefundSuccessDTO(refundNo, actualAmount, thirdPartyRefundNo,
+                    operatorVal, responsePayload, "取消退款成功"));
         }
 
         if ("FAILED".equals(result.status())) {
@@ -809,6 +802,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                * @param order 订单
                */
             backfillCompleteTime(order);
+            couponService.confirmUsed(order.getOrderNo());
             return true;
         }
         if (!OrderState.PAID.name().equals(order.getStatus())) {
@@ -840,6 +834,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     public boolean refundOrder(Long id, RefundApplyDTO dto) {
         PaymentOrder order = requireOrder(id);
         if (OrderState.REFUNDED.name().equals(order.getStatus())) {
+            couponService.restoreByOrder(order.getOrderNo());
             return true;
         }
         if (!(OrderState.PAID.name().equals(order.getStatus())
@@ -1008,8 +1003,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        */
     public boolean refundSuccess(RefundSuccessDTO dto) {
         PaymentRefundOrder refundOrder = requireRefundOrder(dto.refundNo());
+        PaymentOrder order = requireOrder(refundOrder.getOrderId());
+        refundOrder = paymentRefundOrderService.lockByRefundNo(dto.refundNo());
         boolean alreadyRefunded = RefundOrderStatus.REFUNDED.name().equals(refundOrder.getStatus());
-        BigDecimal amount = dto.refundAmount() != null && dto.refundAmount().compareTo(BigDecimal.ZERO) > 0
+        BigDecimal amount = dto.refundAmount() != null
                 ? dto.refundAmount()
                 : nullToZero(refundOrder.getRefundAmount());
         PaymentRefundOrder latestRefundOrder = paymentRefundOrderService.markRefunded(new MarkRefundedDTO(
@@ -1024,8 +1021,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 defaultOperator(dto.operator()),
                 firstNonBlank(dto.remark(), refundOrder.getReason())));
 
-        PaymentOrder order = requireOrder(refundOrder.getOrderId());
         BigDecimal totalRefunded = aggregateRefundedAmount(order);
+        if (totalRefunded.compareTo(resolvedPaidAmount(order)) > 0) {
+            throw new PaymentException("累计退款金额超过实付金额");
+        }
           /**
            * 同步退款累计金额
            * @param order 订单
@@ -1088,6 +1087,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        */
     public boolean refundFail(String refundNo, String responsePayload, String operator, String reason) {
         PaymentRefundOrder refundOrder = requireRefundOrder(refundNo);
+        PaymentOrder order = requireOrder(refundOrder.getOrderId());
+        refundOrder = paymentRefundOrderService.lockByRefundNo(refundNo);
+        if (RefundOrderStatus.REFUNDED.name().equals(refundOrder.getStatus())) {
+            couponService.restoreByOrder(order.getOrderNo());
+            return true;
+        }
         boolean alreadyFailed = RefundOrderStatus.FAILED.name().equals(refundOrder.getStatus());
         PaymentRefundOrder latestRefundOrder = paymentRefundOrderService.markFailed(refundNo,
                 responsePayload,
@@ -1098,7 +1103,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 defaultOperator(operator),
                 firstNonBlank(reason, refundOrder.getReason(), "退款失败"));
 
-        PaymentOrder order = requireOrder(refundOrder.getOrderId());
         BigDecimal totalRefunded = aggregateRefundedAmount(order);
           /**
            * 同步退款累计金额
@@ -1152,6 +1156,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 || OrderState.REFUNDED.name().equals(order.getStatus()))) {
             throw new PaymentException("当前订单状态不允许删除");
         }
+        if (OrderState.PENDING.name().equals(order.getStatus())) {
+            cancelOrder(id, "system", "删除待支付订单释放优惠券", false);
+            order = requireOrder(id);
+        } else {
+            couponService.restoreByOrder(order.getOrderNo());
+        }
         order.setDeleted(1);
         return orderMapper.updateById(order) > 0;
     }
@@ -1174,6 +1184,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        */
     public void timeoutOrder(Long id) {
         PaymentOrder order = requireOrder(id);
+        if (OrderState.TIMEOUT.name().equals(order.getStatus())) {
+            couponService.restoreByOrder(order.getOrderNo());
+            return;
+        }
         if (!OrderState.PENDING.name().equals(order.getStatus())) {
             return;
         }
@@ -1214,7 +1228,8 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        * @return 获取到的订单
        */
     private PaymentOrder requireOrder(Long id) {
-        PaymentOrder order = orderMapper.selectById(id);
+        PaymentOrder order = TransactionSynchronizationManager.isActualTransactionActive()
+                ? orderMapper.selectForUpdate(id) : orderMapper.selectById(id);
         if (order == null || Integer.valueOf(1).equals(order.getDeleted())) {
               // Converter 未覆盖 Boolean→Int 转换，删除标记比较场景，保留手写转换（规避四方对象配置）
             throw new PaymentException("订单不存在");
@@ -1414,6 +1429,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         if (channel.getId() != null && !channel.getId().equals(existing.getChannelId())) {
             throw new PaymentException("业务订单号已存在且支付方式不一致");
         }
+        if (!java.util.Objects.equals(existing.getUserId(), dto.userId())) {
+            throw new PaymentException("业务订单号已存在且用户不一致");
+        }
+        couponService.assertOrderCoupon(existing.getOrderNo(), dto.couponNo());
         if (existing.getOrderAmount() != null && dto.orderAmount() != null) {
             BigDecimal expectedPayable = dto.orderAmount();
             if (StringUtils.hasText(dto.couponNo()) && existing.getDiscountAmount() != null) {
@@ -1555,13 +1574,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     }
 
       /**
-       * 取实付金额，未支付时退回订单金额
+       * 取实际收款金额；零实付订单没有可退资金。
        * @param order 订单
        * @return 返回值
       */
     private BigDecimal resolvedPaidAmount(PaymentOrder order) {
-        BigDecimal paidAmount = nullToZero(order.getPaidAmount());
-        return paidAmount.compareTo(BigDecimal.ZERO) > 0 ? paidAmount : nullToZero(order.getOrderAmount());
+        return nullToZero(order.getPaidAmount());
     }
 
       /**
@@ -1609,9 +1627,14 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             return;
         }
         boolean changed = false;
-        BigDecimal expectedPaidAmount = paidAmount != null && paidAmount.compareTo(BigDecimal.ZERO) > 0
-                ? paidAmount
-                : order.getOrderAmount();
+        BigDecimal expectedPaidAmount = paidAmount;
+        if (expectedPaidAmount == null || expectedPaidAmount.compareTo(order.getOrderAmount()) != 0) {
+            throw new PaymentException("支付成功金额与订单应付金额不一致");
+        }
+        if (StringUtils.hasText(order.getThirdPartyOrderNo()) && StringUtils.hasText(thirdPartyOrderNo)
+                && !order.getThirdPartyOrderNo().equals(thirdPartyOrderNo)) {
+            throw new PaymentException("重复支付通知的第三方订单号不一致");
+        }
         if (nullToZero(order.getPaidAmount()).compareTo(BigDecimal.ZERO) <= 0 && expectedPaidAmount != null) {
             order.setPaidAmount(expectedPaidAmount);
             changed = true;
@@ -1630,6 +1653,15 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
            * @param changed 是否发生变更
            */
         updateOrderIfChanged(order, changed);
+    }
+
+    /** 重复支付通知仍联动关联券，不重复产生业务事件与流水。 */
+    private void syncCouponForCurrentState(PaymentOrder order) {
+        if (OrderState.PAID.name().equals(order.getStatus()) || OrderState.COMPLETED.name().equals(order.getStatus())) {
+            couponService.confirmUsed(order.getOrderNo());
+        } else if (OrderState.REFUNDED.name().equals(order.getStatus())) {
+            couponService.restoreByOrder(order.getOrderNo());
+        }
     }
 
       /**

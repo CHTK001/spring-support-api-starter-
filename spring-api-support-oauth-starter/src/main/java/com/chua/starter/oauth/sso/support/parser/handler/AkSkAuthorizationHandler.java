@@ -17,6 +17,9 @@ public class AkSkAuthorizationHandler extends AppKeyAuthorizationHandler {
     @Override
     protected boolean verifyCredential(OauthAuthInformation information, SysAppKey record) {
         String supplied = credential(information, "secret");
+        if (StringUtils.isBlank(supplied)) {
+            supplied = credential(information, "sk");
+        }
         String expected = record.getSysAppKeySecret();
         return StringUtils.isNotBlank(supplied) && StringUtils.isNotBlank(expected)
                 && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),

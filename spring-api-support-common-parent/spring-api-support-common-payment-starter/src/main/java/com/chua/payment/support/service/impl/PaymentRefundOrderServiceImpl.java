@@ -15,12 +15,14 @@ import com.chua.payment.support.exception.PaymentException;
 import com.chua.payment.support.mapper.MerchantChannelMapper;
 import com.chua.payment.support.mapper.MerchantMapper;
 import com.chua.payment.support.mapper.PaymentRefundOrderMapper;
+import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.service.PaymentRefundOrderService;
 import com.chua.payment.support.vo.RefundOrderVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -40,6 +42,8 @@ public class PaymentRefundOrderServiceImpl implements PaymentRefundOrderService 
      * 支付退款单映射器
      */
     private final PaymentRefundOrderMapper paymentRefundOrderMapper;
+    /** 所有退款写入统一先锁订单，再锁退款单。 */
+    private final PaymentOrderMapper paymentOrderMapper;
     /**
      * 商户映射器
      */
@@ -114,6 +118,23 @@ public class PaymentRefundOrderServiceImpl implements PaymentRefundOrderService 
         return paymentRefundOrderMapper.selectOne(new LambdaQueryWrapper<PaymentRefundOrder>()
                 .eq(PaymentRefundOrder::getRefundNo, refundNo)
                 .last("limit 1"));
+    }
+
+    @Override
+    public PaymentRefundOrder lockByRefundNo(String refundNo) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new PaymentException("退款状态变更必须在事务中执行");
+        }
+        PaymentRefundOrder found = getByRefundNo(refundNo);
+        if (found == null || paymentOrderMapper.selectForUpdate(found.getOrderId()) == null) {
+            throw new PaymentException("退款单或所属订单不存在");
+        }
+        PaymentRefundOrder current = paymentRefundOrderMapper.selectOne(new LambdaQueryWrapper<PaymentRefundOrder>()
+                .eq(PaymentRefundOrder::getRefundNo, refundNo).last("FOR UPDATE"));
+        if (current == null) {
+            throw new PaymentException("退款单不存在: " + refundNo);
+        }
+        return current;
     }
 
     @Override
@@ -207,9 +228,13 @@ public class PaymentRefundOrderServiceImpl implements PaymentRefundOrderService 
      * @return 返回值
     */
     public List<PaymentRefundOrder> listByOrderId(Long orderId) {
-        return paymentRefundOrderMapper.selectList(new LambdaQueryWrapper<PaymentRefundOrder>()
+        LambdaQueryWrapper<PaymentRefundOrder> wrapper = new LambdaQueryWrapper<PaymentRefundOrder>()
                 .eq(PaymentRefundOrder::getOrderId, orderId)
-                .orderByAsc(PaymentRefundOrder::getCreatedAt));
+                .orderByAsc(PaymentRefundOrder::getCreatedAt);
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            wrapper.last("FOR UPDATE");
+        }
+        return paymentRefundOrderMapper.selectList(wrapper);
     }
 
     @Override
@@ -259,7 +284,10 @@ public class PaymentRefundOrderServiceImpl implements PaymentRefundOrderService 
                                              String thirdPartyRefundNo,
                                              String responsePayload,
                                              String remark) {
-        PaymentRefundOrder entity = requireRefundOrder(refundNo);
+        PaymentRefundOrder entity = lockByRefundNo(refundNo);
+        if (!RefundOrderStatus.PROCESSING.name().equals(entity.getStatus())) {
+            return entity;
+        }
         entity.setStatus(RefundOrderStatus.PROCESSING.name());
         if (StringUtils.hasText(thirdPartyRefundNo)) {
             entity.setThirdPartyRefundNo(thirdPartyRefundNo);
@@ -288,7 +316,18 @@ public class PaymentRefundOrderServiceImpl implements PaymentRefundOrderService 
      * @return 标记后的退款单
      */
     public PaymentRefundOrder markRefunded(MarkRefundedDTO dto) {
-        PaymentRefundOrder entity = requireRefundOrder(dto.refundNo());
+        PaymentRefundOrder entity = lockByRefundNo(dto.refundNo());
+        if (dto.refundAmount() != null && (dto.refundAmount().signum() <= 0
+                || dto.refundAmount().compareTo(entity.getRefundAmount()) != 0)) {
+            throw new PaymentException("退款成功金额与申请金额不一致");
+        }
+        if (StringUtils.hasText(entity.getThirdPartyRefundNo()) && StringUtils.hasText(dto.thirdPartyRefundNo())
+                && !entity.getThirdPartyRefundNo().equals(dto.thirdPartyRefundNo())) {
+            throw new PaymentException("重复退款通知的第三方退款号不一致");
+        }
+        if (RefundOrderStatus.REFUNDED.name().equals(entity.getStatus())) {
+            return entity;
+        }
         entity.setStatus(RefundOrderStatus.REFUNDED.name());
         entity.setNotifyStatus(1);
         if (dto.refundAmount() != null && dto.refundAmount().compareTo(BigDecimal.ZERO) > 0) {
@@ -323,7 +362,11 @@ public class PaymentRefundOrderServiceImpl implements PaymentRefundOrderService 
                                          String responsePayload,
                                          String operator,
                                          String remark) {
-        PaymentRefundOrder entity = requireRefundOrder(refundNo);
+        PaymentRefundOrder entity = lockByRefundNo(refundNo);
+        if (RefundOrderStatus.REFUNDED.name().equals(entity.getStatus())
+                || RefundOrderStatus.FAILED.name().equals(entity.getStatus())) {
+            return entity;
+        }
         entity.setStatus(RefundOrderStatus.FAILED.name());
         if (responsePayload != null) {
             entity.setResponsePayload(responsePayload);

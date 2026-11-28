@@ -3,6 +3,7 @@ package com.chua.starter.system.service;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.oauth.client.support.enums.LogoutType;
+import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.provider.LoginData;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
@@ -64,6 +65,24 @@ public interface SysLoginService {
      * @return 登录认证结果
      */
     LoginAuthResult issueLocalToken(SysUser user);
+
+    /**
+     * 身份已核实后的统一入口：先二次认证，再由当前协议签发令牌。
+     * @param user 已验证用户
+     * @param type 首次认证类型
+     * @param ext 服务端归因
+     * @return 令牌或互斥的二次认证挑战
+     */
+    LoginAuthResult issueVerifiedLogin(SysUser user, AuthType type, java.util.Map<String, Object> ext);
+
+    /**
+     * 完成短信二次认证，恢复原租户上下文后回读账号并签发。
+     * @param challengeToken 挑战凭证
+     * @param code 短信验证码
+     * @param response 成功时写认证 Cookie
+     * @return 正式登录结果，或认证失败
+     */
+    ReturnResult<LoginResult> completeSecondFactor(String challengeToken, String code, HttpServletResponse response);
 
     /**
      * 刷新令牌

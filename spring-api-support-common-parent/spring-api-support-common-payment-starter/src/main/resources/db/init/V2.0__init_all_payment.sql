@@ -1,5 +1,5 @@
 -- =====================================================================
--- V2.0__init_all_payment.sql - spring-support-payment-starter 全量表结构
+-- V2.0__init_all_payment.sql - spring-api-support-common-payment-starter 全量表结构
 -- 通道: INIT 同步建表（表结构先于种子数据就位）
 -- 说明: 本文件是该模块唯一的建表入口。此前分散的
 --   V1.0__init_all_payment.sql 已在本次收敛中并入本文件并删除。

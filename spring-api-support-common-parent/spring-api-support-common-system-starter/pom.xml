@@ -12,6 +12,11 @@
   <description>基础功能模块 - 提供系统通用功能支持，包括配置管理、服务发现、Excel处理、Swagger文档、MyBatis集成等核心组件
     </description>
   <dependencies>
+    <!-- 站内消息投递与接收人查询契约：系统模块提供平台用户与消息中心适配实现 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-common-starter</artifactId>
+    </dependency>
     <!-- 系统实体（SysUser / SysMenu / SysRole 等）与实体侧的共享契约 -->
     <dependency>
       <groupId>com.chua</groupId>

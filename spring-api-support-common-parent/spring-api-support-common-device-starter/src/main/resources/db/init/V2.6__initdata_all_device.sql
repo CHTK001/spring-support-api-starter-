@@ -1,5 +1,5 @@
 -- =====================================================================
--- V2.6__initdata_all_device.sql - spring-support-device-starter 全量种子
+-- V2.6__initdata_all_device.sql - spring-api-support-common-device-starter 全量种子
 -- 通道: INITDATA 虚拟线程异步；表结构就位后执行。
 -- 版本递进原因: FlywayLike 按「脚本名 + 版本」记账，无成功记录即执行；
 --   本文件收敛取代 V2.4__initdata_all_device.sql，种子内容不变、仅递进版本号。

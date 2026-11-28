@@ -40,6 +40,10 @@
         <statemachine.version>4.0.2</statemachine.version>
         <nullaway.version>0.13.8</nullaway.version>
         <redisson.starter.version>4.8.0</redisson.starter.version>
+    <!-- Redisson 核心客户端（oauth 服务端分布式锁 / 限流直接用，不经 starter） -->
+    <redisson.version>3.32.0</redisson.version>
+    <!-- OkHttp：wechatpay-java-core 0.2.17 传递 4.10.0，本仓统一钉到与 parent 仓一致的版本 -->
+    <okhttp.version>4.12.0</okhttp.version>
         <zxing.version>3.5.0</zxing.version>
         <hikvision.artemis.version>1.1.3</hikvision.artemis.version>
         <poi.version>5.5.1</poi.version>
@@ -57,7 +61,6 @@
         <spring.boot.version>4.1.2</spring.boot.version>
         <spring-support-webrtc.version>4.0.0.51</spring-support-webrtc.version>
         <netty.version>4.2.21.Final</netty.version>
-        <mysql.connector.version>8.0.33</mysql.connector.version>
         <jedis.version>7.4.1</jedis.version>
         <justauth.version>1.16.7</justauth.version>
         <jjwt.version>0.13.0</jjwt.version>
@@ -238,12 +241,49 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- Monitor's APM implementation and extension points -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-apm-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- Monitor's cache capability -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-cache-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- Monitor's WebRTC integration -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-control-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- Monitor's runtime datasource management -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-datapool-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- Unified tunnel API used by monitor -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-tunnel-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- SSE session contract required to compile monitor compatibility configuration -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-socket-sse-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <!-- 监控服务端引擎（agent HTTP 上报管线 / 指标落库 / 告警 / ms_monitor* 表迁移）。
                  monitor 应用以 server 形态集成；客户端引擎在其 core 依赖内，
                  仅当宿主声明 plugin.monitor.mode=client 时才装配 -->
             <dependency>
                 <groupId>com.chua</groupId>
-                <artifactId>spring-support-monitor-starter</artifactId>
+                <artifactId>spring-api-support-common-monitor-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 
@@ -320,6 +360,16 @@
                 <groupId>org.redisson</groupId>
                 <artifactId>redisson-spring-boot-starter</artifactId>
                 <version>${redisson.starter.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.redisson</groupId>
+                <artifactId>redisson</artifactId>
+                <version>${redisson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp</artifactId>
+                <version>${okhttp.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.google.zxing</groupId>
@@ -430,6 +480,37 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-smtp-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
+            <!-- Monitor metric utilities -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-metrics-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Monitor Prometheus query client -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-prometheus-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Monitor Redis integration -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-redis-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Monitor packet-capture integration -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-tshark-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Monitor remote-control WebRTC runtime -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-webrtc-starter</artifactId>
                 <version>${utils.version}</version>
             </dependency>
 
@@ -545,11 +626,6 @@
             </dependency -->
 
             
-            <dependency>
-                <groupId>mysql</groupId>
-                <artifactId>mysql-connector-java</artifactId>
-                <version>${mysql.connector.version}</version>
-            </dependency>
             <dependency>
                 <groupId>redis.clients</groupId>
                 <artifactId>jedis</artifactId>

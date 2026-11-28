@@ -13,16 +13,23 @@
     本模块只做装配与打包，不含业务实现。</description>
 
   <dependencies>
+    <!-- 健康检查运行时：部署壳显式提供 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-health</artifactId>
+    </dependency>
     <!-- 支付模块：商户、渠道、订单、退款、钱包、对账、分账、状态机与 db/init（pay_* 表幂等创建）。
          RPC 门面（订单 + 钱包）随本依赖进入 classpath，plugin.rpc.enable=true 时对外暴露。 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-payment-starter</artifactId>
     </dependency>
+    <!-- 共享契约：ReturnResult / 鉴权与异常 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
+    <!-- MyBatis-Plus 映射与分页（支付订单表） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>
@@ -50,6 +57,7 @@
       <groupId>com.chua</groupId>
       <artifactId>utils-support-shardingv5-starter</artifactId>
     </dependency>
+    <!-- Calcite 查询引擎：对账跨源 SQL -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-calcite-starter</artifactId>
@@ -61,12 +69,11 @@
       <scope>runtime</scope>
     </dependency>
     <!-- wechatpay-java-core 0.2.17（经 spring-support-tencent-starter 传递）依赖 okhttp 4.10.0，
-         本仓父链（spring-support-api-parent）未管理 okhttp 版本且本地仓无 4.10.0；
-         显式钉到与 spring-support-parent-starter 一致的 4.12.0（就近覆盖传递版本）。 -->
+         本仓父链（spring-support-api-parent）统一钉到与 spring-support-parent-starter 一致的 4.12.0
+         （版本由根 POM dependencyManagement 单源管理）。 -->
     <dependency>
       <groupId>com.squareup.okhttp3</groupId>
       <artifactId>okhttp</artifactId>
-      <version>4.12.0</version>
     </dependency>
   </dependencies>
 

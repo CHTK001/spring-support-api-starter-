@@ -51,6 +51,8 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
     final SysUserThirdPartyService sysUserThirdPartyService;
     final TransactionTemplate transactionTemplate;
     final SystemSecurityProperties securityProperties;
+    /** 手机号注册与关联的唯一实现。 */
+    final com.chua.starter.system.service.VerifiedPhoneIdentityService phoneIdentityService;
 
     @Override
     public SysUser findByUsername(String username) {
@@ -69,7 +71,8 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
         if (user == null) {
             return false;
         }
-        if (SystemConstant.USER_STATUS_ENABLED != user.getSysUserStatus()) {
+        if (!Integer.valueOf(SystemConstant.USER_STATUS_ENABLED).equals(user.getSysUserStatus())
+                || !Integer.valueOf(SystemConstant.NOT_DELETED).equals(user.getSysUserDelete())) {
             log.warn("SSO 登录失败: 账户已禁用 - {}", user.getSysUserUsername());
             return false;
         }
@@ -101,6 +104,7 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
             boolean updated = simpleSysUserService.lambdaUpdate()
                     .eq(SysUser::getSysUserId, user.getSysUserId())
                     .eq(SysUser::getSysUserStatus, SystemConstant.USER_STATUS_ENABLED)
+                    .eq(SysUser::getSysUserDelete, SystemConstant.NOT_DELETED)
                     .and(query -> query.isNull(SysUser::getSysUserPhone)
                             .or().eq(SysUser::getSysUserPhone, "")
                             .or().eq(SysUser::getSysUserPhone, phone))
@@ -120,6 +124,17 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
     @Override
     public LoginAuthResult issueLocalToken(SysUser user) {
         return sysLoginService.issueLocalToken(user);
+    }
+
+    @Override
+    public SysUser resolveVerifiedPhone(String phone, HttpServletRequest request) {
+        return phoneIdentityService.resolve(phone, request);
+    }
+
+    @Override
+    public LoginAuthResult issueVerifiedLogin(SysUser user,
+            com.chua.starter.oauth.client.support.enums.AuthType type, java.util.Map<String, Object> ext) {
+        return sysLoginService.issueVerifiedLogin(user, type, ext);
     }
 
     @Override
@@ -182,7 +197,9 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
         user.setSysUserRegisterIp(RequestUtils.getIpAddress(request));
         try {
             transactionTemplate.execute(status -> {
-                simpleSysUserService.save(user);
+                if (!simpleSysUserService.save(user) || user.getSysUserId() == null) {
+                    throw new IllegalStateException("三方账号保存失败");
+                }
                 SysUserThirdParty thirdParty = new SysUserThirdParty();
                 thirdParty.setSysUserId(user.getSysUserId());
                 thirdParty.setSysUserThirdPartyType(pending.bindType());
@@ -191,7 +208,9 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
                         pending.bindType()));
                 thirdParty.setSysUserThirdPartyUid(pending.uid());
                 thirdParty.setSysUserThirdPartyValue(pending.email());
-                sysUserThirdPartyService.save(thirdParty);
+                if (!sysUserThirdPartyService.save(thirdParty)) {
+                    throw new IllegalStateException("三方身份保存失败");
+                }
                 return Boolean.TRUE;
             });
         } catch (Exception e) {

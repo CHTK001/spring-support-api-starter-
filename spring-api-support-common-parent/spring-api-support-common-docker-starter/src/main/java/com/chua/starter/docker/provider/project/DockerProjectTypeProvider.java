@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Docker 项目类型：以项目地址为构建上下文，按 Dockerfile 构建镜像并运行容器。
  *
- * <p>实现放在 Docker 模块（{@code spring-support-docker-starter}）而不是发布模块：
+ * <p>实现放在 Docker 模块（{@code spring-api-support-common-docker-starter}）而不是发布模块：
  * 容器相关的命令、参数与后续可复用的镜像/网络/卷能力都属于 Docker 域，
  * 发布模块只通过 {@link ProjectTypeProvider} 扩展点消费，不再出现
  * {@code "docker".equals(type)} 之类的分支。</p>

@@ -10,22 +10,27 @@
     <artifactId>spring-api-support-monitor-starter</artifactId>
     <description>服务器监控与系统指标 API</description>
     <dependencies>
+        <!-- 共享契约：ReturnResult / 鉴权与异常 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-common-starter</artifactId>
         </dependency>
+        <!-- MyBatis-Plus 映射与分页（监控指标表） -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-mybatis-starter</artifactId>
         </dependency>
+        <!-- 任务调度：采集与告警定时任务 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-job-starter</artifactId>
         </dependency>
+        <!-- 数据源运行时：台账与连接池 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-datasource-starter</artifactId>
         </dependency>
+        <!-- 服务器台账与远程运维（主机文件 / 网卡 / 运维） -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-server-starter</artifactId>
@@ -33,7 +38,37 @@
         <!-- 监控服务端引擎：agent HTTP 上报、指标落库与调度；ms_monitor* 表由其 db/init 脚本经 FlywayLike 创建 -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-monitor-starter</artifactId>
+            <artifactId>spring-api-support-common-monitor-starter</artifactId>
+        </dependency>
+        <!-- 系统管理 API：monitor 作为 pages/system 的宿主 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-api-support-common-system-starter</artifactId>
+        </dependency>
+        <!-- 实时推送协议：前端 socket 客户端使用 Socket.IO -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-socket-io-starter</artifactId>
+        </dependency>
+        <!-- OSGi 插件中心：部署级运行时 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-osgi-starter</artifactId>
+        </dependency>
+        <!-- MySQL 数据源能力 SPI：用户/进程/慢查询管理实现 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-mysql-starter</artifactId>
+        </dependency>
+        <!-- Actuator / health：部署壳运行时端点 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-health</artifactId>
+        </dependency>
+        <!-- 健康检查与运行指标端点（部署壳运行时） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
         <!-- 日志中心服务端：plugin.logger.type=server 时启用 TCP 接收端 + 存储 + /v2/logger 查询 API；
              存储复用本应用 DataSource 落 JDBC（sys_logger* 表由 logger 的 db/init 脚本经 FlywayLike 创建） -->
@@ -41,26 +76,32 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-logger-starter</artifactId>
         </dependency>
+        <!-- 服务信息贡献：ServiceInfoContributor 注册与设置分组 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-api-support-common-service-starter</artifactId>
         </dependency>
+        <!-- 鉴权服务端：令牌签发、授权码与 SSO 回调 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-api-support-oauth-starter</artifactId>
         </dependency>
+        <!-- 实时推送契约：SocketSessionTemplate 会话推送 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-socket-starter</artifactId>
         </dependency>
+        <!-- Redis 客户端自动配置（指标缓存与分布式锁） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
+        <!-- 底层通用工具：HTTP / JSON / SPI / 反射 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>utils-support-common-starter</artifactId>
         </dependency>
+        <!-- Web 容器与 MVC（REST 端点宿主） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -71,27 +112,21 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- PostgreSQL 驱动（聚合端可选库，runtime，仅部署壳声明） -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- Hutool 工具集（指标解析与字符串处理） -->
         <dependency>
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.jsoup</groupId>
-            <artifactId>jsoup</artifactId>
         </dependency>
         <!-- Swagger / Knife4j：部署壳显式提供运行时文档端点 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-swagger-starter</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-deeplearning-starter</artifactId>
         </dependency>
     </dependencies>
     <build>
