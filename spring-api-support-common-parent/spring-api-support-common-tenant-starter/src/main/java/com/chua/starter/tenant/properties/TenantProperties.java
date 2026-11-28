@@ -897,7 +897,11 @@ public class TenantProperties {
         private String protocol = "rsocket-sync";
 
         /**
-         * 服务端地址
+         * 平台（同步服务端）地址。
+         *
+         * <p>真实主机名或 IP。也可以直接写成 {@code discovery://<服务名>} 或裸服务名，
+         * 此时同步客户端按发现中心里同名服务的实例寻址（等价于配置 {@link #discoveryName}），
+         * 平台扩缩容 / 换址不必改每个租户端的配置。</p>
          */
         private String serverHost = "localhost";
 
@@ -906,6 +910,23 @@ public class TenantProperties {
          */
         // [P3C A20 豁免]
         private int serverPort = 19380;
+
+        /**
+         * 走服务发现的平台服务名。
+         *
+         * <p>与平台同步服务端注册到发现中心时使用的名称一致。配置后同步客户端按发现结果寻址，
+         * 不再使用 {@link #serverHost} / {@link #serverPort}；未配置时沿用显式地址。
+         * 该值会串联到 {@code plugin.sync.client.discovery-name}。</p>
+         */
+        private String discoveryName;
+
+        /**
+         * 业务集群标识（scatterId）。
+         *
+         * <p>同一注册中心下按业务集群隔离时使用，留空则沿用服务名。
+         * 该值会串联到 {@code plugin.sync.client.scatter-id}。</p>
+         */
+        private String scatterId;
 
         /**
          * 是否启用
@@ -1104,6 +1125,8 @@ public class TenantProperties {
             copy.protocol = this.protocol;
             copy.serverHost = this.serverHost;
             copy.serverPort = this.serverPort;
+            copy.discoveryName = this.discoveryName;
+            copy.scatterId = this.scatterId;
             return copy;
         }
     }

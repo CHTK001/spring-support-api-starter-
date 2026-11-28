@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * 配置中心服务（监控 模块启动入口），启用缓存与定时任务。
  *
  * <p>MyBatis 映射器不做整包扫描：本应用自己的 Mapper 由 {@code MonitorApiMapperConfiguration}
- * 由 {@code MonitorApiMapperConfiguration} 逐个显式注册；monitor 后端的 {@code support.mapper}
+ * 逐个显式注册；monitor 后端的 {@code support.mapper}
  * 与 {@code job.support.store} 由 {@code MonitorApplication} 的 {@code @MapperScan} 注册。
  * 整包扫描 {@code com.chua.starter.monitor.mapper} 会与后端同名 Mapper 冲突
  * （MsMonitorConfigMapper 双重注册事故）。</p>

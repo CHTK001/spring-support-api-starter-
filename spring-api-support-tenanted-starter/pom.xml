@@ -10,18 +10,22 @@
   <artifactId>spring-api-support-tenanted-starter</artifactId>
   <description>租户端</description>
   <dependencies>
+    <!-- 数据库驱动：按 R7 由可部署壳声明，公共业务模块不写死数据库产品 -->
     <dependency>
       <groupId>mysql</groupId>
       <artifactId>mysql-connector-java</artifactId>
     </dependency>
+    <!-- 租户端业务聚合入口：系统管理 + 登录鉴权全部由它带入 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-system-starter</artifactId>
     </dependency>
+    <!-- Web 运行容器：可执行壳的 HTTP 服务端 -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <!-- 租户端专属能力：租户身份、按租户库路由、与平台的同步通道 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-tenant-starter</artifactId>
@@ -29,6 +33,7 @@
     <!-- 数据源路由（spring-support-datasource-starter）已由 common-tenant 传递引入，
          部署壳不再重复声明；Redis 客户端由 spring-support-redis-starter 传递提供
          （utils-support-redis-starter → jedis），不再单独声明 Jedis。 -->
+    <!-- Socket.IO 实现：部署选定的实时推送实现（租户开通进度），缺它时退化为轮询 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-socket-io-starter</artifactId>

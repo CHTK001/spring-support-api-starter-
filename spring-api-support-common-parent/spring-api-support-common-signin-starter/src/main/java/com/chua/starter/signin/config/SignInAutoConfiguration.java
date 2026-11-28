@@ -2,6 +2,7 @@ package com.chua.starter.signin.config;
 
 import lombok.extern.slf4j.Slf4j;
 import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
@@ -12,6 +13,9 @@ import org.springframework.context.annotation.Configuration;
  * 本模块自带 {@code @ComponentScan} / {@code @MapperScan}：只要宿主依赖本 starter，
  * 控制器、签到服务与映射器即被完整装配，不需要宿主再补扫描包。</p>
  *
+ * <p>签到成功一律发布事件；是否额外推送到前端由 {@code plugin.signin.push.protocol}
+ * 指定（{@code none} / {@code socket}），见 {@link SignInPushProperties}。</p>
+ *
  * @since 4.0.0.42
  * @author CH
  */
@@ -21,6 +25,7 @@ import org.springframework.context.annotation.Configuration;
         "com.chua.starter.signin"
 })
 @MapperScan(basePackages = "com.chua.starter.signin.mapper")
+@EnableConfigurationProperties(SignInPushProperties.class)
 public class SignInAutoConfiguration {
 
     /**

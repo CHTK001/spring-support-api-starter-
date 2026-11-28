@@ -95,7 +95,7 @@ cron 为空的流程只登记不派发（`JobSpec.TYPE_NONE`），"能不能定�
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `spring.application.name` | String | `collect` | 应用名，也是日志目录名 |
-| `spring.profiles.active` | String | `mysql` | 默认真实库；可切 `dev`/`h2`/`prod` |
+| `spring.profiles.active` | String | `mysql` | 默认真实库；可切 `dev`/`prod` |
 | `spring.main.allow-circular-references` | boolean | `true` | 兼容既有 ServiceImpl 自注入 |
 | `spring.main.allow-bean-definition-overriding` | boolean | `true` | 兼容多 starter 同名 Bean |
 | `server.port` | int | `18190` | 服务端口 |
@@ -149,14 +149,13 @@ cron 为空的流程只登记不派发（`JobSpec.TYPE_NONE`），"能不能定�
 | `spring.datasource.url` | mysql（默认） | `${COLLECT_DB_URL:jdbc:mysql://127.0.0.1:3306/collectdb?...&serverTimezone=Asia/Shanghai}`；宿主部署于 194 |
 | `spring.datasource.username` / `password` | mysql | `${COLLECT_DB_USER:root}` / `${COLLECT_DB_PASSWORD}`，由部署环境注入 |
 | `spring.datasource.url` | dev | 同上，口令取 `${COLLECT_DB_PASSWORD:}` |
-| `spring.datasource.url` | h2 | `jdbc:h2:file:${collect.h2.path:./data/collect_h2};MODE=MySQL;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE;NON_KEYWORDS=VALUE` |
 | `spring.datasource.url` | prod | 同 mysql；口令 `${COLLECT_DB_PASSWORD}` 缺失即启动失败 |
 | `spring.data.redis.host` / `port` | mysql / dev / prod | `${COLLECT_REDIS_HOST:127.0.0.1}` / `${COLLECT_REDIS_PORT:6379}`；宿主部署于 194，Redis 只监听同机回环地址 |
 | `spring.data.redis.password` | mysql / dev / prod | `${COLLECT_REDIS_PASSWORD:}`，由部署环境注入 |
 | `spring.sql.init.mode` | 全部 | `never`（建表交给 `plugin.datasource.script`，避免两套建表逻辑打架） |
 | `plugin.datasource.script.scan-mode` / `data-scan-mode` | 全部 | `ONCE` / `ONCE`（空库首次建表/初始化数据后不再动结构） |
 | `plugin.cache.enabled` / `levels` | mysql | `true` / `[caffeine]`（本机不跑 Redis 时必须显式声明） |
-| `plugin.redis.server.enable` | dev / h2 / prod | `true` / `false` / `${COLLECT_REDIS_ENABLE:false}` |
+| `plugin.redis.server.enable` | dev / prod | `true` / `${COLLECT_REDIS_ENABLE:false}` |
 
 ## 6. 使用方式
 
@@ -185,10 +184,9 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 
 1. 准备数据库：宿主部署于 194，默认 `mysql` profile 连同机 `127.0.0.1:3306/collectdb`，设置 `COLLECT_DB_PASSWORD`；表结构由各模块 jar 内 `db/init` 脚本首次启动时按 `scan-mode=ONCE` 创建。194 当前 root 仅允许 localhost，局域网能够连接 TCP 不代表账号允许远程登录；异机部署通过 `COLLECT_DB_URL` 与合适账号覆盖连接。Redis 仅监听 194 的 `127.0.0.1:6379`，勿修改对外监听范围。
 2. 启动后访问 `http://127.0.0.1:18190/collect/api`，接口文档在 `/doc.html`；先调 `/v2/user/login` 拿令牌，后续请求带 `x-oauth-token` 头。
-3. H2 演示模式加 `--spring.profiles.active=h2`，可用 `/collect/api/h2-console` 直接查看落库；生产用 `prod` profile + 环境变量 `COLLECT_DB_URL` / `COLLECT_DB_USER` / `COLLECT_DB_PASSWORD`。
-4. 多节点部署三条铁律（见 `application-prod.yml` 注释）：两节点必须连同一个库（`sys_job` 是采集与调度的唯一共享面）；`SCHEDULER` 角色必须配套 `EXECUTOR` 或同组 `SINGLE`；Redis 要么共用要么两边都关（`COLLECT_REDIS_ENABLE`）。
+3. 多节点部署三条铁律（见 `application-prod.yml` 注释）：两节点必须连同一个库（`sys_job` 是采集与调度的唯一共享面）；`SCHEDULER` 角色必须配套 `EXECUTOR` 或同组 `SINGLE`；Redis 要么共用要么两边都关（`COLLECT_REDIS_ENABLE`）。
 
-依赖的数据库/中间件：MySQL/MariaDB（默认必须；H2 仅演示）；Redis 可选（分布式锁与会话共享）；无消息队列等外部中间件（站内消息由 common-system-starter 消息中心提供，因此本模块不引 `spring-support-message-starter`，避免 `SysMessage*` 同名 Bean 冲突）；「AI 生成流程」需要同机部署 ai-starter（默认 `http://127.0.0.1:8787`）。
+依赖的数据库/中间件：MySQL/MariaDB（必须）；Redis 可选（分布式锁与会话共享）；无消息队列等外部中间件（站内消息由 common-system-starter 消息中心提供，因此本模块不引 `spring-support-message-starter`，避免 `SysMessage*` 同名 Bean 冲突）；「AI 生成流程」需要同机部署 ai-starter（默认 `http://127.0.0.1:8787`）。
 
 ## 7. 使用场景
 
@@ -203,7 +201,7 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 - 只想把采集能力作为库嵌入既有服务 —— 直接依赖 `spring-support-collect-starter` 即可（无 job-starter 时排期自动降级为 `LocalOnlyFlowSchedulePort`，流程照常设计与手动执行，仅无定时触发）；
 - 只需要调度台账与治理 —— 用 `spring-support-job-starter`；
 - 需要完整租户管理面的系统 —— 本应用仅打包 tenant 契约类（为 datapool 的 `DatasourceTenantLookupAdapter` 提供接口），不扫描 `com.chua.starter.tenant`、不启用租户服务端；
-- 生产长期使用 H2 —— H2 官方明确 Auto Server 不适用于生产，生产走 `prod` profile 连真实 MySQL。
+- 想用嵌入式库（H2 / SQLite）跑演示 —— 生产部署壳按 R7 不携带嵌入式数据库，演示请另起临时模块或把 `COLLECT_DB_URL` 指向真实库。
 
 与相邻模块取舍：同仓库的 `spring-api-support-system-starter` / `spring-api-support-oauth-starter` 提供独立系统能力，而本模块内嵌 common-system 登录（static 协议自签令牌），不需要外部认证中心；AI 能力由 `spring-support-ai-starter` 提供，本模块只是它与 datapool 的装配消费方。
 
@@ -219,5 +217,4 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 
 1. **任务一直不跑（且无报错）**：先查 `plugin.job.cluster.group` 是否为 `collect-flow`——Leader 单秒扫描只捞该分组的 `sys_job` 行；再确认采集与调度两个节点连的是同一个库，分库后调度端永远扫不到流程。
 2. **`SCHEDULER` 角色抢到租约后任务静默丢弃**：`SCHEDULER` 只下发不执行，且下发命令不带脚本正文；同组内必须有 `SINGLE` 或已连上的 `EXECUTOR`，只有 `SCHEDULER` 时到期任务既不执行也不报错。
-3. **H2 双进程报 `Database may be already in use`**：保持 URL 中的 `AUTO_SERVER=TRUE`（多进程共享同一文件库的必需项），且不能加 `DB_CLOSE_ON_EXIT=FALSE`——它与 `AUTO_SERVER` 互斥，会抛 50100 错误，现象与文件锁几乎一样，容易误判成修复无效。
-4. **启动报 `CacheManager … required a single bean, but 10 were found`**：本机不跑 Redis 时必须显式声明 `plugin.cache.levels: [caffeine]`（见 `application-mysql.yml`），否则容器里存在多个无 `@Primary` 的 CacheManager，按类型注入即失败。
+3. **启动报 `CacheManager … required a single bean, but 10 were found`**：本机不跑 Redis 时必须显式声明 `plugin.cache.levels: [caffeine]`（见 `application-mysql.yml`），否则容器里存在多个无 `@Primary` 的 CacheManager，按类型注入即失败。

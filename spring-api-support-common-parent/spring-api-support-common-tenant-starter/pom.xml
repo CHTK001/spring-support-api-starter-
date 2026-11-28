@@ -11,29 +11,32 @@
   <name>Spring API Support Common Tenant Starter</name>
   <description>租户管理模块 - 提供多租户管理功能，包括租户管理、服务管理、服务模块管理，以及租户数据同步等核心功能</description>
   <dependencies>
+    <!-- 平台业务聚合入口：租户管理建立在系统用户 / 菜单 / 设置之上 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-system-starter</artifactId>
     </dependency>
+    <!-- MyBatis-Plus：租户 / 服务 / 模块实体继承 SysBase，控制器使用 Query 与 PageResultUtils -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-swagger-starter</artifactId>
-    </dependency>
+    <!-- 租户同步：SyncClient / SyncServer / SyncMessageHandler 承载租户与平台的数据同步 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-sync-starter</artifactId>
     </dependency>
     <!-- 动态数据源路由：租户按库切换依赖 DataSourceContextSupport / DynamicDataSource。
-         common-system 里它是 optional（不会传递），故本模块显式声明。
          utils-support-datasource-starter（SqlName / KvEngine / Flyway）由它 compile 传递，
          不再重复声明；数据库产品（MySQL / PostgreSQL / H2…）由部署方决定，本模块不绑定。 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datasource-starter</artifactId>
+    </dependency>
+    <!-- Socket 会话契约：租户开通进度按 SocketSessionTemplate 广播，实现由部署壳选择 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-socket-starter</artifactId>
     </dependency>
   </dependencies>
   <build>

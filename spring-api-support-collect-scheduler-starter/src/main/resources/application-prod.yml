@@ -1,7 +1,7 @@
 # ===========================================
 # 生产 / 服务器部署 profile
 #
-# 与 h2、dev 互斥，由 SPRING_PROFILES_ACTIVE 决定。h2 profile 说明见 application-h2.yml。
+# 与 dev 互斥，由 SPRING_PROFILES_ACTIVE 决定。
 #
 # 【部署铁律 1：两个节点必须连同一个库】
 # 采集与调度之间唯一的共享面是 job-starter 的 sys_job 台账：采集节点把流程登记成

@@ -1,14 +1,12 @@
 package com.chua.starter.signin.service;
 
-import com.chua.common.support.lang.datasource.kv.KvEngine;
-import com.chua.starter.achievement.constant.AchievementContextConstants;
-import com.chua.starter.achievement.event.UserActionEvent;
 import com.chua.starter.redis.support.template.LockTemplate;
 import com.chua.starter.signin.dto.SignInDayDTO;
 import com.chua.starter.signin.dto.SignInPointDTO;
 import com.chua.starter.signin.dto.SignInResultDTO;
 import com.chua.starter.signin.dto.SignInStatsDTO;
 import com.chua.starter.signin.dto.UserSignInSummaryDTO;
+import com.chua.starter.signin.event.SignInSuccessEvent;
 import com.chua.starter.signin.mapper.SignInRecordMapper;
 import com.chua.starter.signin.model.SignInRecord;
 import lombok.RequiredArgsConstructor;
@@ -27,11 +25,11 @@ import java.util.stream.Collectors;
 /**
  * 签到核心服务
  *
- * <p>提供每日签到、防抖、连续天数计算、积分发放、成就联动等完整签到业务逻辑。
+ * <p>提供每日签到、防抖、连续天数计算、积分发放等完整签到业务逻辑。
  * 防抖机制使用 Redis 分布式锁 + 数据库唯一索引双层保障。</p>
  *
- * <p>签到成功后通过 {@link KvEngine} 写入成就上下文数据（持续天数、累计积分、最高连续），
- * 供成就模块的 熔断中断 规则判定使用，随后发布签到事件触发成就判定。</p>
+ * <p>签到成功后发布 {@link SignInSuccessEvent}，供推送、消息、积分等消费方按需订阅；
+ * 本模块不内置成就或其它业务判定。</p>
  *
  * @since 4.0.0.42
  * @author CH
@@ -67,24 +65,14 @@ public class SignInService {
     private final SignInPointsService pointsService;
 
     /**
-     * 签到推送服务
-     */
-    private final SignInPushService pushService;
-
-    /**
-     * 分布式锁模板（Redis Redisson 实现，由 spring-支持-Redis-启动 自动装配）
+     * 分布式锁模板（Redis Redisson 实现，由 spring-support-redis-starter 自动装配）
      */
     private final LockTemplate lockTemplate;
 
     /**
-     * 事件发布器，用于发布签到事件给成就模块
+     * 事件发布器，用于发布签到成功事件
      */
     private final ApplicationEventPublisher eventPublisher;
-
-    /**
-     * 统一 KV 引擎，写入成就上下文数据（由 spring-支持-Redis-启动 注册）
-     */
-    private final KvEngine kvEngine;
 
     /**
      * 用户签到操作。
@@ -97,8 +85,7 @@ public class SignInService {
      *   <li>插入签到记录</li>
      *   <li>计算积分并写入积分流水</li>
      *   <li>更新签到记录的积分字段</li>
-     *   <li>发布签到事件给成就模块（触发 signInCount 累计）</li>
-     *   <li>推送签到成功消息到前端</li>
+     *   <li>发布签到成功事件 {@link SignInSuccessEvent}</li>
      * </ol>
      *
      * @param userId 用户标识
@@ -180,21 +167,11 @@ public class SignInService {
                     pointsBreakdown
             );
 
- // 写入成就上下文数据（前缀与成就模块一致，熔断中断 规则可引用）
-            writeAchievementContext(userId, streak, totalPoints != null ? totalPoints : 0);
-
-            // 发布签到事件给成就模块
+            // 发布签到成功事件（推送、消息、积分等消费方按需订阅）
             try {
-                eventPublisher.publishEvent(new UserActionEvent(this, userId, "sign_in"));
+                eventPublisher.publishEvent(new SignInSuccessEvent(userId, result));
             } catch (Exception e) {
-                log.warn("发布签到事件失败，不影响签到流程: {}", e.getMessage());
-            }
-
-            // 推送签到成功消息到前端
-            try {
-                pushService.pushSignInDone(userId, result);
-            } catch (Exception e) {
-                log.warn("推送签到消息失败，不影响签到流程: {}", e.getMessage());
+                log.warn("发布签到成功事件失败，不影响签到流程: {}", e.getMessage());
             }
 
             log.info("用户 {} 签到成功，连续 {} 天，获得 {} 积分", userId, streak, todayPoints);
@@ -278,47 +255,5 @@ public class SignInService {
     public long countUserSummary() {
         Long count = recordMapper.countUserSummary();
         return count != null ? count : 0L;
-    }
-
-    /**
-     * 写入签到成就上下文数据到 kvengine。
-     *
-     * <p>写入的键（前缀 {@code achievement:{userId}:}）与成就模块一致，
-     * 成就模块的 熔断中断 规则可直接引用：</p>
-     * <ul>
-     *   <li>{@code signInStreak}：当前连续签到天数</li>
-     *   <li>{@code signInMaxStreak}：历史最高连续签到天数</li>
-     *   <li>{@code signInTotalPoints}：累计签到积分</li>
-     *   <li>{@code signInCount}：累计签到次数（由成就事件异步累加）</li>
-     * </ul>
-     *
-     * @param userId      用户标识
-     * @param streak      当前连续签到天数
-     * @param totalPoints 累计签到积分
-     */
-    private void writeAchievementContext(Long userId, int streak, int totalPoints) {
-        String prefix = AchievementContextConstants.KEY_PREFIX + userId + ":";
-        try {
-            // 当前连续天数
-            kvEngine.put(prefix + AchievementContextConstants.STAT_SIGN_IN_STREAK, String.valueOf(streak));
-            // 累计积分
-            kvEngine.put(prefix + AchievementContextConstants.STAT_SIGN_IN_TOTAL_POINTS, String.valueOf(totalPoints));
-
-            // 历史最高连续天数：仅当当前连续大于历史值时更新
-            String maxStreakVal = kvEngine.get(prefix + AchievementContextConstants.STAT_SIGN_IN_MAX_STREAK);
-            int maxStreak = 0;
-            if (maxStreakVal != null) {
-                try {
-                    maxStreak = Integer.parseInt(maxStreakVal);
-                } catch (NumberFormatException e) {
-                    maxStreak = 0;
-                }
-            }
-            if (streak > maxStreak) {
-                kvEngine.put(prefix + AchievementContextConstants.STAT_SIGN_IN_MAX_STREAK, String.valueOf(streak));
-            }
-        } catch (Exception e) {
-            log.warn("写入签到成就上下文数据失败，不影响签到流程: {}", e.getMessage());
-        }
     }
 }

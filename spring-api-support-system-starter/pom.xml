@@ -10,62 +10,54 @@
   <artifactId>spring-api-support-system-starter</artifactId>
   <description>平台端</description>
   <dependencies>
+    <!-- 数据库驱动：按 R7 由可部署壳声明，公共业务模块不再写死数据库产品 -->
     <dependency>
       <groupId>mysql</groupId>
       <artifactId>mysql-connector-java</artifactId>
     </dependency>
 
-    <dependency>
-      <groupId>com.github.whvcse</groupId>
-      <artifactId>easy-captcha</artifactId>
-      <version>1.6.2</version>
-    </dependency>
-
+    <!-- 定时任务与告警：本壳源码直接使用 @Job 与 JobAlarmNotifier（SystemJob*AlarmNotifier） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
     </dependency>
-
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-shardingv5-starter</artifactId>
-      <version>${utils.version}</version>
-    </dependency>
     <!-- Groovy 脚本引擎默认不随系统端打包，按需通过 OSGi 安装。 -->
 
+    <!-- 平台业务聚合入口：系统管理、登录、菜单、角色等能力全部由它带入 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-system-starter</artifactId>
     </dependency>
 
+    <!-- 系统设置与服务契约：本壳的微信扫码登录控制器直接注入 SysSettingService 与第三方凭据 DTO -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-service-starter</artifactId>
     </dependency>
-    <!-- 登录/鉴权宿主：SystemApplication 与微信扫码登录控制器编译期直接引用 oauth 支持类 -->
+    <!-- 登录/鉴权宿主：SystemApplication 装配 SSO 服务端（DefaultAuthService / SsoRedisConfiguration 等） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-oauth-starter</artifactId>
     </dependency>
-    <!-- 文件存储唯一底座：sys_file_system* 那套无实现，收敛到本模块 -->
+    <!-- 文件存储实现：提供 FileStorage SPI 的 FILESYSTEM 本地实现，是默认桶的唯一底座 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-filesystem-starter</artifactId>
     </dependency>
     <!-- Office → PDF 转换默认不随系统端打包，按需通过 OSGi 安装。 -->
 
+    <!-- 租户管理：平台端装配租户开通 / 同步 / 租户库路由，属部署侧能力选择 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-tenant-starter</artifactId>
     </dependency>
-    <!-- 租户开通等长任务的实时进度：TenantProvisionService 按 SocketSessionTemplate
-         广播；缺 socket-io 实现时该 bean 为空，前端只能退化为轮询。monitor 虽已传递
-         引入，这里显式声明，避免以后调整 monitor 依赖时静默失去实时推送。 -->
+    <!-- Socket.IO 实现：部署选定的实时推送实现（租户开通进度、系统通知），缺它时退化为轮询 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-socket-io-starter</artifactId>
     </dependency>
 
+    <!-- Web 运行容器：可执行壳的 HTTP 服务端 -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
@@ -74,16 +66,6 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-health</artifactId>
-    </dependency>
-
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-datasource-starter</artifactId>
-    </dependency>
-
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-redis-starter</artifactId>
     </dependency>
 
 </dependencies>

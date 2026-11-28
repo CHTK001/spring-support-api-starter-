@@ -11,21 +11,15 @@
   <name>Spring API Support Common Entity Starter</name>
   <description>统一实体模块 - 存放所有API模块的实体类</description>
   <dependencies>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-oauth-third-starter</artifactId>
-    </dependency>
+    <!-- MyBatis-Plus：实体继承 SysBase、映射注解与分页类型（唯一的持久层契约来源） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
+    <!-- OpenAPI 注解：实体字段上的 @Schema 描述（注解由 swagger-starter 统一提供） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-swagger-starter</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-common-starter</artifactId>
     </dependency>
   </dependencies>
 </project>

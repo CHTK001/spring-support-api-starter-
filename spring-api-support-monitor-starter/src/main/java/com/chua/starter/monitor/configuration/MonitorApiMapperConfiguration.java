@@ -12,13 +12,13 @@ import org.springframework.context.annotation.Configuration;
 /**
  * 注册集成应用自身的非 ACME Mapper。
  *
- * <p>与 {@link AcmeEmbeddedConfiguration} 同一套口径：不对
+ * <p>不对
  * {@code com.chua.starter.monitor.mapper} 做整包 {@code @MapperScan}——
  * 该包历史上存在过与 monitor 后端 {@code support.mapper} 同名的接口，
  * 整包扫描会让两套扫描对同一 bean 名各注册一次，启动即冲突
  * （MsMonitorConfigMapper 双重注册事故）。这里逐个显式注册主机资产、
- * 大屏布局与操作日志四个 Mapper；ACME 三件套见
- * {@link AcmeEmbeddedConfiguration}，monitor 后端自身的
+ * 大屏布局与操作日志四个 Mapper；ACME Mapper 由 server 模块自行注册。
+ * monitor 后端自身的
  * {@code support.mapper} 与 {@code job.support.store} 仍由
  * {@code MonitorApplication} 的 {@code @MapperScan} 注册。</p>
  *

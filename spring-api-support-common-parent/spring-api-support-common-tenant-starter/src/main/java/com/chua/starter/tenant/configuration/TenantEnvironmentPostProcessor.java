@@ -97,6 +97,12 @@ public class TenantEnvironmentPostProcessor implements EnvironmentPostProcessor 
 
     /**
      * 串联客户端配置
+     *
+     * <p>服务发现优先：{@code client.discovery-name} 非空时串联到
+     * {@code plugin.sync.client.discovery-name}，同步客户端按发现中心寻址，
+     * {@code server-host} / {@code server-port} 只作兜底。{@code server-host}
+     * 也可写成 {@code discovery://<服务名>} 或裸服务名（同步客户端同样按发现解析）。</p>
+     *
      * @param environment 环境
      * @param syncProperties 同步属性
      */
@@ -104,6 +110,8 @@ public class TenantEnvironmentPostProcessor implements EnvironmentPostProcessor 
         String serverHost = environment.getProperty(TENANT_PREFIX + "client.server-host", "localhost");
         String serverPort = environment.getProperty(TENANT_PREFIX + "client.server-port", "19380");
         String protocol = environment.getProperty(TENANT_PREFIX + "client.protocol", "rsocket");
+        String discoveryName = environment.getProperty(TENANT_PREFIX + "client.discovery-name");
+        String scatterId = environment.getProperty(TENANT_PREFIX + "client.scatter-id");
 
         if (environment.getProperty(SYNC_PREFIX + "client.server-host") == null) {
             syncProperties.put(SYNC_PREFIX + "client.server-host", serverHost);
@@ -113,6 +121,15 @@ public class TenantEnvironmentPostProcessor implements EnvironmentPostProcessor 
         }
         if (environment.getProperty(SYNC_PREFIX + "client.protocol") == null) {
             syncProperties.put(SYNC_PREFIX + "client.protocol", protocol);
+        }
+        // 发现服务优先：配置了服务名就走注册中心，不再依赖写死的平台地址
+        if (discoveryName != null && !discoveryName.isBlank()
+                && environment.getProperty(SYNC_PREFIX + "client.discovery-name") == null) {
+            syncProperties.put(SYNC_PREFIX + "client.discovery-name", discoveryName);
+        }
+        if (scatterId != null && !scatterId.isBlank()
+                && environment.getProperty(SYNC_PREFIX + "client.scatter-id") == null) {
+            syncProperties.put(SYNC_PREFIX + "client.scatter-id", scatterId);
         }
     }
 }
