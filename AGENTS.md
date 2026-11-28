@@ -5,7 +5,7 @@
 
 ## 本仓库定位
 
-对外 API / 契约层，依赖 `spring-support-parent`。**只放契约与装配，不放业务实现。**
+对外 API / 部署层，依赖 `spring-support-parent`。`common-*-starter` 承载可复用的业务/契约实现；可执行 `spring-api-support-*-starter` 只做装配与打包，不放业务实现。
 
 ## 三条铁律（摘要，全文以 `规则.md` 为准）
 

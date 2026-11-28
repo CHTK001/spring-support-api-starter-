@@ -98,10 +98,10 @@ flowchart LR
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `server.port` | int | `19170` | 独立部署监听端口（`application.yml`） |
-| `server.servlet.context-path` | String | `/monitor/api` | 仅为独立应用的上下文配置；当前统一宿主 8082 使用根上下文 |
+| `server.servlet.context-path` | String | `/` | 使用根上下文，与统一宿主及前端原生接口路径一致 |
 | `spring.application.name` | String | `monitor` | 应用名 |
 | `spring.profiles.active` | String | `mysql` | 默认激活 profile |
-| `spring.profiles.include` | list | `mybatis,acme` | 追加加载的 profile |
+| `spring.profiles.include` | list | `mybatis` | 追加加载的 profile |
 | `spring.main.allow-bean-definition-overriding` | boolean | `true` | 允许 Bean 定义覆盖，解决同名冲突 |
 | `spring.autoconfigure.exclude` | list | `...EnableAuthServerConfiguration` 等 | 排除 OAuth 认证服务端等不适配本应用的自动装配 |
 | `mybatis-plus.mapper-locations` | String | `classpath*:mapper/**/*.xml` | Mapper XML 位置（`application-mybatis.yml`） |
@@ -123,7 +123,7 @@ flowchart LR
 | `plugin.socket.enable` | boolean | `true`（mysql）/ `false`（dev） | Socket.IO 开关；ACME 部分链路依赖 Socket.IO |
 | `plugin.api.platform.name` | String | `MONITOR` | 平台标识 |
 
-`src/main/resources/config/application-acme.yml` 为随包分发的外置配置样例：`monitor.acme.enabled=true`、`monitor.acme.renewDaysBefore=30`；dev/h2 profile 中默认将 `monitor.acme.enabled` 关为 `false`。
+ACME 默认配置由 server 的 `AcmeProperties` 提供（`enabled=true`、`renewDaysBefore=30`、`applyTimeoutMinutes=15`），本应用不再附带重复的 `application-acme.yml`；dev/h2 profile 中的 `monitor.acme.enabled=false` 仅用于关闭宿主中的该能力。
 
 ## 6. 使用方式
 
@@ -140,7 +140,7 @@ Maven 坐标：
 独立部署（可执行薄 jar，与 collect-scheduler 同一套部署形态）：
 
 1. `mvn package` 产出 `target/spring-api-support-monitor-starter-4.0.0.51.jar`，依赖位于 `target/lib/`，配置外置于 `target/config/`；
-2. 启动类 `com.chua.starter.monitor.MonitorServerApplication`，监听 `19170`，上下文前缀 `/monitor/api`；
+2. 启动类 `com.chua.starter.monitor.MonitorServerApplication`，源码默认端口 `19170`，根上下文；
 3. 准备 MySQL（P6Spy 驱动，密码走 `MONITOR_DB_PASSWORD`）与 Redis；建表与种子数据由 datasource-starter 的 FlywayLike 机制执行 `classpath*:db/init/*.sql`。三张 `monitor_acme_*` 表仅由 server 的 `V3.2__init_acme_certificate.sql` 创建，其余监控表由本模块脚本维护；
 4. 需要证书自动化时保证出网可达 Let's Encrypt，且 HTTP-01 验证路径能被公网访问。
 
