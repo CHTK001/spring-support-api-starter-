@@ -37,25 +37,21 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-oauth-starter</artifactId>
     </dependency>
-    <!-- 多数据源上下文：TenantCacheScope 取当前数据源名做缓存作用域 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-datasource-starter</artifactId>
-    </dependency>
     <!-- Redis 缓存 / 令牌 / 分布式锁（登录态、验证码、字典缓存） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-redis-starter</artifactId>
     </dependency>
-    <!-- OpenAPI 注解与文档端点（系统管理与业务控制器上百处注解） -->
+    <!-- OpenAPI 注解（@Tag/@Operation/@Schema）：库模块用 provided，knife4j 运行时由部署壳声明 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
     </dependency>
-    <!-- MyBatis-Plus 持久层：本模块自带 sys_* 系列 Mapper 与分页查询 -->
+    <!-- sys_* Mapper 持久层、租户数据源上下文及物化路由：由完整适配扩展统一带入 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-mybatis-starter</artifactId>
+      <artifactId>spring-support-mybatis-datasource-starter</artifactId>
     </dependency>
     <!-- 请求追踪 / 设置持久化 / 元对象填充等基础配置（com.chua.starter.service.configuration） -->
     <dependency>

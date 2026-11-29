@@ -2,7 +2,7 @@
 
 统一消息推送 Starter：以「提供商表 + 模板表 + 推送日志表」三张表驱动多渠道消息发送，渠道能力经 utils 侧 `MessagePush` SPI 在运行期发现；业务侧只调 `/v2/message/**` 或注入 `SysMessageService`，不直接对接各渠道 SDK。在 spring-support 体系中，本模块承担「渠道配置管理 + 模板管理/预览 + 发送编排 + 日志与已读追踪」；具体渠道实现归 `utils-support-*` 渠道包，模板集中展示归 `spring-support-account-starter` 统一模板库。
 
-- 包名：`com.chua.starter.message.support`；版本 `4.0.0.51`（模块不写 `<version>`，继承父 POM `spring-support-parent-starter:4.0.0.51` → `spring-boot-starter-parent:4.1.2`，Java 25）
+- 包名：`com.chua.starter.message.support`；版本 `4.0.0.51`（继承父 POM `spring-api-support-common-parent:4.0.0.51`，Java 25）
 - 自动装配入口：`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` → `MessageAutoConfiguration`（**无 `spring.factories`**）
 
 ## 1. 架构图
@@ -105,23 +105,24 @@ sequenceDiagram
 ### 3.1 数据表与渠道解析
 
 - 建表脚本 `src/main/resources/db/init/V2.0__init_all_message.sql`（引入 `spring-support-datasource-starter` 时自动执行）；`V2.0__initdata_all_message.sql` 仅含注释，本模块无种子数据。
+- `sys_message_template` 的完整 23 列定义统一由本模块提供；`V2.1__add_message_template_columns.sql` 为存量短表补齐渠道、外部模板码、参数结构三个可空列，不修改已有模板类型。部署 MySQL 时须同步使用支持含引号列定义的 `MysqlScriptConverter`，并确认实际由调用 `convertAll` 的 SPI `DataSourceFlyway` 执行；当前内置 `FlywayLikePopulator` 回退路径直接执行原 SQL，不能据其存在认定 MySQL 补列可用。脚本落盘不代表运行库已升级。
 - `sys_message_provider`：渠道凭据（code 唯一、type、vender、app_id/app_secret、smtp_*、webhook_url、endpoint、interval、status、sort）；`sys_message_template`：provider_id、code、name、type、content、status、sort；`sys_message_log`：target、channel、content、code（SUCCESS/FAILURE）、subject、message_id、batch_id、track_token、read_status、read_time。
 - 渠道解析 `SysMessageServiceImpl#resolveChannel`：**先取 `sys_message_provider_vender`，为空才取 `sys_message_provider_type`**，再交给 `MessagePush.create(channel)` 找 SPI 实现——用哪个渠道由提供商行决定，与模板无关。
 
 ## 4. Bean 能力矩阵
 
-注册方式：仅 `AutoConfiguration.imports`。`MessageAutoConfiguration` 上有 `@MapperScan("com.chua.starter.message.support.mapper")`、`@ComponentScan({"...controller", "...template"})`、`@EnableConfigurationProperties(MessageTrackProperties.class)`；**本模块未使用任何 `@ConditionalOnMissingBean`**。
+注册方式：仅 `AutoConfiguration.imports`。`MessageAutoConfiguration` 的 `@MapperScan` 扫描 `com.chua.starter.message.support.mapper`，使用 `FullyQualifiedAnnotationBeanNameGenerator`；`@ComponentScan` 扫描 `...controller`、`...template`、`...service.impl`，并以 `@EnableConfigurationProperties(MessageTrackProperties.class)` 注册配置；**本模块未使用任何 `@ConditionalOnMissingBean`**。
 
 | Bean 名 | 类型 | 装配条件 | 可否覆盖 | 典型用途 |
 |---|---|---|---|---|
 | `messageServiceInfoContributor` | `ServiceInfoContributor` | 无条件（自动装配激活即注册） | 同类型 Bean 会并存，注入需指定名称或 `@Primary` | 登记「消息」端点与 `message` 标志 |
 | `stationMessagePusherInitializer` | `ApplicationRunner` | `@ConditionalOnClass(name="com.chua.socket.support.session.SocketSessionTemplate")` 且 `@ConditionalOnBean(SocketSessionTemplate.class)`（socket-starter 必在 classpath，实际取决于容器是否已有该 Bean） | 可：同名 Bean 覆盖，或绕开它直接调 `StationMessagePush.setPusher` | 启动时把 Socket 推送执行器注入 `StationMessagePush` |
 | `plugin.message.track-com.chua.starter.message.support.configuration.MessageTrackProperties` | `MessageTrackProperties` | `@EnableConfigurationProperties` 随自动装配注册 | 同类型 Bean 优先 | 读取 `plugin.message.track.*`，控制邮件追踪 |
-| `sysMessageController` | `SysMessageController`（`@RestController`） | `@ComponentScan` 覆盖 `...support.controller` | 同简名 Bean 扫描期冲突（见第 9 节第 4 条） | `/v2/message/**` HTTP 入口 |
+| `messagePushController` | `SysMessageController`（`@RestController`） | `@ComponentScan` 覆盖 `...support.controller` | 显式名称，与 system 控制器区分 | `/v2/message/**` HTTP 入口 |
 | `messageTemplateSyncer` | `MessageTemplateSyncer`（实现 `SourceSyncer`） | `@ComponentScan` 覆盖 `...support.template` | 同上 | 向统一模板库全量同步/清理消息模板 |
 | `messageProviderSource` | `MessageProviderSource`（实现 `ProviderSource`） | `@ComponentScan` 覆盖 `...support.template` | 同上 | 向模板库左栏上报提供商（凭据 ak/sk 置空） |
-| `sysMessageProviderMapper` / `sysMessageTemplateMapper` / `sysMessageLogMapper` | MyBatis-Plus `BaseMapper` 代理 | `@MapperScan` | MapperScan 常规规则 | 三张表持久层，注入 `SysMessageServiceImpl` 与两个同步器 |
-| （不注册）`sysMessageServiceImpl` | `SysMessageServiceImpl`（`@Service`） | **不在本模块装配范围**：`@ComponentScan` 只扫 controller/template，`service.impl` 未覆盖 | 宿主补 `@ComponentScan("...service")` / `@Import` / `@Bean` 后可替换 | 发送编排核心；按接口 `SysMessageService` 注入 |
+| `com.chua.starter.message.support.mapper.*`（三个接口全限定名） | MyBatis-Plus `BaseMapper` 代理 | `@MapperScan` + `FullyQualifiedAnnotationBeanNameGenerator` | 与 system 的同简名 Mapper 区分 | 三张表持久层，按接口类型注入 |
+| `messagePushService` | `SysMessageServiceImpl`（`@Service`） | `@ComponentScan` 覆盖 `...support.service.impl` | 显式名称，与 system 服务区分 | 发送编排核心；按接口 `SysMessageService` 注入 |
 
 ## 5. 完整配置
 
@@ -203,7 +204,7 @@ plugin:
 2. **防抖按提供商行配置**：`interval` 未配置默认 1 分钟；验证码等高频消息建议显式置 `0` 或按需调大，避免联调/重试被「间隔内已发送，防抖跳过」吞掉。只有 `SUCCESS` 日志参与判定，失败可立即重发。
 3. **日志表增长与落库时延**：每次发送每个接收人写一条 `sys_message_log`，需定期调 `POST /v2/message/log/clean`（传 `beforeTime`）清理；当前日志为同步落库（见本节开头 `@Async` 说明），数据库抖动会直接拖慢发送接口，建议日志表单独规划容量与归档。
 4. **凭据安全**：SMTP 口令、AK/SK、Webhook 地址等全部存于 `sys_message_provider` 表，注意库表访问权限；向统一模板库上报提供商时（`MessageProviderSource`）ak/sk 会被置空，但提供商管理接口的返回体仍含凭据字段，前端展示需脱敏。代码、配置、文档中一律使用占位符（如 `your-password`），禁止写入真实凭据。
-5. **启动前提**：宿主需补 `@ComponentScan("com.chua.starter.message.support.service")`（或等价 `@Import`/`@Bean`），否则容器缺 `SysMessageService` Bean、启动即失败；不要与 `spring-api-support-common-system-starter` 同时引入（同名 Bean 扫描冲突）。
+5. **模块扫描**：自动配置覆盖 controller、template 与 service.impl；宿主无需补扫内部服务包。消息域组件使用独立名称，Mapper 使用全限定名；最新源码尚未完成编译和运行态装配验证。
 6. **渠道包按需引入**：classpath 缺渠道包时该渠道发送报「暂不支持的消息渠道」，不影响其它渠道与管理接口；上线前用 `GET /v2/message/channel/list` 核对实际可用渠道清单。
 
 ## 6. 使用方式
@@ -240,7 +241,6 @@ pom 内依赖（common / mybatis / account / socket / oauth-client / swagger-ann
 
 ```java
 @SpringBootApplication
-@ComponentScan("com.chua.starter.message.support.service")   // 关键：本模块自动装配不扫 service.impl
 public class App {
     public static void main(String[] args) {
         SpringApplication.run(App.class, args);
@@ -284,7 +284,7 @@ POST /v2/message/send            {"target":["user@example.com"],"sysMessageTempl
 1. 双向 IM / 会话聊天：本模块是单向推送 + 流水日志，无会话、回复、收件箱交互。
 2. 大规模异步群发、重试队列、状态回执对账：发送在请求线程内同步循环，无队列/限流/重发（防抖仅分钟粒度）。
 
-**与相邻模块的取舍**：`spring-support-account-starter` 提供统一模板库展示（增删改在消息侧，模板库只读）；`spring-support-socket-starter` 仅为站内渠道服务，不用站内消息时条件装配不命中、无副作用；`spring-api-support-common-system-starter` 自带同名 `SysMessageController` 等 Bean，与本模块**无法共存**（扫描期冲突，必须二选一）；`utils-support-*` 渠道包按需取用。
+**与相邻模块的取舍**：`spring-support-account-starter` 提供统一模板库展示（增删改在消息侧，模板库只读）；`spring-support-socket-starter` 仅为站内渠道服务；`spring-api-support-common-system-starter` 通过本模块的服务契约消费消息能力，两者组件名称已区分，运行态组合仍待验证；`utils-support-*` 渠道包按需取用。
 
 ## 8. 扩展点
 
@@ -295,9 +295,9 @@ POST /v2/message/send            {"target":["user@example.com"],"sysMessageTempl
 
 ## 9. 常见问题
 
-1. **启动失败：容器里没有 `SysMessageService` Bean（`/v2/message/**` 全部不可用）**：`@ComponentScan` 只覆盖 controller/template 包，`SysMessageServiceImpl` 不在扫描范围，而 `SysMessageController` 是构造器注入该接口，缺失即启动期 `UnsatisfiedDependencyException`。宿主需补 `@ComponentScan("com.chua.starter.message.support.service")`、`@Import(SysMessageServiceImpl.class)` 或等价 `@Bean`；Mapper 已由 `@MapperScan` 覆盖，不受影响。
+1. **启动失败：容器里没有 `SysMessageService` Bean**：核对实际部署 jar 的 `AutoConfiguration.imports` 与 `MessageAutoConfiguration`，确认包含 `support.service.impl` 扫描；当前源码已覆盖该包，不要求宿主补扫。源码检查不能证明已部署 jar 与工作区一致。
 2. **发送返回「暂不支持的消息渠道: xxx」**：classpath 缺对应渠道包，或提供商行 `vender`/`type` 与 SPI 扩展名不一致。先 `GET /v2/message/channel/list` 看已注册渠道，再按 6.2 表核对依赖；`station` 渠道需宿主在自身 resources 补 `META-INF/extensions/com.chua.common.support.task.message.MessagePush`，内容 `station=com.chua.starter.message.support.push.StationMessagePush`，否则报「站内消息推送器未初始化」或取不到实现。
 3. **联调消息被吞（「间隔内已发送，防抖跳过」）**：提供商行 `sys_message_provider_interval` 未配置时默认 1 分钟，联调显式置 `0`；仅 `SUCCESS` 日志参与判定，失败可立即重试。
-4. **与 system 模块同时引入启动失败**：`spring-api-support-common-system-starter` 自带同名 `SysMessageController`、4 个 `SysMessage*Mapper` 与多组 Service/Impl，扫描期抛 `ConflictingBeanDefinitionException`；`allow-bean-definition-overriding` 不救扫描期冲突，必须合并或退役其一。
+4. **与 system 同时引入出现旧名称冲突**：核对部署 jar 是否包含 `messagePushController`、`messagePushService` 及 Mapper 全限定名策略。system 的无消费者模板 Mapper 与替代实体已删除，`sys_message_template` 归本模块；`sys_message_log` 的同简名 Mapper 仍通过名称策略区分。最新组合尚未进行运行态验证。
 5. **Spring Boot 4 兼容性**：本模块经 `AutoConfiguration.imports` 注册（未使用 Boot 3 起已移除的 `spring.factories` 自动配置），在 Spring Boot 4.1.2 + Java 25 按标准机制装配；请求 DTO 为 `record`，JSON 反序列化无兼容问题。
 6. **追踪开了收不到已读回执**：`base-url` 为空时不注入追踪图（不回退当前地址），或 `base-url` 对收件人邮件客户端不可达。追踪仅覆盖 `email`/`smtp` 渠道且内容类型为 `html`/`text/html`/`EMAIL`；`track_token` 仍会写日志，`read_status` 停在 0。

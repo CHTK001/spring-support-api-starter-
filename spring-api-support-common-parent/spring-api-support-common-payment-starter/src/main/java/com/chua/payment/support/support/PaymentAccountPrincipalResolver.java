@@ -1,18 +1,17 @@
 package com.chua.payment.support.support;
 
-import com.chua.starter.oauth.client.support.principal.OAuthPrincipal;
-import com.chua.starter.oauth.client.support.user.UserResume;
-import com.chua.starter.oauth.client.support.wrapper.OAuthHttpServletRequestWrapper;
+import com.chua.starter.common.support.oauth.AuthService;
+import com.chua.starter.common.support.oauth.CurrentUser;
+import org.springframework.beans.factory.ObjectProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import java.security.Principal;
 import java.util.Locale;
 import java.util.Set;
 import com.chua.common.support.utils.CollectionUtils;
 /**
- * 从 HttpServletRequest 中解析当前登录账户主体的工具类
+ * 通过公共鉴权契约解析当前请求的登录账户。
  *
  * @author CH
  * @since 4.0.0.50
@@ -21,21 +20,24 @@ import com.chua.common.support.utils.CollectionUtils;
 @Component
 public class PaymentAccountPrincipalResolver {
 
+    private final ObjectProvider<AuthService> authServiceProvider;
+
+    public PaymentAccountPrincipalResolver(ObjectProvider<AuthService> authServiceProvider) {
+        this.authServiceProvider = authServiceProvider;
+    }
+
     /**
      * 解析当前登录用户
      * @param request 请求
      * @return 返回值
     */
-    public UserResume resolve(HttpServletRequest request) {
-        if (request instanceof OAuthHttpServletRequestWrapper wrapper && wrapper.isAuthenticated()) {
-            OAuthPrincipal principal = wrapper.getOAuthPrincipal();
-            return principal != null ? principal.getUserResume() : null;
+    public CurrentUser resolve(HttpServletRequest request) {
+        AuthService authService = authServiceProvider.getIfAvailable();
+        CurrentUser user = authService == null ? null : authService.getCurrentUser();
+        if (user == null || !StringUtils.hasText(user.getUserId()) || "0".equals(user.getUserId().trim())) {
+            return null;
         }
-        Principal principal = request.getUserPrincipal();
-        if (principal instanceof OAuthPrincipal oauthPrincipal && oauthPrincipal.isAuthenticated()) {
-            return oauthPrincipal.getUserResume();
-        }
-        return null;
+        return user;
     }
 
     /**
@@ -54,7 +56,7 @@ public class PaymentAccountPrincipalResolver {
      * @param userResume 用户信息
      * @return 解析出的用户标识
      */
-    public Long parseUserId(UserResume userResume) {
+    public Long parseUserId(CurrentUser userResume) {
         if (userResume == null || !StringUtils.hasText(userResume.getUserId())) {
             return null;
         }
@@ -71,7 +73,7 @@ public class PaymentAccountPrincipalResolver {
      * @param userResume 用户信息
      * @return 是否为管理员
      */
-    public boolean isAdmin(UserResume userResume) {
+    public boolean isAdmin(CurrentUser userResume) {
         if (userResume == null) {
             return false;
         }

@@ -47,6 +47,21 @@ public class SsoSettingServiceImpl implements SsoSettingService {
         return isEnabled(platform + "AutoRegister");
     }
 
+    @Override
+    public MiniAppCredential miniAppCredential() {
+        var credential = sysSettingService.getThirdPartyCredential("wechat_mini");
+        if (credential == null) {
+            return null;
+        }
+        // 只要数据库登记了此平台，就以数据库开关为准。
+        boolean configured = sysSettingService.count(Wrappers.<SysSetting>lambdaQuery()
+                .eq(SysSetting::getSysSettingGroup, SSO_GROUP)
+                .eq(SysSetting::getSysSettingName, "Wechat_mini")) > 0;
+        return configured || StringUtils.isNotBlank(credential.clientId())
+                || StringUtils.isNotBlank(credential.clientSecret())
+                ? new MiniAppCredential(credential.enabled(), credential.clientId(), credential.clientSecret()) : null;
+    }
+
     private boolean isEnabled(String name) {
         try {
             SysSetting setting = sysSettingService.getOne(Wrappers.<SysSetting>lambdaQuery()

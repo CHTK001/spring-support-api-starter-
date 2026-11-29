@@ -29,7 +29,7 @@ flowchart TB
     end
 
     subgraph BASE["spring-support-* / utils-support-*（底座）"]
-        JOBST["job-starter（调度 /v2/job/**）"]
+        JOBST["job-mybatis-starter → job-starter<br/>持久化台账 / 日志 / 选主与调度 /v2/job/**"]
         FSY["filesystem-starter（文件存储 + 文件服务器 :18080）"]
         DSS["datasource-starter（FlywayLike 脚本）"]
         RDS["redis-starter · socket-io-starter（:18171）"]
@@ -51,7 +51,7 @@ flowchart TB
 ```mermaid
 flowchart TD
     A["SystemApplication.main()<br/>未设置时默认 mybatis-plus.encryptor.mode=PLAIN"] --> B["@SpringBootApplication 扫描<br/>com.chua.starter.system / service / oauth.sso.support.*"]
-    B --> C["@MapperScan：system / service /<br/>job.support.store / oauth.sso.support 的 mapper 包"]
+    B --> C["@MapperScan：system / service / oauth.sso.support<br/>任务 Mapper 由 JobMybatisAutoConfiguration 自行注册"]
     B --> D["@Import：AuthServerConfigValidator · OAuthTraceConfiguration<br/>SsoRedisConfiguration · DefaultAuthService"]
     B --> E["@EnableConfigurationProperties(SystemProperties)<br/>FileSystemBeanRemover 移除 sysFileSystem* 循环依赖 Bean"]
     E --> F{"激活 profile"}

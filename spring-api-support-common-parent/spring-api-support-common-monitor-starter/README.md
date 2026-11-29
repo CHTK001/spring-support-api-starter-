@@ -1,32 +1,32 @@
-# spring-support-monitor-starter
+# spring-api-support-common-monitor-starter
 
-服务器与中间件监控的一站式 starter：资产台账 + 采集任务 + 指标时序 + 小时聚合 + 告警 + 运维操作 + 网络抓包 + AI 诊断。在 spring-support 体系中定位为「运维观测域」聚合模块：既作为库被宿主应用引入（依赖即带入全部能力），也可打成 `*-exec.jar` 独立启动为监控台（默认端口 8082）。
+监控公共业务模块：监控目标、采集任务、指标时序、小时聚合、告警、布局、网络抓包、AI 诊断与 Agent 心跳。它产出供宿主引入的普通业务 jar；可执行监控台由 `spring-api-support-monitor-starter` 装配。Java 包名保持 `com.chua.starter.monitor.**`。
 
-> 版本 `4.0.0.51` ｜ 父模块 `spring-support-parent-starter` ｜ Spring Boot 4.1.2 / Java 25
+> 版本 `4.0.0.51` ｜ 父模块 `spring-api-support-common-parent` ｜ Java 25
 
 ## 1. 架构图
 
 ```mermaid
 flowchart TB
-    subgraph HOST["宿主应用 或 监控台独立进程（server.port=8082）"]
-        MON["spring-support-monitor-starter"]
+    subgraph HOST["宿主应用：spring-api-support-monitor-starter 等"]
+        MON["spring-api-support-common-monitor-starter"]
     end
     subgraph BIZ["依赖的兄弟 starter（依赖即带入）"]
         B1["server-starter：主机台账 / HostOnlineScheduler<br/>ai-starter：AiChatFacadeService<br/>account-starter：账号资产 / 渠道"]
-        B2["control / docker / tunnel(+ngrok·cloudflared·tailscale)<br/>device / apm(+skywalking·hotspot) / cdp<br/>socket(+io·websocket) / queue / sync / datapool / job"]
+        B2["datapool / sync / cache / mybatis<br/>socket-queue（广播桥）/ socket-sse（provided）<br/>Web 容器、驱动与 Socket 协议由宿主提供"]
     end
     subgraph UTILS["底层 utils 支撑"]
-        U["metrics / ssh / redis / prometheus<br/>influxdb / tshark / datasync<br/>zookeeper / elasticsearch / mysql / common"]
+        U["metrics / ssh / prometheus / tshark<br/>时序实现通过 SeriesEngine 发现"]
     end
     subgraph INNER["模块内部分层"]
         L1["装配层：AutoConfiguration.imports<br/>@ComponentScan + @EnableScheduling + @EnableTransactionManagement"]
-        L2["接入层：/ms/monitor、/ms/server 等 @RestController<br/>服务层：MonitorServiceImpl / MetricServiceImpl /<br/>AlarmEngineServiceImpl / MonitorScheduler 等 @Service"]
+        L2["接入层：监控业务 @RestController<br/>服务层：MonitorServiceImpl / MetricServiceImpl /<br/>AlarmEngineServiceImpl / MonitorScheduler 等 @Service"]
         L3["SPI 层：ProviderRegistry（双键路由）+ META-INF/extensions<br/>数据层：MyBatis-Plus Mapper → ms_* 表 + SeriesEngine 时序"]
         L1 --> L2 --> L3
     end
     BIZ --> MON
     UTILS --> MON
-    MON --> MYSQL[("MySQL report 库：ms_* 表")]
+    MON --> MYSQL[("宿主数据源：监控业务表")]
     MON --> REDIS[("Redis：缓存 / 告警静默期 / 可选时序")]
     MON -.->|"engine=influxdb"| INFLUX[("InfluxDB（可选）")]
 ```
@@ -54,7 +54,6 @@ flowchart LR
 | 能力域 | 关键类 | 入口/触发方式 |
 |---|---|---|
 | 自动装配 | `MonitorAutoConfiguration`（`@ComponentScan com.chua.starter.monitor.support`、`@EnableScheduling`、`@EnableTransactionManagement`） | `META-INF/spring/...AutoConfiguration.imports` |
-| 远控装配 | `ControlRestConfiguration`（`@Import(ControlController)`，WebRTC `/control` + `/webrtc`） | 同上，`control.webrtc.enabled`（缺省开） |
 | 资产主数据 | `MonitorService` / `MonitorServiceImpl` | `ms_monitor`，`/ms/monitor` |
 | 采集任务 | `MonitorTaskService`、`MonitorScheduler` | `ms_monitor_task`，`/ms/monitor/task` |
 | 采集路由 | `MetricProvider` + `ProviderRegistry`（ServiceType × ProviderType 双键） | SPI `META-INF/extensions/...MetricProvider` |
@@ -70,16 +69,20 @@ flowchart LR
 | Agent 客户端模式 | `MetricPushClient`、`MonitorCapabilityDetector`、`OshiMetricCollector`（协议 record 与 `MetricPoint` 也在本模块） | `plugin.monitor.mode=client` 时向服务端周期推送心跳与 cpu/memory/disk 指标；探测不支持或 OSHI 缺失时静默降级 |
 | 数据库备份（由 datapool-starter 提供） | `DatabaseBackupController`、`DatabaseBackupService`、`DatabaseBackupProperties` | `/ms/datasource/database-backup`，兼容 `/ms/monitor/database-backup`；配置键仍为 `plugin.monitor.database-backup.enabled`（缺省开） |
 | AI 诊断 / 大屏 | `MonitorController` 注入 `ObjectProvider<AiChatFacadeService>`；`#dashboardOverview` | `/ms/monitor/ai/status`、`/ai/analyze`、`/ai/host/{id}/analyze`、`/ms/monitor/dashboard/overview` |
-| 端口映射 | tunnel-starter 统一编排（ngrok/cloudflared/tailscale 为 SPI 实现） | `/ms/tunnel` |
+| 端口映射（宿主另行装配） | tunnel-starter 统一编排（ngrok/cloudflared/tailscale 为 SPI 实现） | `/ms/tunnel` |
 | 服务发现查询（由 server-starter 提供） | `ServerDiscoveryController` / `DiscoveryFallbackController` | `/ms/monitor/discovery` |
 | 文件资产/网关（由 filesystem-starter 提供） | `FileAssetServiceImpl` / `FileSystemAutoConfiguration` | `/ms/monitor/file-assets`、`/fs/default` |
-| 实时推送 | `MonitorPushService` → `SocketQueueBridge` | socket.io `29181`，`subscribe("monitor", ...)` |
+| 实时推送 | `MonitorPushService` → socket-queue 的 `SocketQueueBridge`；本模块声明 `PASSTHROUGH` 载荷协议 | 宿主选择 Socket 协议，前端 `subscribe("monitor", ...)` |
 
 核心数据表 14 张：`ms_monitor` / `_config` / `_task` / `_metric_config` / `_gateway` / `_metric` / `_metric_statistics` / `_metric_cpu|memory|disk|network|jvm` / `_redis_metric` / `_redis_metric_statistics`；DDL 见 `src/main/resources/db/init/V5.2__init_all_monitor.sql`，另含告警与抓包；维护计划、服务节点和节点操作日志分别归 server-starter 的 `V3.3`、`V3.4` 脚本。备份历史表 `ms_backup_history` 与同步任务表 `ms_sync_task*` 的唯一建表入口在 datapool-starter 的 `V3.2__init_backup_and_sync.sql`；monitor 不重复定义。
 
+主机文件、网卡、画像、系统运维、维护计划、服务节点与发现由 server 提供；文件桶资产和网关由 filesystem 提供；Redis 数据源管理由 datapool 提供；APM 操作日志与系统指标由 apm 提供。本模块通过服务契约使用这些能力，不重复实现其业务。
+
+依赖边界的现存例外：AI 诊断仍直接消费 `AiChatFacadeService`，因此声明 ai-starter 并承接其宿主型传递依赖；抓包报文库由 `TsharkSqliteSourceRegistry` 创建 SQLite 数据源，属于真实消费点。这里不能表述为完全无 AI 实现或 SQLite 的模块；若要进一步精简，需先迁移消费契约与抓包存储实现。
+
 ## 4. Bean 能力矩阵
 
-均来自真实源码；除标注外由 `MonitorAutoConfiguration` 的 `@ComponentScan` 或模块内 `@Configuration` 注册。
+均来自真实源码；除标注外由 `MonitorAutoConfiguration` 的 `@ComponentScan` 或模块内 `@Configuration` 注册。表中「可覆盖」表示宿主可配置替换，不表示模块会自动退避；只有标注 `@ConditionalOnMissingBean` 的定义具备相应退避条件。其余同名替换须核对 Bean 覆盖策略，按类型注入的多实现还须指定候选。
 
 | Bean 名 | 类型 | 装配条件（含默认值） | 可否覆盖 | 典型用途 |
 |---|---|---|---|---|
@@ -88,26 +91,27 @@ flowchart LR
 | `monitorServiceInfoContributor` | `ServiceInfoContributor` | 无条件 | 可 | 服务信息面板展示「监控 [Influx: 开/关]」 |
 | `seriesEngine` | `SeriesEngine` | 按 `plugin.monitor.timeseries.engine`（属性默认 `influxdb`，样例 yml 用 `datasource`）；`none`/扩展缺失 → `NoopSeriesEngine`，永不为 null | 可（无 `@ConditionalOnMissingBean`，覆盖需开 `spring.main.allow-bean-definition-overriding`） | 时序读写唯一出口 |
 | `agentTcpSyncServer` | `SyncServer`（`TcpSyncServer`） | 无条件；端口 `plugin.monitor.agent.tcp-port`（默认 19390），`initMethod=start` | 可（同上） | Agent TCP 长连接上报 |
-| `httpExchangeRepository` | `HttpExchangeRepository` | `@ConditionalOnClass(HttpExchangeRepository)` + `@ConditionalOnMissingBean` | 可（宿主仓库优先） | `/actuator/httpexchanges` 数据源（容量 200） |
 | `sseSocketSessionTemplate` | `SseSocketSessionTemplate` | `@ConditionalOnClass` + `plugin.socket.enable=true`（无 matchIfMissing，须显式开） | 可 | socketio 单协议下兜底空实现，保 mailbox SSE 构造注入 |
 | `hostRealtimePushBinder` | `ApplicationRunner` | 无条件；`HostOnlineScheduler` 缺失时运行期跳过 | 可 | 向 server-starter 调度器注册延迟/在线/采集钩子 |
-| `monitorSocketQueueBridge` | `SocketQueueBridge` | `@ConditionalOnProperty plugin.queue.enable=true`（matchIfMissing=true，缺省开） | 可 | 消费 `socket:push` topic 广播到 socket.io |
+| `monitorSocketPushPayloadMode` | `SocketQueueBridge.PayloadMode` | `@ConditionalOnMissingBean(PayloadMode)` | 可 | 声明 `PASSTHROUGH`，保留监控生产者已封装的 JSON；订阅、广播与确认归 socket-queue 扩展 |
 | `productionAuthGuard` | `ProductionAuthGuard` | `@ConditionalOnProperty plugin.oauth.require-auth=true` | 可 | 生产启动期鉴权校验 |
 | `debugBeanTrace` | `DebugBeanTrace`（`BeanPostProcessor`） | 无条件 | 可 | Bean 装配追踪（排障） |
 | `monitorScheduler` / `providerRegistry` | `MonitorScheduler` / `ProviderRegistry` | `@Component`，无条件 | 可 | 调度入口 / SPI 双键索引 |
-| `alarmEngineService` 等业务服务 | `AlarmEngineServiceImpl`、`MetricServiceImpl`、`MonitorServiceImpl`、`MonitorTaskServiceImpl`、`MonitorConfigServiceImpl`、`MonitorMetricConfigServiceImpl`、`MonitorGatewayServiceImpl`、`HostMetricHistoryServiceImpl`、`TsharkCaptureService` | `@Service`，无条件 | 可（按接口注入覆盖） | 各自接口的构造注入 |
+| `alarmEngineServiceImpl` 等业务服务 | `AlarmEngineServiceImpl`、`MetricServiceImpl`、`MonitorServiceImpl`、`MonitorTaskServiceImpl`、`MonitorConfigServiceImpl`、`MonitorMetricConfigServiceImpl`、`MonitorGatewayServiceImpl`、`HostMetricHistoryServiceImpl`、`TsharkCaptureService` | `@Service`，无条件 | 可（须处理同名定义或多候选注入） | 各自接口的构造注入 |
 
 > 本模块没有 `spring.factories`，自动配置只经 `AutoConfiguration.imports` 注册（Spring Boot 4 口径）。
 
 ## 5. 完整配置
 
-### 5.1 `plugin.monitor.influx` / `plugin.monitor.timeseries`（`MonitorInfluxProperties` / `MonitorTimeseriesProperties`，前者经 `@EnableConfigurationProperties` 注册）
+### 5.1 `plugin.monitor.influx` / `plugin.monitor.timeseries`（`MonitorInfluxProperties` / `MonitorTimeseriesProperties`，均经 `@EnableConfigurationProperties` 注册）
+
+时序读写由 `SeriesEngineConfiguration` 读取 `plugin.monitor.timeseries.*` 选择与配置。`plugin.monitor.influx.enabled` 当前仅用于服务信息中的 `[Influx: 开/关]` 展示，不参与该引擎的装配或写入门控；本模块时序连接也不读取 `plugin.monitor.influx.url/database`。
 
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `plugin.monitor.influx.enabled` | `boolean` | `false` | 是否启用 InfluxDB 写入/查询 |
-| `plugin.monitor.influx.url` | `String` | `http://127.0.0.1:8086` | InfluxDB v1 兼容端点 |
-| `plugin.monitor.influx.database` | `String` | `monitor` | 库名 |
+| `plugin.monitor.influx.enabled` | `boolean` | `false` | 服务信息中 Influx 状态的展示标志 |
+| `plugin.monitor.influx.url` | `String` | `http://127.0.0.1:8086` | 已绑定属性；当前时序连接读取 `plugin.monitor.timeseries.url` |
+| `plugin.monitor.influx.database` | `String` | `monitor` | 已绑定属性；当前时序连接读取 `plugin.monitor.timeseries.database` |
 
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -120,10 +124,10 @@ flowchart LR
 ```yaml
 plugin:
   monitor:
-    influx:                     # 是否启用 InfluxDB 写入/查询（默认 false）
+    influx:                     # 服务信息展示配置，不控制时序读写
       enabled: false
-      url: http://127.0.0.1:8086        # InfluxDB v1 兼容端点
-      database: monitor                 # 库名
+      url: http://127.0.0.1:8086        # 已绑定属性；实际连接用 timeseries.url
+      database: monitor                 # 已绑定属性；实际库名用 timeseries.database
     timeseries:                 # 时序双写引擎选择
       engine: influxdb          # influxdb / redis / datasource / none
       url: http://127.0.0.1:8086        # redis 引擎时可写 redis://host:port
@@ -138,9 +142,9 @@ plugin:
 | `plugin.monitor.ssh.session-timeout-seconds` | `int` | `30` | 认证（session.auth）超时 |
 | `plugin.monitor.ssh.exec-timeout-seconds` | `int` | `60` | 命令执行/读取超时 |
 
-### 5.3 `plugin.monitor.agent`（`AgentDeployProperties`，由 server-starter 注册；末行 `tcp-port` 例外为 `@Value`）
+### 5.3 `plugin.monitor.agent`（HTTP 接入参数由 server-starter 注册；`tcp-port` 为本模块的 `@Value`）
 
-> Agent 安装/卸载/升级等部署能力已下线（监控采集由 monitor 通道承担），历史版本中的 `jar-path`、`jar-url`、`*-service-name`、`remote-dir-name`、`health-wait-seconds`、`java-command`、`report-url`、`apm-*` 等配置项已从 `AgentDeployProperties` 移除，配置它们不再生效；本表仅保留平台访问已部署 Agent 所需的运行时参数。
+下表列出平台访问 Agent 所需的 HTTP 运行参数与监控 TCP 上报端口。
 
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -149,7 +153,7 @@ plugin:
 | `plugin.monitor.agent.request-timeout-seconds` | `int` | `8` | 单次 agent HTTP 请求超时 |
 | `plugin.monitor.agent.tcp-port` | `int` | `19390` | Agent TCP 上报端口（`@Value` 注入 `AgentTcpServerConfiguration`） |
 
-逐项 YAML 示例（值均为默认值，token 建议改为长随机串）：
+逐项 YAML 示例（token 为示例值，其余为默认值；生产 token 使用长随机串）：
 
 ```yaml
 plugin:
@@ -216,7 +220,7 @@ plugin:
 
 ### 5.6 `plugin.monitor.database-backup`（datapool-starter 的兼容配置）
 
-数据库备份中心的配置类、服务、接口、历史记录与 SSE 心跳全部属于 datapool-starter，见[数据源中心配置](../spring-support-datapool-starter/README.md#54-数据库备份兼容配置)。这里保留宿主使用示例；`plugin.monitor.database-backup` 前缀和旧 URL 兼容保留。当前库的连接参数从宿主 `DataSourceProperties` / `DataSource` / `spring.datasource.*` 解析，外部数据源从 datapool 台账解析。
+数据库备份中心的配置类、服务、接口、历史记录与 SSE 心跳全部属于 datapool-starter，见[数据源中心配置](../../../spring-support-parent-starter/spring-support-datapool-starter/README.md#54-数据库备份兼容配置)。这里展示宿主配置示例；`plugin.monitor.database-backup` 前缀与端点契约保持不变。当前库的连接参数从宿主 `DataSourceProperties` / `DataSource` / `spring.datasource.*` 解析，外部数据源从 datapool 台账解析。
 
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -248,7 +252,7 @@ plugin:
 | `monitor.cleanup.cron` | `String` | `0 0 * * * ?` | 指标保留清理调度（`@Scheduled(cron="${monitor.cleanup.cron:0 0 * * * ?}")`） |
 | `monitor.collect.interval.ms` / `monitor.data.retention.days` | `long` / `int` | `10000` / `30` | **运行时配置**，存 `ms_monitor_config` 表（页面可改）：采集节奏 / 指标保留天数 |
 | `monitor.history.retention-days` | `int` | `7` | 主机历史指标时序保留天数（`HostMetricHistoryServiceImpl` 的 `@Value`，写入/清理走 SeriesEngine） |
-| `spring.sql.init.*` | — | — | `SqlInitializationProperties` 随自动配置启用；本模块自带 `application.yml` 里 `mode: never`，建表统一走 `plugin.datasource.script`（FlywayLike） |
+| `spring.sql.init.*` | — | — | `SqlInitializationProperties` 随自动配置启用；本模块不附带应用级 yml，宿主使用 `plugin.datasource.script` 时应避免重复执行建表脚本 |
 | `plugin.filesystem.*` | — | — | 文件网关启用 filesystem-starter 的 `FileStorageProperties` / `FileStorageServerProperties`，字段定义属该模块，此处不罗列 |
 
 ### 5.8 完整配置示例（可直接粘贴后按需裁剪）
@@ -265,11 +269,11 @@ spring:
 
 plugin:
   monitor:
-    influx:                        # InfluxDB 双写（可整体省略 = 全默认关闭）
+    influx:                        # 服务信息展示配置；时序读写由下方 timeseries 控制
       enabled: false
       url: http://127.0.0.1:8086
       database: monitor
-    timeseries:                    # 时序引擎：先用 datasource 零外部组件跑通
+    timeseries:                    # 时序引擎：datasource 复用宿主数据源，无需额外时序服务
       engine: datasource           # influxdb / redis / datasource / none
       url: http://127.0.0.1:8086
       database: monitor
@@ -311,24 +315,24 @@ monitor:                           # 模块内 @Value / 运行时键
 生产注意事项：
 
 1. **数据库与缓存先就位**：MySQL（`ms_*` 表由 `plugin.datasource.script` 启动建表）必备；Redis 用于缓存 / 告警静默期 / 可选时序引擎。`@Cacheable` 缓存名（`monitorTask` 等）依赖 cache-starter 多级缓存管理器，保持 `plugin.cache.enabled=true` 且 `levels` 含 `caffeine`。
-2. **时序引擎选型**：默认 `influxdb` 需要外部 InfluxDB 且要同时开 `plugin.monitor.influx.enabled=true`；只装了 MySQL 用 `datasource`；小规模可用 `redis`；只要明细表不要时序用 `none`。`none`/引擎类缺失时回落 `NoopSeriesEngine`，不会启动失败。
+2. **时序引擎选型**：默认 `influxdb` 需要对应 SPI 实现及可达的 InfluxDB，连接参数取 `plugin.monitor.timeseries.url/database`；只装了 MySQL 用 `datasource`；小规模可用 `redis`；只要明细表不要时序用 `none`。`none`/引擎类缺失时回落 `NoopSeriesEngine`；`plugin.monitor.influx.enabled` 不控制这条读写链。
 3. **Agent 通道**：`token` 生产环境务必配置为长随机串并同步到 agent 侧；`tcp-port`（默认 19390）需在防火墙放行 agent → 平台方向的上报连接。
 4. **抓包能力边界**：tshark 自动补齐只装本体、不装 Npcap 驱动，实时抓包需目标机自行装驱动；`tls-keylog-file` 是解密钥匙，仅限自有环境短期排障，勿长期开启、勿与抓包文件同放。
 5. **备份目录**：`database-backup.backup-dir` 指到有足够磁盘空间的盘，并配合 `retention-days` / `max-backup-count` 防止写满；`write-manifest` 生成的 `manifest.json` 在恢复前先校验 SHA-256。
 6. **覆盖模块 Bean 需开开关**：`seriesEngine`、`agentTcpSyncServer` 等没有 `@ConditionalOnMissingBean`，Boot 4 默认禁止覆盖，替换需 `spring.main.allow-bean-definition-overriding=true`。
-7. **独立监控台**：打成 `*-exec.jar` 后 `java -jar` 启动（默认端口 8082）；自动配置经 antrun 复制到 `BOOT-INF/classes`，薄 jar 不要直接 `java -jar`。
+7. **监控部署壳**：使用 `spring-api-support-monitor-starter`。其构建配置产出应用薄 jar、`lib/` 和 `config/`；启动类为 `com.chua.starter.monitor.MonitorServerApplication`。本模块只有业务库，不提供启动入口。
 
 ## 6. 使用方式
 
 ```xml
 <dependency>
     <groupId>com.chua</groupId>
-    <artifactId>spring-support-monitor-starter</artifactId>
+    <artifactId>spring-api-support-common-monitor-starter</artifactId>
     <version>4.0.0.51</version>
 </dependency>
 ```
 
-最小启用（数据库必备，时序引擎先用 datasource，零外部组件跑通）：
+最小启用（数据库必备，时序引擎用 datasource 复用宿主数据源）：
 
 ```yaml
 spring:
@@ -344,12 +348,12 @@ plugin:
 
 启动后：`POST /ms/monitor` 建资产 → `POST /ms/monitor/task` 建任务（`provider` 取 `LOCAL`/`TERMINAL`/`HTTP`/`PROMETHEUS`）→ `POST /ms/monitor/task/{id}/trigger` 手动触发验证 `points > 0` → `GET /ms/monitor/metric/cpu/{id}`、`/ms/monitor/dashboard/overview` 读数。
 
-可选依赖说明：
+宿主组合与依赖说明：
 
-- `utils-support-webrtc-starter`：在 control-starter 内是 optional（原生能力包不传递），本模块已显式引入，宿主经 monitor 传递即可；若剔除 control-starter，`ControlRestConfiguration` 因 `@ConditionalOnClass(ControlController)` 整体不装配，远控关闭。
+- `spring-support-control-starter`：由需要远控的宿主另行声明，控制器和 WebRTC 运行时由 control 自行装配。
 - `spring-support-filesystem-starter`：由 server-starter 直接依赖并传递到 monitor；文件存储只保留 `FileSystemAutoConfiguration` 一个装配入口，`plugin.filesystem.enable=true` 时提供文件资产与 `/fs` 网关。
 - 短信通道（`utils-support-alibaba/tencentcloud/baidu-starter`）：不引则发送时明确报「未安装短信通道」。
-- 打包：默认 `spring-boot.repackage.skip=false` 产出 `*-exec.jar`（`exec` 分类符，不替换主构件）；repackage 后由 antrun 把 `META-INF/spring`、`META-INF/extensions` 复制进 `BOOT-INF/classes`，`java -jar` 才能读到自动配置。
+- 打包：本模块设置 `spring-boot.repackage.skip=true`，只产出普通业务 jar。Web 容器、数据库驱动、Actuator 与 Socket.IO 等部署选择由宿主声明。
 
 ## 7. 使用场景
 
@@ -357,7 +361,7 @@ plugin:
 
 - 要「资产台账 + 定时采集 + 时序存储 + 告警 + 运维操作」一体化监控台，且希望只靠 MySQL 跑通（InfluxDB/Redis 可选）。
 - 要采集异构目标：本机（OSHI）、SSH 终端、HTTP exporter、Prometheus，以及 Redis / MySQL / PostgreSQL / Oracle / SQL Server / MQ 七类服务。
-- 要附带能力：WebRTC 远控、端口映射、网络抓包、数据同步、AI 诊断、文件资产。
+- 需要网络抓包与 AI 诊断；WebRTC 远控、端口映射等由宿主组合对应业务模块。
 
 不适用 / 慎用：
 
@@ -373,7 +377,7 @@ plugin:
 
 ## 8. 扩展点
 
-扩展点登记在 `META-INF/extensions/`（实现类全限定名一行一个；`JdbcCsvLoader` 为 `键=类名`），运行时由 `ServiceProvider.of(Xxx.class)` 发现，`ProviderRegistry` / `AlarmEngineServiceImpl` 首次解析时建索引（延迟构建，避免容器就绪前拿到半初始化实例）。
+本模块的扩展点登记在 `META-INF/extensions/`，实现类全限定名一行一个；关联模块的 SPI 在各自模块登记。运行时由 `ServiceProvider.of(Xxx.class)` 发现，`ProviderRegistry` / `AlarmEngineServiceImpl` 首次解析时建索引。
 
 | 扩展点接口 | 已内置实现 | 用途 |
 |---|---|---|
@@ -386,7 +390,7 @@ plugin:
 | `...datapool.support.nginx.spi.NginxCommandProvider`（同上，`@Spi("nginx-posix")` / `@Spi("nginx-windows")`） | `PosixNginxCommandProvider`、`WindowsNginxCommandProvider` | Nginx 管理命令集 |
 | `...datapool.support.datasync.loader.JdbcCsvLoader`（属 datapool-starter） | `mysql=MysqlCsvLoader`、`postgresql=PostgresqlCsvLoader` | CSV 批量导入方言 |
 
-> 注：本模块 `META-INF/extensions/` 下另有 `…monitor.support.nginx.spi.NginxExecutor` / `…NginxCommandProvider` 两个文件，是 Nginx 能力迁往 datapool 后的历史残留（登记的类不在本模块源码内）；Nginx 执行通道以上表 datapool-starter 的 `@Spi` 实现为准。
+Nginx 与 CSV loader 的实现、注册资源均归 datapool；monitor 不保存这些实现的重复索引。
 
 本模块只保留 `HostAgentHistoryWriter`（`AgentHostHistoryWriter`）的监控历史适配；`HostCollectProvider` 与 `HostDetectProvider` 的实现已归 server-starter。
 
@@ -394,7 +398,7 @@ plugin:
 
 ## 9. 常见问题
 
-1. **`java -jar` 后自动配置没生效**：`*-exec.jar` 必须经 antrun 把 `META-INF/spring` 与 `META-INF/extensions` 复制到 `BOOT-INF/classes`（构建时默认执行）；薄 jar 没有 `BOOT-INF/classes` 结构，不要直接 `java -jar`。
+1. **自动配置没生效**：确认业务 jar 在宿主 classpath 内，且包含 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。应用入口与运行配置属于部署壳。
 2. **`@Scheduled` 不跑 / 报 `Cannot find cache named 'monitorTask'`**：本模块已带 `@EnableScheduling`；但 `@Cacheable` 的缓存名（`monitorTask` 等）需由 cache-starter 的多级缓存管理器按需创建——若被换成 `setDynamic=false` 的 CaffeineCacheManager，每次调用抛错、调度全部失败。保持 `plugin.cache.enabled=true` 且 `levels` 含 `caffeine`。
-3. **Boot 4 兼容**：自动配置只走 `AutoConfiguration.imports`（无 `spring.factories`）；Boot 4.1 把 health / micrometer 拆成独立模块，缺模块时 `/actuator/health` 落到静态资源处理器（`No static resource actuator/health`），本模块已显式引入 `spring-boot-starter-actuator`；Spring 7 严格依赖校验下 socketio 单协议模式缺 `SseSocketSessionTemplate` 会启动失败，`MonitorSseCompatibilityConfiguration` 已补兜底 Bean；Boot 4 默认禁止 Bean 覆盖，替换本模块无 `@ConditionalOnMissingBean` 的 Bean（如 `seriesEngine`、`agentTcpSyncServer`）需开 `spring.main.allow-bean-definition-overriding=true`。
-4. **端口与开关速查**：应用端口 `8082`（`server.port`）；socket.io `29181`（`plugin.socket.enable=true`）；Agent TCP `19390`（`plugin.monitor.agent.tcp-port`）；report 注册服务端 `19380`（`MONITOR_SYNC_PORT` 可覆盖，`plugin.sync.server.enable`）；CDP `9222`/`9223`（`spring.cdp.enabled`）；文件服务独立端口 `18082`（仅 `plugin.filesystem.storage-server.mode=standalone`）；远控 `control.webrtc.enabled`（缺省 true）；InfluxDB 双写 `plugin.monitor.influx.enabled` + `plugin.monitor.timeseries.engine`；端口映射默认 `auto-start=false`，由页面按需启停。
+3. **运行组件缺失**：Actuator 与 health 由部署壳提供。`MonitorSseCompatibilityConfiguration` 按其条件补充 SSE 会话模板；替换无 `@ConditionalOnMissingBean` 的 Bean（如 `seriesEngine`、`agentTcpSyncServer`）时需核对宿主的 Bean 覆盖策略。
+4. **端口与开关**：本模块的 Agent TCP 端口由 `plugin.monitor.agent.tcp-port` 控制，默认 `19390`；时序读写由 `plugin.monitor.timeseries.engine` 及所选引擎的可用性决定，`plugin.monitor.influx.enabled` 仅影响服务信息展示。应用 HTTP、Socket、文件网关、远控和隧道监听配置以部署壳及对应业务模块为准。

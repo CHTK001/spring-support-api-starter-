@@ -18,7 +18,7 @@ import java.util.Map;
  * 监控实时推送服务
  * <p>
  * 通过消息队列统一封装 Socket 广播能力（plugin.队列.类型 可选
- * 本地/Kafka/RabbitMQ/MQTT），由 Socket-启动 的
+ * 本地/Kafka/RabbitMQ/MQTT），由独立 Socket 队列扩展的
  * {@code SocketQueueBridge} 订阅 socket:push topic 后广播到前端。
  * 队列 未启用时推送静默跳过，不影响主链路。
  * </p>

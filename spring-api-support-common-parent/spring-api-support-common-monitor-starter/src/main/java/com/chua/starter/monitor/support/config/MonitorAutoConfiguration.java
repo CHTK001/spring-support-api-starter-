@@ -25,9 +25,9 @@ import javax.sql.DataSource;
  * @author CH
  */
 @AutoConfiguration
-@ComponentScan(basePackages = "com.chua.starter.monitor.support")
-@MapperScan({"com.chua.starter.monitor.support.mapper",
-        "com.chua.starter.job.support.store"})
+@ComponentScan(basePackages = {"com.chua.starter.monitor.support",
+        "com.chua.starter.monitor.controller.layout", "com.chua.starter.monitor.service.impl"})
+@MapperScan({"com.chua.starter.monitor.support.mapper", "com.chua.starter.monitor.mapper"})
 @EnableConfigurationProperties({
     MonitorInfluxProperties.class, MonitorTimeseriesProperties.class,
     SqlInitializationProperties.class

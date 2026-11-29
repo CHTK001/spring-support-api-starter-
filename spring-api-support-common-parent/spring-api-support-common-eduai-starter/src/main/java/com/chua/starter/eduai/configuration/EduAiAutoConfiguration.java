@@ -23,10 +23,7 @@ import org.springframework.context.annotation.Import;
 @AutoConfiguration
 @MapperScan({
         "com.chua.starter.eduai.mapper",
-        "com.chua.starter.eduai.dimension.mapper",
-        // 采集调度依赖 JobOperator -> MybatisJobRepository -> JobMapper
-        // （JobAutoConfiguration.MAPPER_PACKAGE，业务主配置需自行扫描）
-        "com.chua.starter.job.support.store"
+        "com.chua.starter.eduai.dimension.mapper"
 })
 @ComponentScan({
         "com.chua.starter.eduai.controller",
@@ -35,7 +32,8 @@ import org.springframework.context.annotation.Import;
         "com.chua.starter.eduai.dimension.service",
         "com.chua.starter.eduai.queue",
         // 同步至统一模板库（paper → template_info）
-        "com.chua.starter.eduai.template"
+        "com.chua.starter.eduai.template",
+        "com.chua.starter.eduai.support.credential"
 })
 @EnableConfigurationProperties(EduAiProperties.class)
 /**

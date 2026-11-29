@@ -6,7 +6,7 @@ import com.chua.payment.support.dto.PaymentGlobalConfigDTO;
 import com.chua.payment.support.service.PaymentGlobalConfigService;
 import com.chua.payment.support.support.PaymentAccountPrincipalResolver;
 import com.chua.payment.support.vo.PaymentGlobalConfigVO;
-import com.chua.starter.oauth.client.support.user.UserResume;
+import com.chua.starter.common.support.oauth.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -71,7 +71,7 @@ public class PaymentGlobalConfigController {
      * @return 校验不通过时的错误结果；通过时返回 {@code null}
      */
     private <T> ReturnResult<T> denyIfNecessary(HttpServletRequest request) {
-        UserResume userResume = principalResolver.resolve(request);
+        CurrentUser userResume = principalResolver.resolve(request);
         if (userResume == null) {
             return ReturnResult.error("401", "未获取到当前账户");
         }

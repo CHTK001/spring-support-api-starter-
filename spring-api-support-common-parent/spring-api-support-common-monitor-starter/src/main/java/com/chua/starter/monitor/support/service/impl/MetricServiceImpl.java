@@ -12,7 +12,6 @@ import com.chua.starter.monitor.support.service.alarm.AlarmEngineService;
 import com.chua.starter.monitor.support.spi.CollectResult;
 import com.chua.starter.monitor.core.spi.MetricPoint;
 import com.chua.starter.monitor.support.spi.impl.MetricTimeSeriesWriter;
-import com.chua.starter.monitor.support.model.MetricAggregate;
 import com.chua.starter.datapool.support.service.NginxManageService;
 import com.chua.starter.mybatis.mapper.BaseMapperX;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -126,11 +125,6 @@ public class MetricServiceImpl implements MetricService {
         return out;
     }
 
-    /**
-     * 默认批量插入大小
-     */
-    private static final int BATCH_SIZE = 200;
-
     @Override
     @Transactional(rollbackFor = Exception.class)
     // 返回值是 ReturnResult<Void>，主机 id 只能从入参 CollectResult 取（用 #result 会抛 EL1008E）
@@ -173,7 +167,7 @@ public class MetricServiceImpl implements MetricService {
             List<MsMonitorMetricCpu> cpuBatch = new ArrayList<>();
             List<MsMonitorMetricMemory> memBatch = new ArrayList<>();
             List<MsMonitorMetricDisk> diskBatch = new ArrayList<>();
-            List<MetricPoint> networkPoints = new ArrayList<>();
+            List<MsMonitorMetricNetwork> netBatch = new ArrayList<>();
             List<MsMonitorMetricJvm> jvmBatch = new ArrayList<>();
             List<MsMonitorRedisMetric> redisBatch = new ArrayList<>();
 
@@ -188,7 +182,7 @@ public class MetricServiceImpl implements MetricService {
                 } else if ("ms_monitor_metric_disk".equals(target)) {
                     diskBatch.add(buildDiskMetric(monitorId, point, collectTime));
                 } else if ("ms_monitor_metric_network".equals(target)) {
-                    networkPoints.add(point);
+                    netBatch.add(buildNetworkMetric(monitorId, point, collectTime));
                 } else if ("ms_monitor_metric_jvm".equals(target)) {
                     jvmBatch.add(buildJvmMetric(monitorId, point, collectTime));
                 } else if ("ms_monitor_redis_metric".equals(target)) {
@@ -201,12 +195,6 @@ public class MetricServiceImpl implements MetricService {
             batchInsert(cpuBatch, cpuMapper);
             batchInsert(memBatch, memoryMapper);
             batchInsert(diskBatch, diskMapper);
-            Map<String, MsMonitorMetricNetwork> previousNetworkMetrics = loadPreviousNetworkMetrics(
-                    monitorId, networkPoints, collectTime);
-            List<MsMonitorMetricNetwork> netBatch = networkPoints.stream()
-                    .map(point -> buildNetworkMetric(monitorId, point, collectTime,
-                            previousNetworkMetrics.get(networkInterfaceName(point))))
-                    .toList();
             batchInsert(netBatch, networkMapper);
             batchInsert(jvmBatch, jvmMapper);
             batchInsert(redisBatch, redisMetricMapper);
@@ -268,8 +256,11 @@ public class MetricServiceImpl implements MetricService {
             LocalDateTime hourStart = hourEnd.minusHours(1);
             log.info("开始小时聚合, 时段 {} ~ {}", hourStart, hourEnd);
 
-            // 原始指标由数据库聚合，避免将整小时明细全部加载到 JVM。
-            List<MetricAggregate> aggregates = metricMapper.selectHourlyAggregates(hourStart, hourEnd);
+            // 保留 Java 精确名称分组及原有浮点统计语义。
+            List<MsMonitorMetric> metricList = metricMapper.selectList(
+                    new LambdaQueryWrapper<MsMonitorMetric>()
+                            .ge(MsMonitorMetric::getCollectTime, hourStart)
+                            .lt(MsMonitorMetric::getCollectTime, hourEnd));
             List<MsMonitorMetricStatistics> existingStats = statisticsMapper.selectList(
                     new LambdaQueryWrapper<MsMonitorMetricStatistics>()
                             .eq(MsMonitorMetricStatistics::getHourBucket, hourStart));
@@ -277,25 +268,43 @@ public class MetricServiceImpl implements MetricService {
                     .collect(Collectors.toMap(
                             s -> new StatisticsKey(s.getMonitorId(), s.getMetricName()),
                             s -> s));
-            List<MsMonitorMetricStatistics> statsToInsert = new ArrayList<>();
-            List<MsMonitorMetricStatistics> statsToUpdate = new ArrayList<>();
-            for (MetricAggregate aggregate : aggregates) {
-                if (!"GENERIC".equals(aggregate.source())) {
+            Map<StatisticsKey, List<MsMonitorMetric>> grouped = metricList.stream()
+                    .collect(Collectors.groupingBy(
+                            m -> new StatisticsKey(m.getMonitorId(), m.getMetricName())));
+            List<MsMonitorMetricStatistics> statsToSave = new ArrayList<>();
+            for (Map.Entry<StatisticsKey, List<MsMonitorMetric>> entry : grouped.entrySet()) {
+                StatisticsKey key = entry.getKey();
+                List<MsMonitorMetric> items = entry.getValue();
+                if (items.isEmpty()) {
                     continue;
                 }
-                StatisticsKey key = new StatisticsKey(aggregate.monitorId(), aggregate.metricName());
                 MsMonitorMetricStatistics stat = statMap.getOrDefault(key, new MsMonitorMetricStatistics());
-                applyAggregate(stat, aggregate, hourStart);
-                (stat.getId() == null ? statsToInsert : statsToUpdate).add(stat);
+                stat.setMonitorId(key.monitorId);
+                stat.setMetricName(key.metricName);
+                stat.setHourBucket(hourStart);
+                stat.setAvgValue(items.stream().mapToDouble(MsMonitorMetric::getMetricValue).average().orElse(0.0));
+                stat.setMinValue(items.stream().mapToDouble(MsMonitorMetric::getMetricValue).min().orElse(0.0));
+                stat.setMaxVal(items.stream().mapToDouble(MsMonitorMetric::getMetricValue).max().orElse(0.0));
+                stat.setCountValue((long) items.size());
+                statsToSave.add(stat);
             }
-            if (statsToInsert.isEmpty() && statsToUpdate.isEmpty()) {
+            if (statsToSave.isEmpty()) {
                 log.info("小时聚合完成, 无通用指标数据");
             } else {
-                persistAggregates(statsToInsert, statsToUpdate, statisticsMapper);
-                log.info("小时聚合完成, 通用指标 {} 行, 时段 {} ~ {}",
-                        statsToInsert.size() + statsToUpdate.size(), hourStart, hourEnd);
+                for (MsMonitorMetricStatistics stat : statsToSave) {
+                    if (stat.getId() == null) {
+                        statisticsMapper.insert(stat);
+                    } else {
+                        statisticsMapper.updateById(stat);
+                    }
+                }
+                log.info("小时聚合完成, 通用指标 {} 行, 时段 {} ~ {}", statsToSave.size(), hourStart, hourEnd);
             }
 
+            List<MsMonitorRedisMetric> redisList = redisMetricMapper.selectList(
+                    new LambdaQueryWrapper<MsMonitorRedisMetric>()
+                            .ge(MsMonitorRedisMetric::getCollectTime, hourStart)
+                            .lt(MsMonitorRedisMetric::getCollectTime, hourEnd));
             List<MsMonitorRedisMetricStatistics> existingRedisStats = redisMetricStatsMapper.selectList(
                     new LambdaQueryWrapper<MsMonitorRedisMetricStatistics>()
                             .eq(MsMonitorRedisMetricStatistics::getHourBucket, hourStart));
@@ -303,20 +312,32 @@ public class MetricServiceImpl implements MetricService {
                     .collect(Collectors.toMap(
                             s -> new StatisticsKey(s.getMonitorId(), s.getMetricName()),
                             s -> s));
-            List<MsMonitorRedisMetricStatistics> redisStatsToInsert = new ArrayList<>();
-            List<MsMonitorRedisMetricStatistics> redisStatsToUpdate = new ArrayList<>();
-            for (MetricAggregate aggregate : aggregates) {
-                if (!"REDIS".equals(aggregate.source())) {
+            Map<StatisticsKey, List<MsMonitorRedisMetric>> redisGrouped = redisList.stream()
+                    .collect(Collectors.groupingBy(
+                            m -> new StatisticsKey(m.getMonitorId(), m.getMetricName())));
+            int redisCount = 0;
+            for (Map.Entry<StatisticsKey, List<MsMonitorRedisMetric>> entry : redisGrouped.entrySet()) {
+                StatisticsKey key = entry.getKey();
+                List<MsMonitorRedisMetric> items = entry.getValue();
+                if (items.isEmpty()) {
                     continue;
                 }
-                StatisticsKey key = new StatisticsKey(aggregate.monitorId(), aggregate.metricName());
                 MsMonitorRedisMetricStatistics stat = redisStatMap.getOrDefault(key, new MsMonitorRedisMetricStatistics());
-                applyAggregate(stat, aggregate, hourStart);
-                (stat.getId() == null ? redisStatsToInsert : redisStatsToUpdate).add(stat);
+                stat.setMonitorId(key.monitorId);
+                stat.setMetricName(key.metricName);
+                stat.setHourBucket(hourStart);
+                stat.setAvgValue(items.stream().mapToDouble(MsMonitorRedisMetric::getMetricValue).average().orElse(0.0));
+                stat.setMinValue(items.stream().mapToDouble(MsMonitorRedisMetric::getMetricValue).min().orElse(0.0));
+                stat.setMaxVal(items.stream().mapToDouble(MsMonitorRedisMetric::getMetricValue).max().orElse(0.0));
+                stat.setCountValue((long) items.size());
+                if (stat.getId() == null) {
+                    redisMetricStatsMapper.insert(stat);
+                } else {
+                    redisMetricStatsMapper.updateById(stat);
+                }
+                redisCount++;
             }
-            persistAggregates(redisStatsToInsert, redisStatsToUpdate, redisMetricStatsMapper);
-            log.info("小时聚合完成, Redis 指标 {} 行, 时段 {} ~ {}",
-                    redisStatsToInsert.size() + redisStatsToUpdate.size(), hourStart, hourEnd);
+            log.info("小时聚合完成, Redis 指标 {} 行, 时段 {} ~ {}", redisCount, hourStart, hourEnd);
 
             return ReturnResult.ok();
         } catch (Exception e) {
@@ -334,37 +355,6 @@ public class MetricServiceImpl implements MetricService {
     private record StatisticsKey(Long monitorId, String metricName) {
     }
 
-    private static void applyAggregate(MsMonitorMetricStatistics target, MetricAggregate aggregate,
-                                       LocalDateTime hourBucket) {
-        target.setMonitorId(aggregate.monitorId());
-        target.setMetricName(aggregate.metricName());
-        target.setHourBucket(hourBucket);
-        target.setAvgValue(aggregate.avgValue());
-        target.setMinValue(aggregate.minValue());
-        target.setMaxVal(aggregate.maxValue());
-        target.setCountValue(aggregate.countValue());
-    }
-
-    private static void applyAggregate(MsMonitorRedisMetricStatistics target, MetricAggregate aggregate,
-                                       LocalDateTime hourBucket) {
-        target.setMonitorId(aggregate.monitorId());
-        target.setMetricName(aggregate.metricName());
-        target.setHourBucket(hourBucket);
-        target.setAvgValue(aggregate.avgValue());
-        target.setMinValue(aggregate.minValue());
-        target.setMaxVal(aggregate.maxValue());
-        target.setCountValue(aggregate.countValue());
-    }
-
-    private <T> void persistAggregates(List<T> toInsert, List<T> toUpdate, BaseMapperX<T> mapper) {
-        if (!toInsert.isEmpty() && !Boolean.TRUE.equals(mapper.insertBatch(toInsert, BATCH_SIZE))) {
-            throw new IllegalStateException("批量插入指标聚合数据失败");
-        }
-        if (!toUpdate.isEmpty() && !Boolean.TRUE.equals(mapper.updateBatch(toUpdate, BATCH_SIZE))) {
-            throw new IllegalStateException("批量更新指标聚合数据失败");
-        }
-    }
-
     @Override
     /**
      * cleanup旧数据
@@ -376,17 +366,17 @@ public class MetricServiceImpl implements MetricService {
             LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
             int deleted = metricMapper.delete(new LambdaQueryWrapper<MsMonitorMetric>()
                     .lt(MsMonitorMetric::getCollectTime, cutoff));
-            deleted += cpuMapper.delete(new LambdaQueryWrapper<MsMonitorMetricCpu>()
+            cpuMapper.delete(new LambdaQueryWrapper<MsMonitorMetricCpu>()
                     .lt(MsMonitorMetricCpu::getCollectTime, cutoff));
-            deleted += memoryMapper.delete(new LambdaQueryWrapper<MsMonitorMetricMemory>()
+            memoryMapper.delete(new LambdaQueryWrapper<MsMonitorMetricMemory>()
                     .lt(MsMonitorMetricMemory::getCollectTime, cutoff));
-            deleted += diskMapper.delete(new LambdaQueryWrapper<MsMonitorMetricDisk>()
+            diskMapper.delete(new LambdaQueryWrapper<MsMonitorMetricDisk>()
                     .lt(MsMonitorMetricDisk::getCollectTime, cutoff));
-            deleted += networkMapper.delete(new LambdaQueryWrapper<MsMonitorMetricNetwork>()
+            networkMapper.delete(new LambdaQueryWrapper<MsMonitorMetricNetwork>()
                     .lt(MsMonitorMetricNetwork::getCollectTime, cutoff));
-            deleted += jvmMapper.delete(new LambdaQueryWrapper<MsMonitorMetricJvm>()
+            jvmMapper.delete(new LambdaQueryWrapper<MsMonitorMetricJvm>()
                     .lt(MsMonitorMetricJvm::getCollectTime, cutoff));
-            deleted += redisMetricMapper.delete(new LambdaQueryWrapper<MsMonitorRedisMetric>()
+            redisMetricMapper.delete(new LambdaQueryWrapper<MsMonitorRedisMetric>()
                     .lt(MsMonitorRedisMetric::getCollectTime, cutoff));
             int deletedStats = statisticsMapper.delete(new LambdaQueryWrapper<MsMonitorMetricStatistics>()
                     .lt(MsMonitorMetricStatistics::getHourBucket, cutoff));
@@ -866,37 +856,16 @@ public class MetricServiceImpl implements MetricService {
         return '"' + raw.replace("\"", "\"\"") + '"';
     }
 
-    private Map<String, MsMonitorMetricNetwork> loadPreviousNetworkMetrics(
-            Long monitorId, List<MetricPoint> points, LocalDateTime collectTime) {
-        if (monitorId == null || points.isEmpty()) {
-            return Map.of();
-        }
-        List<String> interfaces = points.stream()
-                .map(this::networkInterfaceName)
-                .filter(name -> name != null)
-                .distinct()
-                .toList();
-        if (interfaces.isEmpty()) {
-            return Map.of();
-        }
-        return networkMapper.selectPreviousByInterfaces(monitorId, interfaces, collectTime).stream()
-                .collect(Collectors.toMap(
-                        MsMonitorMetricNetwork::getInterfaceName,
-                        metric -> metric,
-                        (first, ignored) -> first));
-    }
-
-    private String networkInterfaceName(MetricPoint point) {
-        Map<String, String> tags = point.getTags();
-        return tags != null ? tags.get("iface") : null;
-    }
-
+    /**
+     * 顺序写入指标，保留原有遇错停止和不检查影响行数的语义。
+     *
+     * @param batch 已构建的指标
+     * @param mapper 指标所属 Mapper
+     * @param <T> 指标类型
+     */
     private <T> void batchInsert(List<T> batch, BaseMapperX<T> mapper) {
-        if (batch.isEmpty()) {
-            return;
-        }
-        if (!Boolean.TRUE.equals(mapper.insertBatch(batch, BATCH_SIZE))) {
-            throw new IllegalStateException("批量插入监控指标失败");
+        for (T metric : batch) {
+            mapper.insert(metric);
         }
     }
 
@@ -1000,8 +969,7 @@ public class MetricServiceImpl implements MetricService {
      * @param collectTime 采集时间
      * @return 网络指标实体
      */
-    private MsMonitorMetricNetwork buildNetworkMetric(Long monitorId, MetricPoint point, LocalDateTime collectTime,
-                                                       MsMonitorMetricNetwork prev) {
+    private MsMonitorMetricNetwork buildNetworkMetric(Long monitorId, MetricPoint point, LocalDateTime collectTime) {
         MsMonitorMetricNetwork net = new MsMonitorMetricNetwork();
         net.setId(IdUtils.createSnowflakeId());
         net.setMonitorId(monitorId);
@@ -1012,15 +980,24 @@ public class MetricServiceImpl implements MetricService {
         long txBytes = tags != null ? NumberUtils.toLong(tags.get("tx_bytes"), 0L) : 0L;
         net.setRxBytes(rxBytes);
         net.setTxBytes(txBytes);
-        // 根据批量预取的前一次采集记录计算速率增量
+        // 查询前一次采集记录，计算速率增量
         long speedBps = 0L;
-        if (prev != null && prev.getRxBytes() != null && prev.getCollectTime() != null) {
-            long seconds = ChronoUnit.SECONDS.between(prev.getCollectTime(), collectTime);
-            if (seconds > 0) {
-                long rxDelta = rxBytes - prev.getRxBytes();
-                long txDelta = txBytes - (prev.getTxBytes() != null ? prev.getTxBytes() : 0L);
-                // 速率 = (增量字节 * 8) / 间隔秒数 (bps)
-                speedBps = Math.max(0L, Math.max(rxDelta, txDelta) * 8 / seconds);
+        if (iface != null) {
+            MsMonitorMetricNetwork prev = networkMapper.selectOne(
+                    new LambdaQueryWrapper<MsMonitorMetricNetwork>()
+                            .eq(MsMonitorMetricNetwork::getMonitorId, monitorId)
+                            .eq(MsMonitorMetricNetwork::getInterfaceName, iface)
+                            .lt(MsMonitorMetricNetwork::getCollectTime, collectTime)
+                            .orderByDesc(MsMonitorMetricNetwork::getCollectTime)
+                            .last("LIMIT 1"));
+            if (prev != null && prev.getRxBytes() != null && prev.getCollectTime() != null) {
+                long seconds = ChronoUnit.SECONDS.between(prev.getCollectTime(), collectTime);
+                if (seconds > 0) {
+                    long rxDelta = rxBytes - prev.getRxBytes();
+                    long txDelta = txBytes - (prev.getTxBytes() != null ? prev.getTxBytes() : 0L);
+                    // 速率 = (增量字节 * 8) / 间隔秒数 (bps)
+                    speedBps = Math.max(0L, Math.max(rxDelta, txDelta) * 8 / seconds);
+                }
             }
         }
         net.setSpeedBps(speedBps);

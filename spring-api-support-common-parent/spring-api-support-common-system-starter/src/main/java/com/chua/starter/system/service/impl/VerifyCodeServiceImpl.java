@@ -97,7 +97,7 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
             }
             return ReturnResult.ok(new VerifyCodeSentVO(mask(normalized),
                     Math.toIntExact(properties.ttl().toSeconds()),
-                    Math.toIntExact(properties.sendInterval().toSeconds())));
+                    Math.toIntExact(properties.sendInterval().toSeconds()), properties.length()));
         } catch (Exception e) {
             // 不把渠道异常原文回传或写日志，避免 SDK 异常包含短信正文与明文验证码。
             log.warn("验证码下发失败: channel={}, bizType={}, exception={}",

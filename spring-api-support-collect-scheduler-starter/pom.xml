@@ -9,7 +9,7 @@
   </parent>
   <artifactId>spring-api-support-collect-scheduler-starter</artifactId>
   <description>采集调度系统：采集与调度两个平级系统的可部署载体（启动类 + 调度控制台出口），
-    依赖采集模块 spring-support-collect-starter 与调度模块 spring-support-job-starter。
+    依赖采集调度扩展与调度持久化扩展。
     采集能力与调度台账分别由两个被依赖模块提供，本模块只做装配与打包，不含业务实现。</description>
 
   <dependencies>
@@ -18,30 +18,25 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-health</artifactId>
     </dependency>
+    <!-- Swagger/Knife4j 运行时：业务模块的注解依赖为 provided，文档端点由部署壳提供 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
+    </dependency>
     <!-- 采集模块：流程编排 / 执行引擎 / 任务与结果 / 变量与函数 / 通知 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-collect-starter</artifactId>
+      <artifactId>spring-support-collect-job-starter</artifactId>
     </dependency>
-    <!-- 数据中台管理面（/ms/datalake/** 管线管理）：本宿主只做装配，管线执行在 utils datalake -->
+    <!-- 数据中台生命周期与 /v2/datalake/** 管线管理：宿主只装配，执行能力来自 utils datalake -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datalake-starter</artifactId>
     </dependency>
-    <!-- 调度模块：启动类 @MapperScan 与控制台直接使用；collect 侧声明为 optional，故此处必须显式声明 -->
+    <!-- 数据库调度扩展：完整任务台账、日志与数据库选主，传递提供调度核心 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-job-starter</artifactId>
-    </dependency>
-    <!-- AI 模块：datapool 的 DbConsoleController 构造参数泛型引用 AiChatFacadeService，hub 侧 optional 不传递 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-ai-starter</artifactId>
-    </dependency>
-    <!-- 分库分表运行时（/ms/ds-runtime/**）：datasource-starter 硬引用 shardingv5 但声明为 optional -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-shardingv5-starter</artifactId>
+      <artifactId>spring-support-job-mybatis-starter</artifactId>
     </dependency>
     <!-- 生产库驱动：部署壳自带，外部库启动开箱可用（R7：H2/SQLite 等嵌入式库不进生产部署壳） -->
     <dependency>

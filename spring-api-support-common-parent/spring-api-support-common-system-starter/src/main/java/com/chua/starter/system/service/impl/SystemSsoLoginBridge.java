@@ -82,7 +82,9 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
 
     @Override
     public void updateUser(SysUser user) {
-        simpleSysUserService.updateById(user);
+        if (!simpleSysUserService.updateById(user)) {
+            throw new IllegalStateException("绑定账号资料更新失败");
+        }
     }
 
     @Override
@@ -91,7 +93,7 @@ public class SystemSsoLoginBridge implements SsoLoginBridge {
             return false;
         }
         TransactionTemplate phoneTransaction = new TransactionTemplate(transactionTemplate.getTransactionManager());
-        phoneTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        phoneTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
         phoneTransaction.setIsolationLevel(TransactionDefinition.ISOLATION_SERIALIZABLE);
         try {
             return Boolean.TRUE.equals(phoneTransaction.execute(status -> {

@@ -35,10 +35,11 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-socket-starter</artifactId>
     </dependency>
-    <!-- OpenAPI 注解：控制器与 DTO 的 @Tag / @Operation / @Schema -->
+    <!-- OpenAPI 注解：控制器与 DTO 的 @Tag / @Operation / @Schema（provided，knife4j 由部署壳提供） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
     </dependency>
     <!-- MVC 注解与 ResponseStatusException：编译期需要，运行时由宿主的 Web 应用提供 -->
     <dependency>

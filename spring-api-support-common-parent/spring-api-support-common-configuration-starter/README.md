@@ -1,6 +1,6 @@
 # spring-api-support-common-configuration-starter
 
-`spring-api-support-common-configuration-starter` 是 api 反应堆（`spring-support-api-starter`）的公共配置底座：以 Spring Boot 自动装配方式提供请求追踪策略、MyBatis-Plus 审计字段填充、MVC 响应式返回值支持、数据中台启停与 `sys_setting` 驱动的全局设置载体。它位于 `spring-api-support-common-parent` 聚合下，属于体系中的**基础层**：只放契约、装配与基础设施，不放业务实现，被所有 api 应用模块共享。
+`spring-api-support-common-configuration-starter` 是 api 反应堆（`spring-support-api-starter`）的公共配置底座：以 Spring Boot 自动装配方式提供请求追踪策略、MyBatis-Plus 审计字段填充、MVC 响应式返回值支持与 `sys_setting` 驱动的全局设置载体。它位于 `spring-api-support-common-parent` 聚合下，属于体系中的**基础层**：只放契约、装配与基础设施，不放业务实现，被所有 api 应用模块共享。
 
 ## 1. 架构图
 
@@ -15,7 +15,6 @@ flowchart TB
         subgraph auto["自动装配层"]
             C1["ConfigurationServiceConfiguration<br/>包扫描装配入口"]
             C2["ReactiveWebConfiguration<br/>MVC 响应式返回值"]
-            C3["DatalakeAutoConfiguration<br/>数据中台启停"]
         end
         subgraph rt["运行时组件层"]
             B1["IbatisMetaObjectHandler<br/>审计字段自动填充"]
@@ -45,10 +44,8 @@ flowchart TB
     subgraph deps["依赖模块（pom.xml）"]
         P1["spring-support-common-starter（compile）"]
         P2["spring-support-mybatis-starter（provided）"]
-        P3["spring-support-oauth-starter（provided）"]
-        P4["spring-support-redis-starter（provided）"]
-        P5["utils-support-datalake-starter（optional）"]
-        P6["spring-support-datasource / socket / socket-io（provided）"]
+        P3["spring-webmvc（provided）"]
+        P4["logback-classic（provided）"]
     end
 
     host --> mod
@@ -77,7 +74,6 @@ flowchart LR
 |---|---|---|
 | 自动装配 | `ConfigurationServiceConfiguration`、`ReactiveWebConfiguration` | `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 注册；无 HTTP 端点 |
 | MVC 响应式返回值 | `ReactiveWebConfiguration`、`ReactiveWebConfiguration.ReactiveProperties` | `WebMvcConfigurer.configureAsyncSupport`；无 HTTP 端点 |
-| 数据中台 | `DatalakeAutoConfiguration`（构建 `DatalakeServer`） | `datalake.enabled=true` 时随容器启停；本装配不开设任何 HTTP 端口 |
 | MyBatis-Plus 审计填充 | `IbatisMetaObjectHandler` | `insertFill` / `updateFill`；无 HTTP 端点 |
 | 版本参数解析 | `SystemVersionArgumentResolver` | 实现 `VersionArgumentResolver#version`；无 HTTP 端点 |
 | 请求追踪策略 | `@RequestTraceStrategy`、`RequestTraceStrategyConfigService`、`RequestTraceStrategyRuntimeProperties` | 注解标记接口即接入；无 HTTP 端点 |
@@ -96,7 +92,6 @@ flowchart LR
 | `reactiveWebConfiguration` | `ReactiveWebConfiguration` | `@ConditionalOnClass(Mono)` 且 `@ConditionalOnWebApplication(SERVLET)` | 同上可排除 | 注册响应式 MVC 定制器 |
 | `reactiveWebMvcConfigurer` | `WebMvcConfigurer` | 同上 | 是，可自定义同型 Bean | 为 `Mono`/`Flux` 返回值设置异步超时 |
 | `ReactiveProperties`（`@EnableConfigurationProperties` 注册） | `ReactiveWebConfiguration.ReactiveProperties` | 同上 | 属性可覆盖，Bean 可替换 | 绑定 `spring.reactive.async-timeout` |
-| `datalakeServer` | `DatalakeServer` | `@ConditionalOnClass(DatalakeServerBuilder)` 且 `datalake.enabled=true` | 是，同型 Bean 替换 | 数据中台服务端启动与 `@PreDestroy` 停止 |
 | `ibatisMetaObjectHandler` | `IbatisMetaObjectHandler` | `@Component` + `@ConditionalOnClass(MetaObjectHandler)` | 是，`@Primary`/同型 Bean | `createTime`/`createBy`/`tenantId` 等字段自动填充 |
 | `systemVersionArgumentResolver` | `SystemVersionArgumentResolver` | `@Configuration`，随包扫描注册 | 是 | 读取 `VersionSetting.version` 供版本参数解析 |
 | `requestTraceStrategyRuntimeProperties` | `RequestTraceStrategyRuntimeProperties` | `@Component` + `@ConfigurationProperties("request.trace.strategy")` | 属性可覆盖，Bean 可替换 | 承载追踪运行时默认值 |
@@ -121,7 +116,6 @@ flowchart LR
 | `request.trace.strategy.ai-rate-limit-max-requests` | Integer | `30` | 限流窗口内最大调用次数 |
 | `request.trace.strategy.ai-timeout-ms` | Long | `1500` | AI 模型调用超时（毫秒） |
 | `spring.reactive.async-timeout` | long | `30000` | MVC 异步请求超时（毫秒），见 `ReactiveProperties` |
-| `datalake.enabled` | Boolean | `false`（`matchIfMissing=false`） | 是否启动数据中台 `DatalakeServer` |
 
 另有两类「非 YAML 配置」：
 
@@ -142,8 +136,8 @@ Maven 坐标（父 POM `spring-api-support-common-parent`，版本随体系 `4.0
 
 接入步骤：
 
-1. 宿主应用引入依赖；Spring Boot 3 经 `AutoConfiguration.imports` 装配 `ConfigurationServiceConfiguration` 与 `ReactiveWebConfiguration`，前者再扫描装配包内其余组件（含 `DatalakeAutoConfiguration`）。
-2. 按需开启能力：classpath 放入 reactor-core 即启用响应式返回值；配置 `datalake.enabled=true` 启动数据中台；引入 `spring-support-mybatis-starter` 后审计字段填充自动生效。
+1. 宿主应用引入依赖；Spring Boot 经 `AutoConfiguration.imports` 装配 `ConfigurationServiceConfiguration` 与 `ReactiveWebConfiguration`，前者再扫描装配包内其余组件。
+2. 按需开启能力：classpath 放入 reactor-core 即启用响应式返回值；引入 `spring-support-mybatis-starter` 后审计字段填充自动生效。
 3. 启用请求追踪：在需要追踪的类/方法上加 `@RequestTraceStrategy`；按介质配置 `request.trace.strategy.config-storage-type`；数据库/Redis 存储需宿主具备相应依赖，行为记录落 `sys_request_trace_behavior` 表。
 4. 全局设置：在 `sys_setting` 表维护 `config`/`smtp`/`sms`/`default`/`userAgreement` 分组键值，`GlobalSettingFactory` 自动刷新到对应 Setting Bean。
 
@@ -152,7 +146,6 @@ Maven 坐标（父 POM `spring-api-support-common-parent`，版本随体系 `4.0
 - 关系型数据库：追踪 `database` 存储、`sys_setting` 全局设置、`sys_request_trace_behavior` 行为记录。
 - Redis：`config-storage-type=redis` 仅为登记取值之一；本模块源码未内置 Redis 存储实现，实际由 classpath 上的 `RequestTraceConfigStorage` SPI 实现提供，缺失时按 `database`→`redis`→`memory` 逐级回退。
 - SMTP/IMAP 服务器：`SmtpSetting` 生效需 classpath 存在 `JavaMailSenderImpl`。
-- 数据中台：`utils-support-datalake-starter` + `datalake.enabled=true`。
 
 ## 7. 使用场景
 
@@ -166,7 +159,8 @@ Maven 坐标（父 POM `spring-api-support-common-parent`，版本随体系 `4.0
 
 - 不提供渠道管理、账号体系等业务能力——渠道管理整体属 `spring-support-account-starter`。
 - 不实现 AI 模型调用、路由与指标——那属 `spring-support-ai-starter`；本模块只承载追踪策略的 AI 分析参数。
-- 不是 API 网关，也不做鉴权放行逻辑；OAuth 能力来自 `spring-support-oauth-starter`（`IbatisMetaObjectHandler` 仅消费其登录用户信息）。
+- 不是 API 网关，也不做鉴权放行逻辑；`IbatisMetaObjectHandler` 仅消费 common-starter 的 `AuthService` / `CurrentUser` 契约。
+- 数据中台的服务端启停与管理端点统一由 `spring-support-datalake-starter` 提供，本模块不依赖数据湖实现。
 
 **与相邻模块取舍**：
 

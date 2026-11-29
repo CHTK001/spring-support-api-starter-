@@ -42,6 +42,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SmsCodeServiceImpl implements SmsCodeService {
 
+    /** 此公开入口实际支持的验证码场景；二次认证由服务端内部创建独立场景。 */
+    private static final String BIZ_LOGIN = "login";
+
     /** 共用验证码策略。 */
     private final VerifyCodeService verifyCodeService;
     /** 手机号自动注册开关。 */
@@ -56,6 +59,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
     private final SysLoginService sysLoginService;
     /** 短信与小程序共用的手机号账号注册规则。 */
     private final VerifiedPhoneIdentityService phoneIdentityService;
+    private final ThirdPartyPendingBindStore pendingBinds;
 
     @Override
     /**
@@ -64,11 +68,14 @@ public class SmsCodeServiceImpl implements SmsCodeService {
     public ReturnResult<VerifyCodeSentVO> sendCode(SmsCodeRequest request) {
         String phone = request.phone();
         String bizType = request.bizType();
+        if (!BIZ_LOGIN.equals(bizType)) {
+            return ReturnResult.illegal("暂不支持的短信验证码场景");
+        }
         log.debug("发送短信验证码: phone={}, bizType={}", phone, bizType);
 
         // 登录业务：未注册手机号也允许获取验证码（验证后按开关自动注册或绑定已有账号）；
         // 同手机号已存在账号但处于禁用态时仍拦截，避免给禁用账号发码
-        if ("login".equals(bizType)) {
+        if (BIZ_LOGIN.equals(bizType)) {
             SysUser user = sysUserMapper.selectList(
                     Wrappers.<SysUser>lambdaQuery()
                             .eq(SysUser::getSysUserPhone, phone)
@@ -119,7 +126,7 @@ public class SmsCodeServiceImpl implements SmsCodeService {
 
         if (user == null) {
             if (!ssoSettingService.isAutoRegisterEnabled("Phone")) {
-                String bindToken = ThirdPartyPendingBindStore.create(new ThirdPartyPendingBindStore.PendingBind(
+                String bindToken = pendingBinds.create(new ThirdPartyPendingBindStore.PendingBind(
                         "PHONE", "phone", phone, "****" + phone.substring(phone.length() - 4),
                         "手机用户", null, null));
                 return ReturnResult.ok(LoginResult.builder().bindToken(bindToken).build());

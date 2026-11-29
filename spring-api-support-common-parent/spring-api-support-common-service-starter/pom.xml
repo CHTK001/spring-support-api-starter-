@@ -26,12 +26,10 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
-    <!-- Socket 多实例：Socket 实例把自身对外地址注册进服务发现，
-         /v2/setting 的 SocketUrl 由存活实例聚合覆盖（无存活实例时回落 DB 值）。
-         版本由 api 根 POM 的 dependencyManagement 统一管理 -->
+    <!-- Socket 存活实例聚合：设置接口消费完整发现扩展，不自行实现注册与心跳 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-discovery-starter</artifactId>
+      <artifactId>spring-support-socket-discovery-starter</artifactId>
     </dependency>
     
     <!-- 统一鉴权客户端：令牌校验与当前用户 -->
@@ -69,6 +67,13 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-redis-starter</artifactId>
+    </dependency>
+    <!-- OpenAPI / Swagger 2.x 注解（@Schema/@ApiModel）：控制器与 VO 直接使用，库模块用 provided，
+         knife4j 运行时由部署壳声明；v3 与 v1 兼容注解均由该 starter 统一提供 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
     </dependency>
     </dependencies>
 </project>

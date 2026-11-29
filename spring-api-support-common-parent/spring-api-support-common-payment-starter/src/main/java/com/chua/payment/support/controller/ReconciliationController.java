@@ -11,7 +11,7 @@ import com.chua.payment.support.vo.ReconciliationDiffVO;
 import com.chua.payment.support.vo.ReconciliationStatementVO;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
-import com.chua.starter.oauth.client.support.user.UserResume;
+import com.chua.starter.common.support.oauth.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -123,7 +123,7 @@ public class ReconciliationController {
      * @return 拒绝响应；校验通过返回 {@code null}
      */
     private <T> ReturnResult<T> denyIfNecessary(HttpServletRequest request) {
-        UserResume userResume = principalResolver.resolve(request);
+        CurrentUser userResume = principalResolver.resolve(request);
         if (userResume == null) {
             return ReturnResult.error("401", "未获取到当前账户");
         }
@@ -141,7 +141,7 @@ public class ReconciliationController {
      * @return 拒绝响应；校验通过返回 {@code null}
      */
     private <T> ReturnPageResult<T> denyPageIfNecessary(HttpServletRequest request) {
-        UserResume userResume = principalResolver.resolve(request);
+        CurrentUser userResume = principalResolver.resolve(request);
         if (userResume == null) {
             return ReturnPageResult.error("未获取到当前账户");
         }

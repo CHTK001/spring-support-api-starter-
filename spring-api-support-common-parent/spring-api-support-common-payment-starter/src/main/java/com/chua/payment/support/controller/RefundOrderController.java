@@ -12,7 +12,7 @@ import com.chua.payment.support.vo.RefundOrderVO;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
-import com.chua.starter.oauth.client.support.constants.AuthConstant;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +48,7 @@ public class RefundOrderController {
 
     @Operation(summary = "查询退款单")
     @GetMapping("/{id}")
-    @Permission(value = "payment:refund:view", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN, AuthConstant.OPS})
+    @Permission(value = "payment:refund:view", role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN, "OPS"})
       /**
        * 按id获取
        *
@@ -61,7 +61,7 @@ public class RefundOrderController {
 
     @Operation(summary = "查询订单的退款单列表")
     @GetMapping("/order/{orderId}")
-    @Permission(value = "payment:refund:view", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN, AuthConstant.OPS})
+    @Permission(value = "payment:refund:view", role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN, "OPS"})
       /**
        * 按订单标识查询列表
        *
@@ -74,7 +74,7 @@ public class RefundOrderController {
 
     @Operation(summary = "分页查询退款单")
     @GetMapping("/page")
-    @Permission(value = "payment:refund:view", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN, AuthConstant.OPS})
+    @Permission(value = "payment:refund:view", role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN, "OPS"})
       /**
        * 分页查询退款单。
        *
@@ -99,7 +99,7 @@ public class RefundOrderController {
 
     @Operation(summary = "标记退款成功")
     @PutMapping("/{id}/success")
-    @Permission(value = "payment:refund:success", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
+    @Permission(value = "payment:refund:success", role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
       /**
        * 标记退款成功
        * @param id 标识
@@ -120,7 +120,7 @@ public class RefundOrderController {
 
     @Operation(summary = "标记退款失败")
     @PutMapping("/{id}/fail")
-    @Permission(value = "payment:refund:fail", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
+    @Permission(value = "payment:refund:fail", role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
       /**
        * 标记退款失败
        * @param id 标识

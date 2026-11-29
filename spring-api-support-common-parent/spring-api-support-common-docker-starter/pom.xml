@@ -22,18 +22,10 @@
     </properties>
 
     <dependencies>
-        <!-- 主机台账 / 凭据解析 / SSH 连接池（ConnectionManager、SshClients） -->
+        <!-- 主机台账 / 凭据解析 / SSH 连接池；通用工具与 Jackson 由 server → common 传递 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-server-starter</artifactId>
-        </dependency>
-
-        <!-- 通用工具（StringUtils / CollectionUtils 判空等）。
-             已由 server-starter 传递引入，此处显式声明以表明直接使用关系，
-             不含任何 AutoConfiguration，不产生额外装配副作用。 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-common-starter</artifactId>
         </dependency>
 
         <!-- WebMVC 契约（RestController / SseEmitter）：编译期需要，运行时由部署壳容器提供 -->
@@ -41,12 +33,6 @@
             <groupId>org.springframework</groupId>
             <artifactId>spring-webmvc</artifactId>
             <scope>provided</scope>
-        </dependency>
-
-        <!-- JSON（镜像库 API 解析 + 本地 JSON 持久化） -->
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
         </dependency>
 
         <!-- 接口文档注解（@Tag / @Operation / @Schema）：统一由 swagger-starter 以 provided 提供，不进运行时 -->

@@ -45,7 +45,7 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
-    <!-- 接口文档注解（@Tag / @Operation，provided） -->
+    <!-- OAuth 宿主提供接口文档运行时与控制器注解 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-swagger-starter</artifactId>
@@ -108,7 +108,6 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-network-starter</artifactId>
-      <version>${utils.version}</version>
     </dependency>
     <!-- RSocket 传输（鉴权会话，按需） -->
     <dependency>
@@ -123,7 +122,6 @@
           <dependency>
             <groupId>com.chua</groupId>
             <artifactId>utils-support-kcp-starter</artifactId>
-            <version>${utils.version}</version>
         </dependency>
         <!-- 健康检查与运行指标端点 -->
         <dependency>

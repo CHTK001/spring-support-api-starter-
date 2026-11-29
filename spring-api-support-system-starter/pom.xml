@@ -20,7 +20,7 @@
     <!-- 定时任务与告警：本壳源码直接使用 @Job 与 JobAlarmNotifier（SystemJob*AlarmNotifier） -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-job-starter</artifactId>
+      <artifactId>spring-support-job-mybatis-starter</artifactId>
     </dependency>
 
     <!-- 平台业务聚合入口：系统管理、登录、菜单、角色等能力全部由它带入 -->
@@ -60,6 +60,11 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <!-- Swagger/Knife4j 运行时：库模块的注解依赖为 provided，文档端点由部署壳提供 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
     </dependency>
     <!-- Boot 4 健康检查 API 独立模块：SystemServerHealthIndicator 编译期实现 HealthIndicator -->
     <dependency>

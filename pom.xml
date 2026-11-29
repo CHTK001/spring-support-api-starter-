@@ -18,6 +18,7 @@
              common-parent 的 collect-starter 与 spring-support-job-starter -->
         <module>spring-api-support-collect-scheduler-starter</module>
         <module>spring-api-support-geo-starter</module>
+        <module>spring-api-support-eduai-starter</module>
         <module>spring-api-support-monitor-starter</module>
         <module>spring-api-support-oauth-starter</module>
         <!-- 支付系统：可部署载体，依赖支付模块；商户/渠道/订单/钱包业务实现在
@@ -51,6 +52,7 @@
         <easy-captcha.version>1.6.2</easy-captcha.version>
         <oshi.version>6.8.0</oshi.version>
         <lombok.version>1.18.48</lombok.version>
+        <caffeine.version>3.3.0</caffeine.version>
         <maven.compiler.proc>full</maven.compiler.proc>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.6.0</maven-surefire-plugin.version>
@@ -85,7 +87,6 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <version>${lombok.version}</version>
             <scope>provided</scope>
         </dependency>
         <!-- Servlet 契约是全部 API 模块的通用编译期依赖：只在公共父模块声明一次，
@@ -100,6 +101,30 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- 编译期注解：所有子模块与注解处理器使用同一版本 -->
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
+            </dependency>
+            <!-- Geo 瓦片缓存：保持原版本，由父工程统一管理 -->
+            <dependency>
+                <groupId>com.github.ben-manes.caffeine</groupId>
+                <artifactId>caffeine</artifactId>
+                <version>${caffeine.version}</version>
+            </dependency>
+            <!-- OAuth 传输层：网络实现由部署宿主选择 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-network-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- KCP 可靠 UDP 实现与 utils 主版本同步 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-kcp-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
             
             <dependency>
                 <groupId>org.springframework.boot</groupId>
@@ -193,6 +218,12 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-ai-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- AI 只读诊断扩展：由具备管理端点的宿主选择 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-ai-actuator-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 
@@ -533,6 +564,12 @@
                 <artifactId>spring-support-mybatis-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
+            <!-- 持久层与数据源完整适配扩展，版本由 API 父 POM 统一管理 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-mybatis-datasource-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
 
 
             <dependency>
@@ -556,6 +593,18 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-socket-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- Socket 队列广播扩展，版本与 parent 业务 starter 保持一致 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-socket-queue-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- Socket 实例注册与存活地址聚合扩展 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-socket-discovery-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 
@@ -610,6 +659,31 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-job-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
+            <!-- 作业持久化扩展：完整台账、日志与数据库选主 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-job-mybatis-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 作业 Redis 选主扩展：由部署方按需安装 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-job-redis-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 采集调度扩展：完整排期、自检任务与告警适配 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-collect-job-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 发布调度适配：由宿主选择接入 job 引擎 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-server-job-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 

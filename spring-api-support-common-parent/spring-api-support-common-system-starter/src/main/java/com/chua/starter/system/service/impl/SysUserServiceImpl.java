@@ -307,6 +307,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             sysUser1 = getById(sysUserId);
         }
 
+        // 自助资料更新不能绕过验证码绑定流程直接改短信登录身份；管理员编辑仍走既有管理路径。
+        if (null == sysUserId && null != sysUser.getSysUserPhone()
+                && !Objects.equals(sysUser.getSysUserPhone(), sysUser1.getSysUserPhone())) {
+            return ReturnResult.illegal("手机号变更请通过验证码验证");
+        }
+
         // 内置 admin 超管账号：角色固定、拥有全部权限菜单，后端强制不允许修改其角色
         boolean isProtectedAdmin = AuthConstant.isBuiltinAdmin(sysUser1.getSysUserUsername());
         // 禁用保护必须后置到服务端：前端的「不允许禁用自己」只是本地拦截，
@@ -346,10 +352,15 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         }
 
         String originalEmail = sysUser1.getSysUserEmail();
+        String originalPhone = sysUser1.getSysUserPhone();
         // 记录变更前的状态/是否改密：用于更新成功后同步 OAuth 会话
         Integer originalStatus = sysUser1.getSysUserStatus();
         boolean passwordChanged = StringUtils.isNotBlank(sysUser.getSysUserPassword());
         BeanUtils.copyProperties(sysUser, sysUser1);
+        if (null == sysUserId) {
+            // 自助资料未提交手机号时也保留原值，不依赖 ORM 对 null 字段的更新策略。
+            sysUser1.setSysUserPhone(originalPhone);
+        }
 
         if (StringUtils.isNotBlank(sysUser.getSysUserPassword())) {
             sysUser1.setSysUserSalt(java.util.UUID.randomUUID().toString().replace("-", "").substring(0, securityProperties.getSaltLength()));
@@ -1100,5 +1111,3 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         }
     }
 }
-
-

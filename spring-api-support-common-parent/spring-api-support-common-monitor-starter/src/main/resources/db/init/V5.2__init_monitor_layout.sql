@@ -1,0 +1,47 @@
+-- 监控布局与组件布局，与本模块实体及 Mapper 一并装配。
+CREATE TABLE IF NOT EXISTS `monitor_sys_gen_server_layout` (
+  `monitor_sys_gen_server_layout_id` int NOT NULL AUTO_INCREMENT COMMENT '布局ID',
+  `monitor_sys_gen_server_id` int NULL DEFAULT NULL COMMENT '关联服务器ID',
+  `monitor_sys_gen_server_layout_name` varchar(255) NULL DEFAULT NULL COMMENT '布局名称',
+  `monitor_sys_gen_server_layout_config` text NULL DEFAULT NULL COMMENT '布局配置 JSON',
+  `monitor_sys_gen_server_layout_type` varchar(32) NULL DEFAULT NULL COMMENT '布局类型（default/generated/copied/custom）',
+  `monitor_sys_gen_server_layout_default` int NULL DEFAULT 0 COMMENT '是否默认布局（0/1）',
+  `monitor_sys_gen_server_layout_status` int NULL DEFAULT 1 COMMENT '布局状态（0禁用/1启用）',
+  `monitor_sys_gen_server_layout_description` varchar(512) NULL DEFAULT NULL COMMENT '布局描述',
+  `monitor_sys_gen_server_layout_version` int NULL DEFAULT 1 COMMENT '布局版本号',
+  `monitor_sys_gen_server_layout_sort` int NULL DEFAULT 0 COMMENT '布局排序',
+  `create_name` varchar(255) NULL DEFAULT NULL COMMENT '创建人姓名',
+  `create_by` int NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime(6) NULL DEFAULT NULL COMMENT '创建时间',
+  `update_time` datetime(6) NULL DEFAULT NULL COMMENT '更新时间',
+  `update_name` varchar(255) NULL DEFAULT NULL COMMENT '更新人姓名',
+  `update_by` int NULL DEFAULT NULL COMMENT '更新人',
+  PRIMARY KEY (`monitor_sys_gen_server_layout_id`),
+  KEY `monitor_sys_gen_server_layout_idx_server_id` (`monitor_sys_gen_server_id`),
+  KEY `monitor_sys_gen_server_layout_idx_type` (`monitor_sys_gen_server_layout_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='服务器布局表';
+
+CREATE TABLE IF NOT EXISTS `monitor_sys_gen_server_component_layout` (
+  `monitor_sys_gen_server_component_layout_id` int NOT NULL AUTO_INCREMENT COMMENT '组件布局ID',
+  `monitor_sys_gen_server_id` int NULL DEFAULT NULL COMMENT '关联服务器ID',
+  `monitor_sys_gen_server_component_id` int NULL DEFAULT NULL COMMENT '关联组件ID',
+  `monitor_sys_gen_server_component_layout_x` int NULL DEFAULT 0 COMMENT 'X 坐标',
+  `monitor_sys_gen_server_component_layout_y` int NULL DEFAULT 0 COMMENT 'Y 坐标',
+  `monitor_sys_gen_server_component_layout_w` int NULL DEFAULT 0 COMMENT '宽度',
+  `monitor_sys_gen_server_component_layout_h` int NULL DEFAULT 0 COMMENT '高度',
+  `monitor_sys_gen_server_component_layout_z_index` int NULL DEFAULT 0 COMMENT '层级',
+  `monitor_sys_gen_server_component_layout_movable` int NULL DEFAULT 1 COMMENT '是否可移动（0/1）',
+  `monitor_sys_gen_server_component_layout_resizable` int NULL DEFAULT 1 COMMENT '是否可调整大小（0/1）',
+  `monitor_sys_gen_server_component_layout_status` int NULL DEFAULT 1 COMMENT '布局状态（0禁用/1启用）',
+  `monitor_sys_gen_server_component_layout_sort_order` int NULL DEFAULT 0 COMMENT '排序顺序',
+  `monitor_sys_gen_server_component_layout_chart_config` text NULL DEFAULT NULL COMMENT '组件图表配置 JSON',
+  `create_name` varchar(255) NULL DEFAULT NULL COMMENT '创建人姓名',
+  `create_by` int NULL DEFAULT NULL COMMENT '创建人',
+  `create_time` datetime(6) NULL DEFAULT NULL COMMENT '创建时间',
+  `update_time` datetime(6) NULL DEFAULT NULL COMMENT '更新时间',
+  `update_name` varchar(255) NULL DEFAULT NULL COMMENT '更新人姓名',
+  `update_by` int NULL DEFAULT NULL COMMENT '更新人',
+  PRIMARY KEY (`monitor_sys_gen_server_component_layout_id`),
+  KEY `monitor_sys_gen_server_component_layout_idx_server_id` (`monitor_sys_gen_server_id`),
+  KEY `monitor_sys_gen_server_component_layout_idx_component_id` (`monitor_sys_gen_server_component_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='服务器组件布局表';

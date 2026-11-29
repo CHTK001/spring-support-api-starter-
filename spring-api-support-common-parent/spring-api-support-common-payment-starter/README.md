@@ -64,21 +64,19 @@
 
 | 依赖 | 作用 |
 |:-----|:-----|
-| `spring-boot-starter-web` | Web 容器与 REST 控制器 |
-| `spring-support-common-starter` | `ServiceInfoContributor`、统一返回/异常协议 |
-| `mybatis-plus-spring-boot4-starter` / `mybatis-plus-jsqlparser` | 持久层与分页拦截器 |
-| `spring-support-mybatis-starter` / `spring-support-datasource-starter` | Mapper 装配与数据源 |
+| `spring-webmvc`（`provided`） | REST 控制器编译契约；Web 容器由部署壳声明 |
+| `spring-support-common-starter` | `ServiceInfoContributor`、统一返回/异常、`AuthService` / `CurrentUser` / `Permission` 共享契约 |
+| `spring-support-mybatis-datasource-starter` | MyBatis 与数据源适配；模块自动配置扫描自己的 Mapper |
 | `spring-support-redis-starter` | Redis（模块内仅声明 `RedisTemplate` 序列化方案，业务代码未使用） |
-| `spring-support-swagger-starter` | OpenAPI 文档标注（`@Tag`/`@Operation`） |
-| `spring-support-oauth-starter` | `@Permission` 鉴权与回调接口 OAuth 白名单 |
+| `spring-support-swagger-starter`（`provided`） | OpenAPI 文档标注（`@Tag`/`@Operation`）；文档运行时由部署壳声明 |
 | `spring-support-tencent-starter` | 微信支付网关 SPI（`TencentWechatPayGateway`） |
 | `spring-support-aliyun-starter` | 支付宝网关 SPI（`AliyunAlipayGateway`） |
 | `spring-support-job-starter` | `@Job` 注解与调度派发（内置任务统一接入任务平台） |
-| `spring-statemachine-core` / `spring-statemachine-starter` | 订单状态机 |
-| `jackson-dataformat-xml` | 微信/支付宝报文解析辅助 |
-| `utils-support-springboot-starter` | 策略/容错能力（`spring-support-strategy-starter` 已下线） |
+| `spring-statemachine-starter` | 订单状态机 |
 
-版本由父 POM `spring-boot-starter-parent:4.1.0`（Java 25）统一管理；本模块通过父 POM 的 `4.0.0.51` 传递版本。
+本模块的父坐标是 `spring-api-support-common-parent:4.0.0.51`，版本统一在 API 根 POM 管理（当前继承 `spring-boot-starter-parent:4.1.2`，Java 25）。可执行入口为 `spring-api-support-payment-starter`；数据库驱动、Web 容器及部署级实现由该部署壳提供。
+
+登录身份经 `PaymentAccountPrincipalResolver` 从 common 的 `AuthService` / `CurrentUser` 解析，未接入鉴权、空用户标识与匿名标识 `"0"` 均不构成有效登录身份。支付模块不直接依赖 OAuth 客户端实现；宿主装有 `AuthClientProperties` 时，`PaymentOauthWhitelistConfiguration` 才合并 `/api/notify/**` 白名单。
 
 ## 三、配置项
 
@@ -109,7 +107,7 @@
 ### 3.3 调度（`plugin.payment.scheduler`）
 
 7 个内置任务统一接入 `spring-support-job-starter`：`execute()` 方法标注 `@Job`，由任务平台按注解 cron 派发；
-本模块不再维护内置线程池调度引擎（R4 归口），`/ops/scheduler/**` 运维端点同步下线，任务治理走 job-starter 控制台。
+任务调度与治理统一由 job-starter 提供，运维操作使用其控制台。
 `pay_scheduler_config` 表已废弃，保留 DDL 仅为兼容存量部署。
 
 | key | 默认值 | 说明 |
@@ -404,15 +402,14 @@ plugin:
 | 模块 | 方向 | 说明 |
 |:-----|:-----|:-----|
 | `spring-support-common-starter` | 本模块依赖 | 统一返回协议、`ServiceInfoContributor`、`Permission` 注解 |
-| `spring-support-mybatis-starter` / `spring-support-datasource-starter` | 本模块依赖 | Mapper/数据源/分页 |
+| `spring-support-mybatis-datasource-starter` | 本模块依赖 | Mapper/数据源/分页适配 |
 | `spring-support-redis-starter` | 本模块依赖 | 提供 Redis 能力；模块内仅声明 `RedisTemplate` 序列化 Bean，业务未使用 |
-| `spring-support-oauth-starter` | 本模块依赖 | `@Permission` 鉴权；`PaymentOauthWhitelistConfiguration` 向 OAuth 白名单合并 `/api/notify/**` |
+| `spring-support-oauth-starter` | 由宿主选择 | 本模块经 common 鉴权契约取身份；存在 OAuth 客户端类时条件合并通知白名单 |
 | `spring-support-tencent-starter` | 本模块依赖 | 微信支付网关 SPI（`TencentWechatPayGateway`），含 `epay` 扩展 |
 | `spring-support-aliyun-starter` | 本模块依赖 | 支付宝网关 SPI（`AliyunAlipayGateway`），含沙箱开关 |
 | `spring-support-job-starter` | 本模块依赖 | `@Job` 注解；`scheduler.engine=job` 时 `PaymentPlatformSchedulerTaskOpsService` 代理到调度平台 |
-| `spring-support-swagger-starter` | 本模块依赖 | OpenAPI 文档 |
+| `spring-support-swagger-starter` | 本模块 `provided` | OpenAPI 注解编译契约；部署壳提供文档运行时 |
 | `spring-support-sync-starter` / `spring-support-queue-starter` | 无直接依赖 | 支付事件经 Spring 事件转队列由宿主桥接（`PaymentEventListener` 注释说明） |
-| `spring-support-console-starter` | 组合使用，无依赖 | 通过 `paymentServiceInfoContributor` 展示模块能力开关 |
 
 注意区分：`spring-api-support-common-payment-starter` 是**服务端支付业务模块**（商户/订单/渠道/回调落库为 `pay_*` 表）；
 `spring-support-tencent-starter` / `spring-support-aliyun-starter` 仅提供网关 SPI 与调用方凭据封装，不承载支付业务状态。
@@ -420,7 +417,7 @@ plugin:
 ## 七、已知限制
 
 > 功能缺口类限制（分账/优惠/分表、对账、能力矩阵、Redis、支付分等）的整改路径已归口至
-> 「[八、重启路线图](#八重启路线图roadmap)」，按 A/B/C 档排列；本节保留现状事实描述。
+> 「[八、能力演进](#八能力演进)」，按 A/B/C 档排列；本节保留现状事实描述。
 
 - **渠道实现 Bean 需宿主注册**：`channel.impl` 下 10 个实现类均未标注 `@Component`/`@Bean`，模块主代码未发现
   渠道 Bean 的自动装配入口；`PaymentChannelRegistry` 通过 `applicationContext.getBeansOfType(PaymentChannel.class)`
@@ -455,10 +452,9 @@ plugin:
   均按统一协议返回；Controller 统一返回 utils `ReturnResult` / `ReturnPageResult`（分页经 `PageResultUtils.ok`），
   模块不再自带 `Result`/`PageResult`/`GlobalExceptionHandler`。
 
-## 八、重启路线图（Roadmap）
+## 八、能力演进
 
-> 本模块当前**已下线**（父 pom 未挂载、无宿主、前端 0 引用）。以下路线图按「投入产出」分档，
-> 供重启评估时直接取用；未重启前不建议投入任何开发资源。
+本模块已登记在 API common-parent，由 `spring-api-support-payment-starter` 装配；管理端页面位于 `pages/payment`。以下保留源码能力与后续设计事项，运行结果须另行通过真实链路验证。
 
 ### 8.1 A 档：数据模型已就位，只差业务实现（性价比最高）
 
@@ -472,7 +468,7 @@ plugin:
 | 优惠券发放与核销 | ✅ 已完成：券模板/发放/下单核销/退券全链路，提现侧「优惠券抵扣部分不可提现」校验闭环 | 无 |
 | 自动分表接线 | ✅ 已完成：4 个分区创建/迁移任务经 `PaymentSplitTableGate` 按 `payment_split_table_enabled` 商户开关触发，无商户开启时自动跳过 | 无 |
 
-### 8.2 B 档：能力缺口（完全缺失，需新设计）
+### 8.2 B 档：对账能力与待补事项
 
 1. **渠道对账**：✅ 已完成（2026-11-25）。新增 `pay_reconciliation_statement`（对账单）与
    `pay_reconciliation_diff`（差异明细）两表；`ReconciliationService` 经 provider 网关取账单下载地址
@@ -498,23 +494,22 @@ plugin:
   内网直连部署时兜底。
 - **回调重试策略可配置 + 手工重放**：退避固定 1/5/15/30/60 分钟、5 次后 ABANDONED；任务治理已归 job-starter，
   但回调重放是业务动作，宜留在 payment 的 ops 接口。
-- **密文迁移工具**：AES 原语已切至 utils `AesCipher`（CBC + 随机 IV 前缀），历史 ECB 密文不可读；模块已下线
-  无存量数据，若测试/演示环境有旧数据，可提供一次性迁移工具（按候选密钥解 ECB → 重加密为 CBC）。
+- **密文迁移工具**：AES 原语已切至 utils `AesCipher`（CBC + 随机 IV 前缀），历史 ECB 密文不可读；若既有环境存有旧密文，需先核实数据范围，再设计一次性迁移工具（按候选密钥解 ECB → 重加密为 CBC）。本轮未核验运行库。
 - **支付指标埋点**：可同构接入平台指标库（参考 ai 的 `sys_ai_provider_metric`），采集支付成功率、渠道耗时、
   回调延迟，为渠道健康度与自动降级铺路。
 - **订单号强有序（可选）**：`IdUtils.createOrderNo` 为毫秒 + 6 位随机，跨节点无协调；若需按单号范围扫描/排序，
   切 `IdUtils.createUuidv7()` 或雪花（`IdUtils` javadoc 已标注适用边界）。
 
-### 8.4 管理端 UI 规划（随重启配套）
+### 8.4 管理端页面与接口
 
-16 个 Controller 的 API 面已完整，管理端基本是「一 Controller 一页」的映射：
+`pages/payment` 已包含订单、交易流水、退款、提现、钱包、商户渠道、对账、全局配置等页面。主要业务域与后端入口对应如下；下表不代表浏览器验收结论。
 
 | 页面 | 对应 API | 关键交互 |
 |:-----|:---------|:---------|
 | 支付订单管理 | `OrderController`、`PaymentOpsController` | 多条件查询/详情/超时关单/发起支付；金额分单位展示 |
 | 交易流水 | `TransactionController` | 按订单号/类型/状态筛选，第三方流水号对账用 |
 | 退款工作台 | `RefundOrderController` | 退款单列表 + 审核/驳回，退款状态机可视化 |
-| 提现审核台 | `WalletWithdrawApprovalController` | 管理员审批/驳回；现有 `denyIfNecessary` 手写鉴权应换平台统一 OAuth 权限点 |
+| 提现审核台 | `WalletWithdrawApprovalController` | 审批/驳回；登录身份与角色经 common 鉴权契约解析 |
 | 钱包账户 | `WalletAccountController`、`WalletOrderController` | 账户余额、流水、充值/转账/提现订单 |
 | 商户与渠道配置 | `MerchantController`、`MerchantChannelController`、`MerchantSettingController` | 商户开关（分账/优惠/分表）、渠道费率与凭据（落库走 `PaymentCipherService` 加密） |
 | 渠道对账 | `ReconciliationController` | 触发对账（按日/商户/渠道）、对账单列表与详情、差异明细分页（三类差异筛选），金额双侧对照 |
@@ -523,9 +518,8 @@ plugin:
 组件口径复用平台前端既有约定：`ReTable`/`ReSearch` 列表、`RePageHead` 操作区、`ReDialog` 弹层、
 无顶部 header 版式；金额字段等宽数字右对齐；审批类页面（提现/退款）建议双栏常驻（左列表右详情）。
 
-### 8.5 优先级
+### 8.5 后续验证范围
 
-1. **若重启**：A 档三项与 B1 渠道对账均已完成（2026-11-25）；下一步做管理端 UI（`pages/payment` 页面包，按 8.4
-   映射），随前端排期。
-2. **若不重启**：不再投入；本节作为知识存档。
-3. **不建议做**：订单号换算法、Redis 锁等锦上添花项——模块无宿主状态下属过度设计。
+1. 核对部署壳实际依赖和配置，再验证管理端页面、鉴权、订单状态与支付网关的真实链路。
+2. 对账、退款、回调与钱包写入均需专用测试数据和还原步骤；源码存在不等于业务验收通过。
+3. 订单号算法、Redis 锁等增强应以明确业务需求和并发证据决定。

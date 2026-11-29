@@ -39,6 +39,7 @@
 - `system-starter`（部署壳）：mysql 驱动、job、`common-system-starter`、common-service、oauth、common-tenant、socket-io、web、`spring-boot-health`，外加 `spring-support-filesystem-starter`（`FileStorage` SPI 的 FILESYSTEM 本地实现，是默认桶的唯一底座，`application.yml` 的 `plugin.filesystem.*` 与 `/manage/filestorage` 菜单都依赖它）——不再声明 easy-captcha / shardingv5 / datasource / redis。
 - `common-tenant-starter`：`common-system-starter` 为唯一聚合入口 + mybatis / sync / 租户自身引用；`tenanted-starter` 只补驱动、web/health、聚合入口与部署级实现。
 - `common-entity-starter`：**纯实体**，依赖只有 `spring-support-mybatis-starter`（`SysBase` 与映射注解的契约来源）与 `spring-support-swagger-starter`（`provided`，仅 `@Schema` 编译期需要，不把 knife4j 带进消费方）；不得出现 oauth / discovery / socket 等运行时能力。
+- `common-service-starter` / `common-tenant-starter`：控制器与实体直接 `import io.swagger.annotations.*` / `io.swagger.v3.oas.annotations.*`，必须显式声明 `spring-support-swagger-starter`（`provided`）。`provided` 不传递给消费方，靠上层传递「蹭」注解只会在增量构建下假绿（陈旧 `target/classes` 掩盖缺包），`clean compile` 立刻暴露。
 
 ## 公共业务模块落点
 
@@ -85,4 +86,4 @@
 
 - 公共表（如 `sys_menu`）在多个 starter 的 `db/init` 里都有 `CREATE TABLE IF NOT EXISTS`，**先执行者定形**（按文件名升序：monitor V1.0 先于 common-system V1.3）。
 - 给公共表加列时，必须**同步所有副本 DDL**，否则先建出的旧形态让后续查询报 `Unknown column`（真实事故：2026-11-24 `/v2/user/menu` 500，`sys_menu` 缺 `sys_menu_remind` 等 6 列）。
-- 当前约束：`spring-api-support-monitor-starter` V1.0__init_all_api_monitor.sql 的 `sys_menu` 与 `spring-api-support-common-system-starter` V1.3 的 `sys_menu` 列集必须同构（43 列）。
+- 当前约束：monitor、oauth、tenanted 壳 V1.0 与 common-system V1.3 的全部 `sys_menu` 建表副本必须同构（41 列：`SysMenu` 自身 35 列 + `SysBase` 继承 6 列）。核对列名及类型、默认值、空值约束，主键与索引不能计作列；修改建表资源不等于已升级既有数据库。

@@ -63,7 +63,7 @@ import java.util.regex.Pattern;
  * @author CH
  */
 @Slf4j
-@Service
+@Service("messagePushService")
 @RequiredArgsConstructor
 public class SysMessageServiceImpl implements SysMessageService {
 

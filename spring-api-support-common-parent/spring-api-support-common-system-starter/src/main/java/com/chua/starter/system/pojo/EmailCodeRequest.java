@@ -10,7 +10,7 @@ import java.util.Objects;
  * 邮箱验证码请求
  *
  * @param email   邮箱
- * @param bizType 业务类型 <p>login-登录, bind-绑定, reset-重置密码</p>
+ * @param bizType 业务类型，目前仅支持 login-登录
  *
  * @since 4.0.0.50
  * @author CH
@@ -18,7 +18,7 @@ import java.util.Objects;
 @Schema(description = "邮箱验证码请求")
 public record EmailCodeRequest(
         @NotBlank(message = "邮箱不能为空") @Email(message = "邮箱格式不正确") @Schema(description = "邮箱", example = "user@example.com") String email,
-        @NotBlank(message = "业务类型不能为空") @Schema(description = "业务类型(login/bind/reset)", example = "login") String bizType
+        @NotBlank(message = "业务类型不能为空") @Schema(description = "业务类型(login)", example = "login") String bizType
 ) {
 
     /**

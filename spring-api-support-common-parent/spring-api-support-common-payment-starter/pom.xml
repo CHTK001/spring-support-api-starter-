@@ -27,20 +27,10 @@
       <artifactId>spring-support-swagger-starter</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!-- MyBatis-Plus 映射与分页（商户 / 订单表） -->
+    <!-- 商户和订单 ORM、连接池及切库路由：消费完整 MyBatis 数据源适配 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-mybatis-starter</artifactId>
-    </dependency>
-    <!-- 统一鉴权客户端：令牌校验与当前用户 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-oauth-starter</artifactId>
-    </dependency>
-    <!-- 数据源运行时：台账与连接池 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-datasource-starter</artifactId>
+      <artifactId>spring-support-mybatis-datasource-starter</artifactId>
     </dependency>
     <!-- Redis 访问封装：支付幂等与分布式锁 -->
     <dependency>
@@ -61,24 +51,6 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
-    </dependency>
-        <!-- 策略/容错由 utils-support-springboot-starter 提供 (spring-support-strategy-starter 已下线) -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-springboot-starter</artifactId>
-        </dependency>
-        <!-- RPC 提供者（Dubbo 3.3.6 / 事件协议）：把支付订单与钱包能力经 rpc 子包门面暴露为 RPC 接口，
-             消费方用 @RpcResource 注入代理，RPC 断连时自动熔断降级到本应用的本地 Bean
-             （degrade = "springbean"），实现「Bean 即 RPC」的永久降级。
-             默认关闭：plugin.rpc.enable 必须显式为 true 才注册服务项目。 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-rpc-starter</artifactId>
-        </dependency>
-    <!-- Jackson XML 序列化（支付回调报文） -->
-    <dependency>
-      <groupId>com.fasterxml.jackson.dataformat</groupId>
-      <artifactId>jackson-dataformat-xml</artifactId>
     </dependency>
     <!-- 订单支付状态机自动配置 -->
     <dependency>

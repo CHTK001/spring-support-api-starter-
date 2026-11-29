@@ -2,7 +2,7 @@
 
 API 公共业务模块聚合器。本模块是 `spring-support-api-starter` 仓库 API 反应堆的**核心层聚合**：`packaging=pom`，自身不含代码，继承根 POM `com.chua:spring-support-api-parent:4.0.0.51`，统一管理被应用层复用的 `common-*` 业务/契约模块。
 
-当前在构建子模块共 **11** 个，见下文清单。
+当前在构建子模块共 **12** 个，见下文清单。
 
 ## 分层依赖关系
 
@@ -16,6 +16,8 @@ graph TB
         TENANTED["spring-api-support-tenanted-starter"]
         MONITOR_APP["spring-api-support-monitor-starter"]
         SCHEDULER["spring-api-support-collect-scheduler-starter"]
+        EDUAI_APP["spring-api-support-eduai-starter"]
+        PAYMENT_APP["spring-api-support-payment-starter"]
     end
 
     subgraph COMMON["common-* 核心层"]
@@ -26,6 +28,7 @@ graph TB
         ENTITY["common-entity"]
         CONFIG["common-configuration"]
         EDUAI["common-eduai"]
+        MONITOR["common-monitor"]
         DEVICE["common-device"]
         MESSAGE["common-message"]
         PAYMENT["common-payment"]
@@ -39,12 +42,17 @@ graph TB
     OAUTH --> SERVICE
     TENANTED --> SYSTEM
     TENANTED --> TENANT
-    MONITOR_APP --> SERVICE
+    MONITOR_APP --> MONITOR
+    MONITOR_APP --> SYSTEM
     SCHEDULER --> TENANT
+    EDUAI_APP --> EDUAI
+    EDUAI_APP --> SYSTEM
+    PAYMENT_APP --> PAYMENT
 
     SYSTEM --> SERVICE
     SYSTEM --> ENTITY
     SYSTEM --> CONFIG
+    SYSTEM --> MESSAGE
     TENANT --> SYSTEM
     SERVICE --> ENTITY
     SERVICE --> CONFIG
@@ -61,6 +69,7 @@ graph TB
 | spring-api-support-common-system-starter | 系统服务模块：用户、角色、菜单、部门等基础系统服务 | [README](./spring-api-support-common-system-starter/README.md) |
 | spring-api-support-common-signin-starter | 通用签到模块：每日签到 + 连续天数 + 积分 + 签到成功事件（推送协议可配） | [README](./spring-api-support-common-signin-starter/README.md) |
 | spring-api-support-common-eduai-starter | 教育 AI：题库、组卷、阅卷、知识库、错题与考试 | [README](./spring-api-support-common-eduai-starter/README.md) |
+| spring-api-support-common-monitor-starter | 监控业务：指标历史、告警、采集调度、Agent 客户端与监控布局 | [README](./spring-api-support-common-monitor-starter/README.md) |
 | spring-api-support-common-device-starter | 设备接入：多厂商设备、通道、视频、云台、门禁、事件与能力矩阵 | [README](./spring-api-support-common-device-starter/README.md) |
 | spring-api-support-common-message-starter | 消息推送：提供商、模板、日志与统一发送 SPI | [README](./spring-api-support-common-message-starter/README.md) |
 | spring-api-support-common-payment-starter | 支付业务：商户、渠道、订单、退款、钱包与对账 | [README](./spring-api-support-common-payment-starter/README.md) |
@@ -74,13 +83,14 @@ graph TB
 
 | 模块 | 配置前缀 | 关键类 |
 | --- | --- | --- |
-| spring-api-support-common-configuration-starter | `request.trace.strategy` | `RequestTraceStrategyRuntimeProperties`、`DatalakeAutoConfiguration` |
+| spring-api-support-common-configuration-starter | `request.trace.strategy` | `RequestTraceStrategyRuntimeProperties` |
 | spring-api-support-common-entity-starter | 无（纯实体定义） | — |
 | spring-api-support-common-service-starter | `plugin.filesystem`、`plugin.filesystem.upload` | `FileSystemProperties`、`SysFileUploadProperties`、`SysDictService`、`SysFileSystemService`、`SysSettingService` |
 | spring-api-support-common-tenant-starter | `plugin.mybatis-plus.tenant` | `TenantProperties`、`TenantAutoConfiguration` |
 | spring-api-support-common-system-starter | `plugin.system.security`、`plugin.system.header-policy` | `SystemSecurityProperties`、`HeaderPolicyProperties`、`SysUserService`、`SystemAutoConfiguration` |
 | spring-api-support-common-signin-starter | `plugin.signin.push` | `SignInPushProperties`、`SignInService`、`SignInPushService`、`SignInAutoConfiguration` |
 | spring-api-support-common-eduai-starter | `plugin.eduai` | `EduAiProperties`、`EduAiAutoConfiguration` |
+| spring-api-support-common-monitor-starter | `plugin.monitor.influx`、`plugin.monitor.timeseries` | `MonitorInfluxProperties`、`MonitorTimeseriesProperties`、`MonitorAutoConfiguration` |
 | spring-api-support-common-device-starter | `plugin.device.timeseries` | `DeviceTimeSeriesProperties`、`DeviceAutoConfiguration` |
 | spring-api-support-common-message-starter | `plugin.message.track` | `MessageTrackProperties`、`MessageAutoConfiguration` |
 | spring-api-support-common-payment-starter | `plugin.payment.callback`、`plugin.payment.provider` | `PaymentCallbackProperties`、`PaymentProviderProperties` |

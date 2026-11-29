@@ -1,22 +1,22 @@
 # spring-api-support-common-eduai-starter
 
-教育 AI 集成模块：面向 K12 教学场景提供题库管理、AI 组卷、AI 阅卷（扫描识别 + SSE 进度）、知识库语义检索、错题库、考试管理，以及汉字/成语/古诗/词语/昆虫等语文与自然素质教育语料接口。在 spring-support 体系中它是**功能型业务 starter**：向下消费 `spring-support-ai-starter` 的 AI 管线，聚合 account / oauth-client / collect 等兄弟模块能力，向上为宿主应用或独立部署的「教育 AI 工作台」（`EduAiApplication`，默认端口 19095）提供 `/v2/edu/**` 全套 REST API。
+教育 AI 公共业务模块：面向 K12 教学场景提供题库管理、AI 组卷、AI 阅卷（扫描识别 + SSE 进度）、知识库语义检索、错题库、考试管理，以及汉字/成语/古诗/词语/昆虫等语文与自然素质教育语料接口。向下消费 `spring-support-ai-starter` 的 AI 管线与 account / oauth 等能力，向宿主提供 `/v2/edu/**` REST API；可执行工作台由 `spring-api-support-eduai-starter` 装配。
 
 - 自动配置入口：`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` → `com.chua.starter.eduai.configuration.EduAiAutoConfiguration`（本模块未使用已废弃的 `spring.factories` 机制）。
-- 独立运行入口：`com.chua.starter.eduai.EduAiApplication`（`@SpringBootApplication` + `@Import(EduAiAutoConfiguration.class)` + `@EnableCaching`，`spring-boot-maven-plugin` 的 `mainClass` 指向它）。
+- 本模块只产出业务库；`com.chua.starter.eduai.EduAiApplication` 位于部署壳 `spring-api-support-eduai-starter`。
 
 ## 1. 架构图
 
 ```mermaid
 flowchart TB
     subgraph host["宿主应用"]
-        APP["宿主 Spring Boot 应用<br/>或 EduAiApplication（教育AI工作台）"]
+        APP["宿主 Spring Boot 应用<br/>spring-api-support-eduai-starter（教育AI工作台）"]
     end
     subgraph eduai["spring-api-support-common-eduai-starter 内部分层"]
         AC["自动装配层<br/>EduAiAutoConfiguration（@MapperScan + @ComponentScan 七包）<br/>EduAiProperties（plugin.eduai）· EduAiCachePrimaryConfiguration"]
         WEB["接入层：controller 19 个 + dimension.controller 2 个 @RestController"]
         SVC["业务层：service.impl 17 个 @Service + dimension.service<br/>queue.MarkingMessageListener · template.EduPaperTemplateSyncer"]
-        SPI["SPI 层：EduCredentialConfiguration<br/>Student/TeacherCredentialProvider · Student/TeacherLoginHandler"]
+        SPI["凭据层：EduCredentialConfiguration<br/>Student/TeacherCredentialProvider → CredentialResolver"]
         AC --> WEB
         WEB --> SVC
         AC -. 仅工作台/宿主显式扫描时装配 .-> SPI
@@ -46,7 +46,7 @@ flowchart TB
     eduai --> OSGI
 ```
 
-依赖方向（来自 `pom.xml`）：`eduai → ai / collect / account / oauth-client / osgi / common`，`eduai → mybatis / datasource / redis / queue / job / deeplearning`。eduai 是 ai-starter 的**消费方**（组卷/阅卷管线），不管理 AI 渠道；题库「采集管理」已收敛到 collect-starter。
+直接依赖见 `pom.xml`：`eduai → ai / account / oauth / common / mybatis / datasource / redis / queue`，以及 ZXing；MVC 和 Swagger 注解为 `provided`。教育业务消费 AI 组卷/阅卷管线；采集平台由宿主另行装配 collect-starter。
 
 ## 2. 核心流程图
 
@@ -95,7 +95,7 @@ sequenceDiagram
 | 应用配置 / 趣味开关 | `EduAppConfigController` / `EduFunConfigController` | `/v2/edu/app-config`、`/v2/edu/fun` |
 | 组卷运行时设置 | `PaperComposeSettingService` | 先读 `sys_ai_global_setting` 的 `compose` 分组，未配置回落 `plugin.eduai.paper.*` |
 | 组卷模板同步 | `EduPaperTemplateSyncer`（实现 `SourceSyncer`，source=`paper`） | 注册进 account-starter 统一模板库，按其调度周期全量修复 |
-| 学生 / 教师登录 | `EduCredentialConfiguration` + `Student/TeacherCredentialProvider` + `Student/TeacherLoginHandler` | `POST /v2/user/login`（oauth 扩展点，accountType=`student`/`teacher`） |
+| 学生 / 教师登录 | `EduCredentialConfiguration` + `Student/TeacherCredentialProvider`；响应由 system 的 `CredentialLoginHandler` 处理 | `POST /v2/user/login`（accountType=`student`/`teacher`） |
 | 服务信息登记 | `EduAiAutoConfiguration#eduAiServiceInfoContributor` | 向控制台登记 `/v2/edu/**` 端点与 `eduai` 能力旗标 |
 | 数据初始化 | `src/main/resources/db/init` 下 `V3.1__init_all_eduai.sql` + `V3.0__initdata_all_eduai.sql` | `plugin.datasource.script.*` 触发，全幂等 |
 
@@ -108,12 +108,12 @@ sequenceDiagram
 | `eduAiServiceInfoContributor` | `ServiceInfoContributor` | 无条件 `@Bean` | 可以 | 控制台端点/能力登记 |
 | `cacheManager` | `CacheManager`（Redis 源，TTL 3600s） | `@Bean` + `@Primary`（`EduAiCachePrimaryConfiguration`，经 `@Import`） | 可以（可被宿主更高优先级候选取代，但注意双 `@Primary` 冲突） | 兜底「多候选 CacheManager 无法唯一注入」 |
 | `EduAiProperties` | `@ConfigurationProperties("plugin.eduai")` | `@EnableConfigurationProperties` | 属性可被环境覆盖 | 配置绑定，构造注入各服务 |
-| `student/teacherCredentialProvider` / `student/teacherLoginHandler` | `CredentialProvider`（oauth-client）/ `LoginHandler`（system） | `@Bean`（`EduCredentialConfiguration`，**不在**自动扫描七包内）+ `ServiceProvider.register`（`student`/`teacher` 与 `TEACHER`/`STUDENT`）+ `AccountTypeLoginHandler.bind` + `META-INF/extensions/...LoginHandler` 索引 | 不建议（oauth 自定义同名优先；登录口按类反射新建） | student/teacher 凭据校验；`POST /v2/user/login` 按 `loginType-accountType` 分发 |
+| `student/teacherCredentialProvider` | `CredentialProvider`（oauth） | `EduCredentialConfiguration` 的 `@Bean`，由本模块扫描；实例绑定 `CredentialResolver`，销毁时按同一实例解绑 | 按凭据解析器的注册契约扩展 | student/teacher 凭据校验；system 通用处理器负责响应、Cookie 与登录日志 |
 | 19 + 2 个 `@RestController` | `EduQuestionController` 等 | `@ComponentScan`（`controller`、`dimension.controller`） | 可以 | `/v2/edu/**` MVC 端点 |
 | 17 + 1 个 `@Service` | `EduQuestionServiceImpl` 等 + `EduDimensionService` | `@ComponentScan`（`service.impl`、`dimension.service`） | 可以（替换实现类） | 业务接口实现 |
 | `MarkingMessageListener` | `@Component` + `@QueueListener` | `@ComponentScan`（`queue`） | 不建议 | `edu.marking` 队列消费入口 |
 | `EduPaperTemplateSyncer` | `@Component implements SourceSyncer` | `@ComponentScan`（`template`）；同时被 account-starter 同步器注册表发现 | 不建议 | 组卷模板 → 统一模板库 |
-| `EduMarkingProgressHub` / `PaperComposeSettingService` / `EduAppConfigService` / `EduCredentialConfiguration` | `@Component` / `@Service` / `@Configuration` | **不在**自动扫描七包：仅工作台模式（`EduAiApplication` 全包扫描）或宿主显式扫描 `com.chua.starter.eduai` 时装配 | 可以 | SSE 推送 / 组卷设置 / 应用配置 / SPI 注册入口 |
+| `EduMarkingProgressHub` / `PaperComposeSettingService` / `EduAppConfigService` | `@Component` / `@Service` | 不在本模块定向扫描包内；部署壳 `EduAiApplication` 的应用包扫描覆盖它们 | 可以 | SSE 推送 / 组卷设置 / 应用配置 |
 
 本模块自动配置**未使用任何 `@ConditionalOnXxx`，各 `@Bean` 也没有 `@ConditionalOnMissingBean`**：引入即全量装配。运行期外部依赖（MySQL、Redis、队列）由宿主提供；`GlobalSettingReader`（组卷设置，缺失时直接用 YAML 兜底值）、`MarkingSettingService`（匹配模式，缺失按宽松处理）、`TransactionTemplate`（自动结案事务，缺失则不开事务）是 `@Autowired(required = false)` 的可选注入；`EduAiProperties`、`MessageTemplate`（queue-starter 默认 `LocalMessageTemplate`）等仍是必需构造依赖，缺失则启动失败。
 
@@ -315,7 +315,7 @@ plugin:
 </dependency>
 ```
 
-版本随父 POM `spring-support-parent-starter:4.0.0.51` 管理。模块内显式钉版：`spring-support-account-starter:4.0.0.51`、`redisson-spring-boot-starter:4.8.0`（Boot 4 下旧版自动配置不兼容）、`com.google.zxing:core/javase:3.5.0`（父 POM 未管理）。
+本模块继承 `spring-api-support-common-parent:4.0.0.51`，依赖版本由 API 根 POM 统一管理；业务库不声明数据库驱动与 Web 容器，运行配置由宿主提供。
 
 ### 6.2 最小启用示例
 
@@ -383,7 +383,7 @@ plugin:
 
 - 需要题库、AI 组卷、扫描/手工阅卷、错题库、考试、知识点/知识库、学生教师中心的 K12 教育业务；
 - 需要汉字/成语/古诗/词语/昆虫等语文与自然素质教育语料与游戏化学习接口；
-- 以「教育 AI 工作台」（`EduAiApplication`）独立部署，或作为能力模块并入更大的 Spring Boot 平台。
+- 通过 `spring-api-support-eduai-starter` 部署「教育 AI 工作台」，或作为业务模块并入 Spring Boot 平台。
 
 **不适用 / 慎用**：
 
@@ -391,7 +391,7 @@ plugin:
 - 只做题目采集、不需要教育业务闭环 —— 用 `spring-support-collect-starter`；
 - 不需要 AI 的纯题库 CRUD 极简场景 —— 本模块引入成本（Redis/队列/模型资产）偏高，可自行裁剪。
 
-**与相邻模块的取舍**：`spring-support-ai-starter` 是通用 AI 管线基础设施，eduai 是面向教育业务的功能模块（把 `plugin.eduai.*` 映射给 `PaperPipelineProperties`），要「AI 能力」找 ai、要「教育业务」找 eduai；`spring-support-collect-starter` 负责采集平台 `/v2/collect/**`；`spring-support-account-starter` 提供统一模板库（`EduPaperTemplateSyncer` 的目标）；`spring-support-oauth-starter` 提供 `@Permission` 与登录扩展点；`spring-support-common-starter` 提供 `ReturnResult` / `ServiceInfoContributor` 等公共契约。
+**与相邻模块的取舍**：`spring-support-ai-starter` 提供 AI 管线，eduai 将 `plugin.eduai.*` 映射给 `PaperPipelineProperties`；collect 提供采集平台；account 提供统一模板库；oauth 提供凭据解析与签发；common 提供 `@Permission`、`ReturnResult`、`ServiceInfoContributor` 等公共契约。
 
 ## 8. 扩展点
 
@@ -399,12 +399,11 @@ plugin:
 
 | 扩展点接口 | 本模块实现 | 注册方式 | 注册名 |
 |:-----------|:-----------|:---------|:-------|
-| `com.chua.starter.oauth.client.support.credential.CredentialProvider` | `StudentCredentialProvider` / `TeacherCredentialProvider` | `ServiceProvider.register` + `AccountTypeLoginHandler.bind` 静态表 | `student` / `teacher` |
-| `com.chua.starter.system.handler.LoginHandler` | `StudentLoginHandler` / `TeacherLoginHandler` | `ServiceProvider.register`（注册类，须无参构造）+ `META-INF/extensions/com.chua.starter.system.handler.LoginHandler` 索引 | `TEACHER` / `STUDENT`（SPI 大小写归一命中） |
+| `com.chua.starter.oauth.client.support.credential.CredentialProvider` | `StudentCredentialProvider` / `TeacherCredentialProvider` | Spring Bean 实例绑定 `CredentialResolver`，上下文关闭时按实例解绑 | `student` / `teacher` |
 | `com.chua.starter.account.template.support.service.SourceSyncer` | `EduPaperTemplateSyncer` | Spring Bean 被 account-starter 同步器注册表发现 | source=`paper` |
 | `com.chua.starter.common.support.serviceinfo.ServiceInfoContributor` | `EduAiAutoConfiguration#eduAiServiceInfoContributor` | `@Bean` | — |
 
-> `LoginHandler` 采用「显式注册 + 资源索引」双写：eduai 在另一模块/包，框架默认扫描器（只扫接口所在包、只认 `META-INF/services`）都发现不了它；且 SPI provider 缓存是 SOFT 引用，回收重建后 `register` 会丢，`META-INF/extensions` 索引在 provider 构造期读取、每次重建重新发现。两类扩展点缺一不可：登录口按 `loginType-accountType` 取处理器，取不到直接空指针（对外 500）。
+> 教育模块只实现学生/教师的认证、上下文和凭据有效期。system 的 `CredentialLoginHandler` 统一构造返回字段、Cookie 与登录日志，并拒绝空令牌；教育模块不依赖 system 实现。
 
 **本模块消费、宿主可继续扩展的 SPI**：
 
@@ -416,7 +415,7 @@ plugin:
 
 ## 9. 常见问题
 
-- **装配不生效**：确认使用 Spring Boot 2.7+ 的 `AutoConfiguration.imports` 机制（本模块无 `spring.factories`）。`EduMarkingProgressHub`（SSE）、`PaperComposeSettingService`、`EduAppConfigService`、`EduCredentialConfiguration` **不在** `@ComponentScan` 七包内，仅 starter 依赖接入时需宿主显式 `@ComponentScan("com.chua.starter.eduai")` 或使用工作台模式；缺 `EduCredentialConfiguration` 时 student/teacher 登录不可用（`POST /v2/user/login` 取不到 `LoginHandler` 直接 500）。`@MapperScan` 固定扫 `com.chua.starter.eduai.mapper`、`com.chua.starter.eduai.dimension.mapper`、`com.chua.starter.job.support.store`，自行重排包名会丢 Mapper。
+- **装配不生效**：检查 `AutoConfiguration.imports` 是否包含 `EduAiAutoConfiguration`。凭据配置由本模块扫描；Mapper 扫描只覆盖 `com.chua.starter.eduai.mapper` 与 `com.chua.starter.eduai.dimension.mapper`，job 内部 Mapper 由 job 自行装配。SSE Hub、组卷设置与应用配置的额外组件扫描见第 4 节。
 - **CacheManager 启动报「required a single bean, but 10 were found」**：框架 4.0.0.51 起 `@Primary` 移到了 h2 profile 的 NoOp 实现上，连 MySQL 时无 `@Primary` 候选。本模块 `EduAiCachePrimaryConfiguration#cacheManager`（Redis 源，TTL 3600s）以 `@Primary` 兜底；宿主若另有 `@Primary` CacheManager 会双主冲突，需二选一。
 - **阅卷「点了没反应」/参数口径**：扫描链路是「立即返回 taskId + 后台处理」，进度订阅 `GET /v2/edu/marking/stream/{taskId}`（SSE）或轮询 `/result/{taskId}`，不要等 scan 请求本身返回结果。`marking.max-concurrent` 默认 1（每个任务都跑 ONNX 版面 + OCR，原生内存不受 `-Xmx` 约束，实测 5 路并发触发内核 OOM 后崩溃循环）；`marking.timeout` 是单任务总预算、`marking.call-timeout` 是单次模型调用上限，两者不可混用。
-- **Spring Boot 4 兼容**：Boot 4 只认 `AutoConfiguration.imports`，`spring.factories` 的 `EnableAutoConfiguration` 键已废弃（本模块未使用）；Redisson 旧版自动配置引用了 Boot 4 已删除的 `RedisProperties`，本模块钉 `redisson-spring-boot-starter:4.8.0`，工作台在 `application.yml` 排除 `RedissonAutoConfigurationV2`；ai-starter 依赖已 exclusion `spring-boot-starter-web`，WebMVC 由宿主（或工作台）提供。
+- **运行时装配**：本模块通过 `AutoConfiguration.imports` 注册，Web 容器、数据库驱动与应用配置由部署壳提供。AI 管线仍由 `spring-support-ai-starter` 实现，其传递依赖应连同宿主依赖树核对。

@@ -1,6 +1,6 @@
 # spring-api-support-common-docker-starter
 
-Docker 独立管理模块：容器、镜像、网络、卷、镜像库与容器模板的完整管理台后端。全部能力经 SSH 在受控 POSIX 主机上执行 `docker` CLI，不要求暴露 Docker TCP 端口（2375/2376）；镜像库走 `DockerRegistryProvider` SPI，长耗时操作统一以 SSE 实时回显。在 spring-support 体系中，它是 `spring-support-server-starter` 之上的运维能力模块：只消费 server 的主机台账与 SSH 连接设施，不反向依赖 monitor，可被任意宿主（如 `spring-support-monitor-starter`）按需引入。
+Docker 独立管理模块：容器、镜像、网络、卷、镜像库与容器模板的完整管理台后端。全部能力经 SSH 在受控 POSIX 主机上执行 `docker` CLI，不要求暴露 Docker TCP 端口（2375/2376）；镜像库走 `DockerRegistryProvider` SPI，长耗时操作统一以 SSE 实时回显。它是 `spring-support-server-starter` 之上的公共业务模块：消费 server 的主机台账与 SSH 连接设施，可由 `spring-api-support-monitor-starter` 等宿主引入。
 
 > **通道说明（4.0.0.52 起，源码 `DockerChannel` / `LocalDockerHostRegistrar`）**：实际执行路径由主机台账 `MsServerHost` 的 `serverHostDockerMode` 字段决定，共三种，均为台账数据、不是 `application.yml` 配置项：
 > ① **CMD 通道**（默认）——经 SSH 在目标主机执行 `docker` CLI，本 README 主体流程即此通道；
@@ -11,7 +11,7 @@ Docker 独立管理模块：容器、镜像、网络、卷、镜像库与容器�
 
 ```mermaid
 flowchart TB
-    FE["宿主应用前端 Docker 管理台（宿主如 spring-support-monitor-starter）"]
+    FE["宿主应用前端 Docker 管理台（宿主如 spring-api-support-monitor-starter）"]
     subgraph docker["spring-api-support-common-docker-starter"]
         AUTO["DockerAutoConfiguration<br/>@AutoConfiguration + @ComponentScan(com.chua.starter.docker)"]
         WEB["接入层：DockerController / RegistryController / TemplateController(dockerTemplateController)"]
@@ -268,7 +268,7 @@ SseEmitter emitter = dockerService.runContainer(1L, request);
 |---|---|---|
 | `spring-support-server-starter` | 唯一业务依赖：主机台账、凭据解析、SSH 连接池 | 主机/凭据维护在 server 侧；本模块只消费其 Service 契约，不直连其持久层 |
 | `spring-support-control-starter` | 在 monitor 中并列引入、互相无依赖 | 远程控制（WebRTC 信令）选 control；容器管理选本模块；协议与页面独立，可同时使用 |
-| `spring-support-monitor-starter` | 聚合宿主，自动装配本模块全部接口 | 要全家桶就依赖 monitor；只要 Docker 能力则直接依赖本模块，避免带入多余 Controller/任务（R5「依赖即带入」） |
+| `spring-api-support-monitor-starter` | 监控部署壳，可装配 Docker 业务 | 只需要 Docker 能力时直接依赖本模块，由自己的宿主提供运行环境 |
 | Docker SDK（docker-java 等） | 本模块未采用 | 需要编程式 Docker API 细粒度控制时自行引入 SDK；本模块定位是「SSH + CLI」的低侵入管理台 |
 
 ## 8. 扩展点

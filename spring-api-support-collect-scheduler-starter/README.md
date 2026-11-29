@@ -7,33 +7,36 @@
 ```mermaid
 flowchart TB
     subgraph APP["spring-api-support-collect-scheduler-starter（本模块：装配与打包）"]
-        MAIN["CollectApplication 启动类<br/>@MapperScan job.support.store<br/>扫描 collect.scheduler / system / service"]
+        MAIN["CollectApplication 启动类<br/>扫描 collect.scheduler / system / service<br/>业务 Mapper 由各 starter 自行注册"]
         CONSOLE["CollectSchedulerConsoleController<br/>/v2/scheduler/** 调度控制台出口"]
         CONF["application*.yml + logback-spring.xml<br/>打包时外置到 config/"]
     end
     subgraph COLLECT["spring-support-collect-starter（采集系统）"]
         ENG["CollectEngine 执行引擎 + 23 类节点执行器"]
         CTL["14 个 /v2/collect/** 控制器"]
-        PORT["JobFlowSchedulePort 流程排期 → sys_job"]
+        PORT["CollectFlowSchedulePort 流程排期契约"]
     end
     subgraph JOB["spring-support-job-starter（调度系统）"]
         GOV["JobGovernanceService + JobManageController /v2/job/**"]
         LOOP["JobLeaderLoop：SINGLE 角色自带 Leader 扫描与执行"]
     end
     OSGI["spring-support-osgi-starter<br/>/osgi/** 插件中心（Felix）"]
-    AIS["spring-support-ai-starter<br/>AI 生成流程 / 数据库控制台依赖"]
-    TEN["spring-api-support-common-tenant-starter<br/>仅提供租户契约类，不启用租户服务"]
+    BRIDGE["spring-support-collect-job-starter<br/>JobFlowSchedulePort / CollectFlowJobHandler"]
+    STORE["spring-support-job-mybatis-starter<br/>任务台账 / 日志 / 数据库选主"]
+    CONTRACT["common 层契约<br/>CollectAiInvoker / TenantDatasourceLookup<br/>缺实现时明确降级"]
     DB[("194 本机 MySQL，默认 127.0.0.1:3306/collectdb<br/>生产与验收使用真实数据库")]
     MAIN --> CONSOLE
     CONSOLE --> GOV
     MAIN --> CTL
     CTL --> ENG
     CTL --> PORT
-    PORT --> LOOP
+    PORT --> BRIDGE
+    BRIDGE --> LOOP
     LOOP --> GOV
     MAIN --> OSGI
-    MAIN --> AIS
-    MAIN --> TEN
+    MAIN --> BRIDGE
+    MAIN --> STORE
+    ENG --> CONTRACT
     ENG --> DB
     LOOP --> DB
 ```
@@ -66,7 +69,7 @@ cron 为空的流程只登记不派发（`JobSpec.TYPE_NONE`），"能不能定�
 | 流程设计与执行 | `CollectFlowController`、`CollectDesignerController`、`CollectExecutionController`、`CollectFlowVersionController` | `/v2/collect/flow`、`/v2/collect/designer`、`/v2/collect/execution`、`/v2/collect/flow-version` |
 | 任务、结果与告警 | `CollectTaskController`、`CollectRecordController`、`CollectAlertRuleController` | `/v2/collect/task`、`/v2/collect/record`、`/v2/collect/alert-rule` |
 | 变量、函数、数据源 | `CollectVariableController`、`CollectFunctionController`、`CollectDatasourceController`、`CollectFieldController`、`CollectCategoryController`、`CollectSettingsController`、`CollectNoticeController` | `/v2/collect/variable`、`/v2/collect/function`、`/v2/collect/datasource` 等 |
-| 流程排期登记 | `JobFlowSchedulePort`、`CollectScheduleConfiguration` | `sys_job` 台账（分组 `collect-flow`） |
+| 流程排期登记 | collect-job 扩展的 `JobFlowSchedulePort`、`CollectJobAutoConfiguration` | `sys_job` 台账（分组 `collect-flow`），由 job-mybatis 扩展持久化 |
 | 调度治理 | `JobManageController`、`JobGovernanceService`（job-starter） | `/v2/job/**` |
 | 插件中心 | `OsgiMonitorController`（osgi-starter） | `/osgi/**` |
 | 认证 | common-system-starter 登录服务（static 协议） | `/v2/user/login`，令牌头 `x-oauth-token` |

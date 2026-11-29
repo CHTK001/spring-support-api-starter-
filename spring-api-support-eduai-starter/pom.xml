@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.chua</groupId>
+        <artifactId>spring-support-api-parent</artifactId>
+        <version>4.0.0.51</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>spring-api-support-eduai-starter</artifactId>
+    <description>教育 AI 部署壳：装配教育业务、系统登录、采集和数据中台。</description>
+    <dependencies>
+        <!-- 教育业务唯一聚合入口 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-api-support-common-eduai-starter</artifactId>
+        </dependency>
+        <!-- 系统登录入口，按 OAuth 凭据契约接入教育账号 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-api-support-common-system-starter</artifactId>
+        </dependency>
+        <!-- Web 容器运行时 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <!-- Swagger/Knife4j 运行时：教育业务模块的注解依赖为 provided，文档端点由部署壳提供 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-swagger-starter</artifactId>
+        </dependency>
+        <!-- 部署健康检查 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-health</artifactId>
+        </dependency>
+        <!-- 部署侧选择 MySQL 驱动 -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- 教育工作台采集页面的运行时能力 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-collect-starter</artifactId>
+        </dependency>
+        <!-- 数据中台页面与管线运行时 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-datalake-starter</artifactId>
+        </dependency>
+        <!-- 部署侧源码扩展能力 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-osgi-starter</artifactId>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>com.chua.starter.eduai.EduAiApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals><goal>repackage</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,6 +1,7 @@
 package com.chua.starter.system.handler;
 
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.common.support.utils.CookieUtil;
 import com.chua.starter.oauth.client.support.credential.CredentialProvider;
 import com.chua.starter.oauth.client.support.credential.CredentialRequest;
@@ -58,6 +59,11 @@ public final class CredentialLoginHandler implements LoginHandler {
             sysLoginService.publishLoginLog(loginData, request, fingerprint, null, message,
                     System.currentTimeMillis() - startTime);
             return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), message);
+        }
+        if (StringUtils.isBlank(authResult.getToken())) {
+            sysLoginService.publishLoginLog(loginData, request, fingerprint, null, "登录凭据签发失败",
+                    System.currentTimeMillis() - startTime);
+            return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "登录凭据签发失败，请稍后重试");
         }
         LoginResult result = LoginResult.builder()
                 .userInfo(authResult.getUserResume() != null

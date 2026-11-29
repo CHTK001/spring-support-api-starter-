@@ -38,6 +38,13 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-socket-starter</artifactId>
     </dependency>
+    <!-- OpenAPI / Swagger 2.x 注解（@Schema/@ApiModel）：实体与控制器直接使用，库模块用 provided，
+         knife4j 运行时由部署壳声明；v3 与 v1 兼容注解均由该 starter 统一提供 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
+    </dependency>
   </dependencies>
   <build>
     <resources>

@@ -11,6 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
 
 /**
  * 消息推送模块自动配置
@@ -24,9 +25,11 @@ import org.springframework.context.annotation.ComponentScan;
  * @author CH
  */
 @AutoConfiguration
-@MapperScan("com.chua.starter.message.support.mapper")
+@MapperScan(basePackages = "com.chua.starter.message.support.mapper",
+        nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
 @ComponentScan({
         "com.chua.starter.message.support.controller",
+        "com.chua.starter.message.support.service.impl",
         // 同步至统一模板库（message → template_info）
         "com.chua.starter.message.support.template"
 })

@@ -66,6 +66,9 @@ public class EmailCodeServiceImpl implements EmailCodeService {
     public ReturnResult<Boolean> sendCode(EmailCodeRequest request) {
         String email = request.email();
         String bizType = request.bizType();
+        if (!BIZ_LOGIN.equals(bizType)) {
+            return ReturnResult.illegal("暂不支持的邮箱验证码场景");
+        }
         log.debug("发送邮箱验证码: email={}, bizType={}", email, bizType);
 
         // 登录业务需要验证邮箱是否已注册且启用

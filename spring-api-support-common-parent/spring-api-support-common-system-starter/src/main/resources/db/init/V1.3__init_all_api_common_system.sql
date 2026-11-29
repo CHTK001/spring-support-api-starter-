@@ -540,16 +540,9 @@ CREATE TABLE IF NOT EXISTS `sys_menu` (
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4  COMMENT = '菜单表 - 存储系统菜单和按钮权限信息';
 
 -- ---------------------------------------------------------------------
--- 动态显示条件四列（sys_menu_show_type / _value / _switch / _key）由上面的
--- CREATE TABLE IF NOT EXISTS `sys_menu` 一次性建出，本文件不写任何
--- 增量补列语句。
---
--- 为什么没有兼容 ALTER：开发期数据库是截断重建的，initdata 跑完即全新态，
--- Flyway 也按 sys_database_version 跳过已应用的 V1.0，写 ALTER 只会成为
--- 永不执行的死代码，还会破坏「init 只含建表」这一不变量。
---
--- 改表结构的正确做法：直接改这里的 CREATE TABLE，删库重建；
--- 不要新增 V1.x__add_*.sql 增量脚本。
+-- 本文件只定义新库结构。存量菜单缺失的六列由同模块
+-- V1.4__add_api_common_system_menu_columns.sql 在同步结构阶段补齐，
+-- 不要求清库重建，也不依赖公共日志/设置初始化器代管菜单表。
 -- ---------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS `sys_mini_menu` (

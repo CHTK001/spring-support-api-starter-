@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS `sys_menu` (
     `sys_menu_role` varchar(255)  NULL DEFAULT NULL COMMENT '所属角色编码 - 可访问该菜单的角色编码，逗号分隔',
     `sys_menu_home` INT NULL DEFAULT NULL COMMENT '是否只显示在主页 - 0:否, 1:是',
     `sys_menu_engine` INT NULL DEFAULT NULL COMMENT '是否engine布局主页 - 0:否, 1:是',
+    -- 与 common-system 的菜单实体和全部建表副本保持同构，避免先建表的宿主缺列。
+    `sys_menu_remind` INT NULL DEFAULT 0 COMMENT '是否脱离菜单控制 - 0:作为菜单处理, 1:只注册路由不作菜单',
+    `sys_menu_position` varchar(20) NOT NULL DEFAULT 'standard' COMMENT '菜单位置 - standard:标准(侧边栏) top:顶部(顶栏按钮, 强制 remind=1)',
+    `sys_menu_show_type` varchar(20) NOT NULL DEFAULT 'ALWAYS' COMMENT '动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY/ENDPOINT',
+    `sys_menu_show_value` varchar(500) NULL DEFAULT NULL COMMENT '条件值: 类全名/SpEL表达式/配置键/Actuator端点标识',
+    `sys_menu_show_switch` INT NULL DEFAULT 1 COMMENT '开关型条件放行值: 0否 1是',
+    `sys_menu_show_key` varchar(255) NULL DEFAULT NULL COMMENT '开关型条件联动的功能键(sys_firewall_config type=FEATURE 的 biz_key)',
     `create_name` varchar(255)  NULL DEFAULT NULL COMMENT '创建人姓名',
     `create_by` INT NULL DEFAULT NULL COMMENT '创建人ID',
     `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
@@ -173,4 +180,3 @@ CREATE TABLE IF NOT EXISTS sys_job_cluster (
     update_time                     DATETIME,
     PRIMARY KEY (sys_job_cluster_id)
 );
-

@@ -31,6 +31,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <!-- Swagger/Knife4j 运行时：库模块的注解依赖为 provided，文档端点由部署壳提供 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
+    </dependency>
     <!-- 租户端专属能力：租户身份、按租户库路由、与平台的同步通道 -->
     <dependency>
       <groupId>com.chua</groupId>

@@ -17,6 +17,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -68,7 +70,8 @@ public class SecondFactorService {
             throw new IllegalStateException("二次认证挑战创建失败，请重新登录");
         }
         publish(pending, SecondFactorEvent.Phase.CHALLENGED);
-        return new SecondFactorChallenge(token, pending.channel(), "****" + phone.substring(phone.length() - 4), expiresAt);
+        return new SecondFactorChallenge(token, pending.channel(), "****" + phone.substring(phone.length() - 4),
+                expiresAt, verifyProperties.length());
     }
 
     /**
@@ -185,7 +188,7 @@ public class SecondFactorService {
                           Map<String, Object> ext, long expiresAt, int attempts, boolean processing) {
         /** 防御性复制，禁止后续更改身份归因。 */
         public Pending {
-            ext = ext == null ? Map.of() : Map.copyOf(ext);
+            ext = ext == null ? Map.of() : Collections.unmodifiableMap(new HashMap<>(ext));
         }
     }
 }

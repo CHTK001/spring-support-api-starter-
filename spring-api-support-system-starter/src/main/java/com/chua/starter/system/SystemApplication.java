@@ -27,7 +27,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @MapperScan({
         "com.chua.starter.system.mapper",
         "com.chua.starter.service.mapper",
-        "com.chua.starter.job.support.store",
         "com.chua.starter.oauth.sso.support.mapper"
 })
 @ConditionalOnProperty(prefix = "plugin.system.server", name = "enable", havingValue = "true", matchIfMissing = true)
@@ -78,4 +77,3 @@ public class SystemApplication {
         SpringApplication.run(SystemApplication.class, args);
     }
 }
-

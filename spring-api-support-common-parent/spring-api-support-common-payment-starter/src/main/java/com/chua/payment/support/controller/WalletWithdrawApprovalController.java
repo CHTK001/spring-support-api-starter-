@@ -13,7 +13,7 @@ import com.chua.payment.support.service.WalletWithdrawApprovalService;
 import com.chua.payment.support.support.PaymentAccountPrincipalResolver;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
-import com.chua.starter.oauth.client.support.user.UserResume;
+import com.chua.starter.common.support.oauth.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.StringUtils;
@@ -227,7 +227,7 @@ public class WalletWithdrawApprovalController {
      * @return 校验失败时的错误结果；通过时返回 null
      */
     private <T> ReturnResult<T> denyIfNecessary(HttpServletRequest request) {
-        UserResume userResume = principalResolver.resolve(request);
+        CurrentUser userResume = principalResolver.resolve(request);
         if (userResume == null) {
             return ReturnResult.error("401", "未获取到当前账户");
         }
@@ -244,7 +244,7 @@ public class WalletWithdrawApprovalController {
      * @return resolve操作者标识的结果
      */
     private String resolveOperator(HttpServletRequest request) {
-        UserResume userResume = principalResolver.resolve(request);
+        CurrentUser userResume = principalResolver.resolve(request);
         if (userResume == null) {
             return "system";
         }
