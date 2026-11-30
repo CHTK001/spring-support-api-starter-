@@ -57,6 +57,11 @@ target/**/BOOT-INF/
 target/**/META-INF/
 target/**/com/
 
+# Maven flatten 插件生成的合并 POM，属构建产物，不入库
+.flattened-pom.xml
+# 一次性调试脚本（向 MonitorController 注入 mock 端点），保留本地但不入库
+/spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/controller/add_external_apis.py
+
 
 # data directories
 # 锚定到仓库根：只排除顶层可能生成的 docs/ 输出目录。
