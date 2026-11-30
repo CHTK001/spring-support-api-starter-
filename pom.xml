@@ -59,9 +59,7 @@
         <maven-jar-plugin.version>3.3.0</maven-jar-plugin.version>
         <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
-        <surefire.jvm.args></surefire.jvm.args>
         <spring.boot.version>4.1.2</spring.boot.version>
-        <spring-support-webrtc.version>4.0.0.51</spring-support-webrtc.version>
         <netty.version>4.2.21.Final</netty.version>
         <jedis.version>7.4.1</jedis.version>
         <justauth.version>1.16.7</justauth.version>
@@ -75,7 +73,6 @@
         <resilience4j.version>2.4.0</resilience4j.version>
         <swagger.annotations.version>1.6.16</swagger.annotations.version>
         <jakarta.servlet.version>6.1.0</jakarta.servlet.version>
-        <gmavenplus-plugin.version>3.0.2</gmavenplus-plugin.version>
         <groovy.version>5.0.0</groovy.version>
         <snakeyaml.version>2.2</snakeyaml.version>
         <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
