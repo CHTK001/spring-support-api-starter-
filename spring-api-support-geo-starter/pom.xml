@@ -50,11 +50,6 @@
       <groupId>com.github.ben-manes.caffeine</groupId>
       <artifactId>caffeine</artifactId>
     </dependency>
-    <!-- 图像元数据（EXIF / ICC）读写 -->
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-imaging</artifactId>
-    </dependency>
   </dependencies>
   <build>
     <plugins>

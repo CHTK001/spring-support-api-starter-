@@ -71,12 +71,6 @@
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>
         </dependency>
-        <!-- 二维码图片编解码（JavaSE 图形层） -->
-        <dependency>
-            <groupId>com.google.zxing</groupId>
-            <artifactId>javase</artifactId>
-        </dependency>
-
         <!-- AI 聚合能力（对话、模型、用量） -->
         <dependency>
             <groupId>com.chua</groupId>
