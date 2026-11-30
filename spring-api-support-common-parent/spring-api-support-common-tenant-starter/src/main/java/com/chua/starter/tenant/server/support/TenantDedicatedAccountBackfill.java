@@ -138,7 +138,6 @@ public class TenantDedicatedAccountBackfill {
             return Item.planned(tenant, username, "将在 " + dbName + " 上创建该账号并只授权到本库");
         }
 
-        // [P3C A20 豁免]
         String plainPassword = IdUtils.createSimpleUuid().substring(0, 24);
         tenant.setSysTenantSqlPassword(plainPassword);
         if (!tenantDatabaseProvisioner.provision(tenant, plainPassword)) {

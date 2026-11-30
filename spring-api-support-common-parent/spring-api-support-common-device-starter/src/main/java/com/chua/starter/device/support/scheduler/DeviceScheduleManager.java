@@ -1,4 +1,3 @@
-// [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.device.support.scheduler;
 
 import com.chua.common.support.task.scheduler.ScheduledTask;
@@ -734,7 +733,7 @@ public class DeviceScheduleManager {
             case DEVICE_SYNC -> () -> syncService.syncDevicesByCredential(credId);
             case ORG_SYNC -> () -> syncService.syncOrganizationsByCredential(credId);
             case METRIC_COLLECT -> () -> metricService.collectByCredential(credId);
-            // [P3C C1 修复] 补充 default 兜底：枚举扩展时不再静默漏处理
+            // 补充 default 兜底：枚举扩展时不再静默漏处理
             default -> throw new IllegalStateException("未预期的取值: " + source);
         };
     }

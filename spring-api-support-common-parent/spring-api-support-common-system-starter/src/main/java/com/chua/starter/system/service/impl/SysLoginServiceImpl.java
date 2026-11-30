@@ -1,4 +1,3 @@
-// [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.system.service.impl;
 
 import com.chua.common.support.utils.BeanUtils;
@@ -339,6 +338,11 @@ public class SysLoginServiceImpl implements SysLoginService {
             if (verified == null || !Objects.equals(verified.userId(), pending.userId())
                     || !Objects.equals(verified.tenantId(), pending.tenantId())) {
                 return ReturnResult.error("验证码错误、次数已用尽或二次认证已失效");
+            }
+            // 核销涉及共享 KV，期间账号可能已被停用、删除或改号，签发前必须重新读取。
+            user = simpleSysUserService.getById(verified.userId());
+            if (!usableLoginUser(user) || !Objects.equals(user.getSysUserPhone(), verified.target())) {
+                return ReturnResult.error("账号或绑定手机号已变化，请重新登录");
             }
             LoginAuthResult token = issueVerifiedToken(user, verified.authType(), verified.ext());
             if (token == null || StringUtils.isBlank(token.getToken())) {

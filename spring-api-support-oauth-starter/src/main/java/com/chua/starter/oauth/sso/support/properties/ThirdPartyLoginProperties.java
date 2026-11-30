@@ -647,7 +647,6 @@ public class ThirdPartyLoginProperties {
         /**
          * 小程序码图片边长（像素）
          */
-        // [P3C A20 豁免]
         private int qrCodeWidth = 280;
     }
 

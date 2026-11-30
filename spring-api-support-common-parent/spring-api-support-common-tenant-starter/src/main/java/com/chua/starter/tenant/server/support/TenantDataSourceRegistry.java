@@ -238,7 +238,6 @@ public class TenantDataSourceRegistry implements DisposableBean {
         config.setPassword(resolvePassword(info));
         config.setMaximumPoolSize(Math.max(1, server.getDatasourceRoutingMaxPoolSize()));
         config.setMinimumIdle(Math.max(0, server.getDatasourceRoutingMinIdle()));
-        // [P3C A20 豁免]
         config.setConnectionTimeout(Math.max(1000L, server.getDatasourceRoutingConnectionTimeoutMillis()));
         config.setAutoCommit(true);
         if (hasText(server.getDatasourceRoutingDriverClassName())) {
@@ -305,7 +304,6 @@ public class TenantDataSourceRegistry implements DisposableBean {
      * @param tenantId 租户标识
      */
     private void markFailure(String tenantId) {
-        // [P3C A20 豁免]
         long cooldownMillis = Math.max(1000L,
                 tenantProperties.getServer().getDatasourceRoutingFailureCooldownMillis());
         failureCooldownUntil.put(tenantId, System.currentTimeMillis() + cooldownMillis);

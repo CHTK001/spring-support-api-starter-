@@ -71,7 +71,7 @@ public class MonitorScheduler {
     private static final String CONFIG_KEY_INTERVAL = "monitor.collect.interval.ms";
 
     /**
-     * [P3C C1 修复] 按表达式缓存已编译正则：表达式来自规则配置无法静态写死，
+     * 按表达式缓存已编译正则：表达式来自规则配置无法静态写死，
      * 用缓存避免同一表达式反复 Pattern.compile
      */
     private static final ConcurrentMap<String, Pattern> REGEX_PATTERN_CACHE = new ConcurrentHashMap<>();
@@ -178,7 +178,6 @@ public class MonitorScheduler {
      */
     @Scheduled(cron = "${monitor.cleanup.cron:0 0 * * * ?}")
     public void cleanupOldData() {
-        // [P3C A20 豁免]
         int retentionDays = configService.getInt("monitor.data.retention.days", 30);
         metricService.cleanupOldData(retentionDays);
     }
@@ -381,7 +380,7 @@ public class MonitorScheduler {
     }
 
     /**
-     * [P3C C1 修复] 取缓存的正则，未命中时按 MULTILINE 编译一次
+     * 取缓存的正则，未命中时按 MULTILINE 编译一次
      *
      * @param expression 正则表达式
      * @return 已编译 Pattern

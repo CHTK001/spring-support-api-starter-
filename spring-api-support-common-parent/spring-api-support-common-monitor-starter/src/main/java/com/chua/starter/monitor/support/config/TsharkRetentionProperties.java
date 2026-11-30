@@ -63,7 +63,6 @@ public class TsharkRetentionProperties {
      *         size-mb: 512
      * </pre>
      */
-    // [P3C A20 豁免]
     private int sizeMb = 512;
 
     /**

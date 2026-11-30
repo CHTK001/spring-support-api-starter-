@@ -228,7 +228,6 @@ public class DeviceWebhookController {
      * @return 原始包体
      */
     private static String readRawBody(HttpServletRequest request) {
-        // [P3C A20 豁免]
         try {
             return new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException ex) {
@@ -246,7 +245,6 @@ public class DeviceWebhookController {
      */
     private <T> List<T> parseList(String rawBody, Class<T> clazz) {
         log.info("[Device][Webhook] 收到包体: {}", rawBody == null ? "null"
-        // [P3C A20 豁免]
                 : rawBody.substring(0, Math.min(300, rawBody.length())));
         try {
             JsonNode node = objectMapper.readTree(rawBody == null ? "{}" : rawBody);

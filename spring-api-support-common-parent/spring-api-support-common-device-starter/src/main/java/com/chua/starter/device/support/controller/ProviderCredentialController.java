@@ -1,4 +1,4 @@
-// [P3C C1 豁免] C1: 内部创建固定大小线程池，见第 192 行。
+// C1: 内部创建固定大小线程池，见第 192 行。
 package com.chua.starter.device.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
@@ -200,7 +200,7 @@ public class ProviderCredentialController {
 
         int threads = Math.max(1, Math.min(MAX_TEST_CONCURRENCY, targets.size()));
         AtomicInteger poolIndex = new AtomicInteger();
-        // [P3C C1 修复] 显式线程池替代 Executors.newFixedThreadPool（有界队列 + 命名工厂）
+        // 显式线程池替代 Executors.newFixedThreadPool（有界队列 + 命名工厂）
         ExecutorService executor = new ThreadPoolExecutor(threads, threads, 0L, TimeUnit.MILLISECONDS,
                 new LinkedBlockingQueue<>(1024), r -> {
                     Thread thread = new Thread(r, "device-credential-test-" + poolIndex.incrementAndGet());
@@ -277,7 +277,6 @@ public class ProviderCredentialController {
                     credential.getDeviceCredentialName(),
                     credential.getDeviceCredentialVendor(),
                     false,
-                    // [P3C A20 豁免]
                     TEST_TIMEOUT_SECONDS * 1000L,
                     "探测超时（" + TEST_TIMEOUT_SECONDS + " 秒）");
         }

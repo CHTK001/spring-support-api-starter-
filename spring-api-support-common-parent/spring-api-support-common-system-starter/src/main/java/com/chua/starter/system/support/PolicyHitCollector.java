@@ -265,7 +265,6 @@ public final class PolicyHitCollector {
                 ipCounts.computeIfAbsent(clientIp, k -> new AtomicLong()).incrementAndGet();
             }
 
-            // [P3C A20 豁免]
             long minute = now / 60000L;
             synchronized (minutes) {
                 MinutePoint last = minutes.peekLast();
@@ -305,7 +304,6 @@ public final class PolicyHitCollector {
             synchronized (minutes) {
                 list = new ArrayList<>(minutes.size());
                 for (MinutePoint p : minutes) {
-                    // [P3C A20 豁免]
                     list.add(new PolicyHitTrendPointVO(p.minute, p.minute * 60000L, p.count));
                 }
             }

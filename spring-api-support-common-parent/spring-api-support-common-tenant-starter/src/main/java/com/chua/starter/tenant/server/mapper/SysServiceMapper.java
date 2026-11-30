@@ -35,7 +35,7 @@ public interface SysServiceMapper extends BaseMapper<SysService> {
      *
      * @return 服务 ID 列表
      */
-    // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
+    // 拼接值为代码内常量/已校验，无外部输入
     @Select("SELECT sys_service_id FROM sys_service")
     List<Integer> selectAllServiceIdsIncludingDeleted();
 }

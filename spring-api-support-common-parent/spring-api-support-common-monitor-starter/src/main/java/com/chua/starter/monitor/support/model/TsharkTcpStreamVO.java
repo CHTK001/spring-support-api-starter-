@@ -13,7 +13,7 @@ import java.io.Serializable;
  */
 public class TsharkTcpStreamVO implements Serializable {
 
-    private static final long serialVersionUID = 1L; // P3C
+    private static final long serialVersionUID = 1L;
 
     /** 会话标识 */
     private Long sessionId;
@@ -39,7 +39,7 @@ public class TsharkTcpStreamVO implements Serializable {
      * 报文段级别的还原帧。
      */
     public static class TcpStreamFrame implements Serializable {
-        private static final long serialVersionUID = 1L; // P3C
+        private static final long serialVersionUID = 1L;
         /** pcap 内自然递增的帧号 */
         private Long frameNo;
         /** 帧时间 */
@@ -98,37 +98,30 @@ public class TsharkTcpStreamVO implements Serializable {
             return this.time;
         }
 
-        // [P3C MJ-方法注释 豁免]
     public void setTime(String time) {
             this.time = time;
         }
 
-        // [P3C MJ-方法注释 豁免]
     public String getPayload() {
             return this.payload;
         }
 
-        // [P3C MJ-方法注释 豁免]
     public void setPayload(String payload) {
             this.payload = payload;
         }
 
-        // [P3C MJ-方法注释 豁免]
     public String getText() {
             return this.text;
         }
 
-        // [P3C MJ-方法注释 豁免]
     public void setText(String text) {
             this.text = text;
         }
 
-        // [P3C MJ-方法注释 豁免]
     public double getOffset() {
             return this.offset;
         }
 
-        // [P3C MJ-方法注释 豁免]
     public void setOffset(double offset) {
             this.offset = offset;
         }
@@ -187,47 +180,38 @@ public class TsharkTcpStreamVO implements Serializable {
         return this.src;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public void setSrc(String src) {
         this.src = src;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public Integer getSrcPort() {
         return this.srcPort;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public void setSrcPort(Integer srcPort) {
         this.srcPort = srcPort;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public String getDst() {
         return this.dst;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public void setDst(String dst) {
         this.dst = dst;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public Integer getDstPort() {
         return this.dstPort;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public void setDstPort(Integer dstPort) {
         this.dstPort = dstPort;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public boolean isSourceSide() {
         return this.sourceSide;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public void setSourceSide(boolean sourceSide) {
         this.sourceSide = sourceSide;
     }
@@ -241,7 +225,6 @@ public class TsharkTcpStreamVO implements Serializable {
         return this.frames;
     }
 
-    // [P3C MJ-方法注释 豁免]
     public void setFrames(java.util.List<TcpStreamFrame> frames) {
         this.frames = frames;
     }

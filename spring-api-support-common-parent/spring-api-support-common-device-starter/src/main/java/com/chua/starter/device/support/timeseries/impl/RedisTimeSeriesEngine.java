@@ -81,7 +81,7 @@ public class RedisTimeSeriesEngine implements DeviceTimeSeriesEngine {
         this.redis = redis;
         this.keyPrefix = props.getKeyPrefix() == null || props.getKeyPrefix().isBlank()
                 ? "device:series" : props.getKeyPrefix().trim();
-        this.maxPointsPerSeries = Math.max(props.getMaxPointsPerSeries(), 1000); // [P3C A20 豁免] 引擎最小点数保护
+        this.maxPointsPerSeries = Math.max(props.getMaxPointsPerSeries(), 1000); // 引擎最小点数保护
         if (redis == null) {
             log.warn("[Device][Series] Redis 引擎不可用：宿主未提供 StringRedisTemplate");
         } else if (props.getDatabase() != null && props.getDatabase().trim().matches("\\d+")) {

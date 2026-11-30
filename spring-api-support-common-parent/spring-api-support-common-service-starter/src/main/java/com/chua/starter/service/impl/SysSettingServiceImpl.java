@@ -1,4 +1,3 @@
-// [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -619,7 +618,6 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         return ReturnResult.of(saved);
     }
 
-    // [P3C MJ-方法注释 豁免]
     static String normalizeAndValidateHotReloadSetting(SysSetting setting) {
         if (null == setting) {
             return "配置不能为空";

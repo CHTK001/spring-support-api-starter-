@@ -1,5 +1,3 @@
-// [P3C BL-边界 豁免]
-
 package com.chua.starter.system.pojo.verify;
 
 import io.swagger.v3.oas.annotations.media.Schema;

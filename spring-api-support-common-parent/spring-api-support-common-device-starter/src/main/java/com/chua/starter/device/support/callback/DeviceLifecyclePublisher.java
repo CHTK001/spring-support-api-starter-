@@ -1,4 +1,4 @@
-// [P3C C1 豁免] C1: 内部创建虚拟线程池，见第 43 行。
+// C1: 内部创建虚拟线程池，见第 43 行。
 package com.chua.starter.device.support.callback;
 
 import lombok.extern.slf4j.Slf4j;
@@ -127,7 +127,6 @@ public class DeviceLifecyclePublisher implements DisposableBean {
                                                 Future<DeviceCallbackResult> future) {
         if (future.isCancelled()) {
             return new DeviceCallbackResult(callback.name(), false,
-                    // [P3C A20 豁免]
                     "回调超时（" + TIMEOUT_SECONDS + " 秒）", TIMEOUT_SECONDS * 1000L);
         }
         try {

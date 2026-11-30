@@ -154,7 +154,6 @@ public class EduAiProperties {
          * <p>默认 {@code 1800}；运行时下限 30 秒（{@code Math.max(30, timeout)}）。
          * YAML：{@code plugin.eduai.marking.timeout: 1800}。</p>
          */
-        // [P3C A20 豁免]
         private int timeout = 1800;
 
         /**
@@ -167,7 +166,6 @@ public class EduAiProperties {
          *
          * <p>默认 {@code 90}。YAML：{@code plugin.eduai.marking.call-timeout: 90}。</p>
          */
-        // [P3C A20 豁免]
         private int callTimeout = 90;
 
         /**
@@ -205,7 +203,6 @@ public class EduAiProperties {
          *
          * <p>默认 {@code 50}。YAML：{@code plugin.eduai.marking.resume-limit: 50}。</p>
          */
-        // [P3C A20 豁免]
         private int resumeLimit = 50;
 
         /**
@@ -276,7 +273,6 @@ public class EduAiProperties {
          *
          * <p>默认 {@code 30}。YAML：{@code plugin.eduai.marking.submit-grace-seconds: 30}。</p>
          */
-        // [P3C A20 豁免]
         private int submitGraceSeconds = 30;
     }
 
@@ -305,7 +301,6 @@ public class EduAiProperties {
          *
          * <p>默认 {@code 100}。YAML：{@code plugin.eduai.paper.max-total-score: 100}。</p>
          */
-        // [P3C A20 豁免]
         private int maxTotalScore = 100;
 
         /**
@@ -313,7 +308,6 @@ public class EduAiProperties {
          *
          * <p>默认 {@code 20}。YAML：{@code plugin.eduai.paper.default-question-count: 20}。</p>
          */
-        // [P3C A20 豁免]
         private int defaultQuestionCount = 20;
 
         /**
@@ -345,7 +339,6 @@ public class EduAiProperties {
          * <p>默认 {@code 768}；当前主代码无读取点，仅作声明保留。
          * YAML：{@code plugin.eduai.knowledge.vector-dim: 768}。</p>
          */
-        // [P3C A20 豁免]
         private int vectorDim = 768;
     }
 
@@ -453,7 +446,6 @@ public class EduAiProperties {
          *
          * <p>默认 {@code 1000}。YAML：{@code plugin.eduai.ai.retry.backoff-millis: 1000}。</p>
          */
-        // [P3C A20 豁免]
         private long backoffMillis = 1000L;
 
         /**
@@ -470,7 +462,6 @@ public class EduAiProperties {
          * <p>默认 {@code 20000}；运行时 {@code <=0} 按 {@code 15000} 处理。
          * YAML：{@code plugin.eduai.ai.retry.max-backoff-millis: 20000}。</p>
          */
-        // [P3C A20 豁免]
         private long maxBackoffMillis = 20000L;
 
         /**
@@ -550,7 +541,6 @@ public class EduAiProperties {
          * <p>默认 {@code 5000}；运行时 {@code <=0} 按 {@code 5000} 处理。
          * YAML：{@code plugin.eduai.alert.timeout-millis: 5000}。</p>
          */
-        // [P3C A20 豁免]
         private int timeoutMillis = 5000;
     }
 }

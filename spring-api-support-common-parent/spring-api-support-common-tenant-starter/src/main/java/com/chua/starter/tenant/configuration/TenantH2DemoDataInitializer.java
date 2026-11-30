@@ -78,7 +78,7 @@ public class TenantH2DemoDataInitializer implements ApplicationListener<H2DemoIn
 
         if (rebuild) {
             safe("DELETE FROM sys_tenant");
-            // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入
+            // 拼接值为代码内常量/已校验，无外部输入
             safe("INSERT INTO sys_tenant (sys_tenant_id, sys_tenant_name, sys_tenant_username, sys_tenant_status, sys_tenant_cont" +
                 "act, sys_tenant_phone, sys_tenant_email, sys_tenant_remark) VALUES " +
                 "('T001','字节跳动','bytetech',0,'张管理','13900000001','bd@example.com','总部')," +

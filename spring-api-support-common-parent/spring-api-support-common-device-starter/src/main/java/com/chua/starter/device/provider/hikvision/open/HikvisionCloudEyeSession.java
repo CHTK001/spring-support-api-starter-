@@ -1,4 +1,3 @@
-// [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.device.provider.hikvision.open;
 
 import com.chua.common.support.network.client.ClientResponse;
@@ -1678,7 +1677,6 @@ public class HikvisionCloudEyeSession extends AbstractOpenApiSession {
             return List.of();
         }
         List<JsonNode> result = new ArrayList<>();
-        // [P3C CO-循环 豁免]
         for (Iterator<JsonNode> it = node.elements(); it.hasNext(); ) {
             result.add(it.next());
         }

@@ -212,7 +212,6 @@ public class TsharkInstallProperties {
      *       timeout-seconds: 600
      * </pre>
      */
-    // [P3C A20 豁免]
     private int timeoutSeconds = 600;
 
     /**

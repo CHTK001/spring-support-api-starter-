@@ -33,7 +33,6 @@ public class TsharkRetentionCleanupScheduler implements SchedulingConfigurer {
      */
     @Override
     public void configureTasks(ScheduledTaskRegistrar registrar) {
-        // [P3C C1 豁免]
         registrar.setScheduler(new ScheduledThreadPoolExecutor(1));
     }
 

@@ -1,4 +1,3 @@
-// [P3C A20 豁免] A20/A30/A31: 仅含常量定义行，豁免。
 package com.chua.starter.system.support;
 
 import com.chua.common.support.network.net.IpCidrUtils;

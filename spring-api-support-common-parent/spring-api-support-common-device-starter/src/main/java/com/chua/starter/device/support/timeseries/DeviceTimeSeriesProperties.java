@@ -1,4 +1,4 @@
-// [P3C A20 豁免] 配置属性默认值。
+// 配置属性默认值。
 package com.chua.starter.device.support.timeseries;
 
 import lombok.Data;

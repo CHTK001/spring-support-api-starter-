@@ -1,4 +1,3 @@
-// [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.system.login;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -105,19 +104,26 @@ public abstract class AbstractUserLoginService implements UserInfoService {
         String countKey = "system:login:count:" + user.getSysUserId();
         Long count = valueOps.increment(countKey);
 
-        // 更新用户登录信息:异步写库(虚拟线程),不打认证链路同步耗时;
- // 上次 更新byid 的结果在此线程 设置更新时间,避免频繁重复写
+        // 异步仅写登录统计，不能把认证时的整行快照写回并覆盖同期停用、改号或改密。
         if (null != address && count != null) {
+            Integer loginUserId = user.getSysUserId();
+            Integer loginCount = Converter.convertIfNecessary(count, Integer.class);
+            java.time.LocalDateTime loginTime = java.time.LocalDateTime.now();
             user.setSysUserLastIp(address);
-            user.setSysUserLongCount(Converter.convertIfNecessary(count, Integer.class));
-            user.setSysUserLastLoginTime(java.time.LocalDateTime.now());
-            final SysUser loginUser = user;
+            user.setSysUserLongCount(loginCount);
+            user.setSysUserLastLoginTime(loginTime);
             Thread.ofVirtual().start(() -> {
                 try {
-                    sysUserMapper.updateById(loginUser);
-                    loginUser.setUpdateTime(java.time.LocalDateTime.now());
+                    int updated = sysUserMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                            .eq(SysUser::getSysUserId, loginUserId)
+                            .set(SysUser::getSysUserLastIp, address)
+                            .set(SysUser::getSysUserLongCount, loginCount)
+                            .set(SysUser::getSysUserLastLoginTime, loginTime));
+                    if (updated != 1) {
+                        log.warn("异步更新用户登录信息未命中唯一账号: userId={}, updated={}", loginUserId, updated);
+                    }
                 } catch (Exception e) {
-                    log.warn("异步更新用户登录信息失败: userId={}", loginUser.getSysUserId(), e);
+                    log.warn("异步更新用户登录信息失败: userId={}", loginUserId, e);
                 }
             });
         }

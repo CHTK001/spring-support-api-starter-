@@ -172,9 +172,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
                 ? tenantProperties.getServer().getSyncAckCheckIntervalSeconds()
                 : 0L;
         if (intervalSeconds > 0 || ackCheckIntervalSeconds > 0) {
-// [P3C C1 豁免] 场景化创建线程，需文档化
             fullPushScheduler = new ScheduledThreadPoolExecutor(2, runnable -> {
-// [P3C C1 豁免] 场景化创建线程，需文档化
                 Thread thread = new Thread(runnable, "tenant-sync-full-push");
                 thread.setDaemon(true);
                 return thread;
@@ -966,9 +964,7 @@ public class TenantServerSyncPublisher implements InitializingBean, DisposableBe
             return;
         }
 
-        // [P3C A20 豁免]
         long timeoutMillis = Math.max(1L, tenantProperties.getServer().getSyncAckTimeoutSeconds()) * 1000L;
-        // [P3C A20 豁免]
         long cooldownMillis = Math.max(0L, tenantProperties.getServer().getSyncAckCompensationCooldownSeconds()) * 1000L;
         List<TenantSyncAckTracker.PendingAck> expiredAcks = syncAckTracker.drainExpired(timeoutMillis);
         if (expiredAcks.isEmpty()) {

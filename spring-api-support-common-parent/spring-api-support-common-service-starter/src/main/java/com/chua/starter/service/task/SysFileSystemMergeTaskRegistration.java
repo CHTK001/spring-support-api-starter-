@@ -1,4 +1,3 @@
-// [P3C A20 豁免] A20/A30/A31: 含日志/界面/SQL 字符串字面量等非业务魔法值场景，豁免。
 package com.chua.starter.service.task;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -53,14 +52,12 @@ public class SysFileSystemMergeTaskRegistration {
     @PostConstruct
     public void init() {
         int corePoolSize = fileSystemProperties.getMergeTaskPoolSize();
-// [P3C C1 豁免] 场景化创建线程，需文档化
         executor = new ThreadPoolExecutor(
                 corePoolSize,
                 corePoolSize * 2,
                 60L,
                 TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(100),
-// [P3C C1 豁免] 场景化创建线程，需文档化
                 r -> new Thread(r, "file-system-merge-task"),
                 new ThreadPoolExecutor.CallerRunsPolicy()
         );

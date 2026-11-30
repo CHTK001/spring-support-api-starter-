@@ -1,7 +1,6 @@
-// [P3C BL-边界 豁免]
-
 package com.chua.starter.system.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.account.mail.MailProbeTarget;
@@ -94,9 +93,15 @@ public class UserVerifyServiceImpl implements UserVerifyService {
         if (!verifyCodeService.verify(CHANNEL_EMAIL, BIZ_PROFILE, target, code)) {
             return ReturnResult.error("验证码错误或已过期");
         }
-        sysUser.setSysUserEmailVerified(1);
-        sysUser.setSysUserEmailVerifyTime(LocalDateTime.now());
-        sysUserMapper.updateById(sysUser);
+        // 只给本次核销的邮箱写验证结论，不能用读取时的整行快照覆盖并发保存的资料。
+        int updated = sysUserMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                .eq(SysUser::getSysUserId, userId)
+                .eq(SysUser::getSysUserEmail, target)
+                .set(SysUser::getSysUserEmailVerified, 1)
+                .set(SysUser::getSysUserEmailVerifyTime, LocalDateTime.now()));
+        if (updated != 1) {
+            return ReturnResult.error("用户或邮箱已变化，请重新获取验证码");
+        }
         log.info("邮箱验证通过: userId={}", userId);
         return ReturnResult.ok(true);
     }

@@ -479,7 +479,6 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
      * @return 归一化后的端口
      */
     private int normalizePort(Integer port) {
-        // [P3C A20 豁免]
         return port == null || port <= 0 ? 3306 : port;
     }
 
@@ -1156,7 +1155,6 @@ public class SysTenantServiceImpl extends ServiceImpl<SysTenantMapper, SysTenant
             tenant.setSysTenantSqlUsername(generateDbUsername(tenant));
         }
         if (StringUtils.isBlank(tenant.getSysTenantSqlPassword())) {
-            // [P3C A20 豁免]
             tenant.setSysTenantSqlPassword(IdUtils.createSimpleUuid().substring(0, 24));
         }
     }

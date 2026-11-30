@@ -78,7 +78,7 @@ public class TsharkSchemaGuard {
      * @return 返回值
     */
     private boolean hasColumn(String table, String column) {
-        // [P3C 1.4 豁免] 拼接值为代码内常量/已校验，无外部输入：table/column 均为本类 addIfMissing 传入的硬编码常量
+        // 拼接值为代码内常量/已校验，无外部输入：table/column 均为本类 addIfMissing 传入的硬编码常量
         try (Connection connection = jdbcTemplate.getDataSource().getConnection();
              Statement statement = connection.createStatement();
              ResultSet rs = statement.executeQuery("SELECT * FROM " + table + " WHERE 1=0")) {
