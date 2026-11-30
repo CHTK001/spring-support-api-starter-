@@ -81,9 +81,9 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
             if (!engine.compareAndSet(codeKey, previous, pending, reservationTtl)) {
                 return ReturnResult.error("验证码状态已变化，请重新获取");
             }
-            if (!engine.compareAndSet(limitKey, reservation, reservation, null)) {
-                return ReturnResult.error("验证码发送处理超时，请重新获取");
-            }
+            // 投递期间保留有限租约：不能提前清掉 TTL，否则进程在渠道调用期间崩溃会留下
+            // 永不过期的限频占位，永久阻塞该目标的后续发码。租约到期后 CAS 会失败，
+            // 迟到的渠道回执也不能覆盖新的验证码状态。
             String code = randomCode();
             provider.send(new VerifyCodeMessage(normalized, bizType, code,
                     Math.toIntExact(properties.ttl().toSeconds())));

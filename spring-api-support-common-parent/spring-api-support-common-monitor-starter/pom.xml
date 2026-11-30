@@ -81,15 +81,12 @@
             <artifactId>spring-support-ai-starter</artifactId>
         </dependency>
 
-
-
         <!-- 文档注解：公共库 provided，运行时文档端点由部署壳提供 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-swagger-starter</artifactId>
             <scope>provided</scope>
         </dependency>
-
 
         <!-- 工具 -->
         <!-- 主机指标采集：MetricsService / MetricsSnapshot（CPU、内存、磁盘、网卡） -->

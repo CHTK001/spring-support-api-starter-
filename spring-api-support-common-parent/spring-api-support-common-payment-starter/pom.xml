@@ -10,12 +10,6 @@
   <artifactId>spring-api-support-common-payment-starter</artifactId>
   <description>支付系统 - 商户管理、支付渠道配置、订单管理、状态机</description>
   <dependencies>
-    <!-- WebMVC 契约：编译期需要，运行时由部署壳容器提供 -->
-    <dependency>
-      <groupId>org.springframework</groupId>
-      <artifactId>spring-webmvc</artifactId>
-      <scope>provided</scope>
-    </dependency>
     <!-- 共享契约：ReturnResult / 鉴权与异常 -->
     <dependency>
       <groupId>com.chua</groupId>

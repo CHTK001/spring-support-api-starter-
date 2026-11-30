@@ -15,6 +15,7 @@ import com.chua.payment.support.mapper.MerchantChannelMapper;
 import com.chua.payment.support.mapper.MerchantMapper;
 import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.service.MerchantChannelService;
+import com.chua.payment.support.service.PaymentCallbackUrlResolver;
 import com.chua.payment.support.vo.MerchantChannelVO;
 import com.chua.payment.support.vo.PaymentMethodGuideVO;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -71,6 +72,8 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     private final PaymentChannelRegistry paymentChannelRegistry;
     /** 与商户展示共用提交后失效边界。 */
     private final PaymentMerchantCache merchantCache;
+    /** 解析商户默认通知地址。 */
+    private final PaymentCallbackUrlResolver paymentCallbackUrlResolver;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -100,7 +103,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
         validateEnabledChannelSupport(channel);
         channelMapper.insert(channel);
         merchantCache.evictAfterCommit();
-        return convertToVO(channel, merchant, guide);
+        return convertToVO(channel, merchant, guide, paymentCallbackUrlResolver.paymentNotifyBaseUrl());
     }
 
     @Override
@@ -140,7 +143,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
         validateEnabledChannelSupport(channel);
         channelMapper.updateById(channel);
         merchantCache.evictAfterCommit();
-        return convertToVO(channel, merchant, guide);
+        return convertToVO(channel, merchant, guide, paymentCallbackUrlResolver.paymentNotifyBaseUrl());
     }
 
     @Override
@@ -157,7 +160,8 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     private MerchantChannelVO queryChannel(Long id) {
         MerchantChannel channel = requireChannel(id);
         Merchant merchant = merchantMapper.selectById(channel.getMerchantId());
-        return convertToVO(channel, merchant, findGuide(channel.getChannelType(), channel.getChannelSubType()));
+        return convertToVO(channel, merchant, findGuide(channel.getChannelType(), channel.getChannelSubType()),
+                paymentCallbackUrlResolver.paymentNotifyBaseUrl());
     }
 
     @Override
@@ -186,11 +190,13 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
             wrapper.eq(MerchantChannel::getStatus, status);
         }
         wrapper.orderByDesc(MerchantChannel::getCreatedAt);
+        String callbackBaseUrl = paymentCallbackUrlResolver.paymentNotifyBaseUrl();
         return channelMapper.selectList(wrapper).stream()
                 .map(channel -> convertToVO(
                         channel,
                         merchantMapper.selectById(channel.getMerchantId()),
-                        findGuide(channel.getChannelType(), channel.getChannelSubType())))
+                        findGuide(channel.getChannelType(), channel.getChannelSubType()),
+                        callbackBaseUrl))
                 .toList();
     }
 
@@ -637,7 +643,8 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
      * @param guide 支付方式引导
      * @return 转换后的渠道视图对象
      */
-    private MerchantChannelVO convertToVO(MerchantChannel channel, Merchant merchant, PaymentMethodGuideVO guide) {
+    private MerchantChannelVO convertToVO(MerchantChannel channel, Merchant merchant, PaymentMethodGuideVO guide,
+                                          String callbackBaseUrl) {
         return new MerchantChannelVO(
                 channel.getId(),
                 channel.getMerchantId(),
@@ -660,10 +667,19 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
                 guide != null ? guide.title() : null,
                 guide != null ? defaultGuideUrl(guide) : null,
                 PaymentChannelType.descriptionOf(channel.getChannelType()),
-                firstText(channel.getNotifyUrl(), merchant != null ? merchant.getDefaultNotifyUrl() : null),
+                effectiveNotifyUrl(channel, merchant, callbackBaseUrl),
                 firstText(channel.getReturnUrl(), merchant != null ? merchant.getDefaultReturnUrl() : null),
                 channel.getCreatedAt(),
                 channel.getUpdatedAt());
+    }
+
+    /** 根据渠道优先级返回实际生效的通知地址。 */
+    private String effectiveNotifyUrl(MerchantChannel channel, Merchant merchant, String callbackBaseUrl) {
+        if (StringUtils.hasText(channel.getNotifyUrl())) {
+            return channel.getNotifyUrl();
+        }
+        return paymentCallbackUrlResolver.resolveConfiguredUrl(
+                merchant != null ? merchant.getDefaultNotifyUrl() : null, callbackBaseUrl);
     }
 
     /**

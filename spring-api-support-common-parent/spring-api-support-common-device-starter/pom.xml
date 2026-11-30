@@ -28,13 +28,6 @@
 
     <!-- 依赖配置 -->
     <dependencies>
-        <!-- WebMVC 契约（RestController / SseEmitter）：编译期需要，运行时由部署壳提供 -->
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-webmvc</artifactId>
-            <scope>provided</scope>
-        </dependency>
-
         <!-- Spring Support MyBatis(PageResult / 分页拦截器) -->
         <dependency>
             <groupId>com.chua</groupId>
@@ -51,13 +44,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
-        </dependency>
-
-        <!-- Swagger 注解（DeviceGroupController 文档注解）：库模块 provided -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-swagger-starter</artifactId>
-            <scope>provided</scope>
         </dependency>
 
         <!-- 实时推送：设备事件经 SocketSessionTemplate 广播，协议实现由部署壳选择 -->

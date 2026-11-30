@@ -2,6 +2,7 @@ package com.chua.payment.support.service;
 
 import com.chua.payment.support.entity.Merchant;
 import com.chua.payment.support.entity.MerchantChannel;
+import com.chua.payment.support.exception.PaymentException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -32,11 +33,62 @@ public class PaymentCallbackUrlResolver {
      * @return 解析出的支付通知地址
      */
     public String resolvePayNotifyUrl(String requestNotifyUrl, MerchantChannel channel, Merchant merchant, String orderNo) {
-        return firstNonBlank(
-                requestNotifyUrl,
-                channel != null ? channel.getNotifyUrl() : null,
-                merchant != null ? merchant.getDefaultNotifyUrl() : null,
-                defaultPayNotifyUrl(channel, merchant, orderNo));
+        if (StringUtils.hasText(requestNotifyUrl)) {
+            return requestNotifyUrl;
+        }
+        if (channel != null && StringUtils.hasText(channel.getNotifyUrl())) {
+            return channel.getNotifyUrl();
+        }
+        String merchantNotifyUrl = merchant != null ? merchant.getDefaultNotifyUrl() : null;
+        if (StringUtils.hasText(merchantNotifyUrl)) {
+            String baseUrl = normalizedBaseUrl();
+            String resolvedUrl = resolveConfiguredUrl(merchantNotifyUrl, baseUrl);
+            if (!isAbsoluteAddress(merchantNotifyUrl) && !StringUtils.hasText(baseUrl)) {
+                throw new PaymentException("商户默认通知地址为相对路径，请先配置支付回调基址");
+            }
+            return resolvedUrl;
+        }
+        return defaultPayNotifyUrl(channel, merchant, orderNo);
+    }
+
+    /**
+     * 解析商户配置的通知地址：完整地址直接使用，相对地址以支付回调基址为根。
+     *
+     * @param configuredUrl 配置中的通知地址
+     * @return 可直接使用的通知地址；未配置回调基址时保留相对地址供配置展示
+     */
+    public String resolveConfiguredNotifyUrl(String configuredUrl) {
+        return resolveConfiguredUrl(configuredUrl);
+    }
+
+    /**
+     * 解析商户配置的地址：完整地址直接使用，相对地址以支付回调基址为根。
+     *
+     * @param configuredUrl 配置中的地址
+     * @return 可直接使用的地址；未配置回调基址时保留相对地址供展示
+     */
+    public String resolveConfiguredUrl(String configuredUrl) {
+        return resolveConfiguredUrl(configuredUrl, normalizedBaseUrl());
+    }
+
+    /** 读取当前支付通知基址，供列表转换等批量展示场景复用。 */
+    public String paymentNotifyBaseUrl() {
+        return normalizedBaseUrl();
+    }
+
+    /** 使用已读取的基址解析商户配置地址，避免列表每行重复查询全局配置。 */
+    public String resolveConfiguredUrl(String configuredUrl, String baseUrl) {
+        if (!StringUtils.hasText(configuredUrl)) {
+            return null;
+        }
+        String value = configuredUrl.trim();
+        if (isAbsoluteAddress(value)) {
+            return value;
+        }
+        if (!StringUtils.hasText(baseUrl)) {
+            return value;
+        }
+        return value.startsWith("/") ? baseUrl + value : baseUrl + "/" + value;
     }
 
     /**
@@ -149,7 +201,13 @@ public class PaymentCallbackUrlResolver {
         if (!StringUtils.hasText(baseUrl)) {
             return null;
         }
-        return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        baseUrl = baseUrl.trim();
+        int schemeIndex = baseUrl.indexOf("://");
+        int schemeEnd = schemeIndex >= 0 ? schemeIndex + 3 : 0;
+        while (baseUrl.length() > schemeEnd && baseUrl.endsWith("/")) {
+            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+        }
+        return baseUrl;
     }
 
     /**
@@ -178,5 +236,14 @@ public class PaymentCallbackUrlResolver {
      */
     private String upper(String value) {
         return value == null ? null : value.toUpperCase(Locale.ROOT);
+    }
+
+    /** 判断地址是否含有 URI 协议或为协议相对地址。 */
+    private boolean isAbsoluteAddress(String value) {
+        if (value == null) {
+            return false;
+        }
+        String address = value.trim();
+        return address.startsWith("//") || address.matches("^[A-Za-z][A-Za-z0-9+.-]*:.*$");
     }
 }
