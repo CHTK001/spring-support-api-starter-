@@ -1,8 +1,11 @@
 package com.chua.starter.ai.support.configuration.runtime;
 
 import com.chua.common.support.ai.agent.Agent;
+import com.chua.common.support.ai.agent.AgentRouter;
+import com.chua.common.support.ai.agent.CapabilityAgentRouter;
 import com.chua.common.support.spi.ServiceProvider;
 import com.chua.deeplearning.support.agent.opencode.OpencodeServerProcess;
+import com.chua.deeplearning.support.engine.CliModelRunner;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -11,25 +14,27 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Agent 引擎工厂：按管理员「对话路由 - Agent 引擎实现」配置创建 Agent。
  *
- * <p>默认使用 {@value #DEFAULT_PROVIDER}（本机常驻 {@code opencode serve}）；所选引擎
+ * <p>默认使用 {@value #DEFAULT_PROVIDER}；所选引擎
  * 不可用时自动降级到 {@value #FALLBACK_PROVIDER}，并把降级原因写进日志与
  * {@link #resolution()}，供设置接口与管理台展示。</p>
  *
- * <p>「不可用」的判定口径：opencode 可执行文件不存在（且自动下载失败 / 已关闭自动下载）、
- * server 启动失败、健康检查失败。判定结果在 {@link OpencodeServerProcess} 内带 60 秒冷却，
- * 避免每轮会话都重复等待一次十几秒到九十秒的启动过程。</p>
+ * <p>工厂只检查或准备可执行文件；原生服务在业务后端注入状态存储后由各 Agent
+ * 按需启动。读取配置与准备运行时不创建全局服务、会话目录或原生会话数据。</p>
  *
- * <p>opencode 引擎统一由常驻 {@code opencode serve} 单实例 + HTTP 会话承载
+ * <p>opencode 引擎由每个运行时自己的 {@code opencode serve} + HTTP 会话承载
  * （SPI 名 {@value #OPENCODE_SERVER_PROVIDER}），不再实例化基于 {@code opencode run}
  * 子进程的旧实现；旧配置值 {@code opencode} 作为兼容别名归一到这里。</p>
  *
@@ -46,7 +51,7 @@ public class AgentProviderFactory {
     public static final String DEFAULT_PROVIDER = RuntimeGlobalSettingProvider.DEFAULT_AGENT_IMPL;
 
     /**
-     * 基于 opencode 本地服务的 Agent 实现（单 server + HTTP + SSE）。
+     * 基于 opencode 独立本地服务的 Agent 实现（HTTP + SSE）。
      */
     public static final String OPENCODE_SERVER_PROVIDER = "opencode-server";
 
@@ -60,7 +65,7 @@ public class AgentProviderFactory {
      *
      * <p>{@code opencode} 早期指向 {@code opencode run} CLI 子进程实现：该实现是自治叶子
      * 执行器，无法复用 MCP / 技能 / 记忆 / 规划等工具链。自本版本起，opencode 能力统一由
-     * 常驻 {@code opencode serve} 单实例 + HTTP 会话提供，因此把历史配置值与界面旧值都
+     * {@code opencode serve} + HTTP 会话提供，因此把历史配置值与界面旧值都
      * 归一为 {@value #OPENCODE_SERVER_PROVIDER}，避免同一引擎出现两套能力口径。</p>
      */
     private static final Map<String, String> LEGACY_PROVIDER_ALIASES =
@@ -72,9 +77,43 @@ public class AgentProviderFactory {
     private final SysAiGlobalSettingService globalSettingService;
 
     /**
-     * 是否已有后台线程在执行「下载 + 启动」，避免并发重复拉进程。
+     * 是否已有后台线程在准备可执行文件，避免并发重复下载。
      */
     private final AtomicBoolean preparingAsync = new AtomicBoolean(false);
+
+    /** 最近一次运行时安装失败原因，成功准备后清除。 */
+    private volatile String preparationError;
+
+    /** 自动准备失败后的冷却时间，避免读取配置反复触发下载。 */
+    private static final long PREPARATION_COOLDOWN_MILLIS = 60_000L;
+
+    /** 最近一次准备失败的时间，手动准备可立即重试。 */
+    private volatile long preparationFailedAt;
+
+    /**
+     * 能力路由：只读选择，不创建实例、不启动运行时。
+     */
+    private final AgentRouter capabilityRouter = new CapabilityAgentRouter();
+
+    /**
+     * 能力目录缓存时长：目录构建要实例化全部实现，按会话重算会拖慢聊天启动。
+     */
+    private static final long CAPABILITY_CACHE_MILLIS = 30_000L;
+
+    /**
+     * 能力目录缓存锁。
+     */
+    private final Object capabilityCacheLock = new Object();
+
+    /**
+     * 最近一次能力目录快照。
+     */
+    private volatile List<AgentRouter.Candidate> capabilityCache;
+
+    /**
+     * 能力目录快照的构建时刻（毫秒）。
+     */
+    private volatile long capabilityCacheAt;
 
     /**
      * 构造 Agent 提供商工厂。
@@ -107,6 +146,91 @@ public class AgentProviderFactory {
     public Agent createAgent(String provider) {
         if (provider == null || provider.isBlank()) return createAgent();
         return createAvailable(effectiveRuntime(provider));
+    }
+
+    /**
+     * 按必需能力创建运行时，必要时切换实现。
+     *
+     * <p>{@code preferred} 是管理员或角色显式选择的实现：能力不满足且
+     * {@code allowFallback=false} 时直接拒绝，避免所选引擎被悄悄替换。自动模式
+     * （{@code preferred} 为空）以平台当前生效实现为首选，若它缺少必需能力，再选择
+     * 第一个可用的兼容实现。</p>
+     *
+     * <p>能力目录按 30 秒缓存（构建需要实例化全部实现，实测约 360ms）：安装或卸载
+     * 实现最多 30 秒内生效，换取会话创建路径不再重复付构建成本。</p>
+     *
+     * @param preferred     显式运行时 SPI；空值表示继承平台配置
+     * @param required      必需能力；空集合等同不限制
+     * @param allowFallback 显式选择缺少能力时是否允许换实现
+     * @return 新建且可用的 Agent 实例
+     * @throws IllegalArgumentException 没有实现覆盖全部必需能力时
+     */
+    public Agent createAgent(String preferred, Set<String> required, boolean allowFallback) {
+        Set<String> needed = required == null ? Set.of() : Set.copyOf(required);
+        if (needed.isEmpty()) {
+            return createAgent(preferred);
+        }
+        boolean automatic = preferred == null || preferred.isBlank();
+        String anchor = automatic ? resolution().effective() : effectiveRuntime(preferred);
+        String selected = capabilityRouter.select(anchor, needed, capabilityCandidates(),
+                automatic || allowFallback);
+        if (selected == null) {
+            throw new IllegalArgumentException("Agent 运行时 " + anchor + " 不满足所需能力 "
+                    + String.join(",", needed.stream().sorted().toList())
+                    + (automatic ? "，且没有其它可用实现" : "，且不允许切换实现"));
+        }
+        return createAvailable(effectiveRuntime(selected));
+    }
+
+    /**
+     * 取能力目录快照，30 秒内复用。
+     *
+     * <p>会话创建路径每次都会问一次能力，而目录构建需要实例化全部实现；缓存把这份
+     * 成本摊到每 30 秒一次，安装/卸载实现最多延迟 30 秒生效。</p>
+     *
+     * @return 候选列表
+     */
+    private List<AgentRouter.Candidate> capabilityCandidates() {
+        List<AgentRouter.Candidate> cached = capabilityCache;
+        if (cached != null && System.currentTimeMillis() - capabilityCacheAt < CAPABILITY_CACHE_MILLIS) {
+            return cached;
+        }
+        synchronized (capabilityCacheLock) {
+            if (capabilityCache != null
+                    && System.currentTimeMillis() - capabilityCacheAt < CAPABILITY_CACHE_MILLIS) {
+                return capabilityCache;
+            }
+            List<AgentRouter.Candidate> fresh = buildCapabilityCandidates();
+            capabilityCacheAt = System.currentTimeMillis();
+            capabilityCache = fresh;
+            return fresh;
+        }
+    }
+
+    /**
+     * 把当前 SPI 目录投影成路由候选，顺序沿用 {@link #providers()}。
+     *
+     * @return 候选列表
+     */
+    private List<AgentRouter.Candidate> buildCapabilityCandidates() {
+        List<AgentRouter.Candidate> candidates = new ArrayList<>();
+        for (Map<String, Object> row : providers()) {
+            Object id = row.get("id");
+            if (id == null) {
+                continue;
+            }
+            Set<String> features = new LinkedHashSet<>();
+            if (row.get("features") instanceof Collection<?> values) {
+                for (Object value : values) {
+                    if (value != null) {
+                        features.add(String.valueOf(value));
+                    }
+                }
+            }
+            candidates.add(new AgentRouter.Candidate(String.valueOf(id),
+                    Boolean.TRUE.equals(row.get("available")), features));
+        }
+        return candidates;
     }
 
     /**
@@ -171,26 +295,37 @@ public class AgentProviderFactory {
             return new RuntimeResolution(selected, requested, requested,
                     false, null, null, null, false);
         }
-        OpencodeServerProcess.Availability availability = OpencodeServerProcess.getInstance().availability();
-        if (availability.serverReady()) {
+        OpencodeServerProcess.Availability availability = installationAvailability();
+        if (availability.installed()) {
             return new RuntimeResolution(selected, requested, requested,
-                    false, null, null, availability, false);
+                    false, null, null, availability, preparingAsync.get());
         }
         boolean autoInstall = autoInstallEnabled();
-        if (autoInstall) {
+        if (autoInstall && (preparationFailedAt == 0L
+                || System.currentTimeMillis() - preparationFailedAt >= PREPARATION_COOLDOWN_MILLIS)) {
             prepareAsync();
         }
         String reason = availability.reason();
         if (reason == null || reason.isBlank()) {
-            reason = availability.installed()
-                    ? "opencode 服务尚未就绪（正在启动）"
-                    : "opencode 未安装（正在自动下载）";
+            reason = "opencode 未安装（正在准备运行时）";
         }
         if (!autoInstall && !availability.installed()) {
             reason = "opencode 未安装，且已关闭自动下载";
         }
         return new RuntimeResolution(selected, requested, FALLBACK_PROVIDER,
                 true, FALLBACK_PROVIDER, reason, availability, preparingAsync.get());
+    }
+
+    /**
+     * 只查询可执行文件，不读取或创建原生服务状态。
+     *
+     * @return 安装及准备状态；各会话服务在取得业务存储后自行启动
+     */
+    private OpencodeServerProcess.Availability installationAvailability() {
+        var binary = OpencodeServerProcess.getInstance().probeBinary();
+        return new OpencodeServerProcess.Availability(binary != null,
+                binary == null ? null : binary.toString(), false,
+                preparingAsync.get(), binary == null, preparationError, null);
     }
 
     /**
@@ -214,7 +349,7 @@ public class AgentProviderFactory {
     }
 
     /**
-     * 是否允许自动下载并启动 opencode（默认允许）。
+     * 是否允许自动准备 opencode 可执行文件（默认允许）。
      *
      * @return true 表示允许
      */
@@ -224,7 +359,7 @@ public class AgentProviderFactory {
     }
 
     /**
-     * 后台触发一次「下载 + 启动」，立即返回。
+     * 后台准备可执行文件，原生服务留待业务 Agent 启动。
      *
      * @return true 表示本次真正发起了后台准备
      */
@@ -234,17 +369,22 @@ public class AgentProviderFactory {
         }
         Thread.ofVirtual().name("opencode-prepare").start(() -> {
             try {
-                // 必须走 tryEnsureStarted：它带失败冷却，避免「每读一次设置 / 每开一轮会话」
-                // 都重新下载并等满启动超时。只有管理员显式点「立即下载并启动」才会 clearFailure()。
-                OpencodeServerProcess.ServerInfo info = OpencodeServerProcess.getInstance()
-                        .tryEnsureStarted(autoInstallEnabled());
-                if (info == null) {
-                    log.warn("[AgentProviderFactory] opencode 尚未就绪，会话继续降级为 {}", FALLBACK_PROVIDER);
+                var binary = autoInstallEnabled()
+                        ? CliModelRunner.locate(CliModelRunner.opencode())
+                        : CliModelRunner.probe(CliModelRunner.opencode());
+                if (binary == null) {
+                    preparationError = "opencode 可执行文件尚未准备完成";
+                    preparationFailedAt = System.currentTimeMillis();
+                    log.warn("[AgentProviderFactory] opencode 未安装，会话继续降级为 {}", FALLBACK_PROVIDER);
                 } else {
-                    log.info("[AgentProviderFactory] opencode 运行时已就绪: {}", info.baseUrl());
+                    preparationError = null;
+                    preparationFailedAt = 0L;
+                    log.info("[AgentProviderFactory] opencode 可执行文件已准备完成");
                 }
             } catch (Exception e) {
-                log.warn("[AgentProviderFactory] opencode 自动下载/启动失败，会话将降级为 {}：{}",
+                preparationError = "opencode 运行时准备失败";
+                preparationFailedAt = System.currentTimeMillis();
+                log.warn("[AgentProviderFactory] opencode 自动准备失败，会话将降级为 {}：{}",
                         FALLBACK_PROVIDER, e.getMessage());
             } finally {
                 preparingAsync.set(false);

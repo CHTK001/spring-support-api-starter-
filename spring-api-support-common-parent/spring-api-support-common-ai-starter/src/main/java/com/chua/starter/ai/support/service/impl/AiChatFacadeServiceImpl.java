@@ -1552,13 +1552,14 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         // opencode 运行时禁止 leader 定义（OpencodeServerAgent#validateDefinition 对 isLeader()
         // 直接抛 UnsupportedOperationException），编排委派交给下面的 mode(AUTO)；
         // 其它运行时维持 leader(subAgentOn) 原语义。与 SysAiAgentServiceImpl#rebuildAgent 同口径。
-        Agent agent = agentProviderFactory.createAgent(profile.execution().runtimeProvider());
+        AgentMode effectiveMode = profile.execution().mode() != null ? profile.execution().mode()
+                : subAgentOn ? AgentMode.AUTO : AgentMode.SINGLE;
+        Agent agent = agentProviderFactory.createAgent(profile.execution().runtimeProvider(),
+                profile.requiredFeatures(effectiveMode, mcpOn), false);
         AgentMcpRuntimeService.McpRuntime runtime = null;
         DecisionsClient decisionsClient = null;
         AutoCloseable managedChildren = null;
         try {
-        AgentMode effectiveMode = profile.execution().mode() != null ? profile.execution().mode()
-                : subAgentOn ? AgentMode.AUTO : AgentMode.SINGLE;
         if (!subAgentOn && effectiveMode != AgentMode.SINGLE && effectiveMode != AgentMode.PLAN_AND_EXECUTE) {
             throw new IllegalArgumentException("使用编排模式前请开启子代理委派");
         }

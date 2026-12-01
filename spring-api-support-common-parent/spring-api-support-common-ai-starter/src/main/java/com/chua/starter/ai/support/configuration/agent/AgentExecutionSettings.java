@@ -135,20 +135,37 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
     }
 
     /**
+     * 本轮执行配置对运行时实现的硬性能力要求。
+     *
+     * <p>与 {@link #validateCapabilities} 共用同一套规则：键为能力标识、值为中文说明，
+     * 创建前用于能力路由、创建后用于兜底校验，避免两处判断漂移。</p>
+     *
+     * @param effectiveMode 本轮模式
+     * @return 能力标识到说明的有序映射
+     */
+    public Map<String, String> requiredFeatures(AgentMode effectiveMode) {
+        Map<String, String> required = new LinkedHashMap<>();
+        required.put("mode:" + effectiveMode.name(), "编排模式 " + effectiveMode);
+        if (!shellTool) required.put("shell-control", "关闭命令工具");
+        if (planMaxTask > 0) required.put("planning", "规划任务上限");
+        if (retry.maxRetries() > 0) required.put("retry", "失败重试");
+        if (compression.enabled()) required.put("compression", "上下文压缩");
+        if (decision.config().enabled()) {
+            if (decision.config().riskAssessment()) required.put("decision-risk", "AI 风险决策");
+            if (decision.config().decisionTool()) required.put("decision-tool", "AI 决策工具");
+        }
+        return required;
+    }
+
+    /**
      * 对实际实现校验显式能力，无法表达的配置拒绝执行。
      * @param agent 已选择运行时
      * @param effectiveMode 本轮模式
      */
     public void validateCapabilities(Agent agent, AgentMode effectiveMode) {
         Set<String> features = agent.supportedFeatures();
-        require(features, "mode:" + effectiveMode.name(), "编排模式 " + effectiveMode);
-        if (!shellTool) require(features, "shell-control", "关闭命令工具");
-        if (planMaxTask > 0) require(features, "planning", "规划任务上限");
-        if (retry.maxRetries() > 0) require(features, "retry", "失败重试");
-        if (compression.enabled()) require(features, "compression", "上下文压缩");
-        if (decision.config().enabled()) {
-            if (decision.config().riskAssessment()) require(features, "decision-risk", "AI 风险决策");
-            if (decision.config().decisionTool()) require(features, "decision-tool", "AI 决策工具");
+        for (Map.Entry<String, String> entry : requiredFeatures(effectiveMode).entrySet()) {
+            require(features, entry.getKey(), entry.getValue());
         }
     }
 

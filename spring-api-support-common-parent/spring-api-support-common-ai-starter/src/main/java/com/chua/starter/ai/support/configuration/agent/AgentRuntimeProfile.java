@@ -2,12 +2,15 @@ package com.chua.starter.ai.support.configuration.agent;
 
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.chua.starter.ai.support.manage.store.SysAiAgent;
+import com.chua.common.support.ai.agent.AgentMode;
+import com.chua.common.support.utils.CollectionUtils;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import com.chua.common.support.utils.CollectionUtils;
+import java.util.Set;
 
 /**
  * 单个 managed Agent 的运行时配置不可变快照。
@@ -194,6 +197,34 @@ public record AgentRuntimeProfile(
                 || execution.runtimeProvider() != null || execution.decision().config().enabled()
                 || execution.compression().enabled() || execution.retry().maxRetries() > 0
                 || !execution.shellTool() || execution.planMaxTask() > 0 || execution.mode() != null;
+    }
+
+    /**
+     * 本档案对运行时实现的必需能力。
+     *
+     * <p>由执行配置（模式、命令工具、重试、压缩、决策）与本档案的角色级能力
+     * （MCP、平台技能、规划、Token 预算）合并而成；记忆与子 Agent 委派属编排能力，
+     * 由主 Agent 承载，不在此处强制。</p>
+     *
+     * @param effectiveMode 本轮生效模式
+     * @param mcpEnabled    本轮最终生效的 MCP 开关
+     * @return 必需能力集，可能为空
+     */
+    public Set<String> requiredFeatures(AgentMode effectiveMode, boolean mcpEnabled) {
+        Set<String> needed = new LinkedHashSet<>(execution.requiredFeatures(effectiveMode).keySet());
+        if (mcpEnabled) {
+            needed.add("mcp");
+        }
+        if (CollectionUtils.isNotEmpty(defaultSkills)) {
+            needed.add("skills");
+        }
+        if (planning) {
+            needed.add("planning");
+        }
+        if (maxTotalTokens > 0L) {
+            needed.add("budget");
+        }
+        return needed;
     }
 
     /**

@@ -881,11 +881,12 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
         List<AutoCloseable> resources = new ArrayList<>();
         java.util.concurrent.atomic.AtomicBoolean released = new java.util.concurrent.atomic.AtomicBoolean();
         try {
-            Agent agentInstance = agentProviderFactory.createAgent(profile.execution().runtimeProvider());
-            instance = agentInstance;
-            boolean opencodeRuntime = agentInstance instanceof OpencodeServerAgent;
             AgentMode mode = profile.execution().mode() != null ? profile.execution().mode()
                     : delegation ? AgentMode.AUTO : AgentMode.SINGLE;
+            Agent agentInstance = agentProviderFactory.createAgent(profile.execution().runtimeProvider(),
+                    profile.requiredFeatures(mode, mcpEnabled), false);
+            instance = agentInstance;
+            boolean opencodeRuntime = agentInstance instanceof OpencodeServerAgent;
             if (!delegation && mode != AgentMode.SINGLE && mode != AgentMode.PLAN_AND_EXECUTE) {
                 throw new IllegalArgumentException("使用编排模式前请开启子代理委派");
             }

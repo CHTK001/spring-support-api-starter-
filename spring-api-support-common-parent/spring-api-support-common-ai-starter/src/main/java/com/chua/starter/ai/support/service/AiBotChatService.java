@@ -1820,7 +1820,7 @@ public class AiBotChatService {
                     ? effectiveSystemPrompt : "You are a helpful assistant.";
             AgentDefinition definition = AgentDefinition.builder()
                     .id(agentId).name("Assistant").instruction(instruction).build();
-            temporaryAgent = agentProviderFactory.createAgent();
+            temporaryAgent = agentProviderFactory.createAgent(null, Set.of("mode:SINGLE", "mcp"), false);
             Agent agent = temporaryAgent;
             agent.chatClient(AgentChatClient.borrowedClient(chatClient))
                     .definition(definition)

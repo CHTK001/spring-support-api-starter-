@@ -64,10 +64,11 @@ public class ManagedAgentRuntimeFactory {
         if (profile.execution().mode() != null && profile.execution().mode() != AgentMode.SINGLE) {
             throw new IllegalArgumentException("独立子 Agent 只支持 SINGLE 模式");
         }
-        Agent agent = providers.createAgent(profile.execution().runtimeProvider());
+        boolean mcpEnabled = AgentRuntimeProfile.resolve(profile.mcp(), false, false);
+        Agent agent = providers.createAgent(profile.execution().runtimeProvider(),
+                profile.requiredFeatures(AgentMode.SINGLE, mcpEnabled), false);
         List<AutoCloseable> resources = new ArrayList<>();
         try {
-            boolean mcpEnabled = AgentRuntimeProfile.resolve(profile.mcp(), false, false);
             if (record.getProviderId() == null || record.getModel() == null) {
                 throw new IllegalArgumentException("子 Agent 缺少渠道或模型");
             }

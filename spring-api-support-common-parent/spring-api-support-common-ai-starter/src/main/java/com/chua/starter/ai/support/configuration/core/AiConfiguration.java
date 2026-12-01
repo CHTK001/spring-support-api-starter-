@@ -38,6 +38,7 @@ import org.springframework.util.StringUtils;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * AI 核心自动配置 — 全局 对话客户端 和 Agent 注册体系。
@@ -324,7 +325,8 @@ public class AiConfiguration {
         ChatClient defaultClient = chatClientRegistry.getDefault();
         if (defaultClient != null) {
             try {
-                Agent masterAgent = agentProviderFactory.createAgent()
+                Agent masterAgent = agentProviderFactory
+                        .createAgent(null, Set.of("mode:AUTO"), false)
                         .chatClient(defaultClient)
                         .mode(AgentMode.AUTO);
                 agentRegistry.setMaster(masterAgent);
