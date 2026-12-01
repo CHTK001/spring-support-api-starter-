@@ -423,6 +423,7 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
             session.close("unauthorized");
             return;
         }
+        log.info("[ServiceInstance] Responses WebSocket 已连接: {}", request.getUri());
         while (session.isOpen()) {
             String text;
             try {
@@ -443,6 +444,10 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
             if (!"response.create".equals(str(body.get("type")))) {
                 response.sendError(400, "unsupported_event_type");
                 continue;
+            }
+            if (log.isDebugEnabled()) {
+                log.debug("[ServiceInstance] Responses WebSocket 收到事件 type=response.create stream_id={} model={}",
+                        body.get("stream_id"), body.get("model"));
             }
             CountDownLatch turnDone = new CountDownLatch(1);
             response.beginTurn(str(body.get("stream_id")), turnDone);
