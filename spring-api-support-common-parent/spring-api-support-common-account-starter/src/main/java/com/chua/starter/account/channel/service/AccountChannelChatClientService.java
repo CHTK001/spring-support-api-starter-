@@ -17,6 +17,7 @@ import com.chua.starter.account.channel.support.ProviderCredentials;
 import com.chua.starter.account.channel.support.ProviderProtocols;
 import com.chua.starter.account.channel.support.ProviderRouteTargets;
 import com.chua.starter.common.support.channel.AccountChannelAuthManager;
+import com.chua.starter.common.support.channel.ChannelRouteCatalog;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -36,7 +37,7 @@ import java.util.Map;
  */
 @Service
 @RequiredArgsConstructor
-public class AccountChannelChatClientService {
+public class AccountChannelChatClientService implements ChannelRouteCatalog {
     /** 渠道目录。 */
     private final AccountChannelService channels;
     /** 模型目录。 */
@@ -65,7 +66,15 @@ public class AccountChannelChatClientService {
         String protocol = ProviderProtocols.resolve(channel, modelRow);
         String extension = selectExtension(platform, protocol);
         if ("oauth".equalsIgnoreCase(channel.getAuthScheme())) {
-            return concurrency.wrap(channel, oauthClient(channel, model, ownerScope));
+            RouteTarget target = oauthTarget(channel, ownerScope);
+            String override = protocolExtension(protocol);
+            if (override == null && ("cc".equalsIgnoreCase(platform) || "claude-code".equalsIgnoreCase(platform))) {
+                override = "anthropic";
+            }
+            if (target != null && override != null) {
+                target = target.toBuilder().provider(override).build();
+            }
+            return concurrency.wrap(channel, oauthClient(model, target));
         }
         CooldownPolicy policy = new CooldownPolicy(number(extra, "rate_limit_base_ms"), number(extra, "rate_limit_max_ms"),
                 text(extra, "rate_limit_backoff") == null ? null : Backoff.of(text(extra, "rate_limit_backoff")));
@@ -121,9 +130,8 @@ public class AccountChannelChatClientService {
      * @param scope 作用域
      * @return 独立客户端
      */
-    private ChatClient oauthClient(SysAccountChannel channel, String model, String scope) {
-        RouteTarget target = oauthTarget(channel, scope);
-        if (target == null) throw new IllegalStateException("渠道没有可用连接: " + channel.getProviderId());
+    private ChatClient oauthClient(String model, RouteTarget target) {
+        if (target == null) throw new IllegalStateException("渠道没有可用连接");
         FreeChannelChatClient client = new FreeChannelChatClient(ChatClientSetting.builder().model(model).build());
         client.register(model, target);
         return client;
@@ -182,6 +190,21 @@ public class AccountChannelChatClientService {
      * @param protocol 渠道协议
      * @return SPI 扩展名
      */
+    /**
+     * 协议对应的客户端扩展；普通 OpenAI 和未知协议返回 null（沿用原路由目标）。
+     *
+     * @param protocol 协议
+     * @return 需要覆盖的扩展名
+     */
+    private static String protocolExtension(String protocol) {
+        return switch (protocol == null ? "" : protocol) {
+            case ProviderProtocols.OPENAI_RESPONSE -> ChatClient.OPENAI_RESPONSE_EXTENSION;
+            case ProviderProtocols.ANTHROPIC -> "anthropic";
+            case ProviderProtocols.GEMINI -> "gemini";
+            default -> null;
+        };
+    }
+
     private String selectExtension(String platform, String protocol) {
         String normalized = platform == null ? ChatClient.OPENAI_EXTENSION : platform.trim().toLowerCase(Locale.ROOT);
         if (normalized.startsWith("chat-")) normalized = normalized.substring(5);
