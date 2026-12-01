@@ -77,6 +77,10 @@
         <snakeyaml.version>2.2</snakeyaml.version>
         <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
         <assembly.plugin.version>3.8.0</assembly.plugin.version>
+        <jgit.version>7.8.0.202609011348-r</jgit.version>
+        <pty4j.version>0.14.0</pty4j.version>
+        <serialcomm.version>2.11.0</serialcomm.version>
+        <mcp.version>1.0.1</mcp.version>
     </properties>
 
     <dependencies>
@@ -212,21 +216,23 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- AI 完整业务与只读诊断：与账号同层，不反向注入通用 starter 仓 -->
             <dependency>
                 <groupId>com.chua</groupId>
-                <artifactId>spring-support-ai-starter</artifactId>
-                <version>${module.version}</version>
-            </dependency>
-            <!-- AI 只读诊断扩展：由具备管理端点的宿主选择 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>spring-support-ai-actuator-starter</artifactId>
+                <artifactId>spring-api-support-common-ai-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- 服务器资产、远控与发布排期完整业务 -->
             <dependency>
                 <groupId>com.chua</groupId>
-                <artifactId>spring-support-server-starter</artifactId>
+                <artifactId>spring-api-support-common-server-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 服务器资产 MCP 适配，通用传输仍由 parent 提供 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-api-support-common-server-mcp-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 
@@ -320,7 +326,7 @@
                  api 侧只注入它的 Bean，不再自己维护一套 smtp / sms 发送实现 -->
             <dependency>
                 <groupId>com.chua</groupId>
-                <artifactId>spring-support-account-starter</artifactId>
+                <artifactId>spring-api-support-common-account-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 
@@ -598,12 +604,6 @@
                 <artifactId>spring-support-socket-queue-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
-            <!-- Socket 实例注册与存活地址聚合扩展 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>spring-support-socket-discovery-starter</artifactId>
-                <version>${module.version}</version>
-            </dependency>
 
             <dependency>
                 <groupId>com.chua</groupId>
@@ -675,12 +675,6 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-collect-job-starter</artifactId>
-                <version>${module.version}</version>
-            </dependency>
-            <!-- 发布调度适配：由宿主选择接入 job 引擎 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>spring-support-server-job-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
 
@@ -787,6 +781,198 @@
                 <groupId>cn.hutool</groupId>
                 <artifactId>hutool-all</artifactId>
                 <version>5.8.48</version>
+            </dependency>
+            <!-- 账号渠道的免登录对话实现 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-duckduckgo-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 服务器远控的协议客户端 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-guacamole-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Windows 主机命令与硬件采集 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-winrm-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 服务管理的 ROOM 节点与 WebSocket 网关 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-socket-websocket-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 公共数据与余额查询的底层 SPI -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-datasearch-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Git 自动发布的仓库客户端 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-git-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 自动发布的本地构建客户端 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-maven-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- OpenAI 兼容协议与渠道客户端 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-openai-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- MOSS 出图与语音生成 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-mosi-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 智谱模型渠道 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-zhipu-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Z.AI 模型渠道 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-zai-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Claude 协议与模型客户端 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-claude-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 本地大模型推理 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-deeplearning-jitllm-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- AgentScope 智能体运行时 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-deeplearning-agentscope-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- AI 运行环境硬件信息 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-oshi-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 企业微信长连接渠道 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-ilink-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 飞书聊天渠道 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-feishu-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- QQ 机器人聊天渠道 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-qq-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 钉钉聊天渠道 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-dingding-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- WhatsApp 聊天渠道 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-whatsapp-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- ONNX 推理实现 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-deeplearning-onnx-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 模型权重格式解析 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-deeplearning-safetensors-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 本地向量索引实现 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-jvector-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- Milvus 向量存储实现 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-milvus-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 知识库 PDF 文本提取 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-pdf-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 知识库 Word 文本提取 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-word-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 知识库通用文档解析 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-tika-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <!-- 通用 MCP 服务端传输与工具契约 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-mcp-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- AI 工作目录 Git 操作：沿用迁移前版本 -->
+            <dependency>
+                <groupId>org.eclipse.jgit</groupId>
+                <artifactId>org.eclipse.jgit</artifactId>
+                <version>${jgit.version}</version>
+            </dependency>
+            <!-- AI 交互终端：沿用迁移前版本 -->
+            <dependency>
+                <groupId>org.jetbrains.pty4j</groupId>
+                <artifactId>pty4j</artifactId>
+                <version>${pty4j.version}</version>
+            </dependency>
+            <!-- 服务器串口终端：沿用迁移前版本 -->
+            <dependency>
+                <groupId>com.fazecast</groupId>
+                <artifactId>jSerialComm</artifactId>
+                <version>${serialcomm.version}</version>
+            </dependency>
+            <!-- AI 的 MCP 客户端：沿用迁移前版本 -->
+            <dependency>
+                <groupId>io.modelcontextprotocol.sdk</groupId>
+                <artifactId>mcp</artifactId>
+                <version>${mcp.version}</version>
             </dependency>
             <!-- 图像元数据：地理模块读取 EXIF/ICC 等信息 -->
             <dependency>

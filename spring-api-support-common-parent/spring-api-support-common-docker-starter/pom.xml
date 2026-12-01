@@ -25,7 +25,7 @@
         <!-- 主机台账 / 凭据解析 / SSH 连接池；通用工具与 Jackson 由 server → common 传递 -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-server-starter</artifactId>
+            <artifactId>spring-api-support-common-server-starter</artifactId>
         </dependency>
 
         <!-- WebMVC 契约（RestController / SseEmitter）：编译期需要，运行时由部署壳容器提供 -->

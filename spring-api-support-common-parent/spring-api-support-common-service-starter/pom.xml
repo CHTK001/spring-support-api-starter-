@@ -26,10 +26,10 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
-    <!-- Socket 存活实例聚合：设置接口消费完整发现扩展，不自行实现注册与心跳 -->
+    <!-- Socket 存活实例聚合：设置接口消费核心契约，不自行实现注册与心跳 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-socket-discovery-starter</artifactId>
+      <artifactId>spring-support-socket-starter</artifactId>
     </dependency>
     
     <!-- 统一鉴权客户端：令牌校验与当前用户 -->

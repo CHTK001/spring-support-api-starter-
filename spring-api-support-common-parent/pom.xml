@@ -37,5 +37,9 @@
         <module>spring-api-support-common-payment-starter</module>
         <module>spring-api-support-common-docker-starter</module>
         <module>spring-api-support-common-monitor-starter</module>
+        <module>spring-api-support-common-account-starter</module>
+        <module>spring-api-support-common-server-starter</module>
+        <module>spring-api-support-common-ai-starter</module>
+        <module>spring-api-support-common-server-mcp-starter</module>
     </modules>
 </project>

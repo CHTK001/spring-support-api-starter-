@@ -25,11 +25,6 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-collect-job-starter</artifactId>
         </dependency>
-        <!-- 发布排期：宿主显式选择 server 的 job 适配 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-server-job-starter</artifactId>
-        </dependency>
         <!-- 数据库调度：保留任务台账、执行日志与共享数据库选主 -->
         <dependency>
             <groupId>com.chua</groupId>
@@ -69,11 +64,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-health</artifactId>
-        </dependency>
-        <!-- AI 只读诊断：保留原 Actuator 宿主的配置、模型、客户端与缓存端点 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-ai-actuator-starter</artifactId>
         </dependency>
         <!-- 鉴权服务端：令牌签发、授权码与 SSO 回调 -->
         <dependency>

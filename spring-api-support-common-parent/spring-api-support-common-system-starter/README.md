@@ -149,7 +149,7 @@ Maven 坐标（版本随父 POM `spring-api-support-common-parent` 管理）：
 接入步骤：
 
 1. 宿主须为 Servlet Web 应用：本模块的 `spring-web`/`spring-webmvc` 是 provided，运行时由宿主提供 MVC 环境。
-2. 准备 MySQL（InnoDB / utf8mb4），执行 `src/main/resources/db/init/` 下脚本：`V1.3__init_all_api_common_system.sql`（幂等 DDL，含 sys_user、sys_role、sys_menu、sys_dept、sys_error_log、sys_user_tripartite_bind 等表；原 `V1.1__initdata_monitor_endpoint_condition.sql` 对 sys_menu 的补列已内联进建表）、`V1.2__initdata_all_api_common_system.sql`（种子数据，已并入原 V1.0 initdata 与 V1.1 的端点条件种子）。
+2. 准备 MySQL（InnoDB / utf8mb4），执行 `src/main/resources/db/init/` 下脚本：`V1.4__init_all_api_common_system.sql`（幂等 DDL，含 sys_user、sys_role、sys_menu、sys_dept、sys_error_log、sys_user_tripartite_bind 等表；原 `V1.1__initdata_monitor_endpoint_condition.sql` 对 sys_menu 的补列已内联进建表）、`V1.2__initdata_all_api_common_system.sql`（种子数据，已并入原 V1.0 initdata 与 V1.1 的端点条件种子）。
 3. 准备 Redis（jedis 客户端）：缓存、会话、限流、在线状态均依赖。
 4. 按需配置第 5 节 `plugin.*` 属性；生产环境必须显式设置 `allowed-system-callback-hosts`、`third-party-callback-key`、`tenant-password-cipher-key`（前两项由 sso 模块的 `SsoProperties` 绑定，本模块随传递依赖带入）。
 5. 启动即自动装配，无需额外注解：AutoConfiguration.imports 指向 SystemAutoConfiguration，自动完成组件扫描、Mapper 扫描与属性绑定。

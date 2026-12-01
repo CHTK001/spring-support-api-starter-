@@ -46,6 +46,13 @@ public interface MonitorTaskService {
     ReturnResult<MsMonitorTask> findById(Long id);
 
     /**
+     * 查询管理列表中的全部任务，包含启用和禁用任务。
+     *
+     * @return 全部任务列表
+     */
+    ReturnResult<List<MsMonitorTask>> listAll();
+
+    /**
      * 查询启用的任务列表
      *
      * @return 任务列表

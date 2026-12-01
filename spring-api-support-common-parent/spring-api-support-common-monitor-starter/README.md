@@ -74,7 +74,7 @@ flowchart LR
 | 文件资产/网关（由 filesystem-starter 提供） | `FileAssetServiceImpl` / `FileSystemAutoConfiguration` | `/ms/monitor/file-assets`、`/fs/default` |
 | 实时推送 | `MonitorPushService` → socket-queue 的 `SocketQueueBridge`；本模块声明 `PASSTHROUGH` 载荷协议 | 宿主选择 Socket 协议，前端 `subscribe("monitor", ...)` |
 
-核心数据表 14 张：`ms_monitor` / `_config` / `_task` / `_metric_config` / `_gateway` / `_metric` / `_metric_statistics` / `_metric_cpu|memory|disk|network|jvm` / `_redis_metric` / `_redis_metric_statistics`；DDL 见 `src/main/resources/db/init/V5.2__init_all_monitor.sql`，另含告警与抓包；维护计划、服务节点和节点操作日志分别归 server-starter 的 `V3.3`、`V3.4` 脚本。备份历史表 `ms_backup_history` 与同步任务表 `ms_sync_task*` 的唯一建表入口在 datapool-starter 的 `V3.2__init_backup_and_sync.sql`；monitor 不重复定义。
+核心数据表 14 张：`ms_monitor` / `_config` / `_task` / `_metric_config` / `_gateway` / `_metric` / `_metric_statistics` / `_metric_cpu|memory|disk|network|jvm` / `_redis_metric` / `_redis_metric_statistics`；DDL 见 `src/main/resources/db/init/V5.3__init_all_monitor.sql`，另含告警与抓包；维护计划、服务节点和节点操作日志统一归 server-starter 的 `V3.4__init_all_server.sql`。备份历史表 `ms_backup_history` 与同步任务表 `ms_sync_task*` 的唯一建表入口在 datapool-starter 的 `V3.2__init_all_datapool.sql`；monitor 不重复定义。
 
 主机文件、网卡、画像、系统运维、维护计划、服务节点与发现由 server 提供；文件桶资产和网关由 filesystem 提供；Redis 数据源管理由 datapool 提供；APM 操作日志与系统指标由 apm 提供。本模块通过服务契约使用这些能力，不重复实现其业务。
 

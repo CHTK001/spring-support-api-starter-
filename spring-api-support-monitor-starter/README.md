@@ -22,7 +22,7 @@ flowchart TB
         end
         subgraph infra["mapper / job / agent"]
             M1["MyBatis Mapper（monitor_server、monitor_sys_gen_server_*）"]
-            P1["SystemMetricProvider SPI（none / hotsport / skywalker）"]
+            P1["SystemMetricProvider SPI（none / skywalker）"]
         end
         A1 --> ctl --> svc --> infra
     end
@@ -85,7 +85,6 @@ flowchart LR
 |---|---|---|---|---|
 | `systemMetricRegistry` | `SystemMetricRegistry` | Servlet Web 应用且 `system.metric.enable=true`（默认开），见 `SystemMetricAutoConfiguration` | 可（`@ConditionalOnMissingBean`） | `/api/apm/**` 数据源路由、自动探测与缓存 |
 | `noneSystemMetricProvider` | `NoneSystemMetricProvider` | 同上 | 可（`@ConditionalOnMissingBean`） | 无观测后端时返回形状正确的降级空数据 |
-| `hotsportSystemMetricProvider` | `HotsportSystemMetricProvider` | 同上 | 可（`@ConditionalOnMissingBean`） | 直连 hotsport 后端，整体透传 `/api/apm/*` 契约（含 SSE） |
 | `skywalkingSystemMetricProvider` | `SkywalkingSystemMetricProvider` | 同上 | 可（`@ConditionalOnMissingBean`） | 对接 SkyWalking OAP GraphQL 并翻译成前端契约 |
 | `com.chua.starter.monitor.controller.apm.SystemMetricController` | `SystemMetricController` | `SystemMetricControllerRegistrar` 按类型查重后注册，避免与宿主组件扫描重复 | 可（声明同类型 Bean 替换） | APM 统一入口；防止同名 Bean 导致 Ambiguous handler methods |
 | `monitorAcmeAccountMapper` / `monitorAcmeCertificateMapper` / `monitorAcmeOrderMapper` | server 的 `MonitorAcme*Mapper` | `monitor.acme.enabled=true`（默认开），由 server 的 `AcmeAutoConfiguration` 扫描 | — | ACME 三表访问；宿主不补扫描 |
@@ -109,11 +108,10 @@ flowchart LR
 | `monitor.acme.renewDaysBefore` | int | `30` | 到期前多少天触发续签（relaxed binding 亦可写 `renew-days-before`） |
 | `monitor.acme.renew-cron` | String | `0 0 2 * * ?` | 续签检查 cron（`@Scheduled` 占位符默认值；`AcmeProperties` 未绑定该字段，仅由 `AcmeCertificateRenewJob` 读取） |
 | `system.metric.enable` | boolean | `true` | 是否启用 `/api/apm/**` 接口；`false` 整体关闭 |
-| `system.metric.provider` | String | `auto` | 数据源模式：`auto` / `none` / `hotsport` / `skywalker` |
+| `system.metric.provider` | String | `auto` | 数据源模式：`auto` / `none` / `skywalker` |
 | `system.metric.probeTimeoutMs` | int | `800` | 单个后端探测超时（毫秒） |
 | `system.metric.cacheSeconds` | int | `30` | 自动探测结果缓存时长（秒） |
 | `system.metric.forwardTimeoutMs` | int | `10000` | 数据转发超时（毫秒） |
-| `system.metric.hotsport.baseUrl` | String | `""` | hotsport 后端地址，如 `http://127.0.0.1:8582` |
 | `system.metric.skywalking.oapUrl` | String | `""` | SkyWalking OAP HTTP 地址，如 `http://127.0.0.1:12800` |
 | `spring.datasource.url`（mysql profile） | String | `jdbc:p6spy:mysql://172.16.0.40:3306/report?...` | P6Spy 包装的 MySQL 数据源 |
 | `spring.datasource.password` | String | `${MONITOR_DB_PASSWORD:}` | 数据库密码，经环境变量注入 |
@@ -143,7 +141,7 @@ Maven 坐标：
 2. `/api/apm/**` 加依赖即生效；ACME 前后端统一使用 `/v1/cert/**`，Vite 直接转发到主后端，无路径剥离或别名过滤器；
 3. ACME 组件与三个 Mapper 由 server 自行扫描，宿主不补内部包名。
 
-依赖的中间件/外部系统：MySQL 8、Redis、（可选）hotsport 或 SkyWalking OAP 观测后端、Let's Encrypt ACME 服务、SSH（证书自动部署）。
+依赖的中间件/外部系统：MySQL 8、Redis、（可选）SkyWalking OAP 观测后端、Let's Encrypt ACME 服务、SSH（证书自动部署）。
 
 ## 7. 使用场景
 
@@ -151,13 +149,13 @@ Maven 坐标：
 
 - 需要「服务器 + 组件」监控大屏：主机台账、布局 JSON（nodes/edges/version）、组件图表配置；
 - 需要自动化 SSL 证书生命周期：Let's Encrypt 申请、续签、吊销、下载、HTTP-01 本机验证；
-- 需要屏蔽 hotsport / SkyWalking 差异，统一成一套 `/api/apm` 契约给前端；
+- 需要将 SkyWalking GraphQL 翻译为统一的 `/api/apm` 契约给前端；
 - 宿主 Servlet 应用希望零代码获得上述接口（自动装配 + `@ConditionalOnMissingBean` 可覆盖）。
 
 **不适用：**
 
 - 通用指标采集与告警平台：本模块无告警规则引擎、无指标存储，仅做代理、翻译与探测；
-- 替代 SkyWalking / hotsport 本体：观测后端仍需自行部署，本模块只负责接入。
+- 替代 SkyWalking 本体：观测后端仍需自行部署，本模块只负责接入。
 
 **与相邻模块取舍：**
 
@@ -167,7 +165,7 @@ Maven 坐标：
 
 ## 8. 扩展点
 
-- `SystemMetricProvider` SPI：实现类用 `@Spi("名称")` 注册，或在 `META-INF/services/com.chua.starter.monitor.agent.SystemMetricProvider` 登记（内置 none / hotsport / skywalker 三个实现）；Spring 容器中的同类型 Bean 也会被 `SystemMetricRegistry` 收集并优先使用；
+- `SystemMetricProvider` SPI：实现类用 `@Spi("名称")` 注册，或在 `META-INF/services/com.chua.starter.apm.support.metric.SystemMetricProvider` 登记（内置 none / skywalker 两个实现）；Spring 容器中的同类型 Bean 也会被 `SystemMetricRegistry` 收集并优先使用；
 - `SystemMetricAutoConfiguration` 中全部 Bean 带 `@ConditionalOnMissingBean`，宿主可整体替换 Registry 或任一数据源实现；
 - `GlobalSettingProvider` SPI：`RuntimeGlobalSettingProvider`（`@Spi("runtime")`）示范如何向 `sys_ai_global_setting` 注册运行时配置项；
 - `AcmeProperties`、`SystemMetricProperties` 为标准 `@ConfigurationProperties`，按 Spring Boot relaxed binding 覆盖即可；
@@ -176,6 +174,6 @@ Maven 坐标：
 ## 9. 常见问题
 
 1. **证书页接口找不到**：前端 API 与 Vite 代理均应使用 `/v1/cert/**`。确认宿主加载了 server 的 `AcmeAutoConfiguration`，且 `monitor.acme.enabled=true`。
-2. **`system.metric.provider=auto` 一直降级为 none**：检查 `system.metric.hotsport.baseUrl` / `skywalking.oapUrl` 是否可达；探测超时默认 800ms，网络较差时调大 `probeTimeoutMs` 或显式指定 provider。
+2. **`system.metric.provider=auto` 一直降级为 none**：检查 `system.metric.skywalking.oapUrl` 是否可达；探测超时默认 800ms，网络较差时调大 `probeTimeoutMs` 或显式指定 provider。
 3. **ACME 证书没有自动续签**：确认 server 的 `AcmeAutoConfiguration` 已装配且 `monitor.acme.enabled=true`；该自动配置自行启用调度，执行时间由 `monitor.acme.renew-cron` 控制，默认每天凌晨 2 点。
 4. **数据库密码在哪里配置**：`application-mysql.yml` 使用 `${MONITOR_DB_PASSWORD:}`，启动前设置同名环境变量即可，避免明文写死。

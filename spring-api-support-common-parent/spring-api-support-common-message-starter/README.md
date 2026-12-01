@@ -50,7 +50,7 @@ flowchart TB
     STA -.->|"未带 extensions 索引，需宿主补登记"| MPU
     TPL -->|"全量同步模板 / 上报提供商"| ACC
     STA -->|"setPusher 接 SocketSessionTemplate"| SOCK
-    DS -->|"V2.0__init_all_message.sql"| TBL
+    DS -->|"V2.1__init_all_message.sql"| TBL
     CFG --> MB
     CTRL -->|"AuthConstant 角色常量"| OAC
 ```
@@ -104,7 +104,7 @@ sequenceDiagram
 
 ### 3.1 数据表与渠道解析
 
-- 建表脚本 `src/main/resources/db/init/V2.0__init_all_message.sql`（引入 `spring-support-datasource-starter` 时自动执行）；`V2.0__initdata_all_message.sql` 仅含注释，本模块无种子数据。
+- 建表脚本 `src/main/resources/db/init/V2.1__init_all_message.sql`（引入 `spring-support-datasource-starter` 时自动执行）；`V2.0__initdata_all_message.sql` 仅含注释，本模块无种子数据。
 - `sys_message_template` 的完整 23 列定义统一由本模块提供；`V2.1__add_message_template_columns.sql` 为存量短表补齐渠道、外部模板码、参数结构三个可空列，不修改已有模板类型。部署 MySQL 时须同步使用支持含引号列定义的 `MysqlScriptConverter`，并确认实际由调用 `convertAll` 的 SPI `DataSourceFlyway` 执行；当前内置 `FlywayLikePopulator` 回退路径直接执行原 SQL，不能据其存在认定 MySQL 补列可用。脚本落盘不代表运行库已升级。
 - `sys_message_provider`：渠道凭据（code 唯一、type、vender、app_id/app_secret、smtp_*、webhook_url、endpoint、interval、status、sort）；`sys_message_template`：provider_id、code、name、type、content、status、sort；`sys_message_log`：target、channel、content、code（SUCCESS/FAILURE）、subject、message_id、batch_id、track_token、read_status、read_time。
 - 渠道解析 `SysMessageServiceImpl#resolveChannel`：**先取 `sys_message_provider_vender`，为空才取 `sys_message_provider_type`**，再交给 `MessagePush.create(channel)` 找 SPI 实现——用哪个渠道由提供商行决定，与模板无关。
@@ -219,7 +219,7 @@ plugin:
 </dependency>
 ```
 
-pom 内依赖（common / mybatis / account / socket / oauth-client / swagger-annotations）均为必选传递；**渠道实现包未在本模块 pom 声明**，由宿主按需引入（相当于可选依赖）。注意 `spring-support-account-starter` 自身依赖 `utils-support-email-starter`（账号侧邮件收发复用同一个 `MessagePush`），因此 `email` 渠道会随账号模块传递进 classpath、开箱即用；除它之外一个渠道包都不引时，`/v2/message/channel/list` 只有 `email`、其它渠道发送返回「暂不支持的消息渠道」，但管理接口与模板同步仍可用。`spring-support-datasource-starter` 同样未声明（mybatis-starter 对它是 `<optional>`）：不引入则需手工执行 `V2.0__init_all_message.sql` 建表。socket-starter 虽是必选依赖，但只有容器里存在 `SocketSessionTemplate` Bean 时站内推送执行器才装配。
+pom 内依赖（common / mybatis / account / socket / oauth-client / swagger-annotations）均为必选传递；**渠道实现包未在本模块 pom 声明**，由宿主按需引入（相当于可选依赖）。注意 `spring-support-account-starter` 自身依赖 `utils-support-email-starter`（账号侧邮件收发复用同一个 `MessagePush`），因此 `email` 渠道会随账号模块传递进 classpath、开箱即用；除它之外一个渠道包都不引时，`/v2/message/channel/list` 只有 `email`、其它渠道发送返回「暂不支持的消息渠道」，但管理接口与模板同步仍可用。`spring-support-datasource-starter` 同样未声明（mybatis-starter 对它是 `<optional>`）：不引入则需手工执行 `V2.1__init_all_message.sql` 建表。socket-starter 虽是必选依赖，但只有容器里存在 `SocketSessionTemplate` Bean 时站内推送执行器才装配。
 
 ### 6.2 渠道包（按需引入，SPI 扩展名已逐包核对；`email` 由 account-starter 传递带入，无需重复声明）
 

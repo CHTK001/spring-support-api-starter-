@@ -31,7 +31,7 @@
 
 - 只声明五类：①数据库驱动（`runtime`）；②web 容器 / health；③自己源码直接引用的业务 starter；④部署级实现选择（socket-io、sharding、osgi 等）与必需运行时；⑤**一个**聚合入口 `common-*-starter`。
 - 不声明业务细节三方库、子模块已传递的重复声明、无引用依赖。
-- **禁止用 `exclusions` / `optional` 掩盖冗余**：要删就回到声明该依赖的根/业务模块删；可选能力拆独立 starter 或 OSGi bundle（R6）。
+- **禁止用 `exclusions` / `optional` 掩盖冗余**：要删就回到声明该依赖的根/业务模块删；真正独立的可选能力按边界拆 starter 或 OSGi bundle（R6），已按用户最新要求合并核心的桥接能力不重新拆分。
 
 现状口径（本轮定版）：
 
@@ -41,11 +41,19 @@
 - `common-entity-starter`：**纯实体**，依赖只有 `spring-support-mybatis-starter`（`SysBase` 与映射注解的契约来源）与 `spring-support-swagger-starter`（`provided`，仅 `@Schema` 编译期需要，不把 knife4j 带进消费方）；不得出现 oauth / discovery / socket 等运行时能力。
 - `common-service-starter` / `common-tenant-starter`：控制器与实体直接 `import io.swagger.annotations.*` / `io.swagger.v3.oas.annotations.*`，必须显式声明 `spring-support-swagger-starter`（`provided`）。`provided` 不传递给消费方，靠上层传递「蹭」注解只会在增量构建下假绿（陈旧 `target/classes` 掩盖缺包），`clean compile` 立刻暴露。
 
-## 公共业务模块落点
+## 公共业务模块落点（2026-12-01 用户最新定版）
 
-- `spring-api-support-common-parent` 承载 `eduai / monitor / device / message / payment / docker` 六个可复用业务域；对应 artifactId 为 `spring-api-support-common-<domain>-starter`。
-- `account` 与 `server` 保留在 `spring-support-parent-starter`：ai 依赖 account，docker 依赖 server；把二者上移会造成 parent → api 反向依赖。
+- **本条覆盖旧归属与拆分规则**：`spring-api-support-common-parent` 承载本次归口的 `eduai / monitor / server / device / account / message / payment / docker / ai` 完整业务，对应 artifactId 为 `spring-api-support-common-<domain>-starter`；account、server 不再保留在 parent 仓。
+- AI 完整业务随 account 同层迁入 common-ai；服务器 MCP 资产适配迁入 `spring-api-support-common-server-mcp-starter`，消费 common-server。通用 `spring-support-mcp-starter` 仍留 parent，禁止 parent 反向依赖本层业务。
 - 跨仓迁移不改 Java 包名与 SPI/自动配置 FQN，`com.chua.starter.<domain>.**` 保持稳定；只改 Maven 坐标、父 POM、模块清单与消费者依赖。
+- server-job、ai-actuator、account-socket 的源码与装配分别并入 common-server、common-ai、common-account；socket-discovery 并入 parent 的 socket 核心。四者不保留独立模块坐标或安装说明。
+- 删除 AI 独立应用壳 `spring-support-ai-application-starter`；monitor-core 已并入 common-monitor，不保留重复监控模块。`spring-support-datasearch-starter` 的公共数据 API 与 credit SPI 仍由 parent 提供，不因名称相近而删除。
+- common-monitor 只保留监控业务，服务器资产/运维归 common-server，文件桶归 filesystem、Redis 数据源管理归 datapool、APM 日志归 apm；部署宿主只装配，不复制其它业务规则。
+
+## 消息与实时传输边界（2026-12-01）
+
+- utils 的 `Dispatcher` / `DispatcherProvider` 是后端消息分发契约，经 `ServiceProvider` 取实现；Bean 适配由 parent 的对应中间件 starter 提供（如 redis 的 `redis-bean` 复用容器 `RedissonClient`）。
+- `spring-api-support-common-message-starter` 承载通知渠道、模板、站内消息与发送编排，消费 `MessagePush` 等契约；parent 的 `spring-support-socket-starter` 只提供前后端连接与订阅发布。通知业务可以调用 Socket 推送，不把两者或底层分发器混成同一模块。
 
 ## 发现服务优先、oauth 优先（2026-11-28 定版）
 
@@ -55,7 +63,15 @@
 
 ## 渠道口径
 
-渠道管理整体属于 `spring-support-account-starter`；`spring-support-ai-starter` 只是 `FreeChatClient` 消费方。本层只做装配，不实现渠道规则。
+渠道管理整体属于 `spring-api-support-common-account-starter`；`spring-api-support-common-ai-starter` 只是 `FreeChatClient` 消费方。渠道规则只在 common-account 实现，common-ai 只消费契约，部署壳只做装配。
+
+### OpenAI 双协议选择（2026-12-01 定版）
+
+- 渠道协议持久化在 `extra.protocol`（创建/编辑都写入），历史数据仍可从模型能力节点回退；解析统一走 `ProviderProtocols`，混装协议不猜。
+- `openai-response` 由 `utils-support-openai-starter` 的 `OpenAiResponsesChatClient` 承载（SPI 别名 `openai-response` / `openai-responses`），请求 `/v1/responses`；`openai` 仍走 `OpenAiChatClient` 的 Chat Completions。
+- 客户端选择顺序：平台已有原生协议客户端（Claude/Gemini 等）优先；通用平台再按 `openai-response` → OpenAI Responses、`anthropic` → Claude；其它保持平台别名，未注册时由 `ChatClient.create` 回退 `openai`。自定义平台按通用规则处理，不做特殊分支。
+- 协议端点在 `extra.endpoints[protocol]`（`openai-response` 兼容 `responses` 别名）优先，未配置再回落模型能力与渠道基础地址。
+- 前端供应商表单已有 `OpenAI / OpenAI Response / Anthropic Claude / Gemini` 分段开关；创建与编辑都必须提交 `protocol`，编辑回显从 `extra.protocol` 优先读取。
 
 ## 交付闸门
 

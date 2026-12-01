@@ -20,7 +20,7 @@ flowchart TD
             PROJECT["project（8 类）<br/>SysProject / SysEmailTemplate / SysSmsTemplate ..."]
             DEVICE["device（6 类）<br/>SysDevice / SysDeviceChannel / SysDeviceOrg ..."]
         end
-        SQL["src/main/resources/db/init<br/>V1.0__init_all_api_common_entity.sql（23 张表）<br/>V1.0__initdata_all_api_common_entity.sql（空脚本）"]
+        SQL["src/main/resources/db/init<br/>V1.1__init_all_api_common_entity.sql（22 张表）<br/>V1.0__initdata_all_api_common_entity.sql（空脚本）"]
     end
 
     MYBATIS["spring-support-mybatis-starter<br/>（SysBase 公共字段基类、字段自动填充）"]
@@ -44,7 +44,7 @@ flowchart TD
 flowchart TD
     A["宿主引入本模块依赖"] --> B["类路径获得 entity 实体与 db/init 建表脚本"]
     B --> C["宿主准备数据源<br/>（MySQL 8 或 H2 MySQL 模式）"]
-    C --> D["执行 V1.0__init_all_api_common_entity.sql<br/>23 条 CREATE TABLE IF NOT EXISTS，可重复执行"]
+    C --> D["执行 V1.1__init_all_api_common_entity.sql<br/>22 条 CREATE TABLE IF NOT EXISTS，可重复执行"]
     B --> E["MyBatis-Plus 解析实体注解<br/>@TableName / @TableId(AUTO) / @TableField / @TableLogic"]
     E --> F["SysBase 公共字段自动填充<br/>create_by/create_time（INSERT）、update_by/update_time（UPDATE）"]
     D --> G["业务模块 Mapper 基于实体 CRUD"]
@@ -61,7 +61,7 @@ flowchart TD
 | 项目与消息触达实体（8 类） | `SysProject`、`SysProjectDefault`、`SysDevopsProject`、`SysEmailTemplate`、`SysEmailLog`、`SysSmsTemplate`、`SysSmsLog`、`SysSecret` | 无 |
 | 设备接入实体（6 类） | `SysDevice`、`SysDeviceChannel`、`SysDeviceOrg`、`SysDeviceCameraRecord`、`SysDeviceCardEvent`、`SysDeviceMessageEvent` | 无 |
 | 策略/日志传输结构（无 `@TableName`） | `SysRateLimitRule`、`SysIpBlackwhite`、`SysAccountBlackwhite`、`SysUserLog` | 无 |
-| 建表与初始化数据脚本 | `V1.0__init_all_api_common_entity.sql`（23 张表）、`V1.0__initdata_all_api_common_entity.sql`（暂无数据） | 无 |
+| 建表与初始化数据脚本 | `V1.1__init_all_api_common_entity.sql`（22 张表）、`V1.0__initdata_all_api_common_entity.sql`（暂无数据） | 无 |
 
 ## 4. Bean 能力矩阵
 
@@ -78,7 +78,7 @@ flowchart TD
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | （无） | — | — | 无 `@ConfigurationProperties`、无 `application*.yml`、无端口 |
-| `db/init/V1.0__init_all_api_common_entity.sql` | SQL 资源 | 23 条 `CREATE TABLE IF NOT EXISTS` | 表结构初始化；MySQL 8 / H2 MySQL 模式通用子集，可重复执行；列定义由实体注解生成 |
+| `db/init/V1.1__init_all_api_common_entity.sql` | SQL 资源 | 22 条 `CREATE TABLE IF NOT EXISTS` | 表结构初始化；MySQL 8 / H2 MySQL 模式通用子集，可重复执行；列定义由实体注解生成 |
 | `db/init/V1.0__initdata_all_api_common_entity.sql` | SQL 资源 | 空脚本 | 预留初始化数据通道，当前无数据 |
 
 ## 6. 使用方式
@@ -96,7 +96,7 @@ Maven 坐标（版本由父 POM `spring-api-support-common-parent` 管理，当�
 
 1. 宿主应用加入上述依赖（`spring-api-support-common-system-starter`、`spring-api-support-common-service-starter` 已传递引入，无需重复声明）。
 2. 提供关系型数据库：MySQL 8 或 H2 MySQL 模式；建表脚本方言为两者通用子集。本模块不依赖 Redis、MQ 等任何中间件。
-3. 由宿主的数据库初始化机制执行 `db/init/V1.0__init_all_api_common_entity.sql` 建表（全部为 `CREATE TABLE IF NOT EXISTS`，可重复执行）；该脚本覆盖本模块 23 张表，其余实体表（如 `sys_user`、`sys_role`、`sys_dict`）的 DDL 由兄弟模块脚本提供（`common-system-starter` 的 `V1.3__init_all_api_common_system.sql`、`common-service-starter` 的 `V1.2__init_all_api_common_service.sql`）。
+3. 由宿主的数据库初始化机制执行 `db/init/V1.1__init_all_api_common_entity.sql` 建表（全部为 `CREATE TABLE IF NOT EXISTS`，可重复执行）；该脚本覆盖本模块 22 张表，其余实体表（如 `sys_user`、`sys_role`、`sys_dict`）的 DDL 由兄弟模块脚本提供（`common-system-starter` 的 `V1.4__init_all_api_common_system.sql`、`common-service-starter` 的 `V1.2__init_all_api_common_service.sql`）。
 4. 宿主启用 MyBatis-Plus 的 Mapper 扫描后，业务代码即可直接使用本模块实体进行 CRUD。
 
 实体约定示例（均来自真实代码 `SysUser`）：
@@ -125,7 +125,7 @@ Maven 坐标（版本由父 POM `spring-api-support-common-parent` 管理，当�
 与相邻模块取舍：
 
 - 要「表 ↔ 实体」映射与建表 SQL → 用本模块；要业务服务实现 → 用 `common-service-starter` 等兄弟模块。
-- 实体字段变更必须同步修改对应的建表脚本（本模块脚本覆盖的 23 张表改 `db/init`，其余表改所属兄弟模块的脚本），避免出现「实体有列、库里无列」。
+- 实体字段变更必须同步修改对应的建表脚本（本模块脚本覆盖的 22 张表改 `db/init`，其余表改所属兄弟模块的脚本），避免出现「实体有列、库里无列」。
 
 ## 8. 扩展点
 
@@ -137,6 +137,6 @@ Maven 坐标（版本由父 POM `spring-api-support-common-parent` 管理，当�
 ## 9. 常见问题
 
 - 为什么这个 starter 里没有 Controller、Service，也没有 `application.yml`？——它是纯实体契约模块，只提供「表 ↔ 实体」映射和建表脚本；接口、编排、运行配置都在上层模块与宿主应用。
-- 新加了实体字段，数据库里为什么没有这一列？——建表脚本与实体注解需同步维护（脚本注释明确「列定义由实体注解生成」）；注意 `V1.0__init_all_api_common_entity.sql` 只覆盖 23 张表，其余表的 DDL 在兄弟模块脚本里，改实体后必须改对应脚本并重放初始化。
+- 新加了实体字段，数据库里为什么没有这一列？——建表脚本与实体注解需同步维护（脚本注释明确「列定义由实体注解生成」）；注意 `V1.1__init_all_api_common_entity.sql` 只覆盖 22 张表，其余表的 DDL 在兄弟模块脚本里，改实体后必须改对应脚本并重放初始化。
 - `SysRateLimitRule`、`SysIpBlackwhite`、`SysAccountBlackwhite` 为什么没有 `@TableName`？——它们不再是数据库实体：对应能力已并入统一策略配置表 `sys_firewall_config`（如 `type='RATE_LIMIT'`、`type='IP'`），这些类仅作为策略接口的传输结构，由 `com.chua.starter.system.support.PolicyConfigConverter` 与统一表行互转。
 - 删除数据是物理删除吗？——带 `@TableLogic` 的实体（如 `SysUser`）为逻辑删除：未删除标记为 `0`，删除后该列写入本行主键（墓碑行），保证墓碑行之间不互相冲突；未标注 `@TableLogic` 的实体由各自业务决定删除语义。

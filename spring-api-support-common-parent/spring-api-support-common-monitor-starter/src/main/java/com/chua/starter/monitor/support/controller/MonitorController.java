@@ -311,7 +311,7 @@ public class MonitorController {
 
     /**
      * 按主机查询任务列表。
-     * @param monitorId 监控资产 ID，可选；非 null 时返回该资产下的任务，null 时返回全部启用任务
+     * @param monitorId 监控资产 ID，可选；非 null 时返回该资产下的任务，null 时返回全部任务（含禁用）
      * @return 任务列表
      */
     @Operation(summary = "查询任务列表")
@@ -320,7 +320,7 @@ public class MonitorController {
         if (monitorId != null) {
             return taskService.listByMonitor(monitorId);
         }
-        return taskService.listEnabled();
+        return taskService.listAll();
     }
 
     /**

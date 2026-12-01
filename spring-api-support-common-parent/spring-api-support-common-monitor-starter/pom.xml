@@ -28,7 +28,7 @@
         <!-- 服务器台账（资产联动 server-hosts 查询） -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-server-starter</artifactId>
+            <artifactId>spring-api-support-common-server-starter</artifactId>
         </dependency>
         <!-- 数据源中心（台账/连接/跨方言），独立模块，供监控与采集系统共享 -->
         <dependency>
@@ -78,7 +78,7 @@
         <!-- AI 分析（ChatClient bean，用于主机指标/告警/Redis 的智能分析） -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-ai-starter</artifactId>
+            <artifactId>spring-api-support-common-ai-starter</artifactId>
         </dependency>
 
         <!-- 文档注解：公共库 provided，运行时文档端点由部署壳提供 -->

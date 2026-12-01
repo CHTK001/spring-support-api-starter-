@@ -74,7 +74,7 @@
         <!-- AI 聚合能力（对话、模型、用量） -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-ai-starter</artifactId>
+            <artifactId>spring-api-support-common-ai-starter</artifactId>
         </dependency>
 
         <!-- OAuth 凭据校验与签发契约，学生和教师凭据实现直接使用 -->
@@ -86,7 +86,7 @@
         <!-- 账号与统一模板能力 -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-account-starter</artifactId>
+            <artifactId>spring-api-support-common-account-starter</artifactId>
         </dependency>
 
 

@@ -598,7 +598,7 @@ CREATE TABLE IF NOT EXISTS `sys_city` (
     PRIMARY KEY (`sys_city_code`)
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci;
 
--- sys_city 旧版 sql/sys_city.sql 的非主键索引已归入本表定义。
+-- sys_city 的非主键索引归本表定义；旧版孤立 sql/sys_city.sql 已删除。
 CREATE INDEX IF NOT EXISTS city_pcode_index ON sys_city (sys_city_parent_code);
 CREATE INDEX IF NOT EXISTS city_level_index ON sys_city (sys_city_level);
 

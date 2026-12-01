@@ -110,6 +110,21 @@ public class MonitorTaskServiceImpl implements MonitorTaskService {
         }
     }
 
+    /**
+     * 查询管理列表中的全部任务，保留禁用任务的管理入口。
+     *
+     * @return 全部任务列表
+     */
+    @Override
+    @Cacheable(cacheNames = "monitorTask", key = "'monitor.task:all'")
+    public ReturnResult<List<MsMonitorTask>> listAll() {
+        try {
+            return ReturnResult.ok(taskMapper.selectList(new LambdaQueryWrapper<MsMonitorTask>()));
+        } catch (Exception e) {
+            return ReturnResult.error(e.getMessage());
+        }
+    }
+
     @Override
     @Cacheable(cacheNames = "monitorTask", key = "'monitor.task:enabled'")
     /**

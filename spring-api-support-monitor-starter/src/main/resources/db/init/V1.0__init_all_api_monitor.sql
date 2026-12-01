@@ -37,8 +37,8 @@ CREATE TABLE IF NOT EXISTS `sys_menu` (
     `sys_menu_role` varchar(255)  NULL DEFAULT NULL COMMENT '所属角色编码 - 可访问该菜单的角色编码，逗号分隔',
     `sys_menu_home` INT NULL DEFAULT NULL COMMENT '是否只显示在主页 - 0:否, 1:是',
     `sys_menu_engine` INT NULL DEFAULT NULL COMMENT '是否engine布局主页 - 0:否, 1:是',
-    -- 以下 6 列须与 spring-api-support-common-system-starter V1.3__init_all_api_common_system.sql 的 sys_menu 保持同构：
-    -- 本文件先于 V1.3 执行（CREATE TABLE IF NOT EXISTS 先到先得），缺列会导致 /v2/user/menu 等查询报 Unknown column。
+    -- 以下 6 列须与 spring-api-support-common-system-starter V1.4__init_all_api_common_system.sql 的 sys_menu 保持同构：
+    -- 本文件先于 V1.4 执行（CREATE TABLE IF NOT EXISTS 先到先得），缺列会导致 /v2/user/menu 等查询报 Unknown column。
     `sys_menu_remind` INT NULL DEFAULT 0 COMMENT '是否脱离菜单控制 - 0:作为菜单处理, 1:只注册路由不作菜单',
     `sys_menu_position` varchar(20) NOT NULL DEFAULT 'standard' COMMENT '菜单位置 - standard:标准(侧边栏) top:顶部(顶栏按钮, 强制 remind=1)',
     `sys_menu_show_type` varchar(20) NOT NULL DEFAULT 'ALWAYS' COMMENT '动态显示条件类型: ALWAYS/CLASS/SPEL/SWITCH/PROPERTY/ENDPOINT',
