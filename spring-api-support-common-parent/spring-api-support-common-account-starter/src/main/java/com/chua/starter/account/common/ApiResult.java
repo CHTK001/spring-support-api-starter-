@@ -51,12 +51,15 @@ public record ApiResult<T>(
     /**
      * 构造失败响应。
      *
+     * <p>{@code error} 是契约字段；{@code msg} 同步填同一文案，兼容迁移前按
+     * {@code msg} 读取提示的调用方（AI 控制台渠道页等），避免统一信封后提示丢失。</p>
+     *
      * @param code  机器可读错误码
      * @param error 人类可读错误信息
      * @return 响应信封
      */
     public static ApiResult<Void> error(String code, String error) {
-        return new ApiResult<>(false, null, code, error, null);
+        return new ApiResult<>(false, null, code, error, error);
     }
 
     /**
