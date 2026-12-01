@@ -647,22 +647,10 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- 定时任务模块：MyBatis/Redis 实现已合并，可选依赖由消费方提供 -->
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-job-starter</artifactId>
-                <version>${module.version}</version>
-            </dependency>
-
-            <!-- 作业持久化扩展：完整台账、日志与数据库选主 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>spring-support-job-mybatis-starter</artifactId>
-                <version>${module.version}</version>
-            </dependency>
-            <!-- 作业 Redis 选主扩展：由部署方按需安装 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>spring-support-job-redis-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
             <!-- 采集调度扩展：完整排期、自检任务与告警适配 -->

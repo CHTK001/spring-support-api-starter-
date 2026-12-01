@@ -37,7 +37,7 @@
     <!-- 调度持久化：保留支付内置任务的台账、运行日志与数据库选主 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-job-mybatis-starter</artifactId>
+      <artifactId>spring-support-job-starter</artifactId>
     </dependency>
     <!-- MySQL 驱动由可部署宿主提供 -->
     <dependency>

@@ -25,10 +25,10 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-collect-job-starter</artifactId>
         </dependency>
-        <!-- 数据库调度：保留任务台账、执行日志与共享数据库选主 -->
+        <!-- 调度核心：MyBatis 台账、执行日志与共享数据库选主已合并，依赖由宿主按需提供 -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-job-mybatis-starter</artifactId>
+            <artifactId>spring-support-job-starter</artifactId>
         </dependency>
         <!-- 数据湖：宿主启用投递与订阅配置 -->
         <dependency>

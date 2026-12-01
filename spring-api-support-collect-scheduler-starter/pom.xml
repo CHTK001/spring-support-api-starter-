@@ -33,10 +33,10 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datalake-starter</artifactId>
     </dependency>
-    <!-- 数据库调度扩展：完整任务台账、日志与数据库选主，传递提供调度核心 -->
+    <!-- 调度核心：MyBatis 台账、日志与数据库选主已合并，依赖由宿主按需提供 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-job-mybatis-starter</artifactId>
+      <artifactId>spring-support-job-starter</artifactId>
     </dependency>
     <!-- 生产库驱动：部署壳自带，外部库启动开箱可用（R7：H2/SQLite 等嵌入式库不进生产部署壳） -->
     <dependency>
