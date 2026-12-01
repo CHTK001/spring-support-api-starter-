@@ -1,10 +1,7 @@
 package com.chua.starter.ai.support.service;
 
-import com.chua.starter.common.support.api.permission.PermissionRules;
-import com.chua.starter.common.support.oauth.AuthService;
-import com.chua.starter.common.support.oauth.CurrentUser;
+import com.chua.starter.ai.support.util.AiUserContext;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -20,6 +17,15 @@ import java.util.List;
 /**
  * 会话管理的独立只读查询。跨账号权限仅适用于本服务，不进入聊天读写链路。
  *
+ * <p>为什么另起一套查询而不是复用聊天入口：聊天侧的会话详情/消息读取会补建默认会话、
+ * 恢复上下文或写入统计，管理视图必须只读；{@code /v2/sessions} 的分页总数也不覆盖
+ * 「全部用户 + 归档」的筛选组合。这里直接按管理语义查询，归属校验在服务端完成。</p>
+ *
+ * <p>身份口径：与 AI 模块其它端点一致，统一从 {@link AiUserContext} 读取（oauth 客户端
+ * 写入的登录身份），管理员判定沿用 {@code isAdmin()}，它同时覆盖 {@code ADMIN} 与
+ * {@code SUPER_ADMIN}。拒绝时抛 {@link ResponseStatusException}，由统一异常处理保留
+ * 真实 HTTP 状态码。</p>
+ *
  * @author CH
  */
 @Service
@@ -29,9 +35,6 @@ public class AiSessionManagementService {
 
     /** 本模块会话与消息的查询出口。 */
     private final JdbcTemplate jdbcTemplate;
-
-    /** 仅消费平台身份契约；宿主未装配鉴权时拒绝读取。 */
-    private final ObjectProvider<AuthService> authService;
 
     /** 管理视图仅公开必要元信息，不返回会话设置、工作目录或凭据。 */
     private static final String SESSION_COLUMNS = "sys_ai_session_id, sys_ai_session_title, sys_user_id, "
@@ -49,10 +52,9 @@ public class AiSessionManagementService {
      */
     public SessionPage list(String scope, String archive, String keyword, int page, int pageSize) {
         Actor actor = requireActor();
-        boolean admin = actor.admin();
         String selectedScope = choice(scope, "mine", List.of("mine", "all"));
         String selectedArchive = choice(archive, "all", List.of("all", "active", "archived"));
-        if ("all".equals(selectedScope) && !admin) {
+        if ("all".equals(selectedScope) && !actor.admin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员可查看全部用户会话");
         }
         int current = Math.max(page, 1);
@@ -85,7 +87,7 @@ public class AiSessionManagementService {
         List<SessionView> items = jdbcTemplate.query("SELECT " + SESSION_COLUMNS + " FROM sys_ai_session"
                         + where + " ORDER BY update_time DESC, sys_ai_session_id DESC LIMIT ? OFFSET ?",
                 (rs, row) -> sessionView(rs), pageArgs.toArray());
-        return new SessionPage(items, total, current, size, selectedScope, admin);
+        return new SessionPage(items, total, current, size, selectedScope, actor.admin());
     }
 
     /**
@@ -135,15 +137,20 @@ public class AiSessionManagementService {
         return new MessagePage(items, total, current, size);
     }
 
-    /** @return 当前身份快照，空身份与匿名兜底编号 0 均拒绝。 */
+    /**
+     * 当前身份快照。
+     *
+     * <p>匿名兜底实现会给出编号 {@code "0"} 的对象，必须与空身份一视同仁地拒绝，
+     * 否则匿名请求会以「0 号用户」进入查询。</p>
+     *
+     * @return 当前身份快照
+     */
     private Actor requireActor() {
-        AuthService service = authService.getIfAvailable();
-        CurrentUser user = service == null ? null : service.getCurrentUser();
-        String id = user == null ? null : user.getUserId();
+        String id = AiUserContext.currentUserId();
         if (id == null || id.isBlank() || "0".equals(id)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录");
         }
-        return new Actor(id, user.hasRole(new String[]{PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN}));
+        return new Actor(id, AiUserContext.isAdmin());
     }
 
     /** @param id 会话主键 @return 本人或管理员可读取的已存在会话 */
@@ -155,8 +162,9 @@ public class AiSessionManagementService {
         }
         List<Object> args = new ArrayList<>();
         args.add(sessionId);
-        String ownerFilter = actor.admin() ? "" : " AND sys_user_id = ?";
+        String ownerFilter = "";
         if (!actor.admin()) {
+            ownerFilter = " AND sys_user_id = ?";
             args.add(actor.id());
         }
         List<SessionView> items = jdbcTemplate.query("SELECT " + SESSION_COLUMNS

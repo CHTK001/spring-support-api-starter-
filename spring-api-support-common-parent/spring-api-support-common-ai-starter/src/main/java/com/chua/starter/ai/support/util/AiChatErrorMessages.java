@@ -57,7 +57,7 @@ public final class AiChatErrorMessages {
             }
         }
         if (!internal) {
-            return raw.isEmpty() ? "本轮对话未能完成，请稍后重试" : raw;
+            return raw.isEmpty() ? "本轮对话未能完成，请稍后重试" : toUserMessage(raw, correlationId);
         }
         String id = correlationId == null || correlationId.isBlank() ? "-" : correlationId;
         return "AI 服务内部错误，本轮对话未能完成。请稍后重试；如持续失败，请联系管理员并提供请求编号：" + id;
@@ -77,6 +77,13 @@ public final class AiChatErrorMessages {
                 String id = correlationId == null || correlationId.isBlank() ? "-" : correlationId;
                 return "AI 服务内部错误，本轮对话未能完成。请稍后重试；如持续失败，请联系管理员并提供请求编号：" + id;
             }
+        }
+        String lower = text.toLowerCase();
+        // 上游账单/余额类错误：保留可操作结论，不再把上游 JSON（含 param/code）整段摊给用户。
+        if (lower.contains("insufficient_credits") || lower.contains("insufficient credits")
+                || lower.contains("billing error") || lower.contains("balance is too low")
+                || lower.contains("insufficient balance") || text.contains("余额不足")) {
+            return "模型服务账户余额不足，请联系管理员充值后重试。";
         }
         return text;
     }
