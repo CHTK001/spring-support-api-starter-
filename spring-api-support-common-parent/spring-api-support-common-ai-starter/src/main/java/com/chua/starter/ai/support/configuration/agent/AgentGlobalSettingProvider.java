@@ -82,6 +82,21 @@ public class AgentGlobalSettingProvider implements GlobalSettingProvider {
      */
     public static final String FIELD_MAX_TOTAL_TOKENS = "agent_max_total_tokens";
 
+    /**
+     * 复杂度路由开关：按问题复杂度选择简单/复杂模型
+     */
+    public static final String FIELD_COMPLEXITY_ROUTING = "agent_complexity_routing";
+
+    /**
+     * 简单问题使用的模型（{@code providerId:model}；留空不启用）
+     */
+    public static final String FIELD_SIMPLE_MODEL = "agent_simple_model";
+
+    /**
+     * 复杂问题使用的模型（{@code providerId:model}；留空不启用）
+     */
+    public static final String FIELD_COMPLEX_MODEL = "agent_complex_model";
+
     @Override
     public String group() {
         return GROUP;
@@ -119,7 +134,16 @@ public class AgentGlobalSettingProvider implements GlobalSettingProvider {
                                 + "数值越大单轮可做的工具调用越多、耗时与费用越高", 8, true),
                 new SettingItem(FIELD_MAX_TOTAL_TOKENS, "0", "NUMBER",
                         "Agent 累计 Token 预算上限（输入+输出）：0=不设预算；"
-                                + "超限即熔断收尾，会话目标自带的预算优先于本项", 9, true)
+                                + "超限即熔断收尾，会话目标自带的预算优先于本项", 9, true),
+                new SettingItem(FIELD_COMPLEXITY_ROUTING, "false", "BOOLEAN",
+                        "复杂度路由开关：开启后按问题复杂度在「简单模型 / 复杂模型」之间选择；"
+                                + "只在请求未指定模型、或指定的是平台默认模型时生效", 10, true),
+                new SettingItem(FIELD_SIMPLE_MODEL, "", "STRING",
+                        "简单问题模型（providerId:model）：图片、工具、代码块、长文本和推理类问题之外都用它；"
+                                + "留空表示不启用复杂度路由", 11, true),
+                new SettingItem(FIELD_COMPLEX_MODEL, "", "STRING",
+                        "复杂问题模型（providerId:model）：带图片/工具、含代码块、超长输入、"
+                                + "多轮上下文或命中推理关键词时使用", 12, true)
         );
     }
 }

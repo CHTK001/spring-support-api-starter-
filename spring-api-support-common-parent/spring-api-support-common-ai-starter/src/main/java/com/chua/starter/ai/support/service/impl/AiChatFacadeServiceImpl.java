@@ -22,6 +22,7 @@ import com.chua.starter.ai.support.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfile;
 import com.chua.starter.ai.support.configuration.agent.AgentExecutionSettings;
 import com.chua.starter.ai.support.configuration.agent.AgentExecutionConfigurer;
+import com.chua.starter.ai.support.configuration.agent.QueryComplexityRouter;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
 import com.chua.starter.ai.support.chat.AgentChatClient;
 import com.chua.starter.ai.support.controller.AiSessionController;
@@ -133,6 +134,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
     private final WorkspacePathResolver workspacePathResolver; // 账号工作目录唯一口径（空配置兜底 ~/ai-workspace）
     private final ModelClientResolver modelClientResolver; // 渠道路由解析器（多账号 429 failover）
     private final AgentProviderFactory agentProviderFactory;
+    private final QueryComplexityRouter queryComplexityRouter; // 复杂度路由：简单/复杂模型
     private final AgentRegistry agentRegistry; // 仅解析定义；会话不复用注册表中的可变实例
     private final ChatStreamRegistry chatStreamRegistry; // 活跃流注册表：停止会话时中断在执行的那一轮
     private final SysAiAppKeyService sysAiAppKeyService; // appKey 台账：Token 总量配额的唯一累计写入口
@@ -684,7 +686,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
 
         ChatClient configured;
         try {
-            ChatClient client = resolveChatClient(request);
+            ChatClient client = resolveChatClient(request, false);
             if (client == null) {
                 emitter.completeWithError(new IllegalStateException(
                         "No available ChatClient for model: " + request.getModel()));
@@ -944,7 +946,46 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
      * @param request 对话请求
      * @return 底层 对话客户端，找不到返回 空
      */
+    /**
+     * 按问题复杂度改写本轮模型；未启用或不可用时保持原模型。
+     *
+     * @param request 对话请求
+     */
+    private void applyComplexityRouting(AiChatRequest request) {
+        try {
+            QueryComplexityRouter.Selection selection = queryComplexityRouter.route(
+                    request.getModel(), request.getPrompt(), request.getMessages(),
+                    request.getTools() != null && !request.getTools().isEmpty(),
+                    request.getImageUrls() != null && !request.getImageUrls().isEmpty());
+            if (selection == null) {
+                return;
+            }
+            if (selection.providerId() != null) {
+                request.setProviderId(selection.providerId());
+            }
+            request.setModel(selection.model());
+            log.info("[AiChat] 复杂度路由命中: complex={} provider={} model={}",
+                    selection.complex(), selection.providerId(), selection.model());
+        } catch (Exception e) {
+            log.warn("[AiChat] 复杂度路由失败，沿用请求模型: {}", e.getMessage());
+        }
+    }
+
     private ChatClient resolveChatClient(AiChatRequest request) {
+        return resolveChatClient(request, true);
+    }
+
+    /**
+     * 解析对话客户端；恢复轮不允许按复杂度改写模型，否则会换掉原轮次的模型。
+     *
+     * @param request           对话请求
+     * @param routeByComplexity 是否允许复杂度路由
+     * @return 底层对话客户端；找不到返回空
+     */
+    private ChatClient resolveChatClient(AiChatRequest request, boolean routeByComplexity) {
+        if (routeByComplexity) {
+            applyComplexityRouting(request);
+        }
         String model = resolveModelAlias(request.getModel());
         if (model != null && !model.equals(request.getModel())) {
             log.info("[AiChat] 模型别名映射: {} -> {}", request.getModel(), model);
