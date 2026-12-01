@@ -960,9 +960,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
             if (selection == null) {
                 return;
             }
-            if (selection.providerId() != null) {
-                request.setProviderId(selection.providerId());
-            }
+            request.setProviderId(selection.providerId());
             request.setModel(selection.model());
             log.info("[AiChat] 复杂度路由命中: complex={} provider={} model={}",
                     selection.complex(), selection.providerId(), selection.model());
