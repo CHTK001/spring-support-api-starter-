@@ -157,8 +157,8 @@ Maven 坐标（父 POM `spring-api-support-common-parent`，版本随体系 `4.0
 
 **不适用**：
 
-- 不提供渠道管理、账号体系等业务能力——渠道管理整体属 `spring-support-account-starter`。
-- 不实现 AI 模型调用、路由与指标——那属 `spring-support-ai-starter`；本模块只承载追踪策略的 AI 分析参数。
+- 不提供渠道管理、账号体系等业务能力——渠道管理整体属 `spring-api-support-common-account-starter`。
+- 不实现 AI 模型调用、路由与指标——那属 `spring-api-support-common-ai-starter`；本模块只承载追踪策略的 AI 分析参数。
 - 不是 API 网关，也不做鉴权放行逻辑；`IbatisMetaObjectHandler` 仅消费 common-starter 的 `AuthService` / `CurrentUser` 契约。
 - 数据中台的服务端启停与管理端点统一由 `spring-support-datalake-starter` 提供，本模块不依赖数据湖实现。
 

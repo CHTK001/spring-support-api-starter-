@@ -171,7 +171,7 @@ Maven 坐标（父 POM：`com.chua:spring-support-api-parent:4.0.0.51`）：
 
 - API 文档统一走 `spring-support-swagger-starter`，不要在本模块重复引入 springdoc。
 - 图像编解码复用 `utils-support-image-starter`，不在本模块另造轮子。
-- AI 能力已被 `application.yml` 显式排除（`AiConfiguration`）：本模块不依赖 `spring-support-ai-starter`；如需真实 AI 助手应另行接入，而非在本模块内实现。
+- AI 能力已被 `application.yml` 显式排除（`AiConfiguration`）：本模块不依赖 `spring-api-support-common-ai-starter`；如需真实 AI 助手应另行接入，而非在本模块内实现。
 
 ## 8. 扩展点
 

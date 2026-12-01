@@ -26,14 +26,14 @@ import com.chua.common.support.utils.CollectionUtils;
  *
  * <p>按固定间隔轮询开启了 {@code config.notifyNew} 的邮件账号，取
  * {@code since=上次轮询时间} 之后的新邮件；发现新邮件时通过
- * {@link NewMailNotifier} 通知已安装的通知实现（Socket 推送由独立的
- * {@code spring-support-account-socket-starter} 提供），并同时走统一 SSE 通道。</p>
+ * {@link NewMailNotifier} 通知已装配的通知实现（Socket 推送由账号模块内置），
+ * 并同时走统一 SSE 通道。</p>
  *
  * <p><b>副作用控制（R5）</b>：本类只依赖 {@code @ConditionalOnProperty}
  * （{@code plugin.account.mail-notify.enable}，默认 {@code false}）——开关关闭时
  * Bean 不注册，{@code @EnableScheduling} 的定时任务也不会带进宿主。
  * 通知实现是可选的：容器里没有 {@link NewMailNotifier} 时只走 SSE，不报错、
- * 不影响轮询；本类不再以 Socket 类型作为装配前提，删掉 Socket 扩展后
+ * 不影响轮询；本类不以 Socket 类型作为装配前提，未开启 Socket 时
  * 新邮件轮询与 SSE 推送仍完整可用。</p>
  *
  * @author CH

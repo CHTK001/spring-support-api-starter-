@@ -6,6 +6,7 @@ import com.chua.common.support.spi.annotations.Spi;
 import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.enums.HostCollectType;
 import com.chua.starter.server.support.mapper.MsServerHostMapper;
+import com.chua.starter.server.support.service.HostProfileService;
 import java.time.LocalDateTime;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,8 +16,8 @@ import reactor.core.publisher.Mono;
  * Agent 主动上报采集 提供者（Agent）
  * <p>
  * 目标主机上的 Agent 主动上报硬件/状态数据，服务端按 Agent键 定位主机并回写。
- * 不主动发起连接，适用于无法从服务端直连（NAT / 防火墙）的主机。
- * 上报侧直接回写，响应式仅作统一封装。
+ * 上报侧回写在线状态，并由服务器模块统一补充画像快照；
+ * 无法直连的主机保持已上报结果，画像拉取失败不影响在线状态回写。
  * </p>
  *
  * @author CH
@@ -31,6 +32,12 @@ public class AgentHostCollectProvider implements HostCollectProvider {
     */
     @Autowired
     private MsServerHostMapper hostMapper;
+
+    /**
+     * 服务器画像服务，采集编排不依赖监控侧回调。
+     */
+    @Autowired
+    private HostProfileService profileService;
 
     @Override
     public HostCollectType type() {
@@ -62,6 +69,11 @@ public class AgentHostCollectProvider implements HostCollectProvider {
                     .eq(MsServerHost::getId, host.getId())
                     .set(MsServerHost::getServerHostOnline, host.getServerHostOnline())
                     .set(MsServerHost::getServerHostOnlineTime, host.getServerHostOnlineTime()));
+            try {
+                profileService.refresh(host.getId(), true);
+            } catch (Exception exception) {
+                log.debug("[collect] Agent 画像拉取失败 hostId={}: {}", host.getId(), exception.getMessage());
+            }
             return CollectOutcome.ok("Agent 上报已回写");
         } catch (Exception e) {
             log.warn("[collect] AGENT 回写失败 hostId={}: {}",

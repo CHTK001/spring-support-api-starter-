@@ -4,23 +4,18 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.api.annotations.ApiPlatform;
 import com.chua.starter.service.SysHolidayService;
-import com.chua.starter.entity.service.SysHoliday;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 import static com.chua.starter.oauth.client.support.constants.AuthConstant.ADMIN;
 import static com.chua.starter.oauth.client.support.constants.AuthConstant.SUPER_ADMIN;
 
 /**
- * 节假日接口
+ * 节假日同步管理接口，公共列表查询由 datasearch 模块提供。
  *
  * @since 2024/8/7
  * @author CH
@@ -57,24 +52,4 @@ public class SysHolidayController {
         }
     }
 
-    /**
-     * 根据年份获取节假日列表
-     * <p>
-     * 如果不传入年份参数，则默认查询当前年份的节假日信息。
-     * </p>
-     *
-     * @param year 年份，例如：2025（可选参数）
-     * @return {@link 返回结果}<0<1>> 节假日列表
-     */
-    @Operation(summary = "节假日(默认查询当前年份)")
-    @GetMapping("/get")
-    public ReturnResult<List<SysHoliday>> getHolidays(
-            @Parameter(description = "年份，例如：2025")
-            @RequestParam(required = false) Integer year) {
-        try {
-            return ReturnResult.of(sysHolidayService.getHolidays(year));
-        } catch (Exception e) {
-            return ReturnResult.illegal("获取节假日失败：" + e.getMessage());
-        }
-    }
 }

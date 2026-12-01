@@ -7,6 +7,7 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 /**
  * 主机文件 MD5 台账的持久化仓库。
@@ -104,7 +106,8 @@ public class HostFileDigestRepository {
     private void migrateLegacyKey() {
         SchemaState schema = readSchema();
         if (!schema.hasDigestKey()) {
-            jdbcTemplate.execute("alter table ms_host_file_digest add column digest_key char(64)");
+            executeSchemaChange("alter table ms_host_file_digest add column digest_key char(64)",
+                    SchemaState::hasDigestKey);
         }
         if (!schema.hasDigestKey() || schema.digestKeyNullable()) {
             List<StoredDigest> pending;
@@ -118,20 +121,47 @@ public class HostFileDigestRepository {
                             where bucket = ? and file_key = ? and digest_key is null
                             """, identity(entry.bucket(), entry.key()), entry.bucket(), entry.key());
                     if (updated != 1) {
-                        throw new IllegalStateException("主机文件指纹台账回填失败: " + entry.key());
+                        StoredDigest concurrent = load(identity(entry.bucket(), entry.key()));
+                        if (concurrent == null || !concurrent.matches(entry.bucket(), entry.key())) {
+                            throw new IllegalStateException("主机文件指纹台账回填失败: " + entry.key());
+                        }
                     }
                 }
             } while (!pending.isEmpty());
-            jdbcTemplate.execute("alter table ms_host_file_digest modify column digest_key char(64) not null");
+            executeSchemaChange("alter table ms_host_file_digest modify column digest_key char(64) not null",
+                    current -> current.hasDigestKey() && !current.digestKeyNullable());
         }
+        schema = readSchema();
         if (!schema.digestKeyPrimary()) {
             if (!schema.digestKeyUnique()) {
-                jdbcTemplate.execute("create unique index uk_ms_host_file_digest_key on " + TABLE + " (digest_key)");
+                executeSchemaChange("create unique index uk_ms_host_file_digest_key on " + TABLE + " (digest_key)",
+                        SchemaState::digestKeyUnique);
             }
-            if (schema.hasPrimaryKey()) {
-                jdbcTemplate.execute("alter table ms_host_file_digest drop primary key");
+            schema = readSchema();
+            if (schema.hasPrimaryKey() && !schema.digestKeyPrimary()) {
+                executeSchemaChange("alter table ms_host_file_digest drop primary key",
+                        current -> !current.hasPrimaryKey() || current.digestKeyPrimary());
             }
-            jdbcTemplate.execute("alter table ms_host_file_digest add primary key (digest_key)");
+            if (!readSchema().digestKeyPrimary()) {
+                executeSchemaChange("alter table ms_host_file_digest add primary key (digest_key)",
+                        SchemaState::digestKeyPrimary);
+            }
+        }
+    }
+
+    /**
+     * 多实例同时启动时，只有数据库已达到目标结构才接纳另一实例刚完成的同一步 DDL。
+     *
+     * @param sql 本台账的结构变更
+     * @param completed 目标结构判定
+     */
+    private void executeSchemaChange(String sql, Predicate<SchemaState> completed) {
+        try {
+            jdbcTemplate.execute(sql);
+        } catch (DataAccessException failure) {
+            if (!completed.test(readSchema())) {
+                throw failure;
+            }
         }
     }
 

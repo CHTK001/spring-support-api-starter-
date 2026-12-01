@@ -1,6 +1,6 @@
 # spring-api-support-common-docker-starter
 
-Docker 独立管理模块：容器、镜像、网络、卷、镜像库与容器模板的完整管理台后端。全部能力经 SSH 在受控 POSIX 主机上执行 `docker` CLI，不要求暴露 Docker TCP 端口（2375/2376）；镜像库走 `DockerRegistryProvider` SPI，长耗时操作统一以 SSE 实时回显。它是 `spring-support-server-starter` 之上的公共业务模块：消费 server 的主机台账与 SSH 连接设施，可由 `spring-api-support-monitor-starter` 等宿主引入。
+Docker 独立管理模块：容器、镜像、网络、卷、镜像库与容器模板的完整管理台后端。全部能力经 SSH 在受控 POSIX 主机上执行 `docker` CLI，不要求暴露 Docker TCP 端口（2375/2376）；镜像库走 `DockerRegistryProvider` SPI，长耗时操作统一以 SSE 实时回显。它是 `spring-api-support-common-server-starter` 之上的公共业务模块：消费 server 的主机台账与 SSH 连接设施，可由 `spring-api-support-monitor-starter` 等宿主引入。
 
 > **通道说明（4.0.0.52 起，源码 `DockerChannel` / `LocalDockerHostRegistrar`）**：实际执行路径由主机台账 `MsServerHost` 的 `serverHostDockerMode` 字段决定，共三种，均为台账数据、不是 `application.yml` 配置项：
 > ① **CMD 通道**（默认）——经 SSH 在目标主机执行 `docker` CLI，本 README 主体流程即此通道；
@@ -22,7 +22,7 @@ flowchart TB
         SVC --> SPIX
         SVC --> STORE
     end
-    subgraph server["spring-support-server-starter（唯一业务依赖）"]
+    subgraph server["spring-api-support-common-server-starter（唯一业务依赖）"]
         DEP["ServerHostService / MsServerHost / ConnectionManager / SshClients<br/>主机台账 + 凭据解析 + SSH 连接池"]
     end
     REMOTE[("受控 POSIX 主机：sshd + docker CLI")]
@@ -31,7 +31,7 @@ flowchart TB
     DEP -->|"SSH 执行 docker CLI"| REMOTE
 ```
 
-依赖方向：本模块 → `spring-support-server-starter`（外加 web / jackson / swagger-annotations / lombok），不依赖 monitor，避免循环依赖（`DockerAutoConfiguration` 类注释口径）；项目发布类型扩展 `DockerProjectTypeProvider` 经 `META-INF/extensions` 由发布侧 `ProjectTypeProviderRegistry` 消费，不走 HTTP 链路。
+依赖方向：本模块 → `spring-api-support-common-server-starter`，框架与注解契约以实际 POM 为准，不依赖 monitor，避免循环依赖（`DockerAutoConfiguration` 类注释口径）；项目发布类型扩展 `DockerProjectTypeProvider` 经 `META-INF/extensions` 由发布侧 `ProjectTypeProviderRegistry` 消费，不走 HTTP 链路。
 
 ## 2. 核心流程图
 
@@ -202,7 +202,7 @@ java -Duser.home=/var/lib/myapp -jar app.jar
 </dependency>
 ```
 
-依赖会传递带入 `spring-support-server-starter`（主机台账 + SSH 连接池）、`spring-boot-starter-web`、`jackson-databind`、`swagger-annotations`；`lombok` 为 `optional`，仅编译本模块时需要。pom 设置 `spring-boot.repackage.skip=true`：只产出标准库 jar，**不能 `java -jar` 直接启动**，必须由宿主应用依赖后运行。
+依赖会传递带入 `spring-api-support-common-server-starter`（主机台账 + SSH 连接池）；Web API、JSON 与 Swagger 注解的依赖归属以实际 POM 为准，Web 容器和数据库驱动由部署壳提供。pom 设置 `spring-boot.repackage.skip=true`：只产出标准库 jar，**不能 `java -jar` 直接启动**，必须由宿主应用依赖后运行。
 
 ### 6.2 最小启用示例
 
@@ -242,7 +242,7 @@ SseEmitter emitter = dockerService.runContainer(1L, request);
 
 | 依赖 | 是否必需 | 缺失影响 |
 |---|---|---|
-| `spring-support-server-starter` | 必需（传递带入） | 无法编译/启动：主机台账、凭据解析、连接池、`ServerConstants`、`ProjectTypeProvider` 扩展点均来自它 |
+| `spring-api-support-common-server-starter` | 必需（传递带入） | 无法编译/启动：主机台账、凭据解析、连接池、`ServerConstants`、`ProjectTypeProvider` 扩展点均来自它 |
 | `spring-boot-starter-web` | 必需（传递带入） | 无 `@RestController` / `SseEmitter`，模块无法工作 |
 | `jackson-databind` | 必需（传递带入） | `docker --format '{{json .}}'` 输出与本地 JSON 持久化无法解析 |
 | `swagger-annotations` / `lombok` | 必需（传递带入）/ 编译期 `optional` | 前者仅 `@Tag`/`@Operation`/`@Schema` 注解、无运行时逻辑；后者仅编译本模块源码时需要，宿主运行期不需要 |
@@ -266,7 +266,7 @@ SseEmitter emitter = dockerService.runContainer(1L, request);
 
 | 相邻模块 | 关系 | 取舍 |
 |---|---|---|
-| `spring-support-server-starter` | 唯一业务依赖：主机台账、凭据解析、SSH 连接池 | 主机/凭据维护在 server 侧；本模块只消费其 Service 契约，不直连其持久层 |
+| `spring-api-support-common-server-starter` | 唯一业务依赖：主机台账、凭据解析、SSH 连接池 | 主机/凭据维护在 server 侧；本模块只消费其 Service 契约，不直连其持久层 |
 | `spring-support-control-starter` | 在 monitor 中并列引入、互相无依赖 | 远程控制（WebRTC 信令）选 control；容器管理选本模块；协议与页面独立，可同时使用 |
 | `spring-api-support-monitor-starter` | 监控部署壳，可装配 Docker 业务 | 只需要 Docker 能力时直接依赖本模块，由自己的宿主提供运行环境 |
 | Docker SDK（docker-java 等） | 本模块未采用 | 需要编程式 Docker API 细粒度控制时自行引入 SDK；本模块定位是「SSH + CLI」的低侵入管理台 |

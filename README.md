@@ -154,7 +154,7 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-common-account-starter` | 核心层 | 账号与渠道：凭据、模型目录、邮件/短信模板、收信与新邮件推送 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-account-starter/README.md) |
 | `spring-api-support-common-server-starter` | 核心层 | 服务器资产与运维：主机、远程终端、ACME、发布与排期 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-server-starter/README.md) |
 | `spring-api-support-common-ai-starter` | 核心层 | 完整 AI 业务：对话、Agent、RAG、生成、模型网关与只读诊断 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-ai-starter/README.md) |
-| `spring-api-support-common-server-mcp-starter` | 核心层 | 经服务器业务契约贡献 MCP 工具，通用传输由 parent 的 mcp 提供 | — | [📖 通用 MCP 文档](../spring-support-parent-starter/spring-support-mcp-starter/README.md) |
+| `spring-api-support-common-server-mcp-starter` | 核心层 | 经服务器业务契约贡献 MCP 工具，通用传输由 parent 的 mcp 提供 | — | [📖 MCP 接入规则](../spring-support-parent-starter/AGENTS.md#mcp-服务端模块2026-11-30-定版) |
 
 ## 依赖关系
 

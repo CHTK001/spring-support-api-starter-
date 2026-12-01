@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.service;
 
 import com.chua.common.support.ai.agent.AgentEvalHook;
-import com.chua.common.support.ai.agent.JdbcAgentEvalRecorder;
+import com.chua.starter.ai.support.agent.persistence.JdbcAgentEvalRecorder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

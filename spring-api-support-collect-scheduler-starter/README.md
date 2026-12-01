@@ -206,7 +206,7 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 - 需要完整租户管理面的系统 —— 本应用仅打包 tenant 契约类（为 datapool 的 `DatasourceTenantLookupAdapter` 提供接口），不扫描 `com.chua.starter.tenant`、不启用租户服务端；
 - 想用嵌入式库（H2 / SQLite）跑演示 —— 生产部署壳按 R7 不携带嵌入式数据库，演示请另起临时模块或把 `COLLECT_DB_URL` 指向真实库。
 
-与相邻模块取舍：同仓库的 `spring-api-support-system-starter` / `spring-api-support-oauth-starter` 提供独立系统能力，而本模块内嵌 common-system 登录（static 协议自签令牌），不需要外部认证中心；AI 能力由 `spring-support-ai-starter` 提供，本模块只是它与 datapool 的装配消费方。
+与相邻模块取舍：同仓库的 `spring-api-support-system-starter` / `spring-api-support-oauth-starter` 提供独立系统能力；本部署壳以实际 POM 为准装配 collect-job、datalake 与 job-mybatis，不默认引入 AI 业务。需要 AI 时由 `spring-api-support-common-ai-starter` 提供，采集执行器通过契约消费，不在本模块实现 AI 业务。
 
 ## 8. 扩展点
 

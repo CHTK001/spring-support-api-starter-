@@ -8,8 +8,7 @@ import com.chua.starter.account.mail.MailboxMessage;
  * <p>账号模块只负责「发现新邮件」，怎么通知由实现方决定：</p>
  * <ul>
  *   <li>统一 SSE 通道由账号模块自带的 {@code AccountEventSseService} 承担，无需额外依赖；</li>
- *   <li>Socket 推送是可选扩展，实现放在独立的
- *       {@code spring-support-account-socket-starter}，按需引入或经 OSGi 后装。</li>
+ *   <li>Socket 推送由本模块内置实现，按宿主的 Socket 启用状态与会话模板装配。</li>
  * </ul>
  *
  * <p>本接口刻意留在账号模块（业务归属方），实现方反向依赖账号模块，

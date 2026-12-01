@@ -1,4 +1,4 @@
-# spring-support-server-starter
+# spring-api-support-common-server-starter
 
 服务器资产与远程运维 starter：主机台账、分组、登录身份与密钥库等资产管理，基于 Guacamole（guacd）的 SSH/RDP/VNC 远程控制 WebSocket 网关与 SSH/VNC/Telnet/RDP 直连桥、SFTP 文件管理、批量命令执行与 cron 计划任务、Git+Maven 发布管理、Docker/Kubernetes 主机工作台、代理池与主机隧道、邮箱、远控令牌、SSE 推送、Arthas/Agent 构件投放、维护计划台账、服务节点管理，以及主机文件/网络/画像/系统管理运行时。在 spring-support 体系中属业务 starter 层：向下依赖 common/datasource/mybatis/filesystem/socket 等 starter 与 utils-* 工具包，向上被 spring-support-monitor-starter、spring-api-support-common-docker-starter 依赖；以内部库形式由宿主应用引入，经 `ServerAutoConfiguration` 自动装配。
 
@@ -9,7 +9,7 @@ flowchart LR
     MON["spring-support-monitor-starter"] --> SERVER
     DOC["spring-api-support-common-docker-starter"] --> SERVER
 
-    subgraph SERVER["spring-support-server-starter"]
+    subgraph SERVER["spring-api-support-common-server-starter"]
         direction TB
         AUTO["自动装配层：ServerAutoConfiguration<br/>ServerUploadEnvironmentPostProcessor"]
         WEB["接入层：REST Controller（/ms/server/**）<br/>5 个 WS 端点（TerminalWebSocketConfig）<br/>SSE Hub（HostAssetsSseHub / ReleaseSseHub）"]
@@ -22,7 +22,7 @@ flowchart LR
 
     SERVER --> BROTHER["兄弟 starter：common / datasource / mybatis<br/>filesystem / socket / socket-sse / swagger"]
     SERVER --> UTILS["utils-*：ssh / winrm / guacamole / email<br/>git / maven / datasearch / common"]
-    SERVER -. optional .-> AI["spring-support-ai-starter"]
+    SERVER -. 共享契约 Bean .-> AI["宿主按需装配 AI 能力"]
     SERVER -. optional .-> JOB["spring-support-job-starter"]
 ```
 
@@ -279,7 +279,7 @@ server:
 ```xml
 <dependency>
     <groupId>com.chua</groupId>
-    <artifactId>spring-support-server-starter</artifactId>
+    <artifactId>spring-api-support-common-server-starter</artifactId>
     <version>4.0.0.51</version>
 </dependency>
 ```
@@ -374,7 +374,7 @@ Spring 层扩展：自定义 `ReleaseAiCapability` Bean 替换默认实现（带
 ## 9. 常见问题
 
 **Q1：引入依赖后模块没装配？**
-确认三点：宿主是 Spring Boot 4.x 应用（自动配置走 `AutoConfiguration.imports`，非 spring.factories）；坐标为 `com.chua:spring-support-server-starter:4.0.0.51`；未在排除列表排除 `ServerAutoConfiguration`。本模块产出原始 jar（boot 插件 `skip=true`），勿自行 repackage 以免破坏 `com.chua.starter.server.support.*` 类结构。
+确认三点：宿主是 Spring Boot 4.x 应用（自动配置走 `AutoConfiguration.imports`，非 spring.factories）；坐标为 `com.chua:spring-api-support-common-server-starter:4.0.0.51`；未在排除列表排除 `ServerAutoConfiguration`。本模块产出标准库 jar，勿自行 repackage 以免破坏 `com.chua.starter.server.support.*` 类结构。发布排期由核心内置 job 适配提供。
 
 **Q2：`plugin.server.support.enabled=false` 了，为什么接口还在？**
 该键只是服务信息面板展示旗标，本模块没有 `@ConditionalOnProperty`，monitor / docker 直接注入本模块服务，真要停用只能移除依赖。串口虽有 `plugin.server.support.serial.enabled`，但后端目前只做属性绑定、不据此装配任何组件，串口 WS 端点也未在本模块注册。

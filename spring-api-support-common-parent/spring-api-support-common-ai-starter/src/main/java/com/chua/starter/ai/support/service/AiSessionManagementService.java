@@ -1,12 +1,15 @@
 package com.chua.starter.ai.support.service;
 
-import com.chua.starter.ai.support.manage.common.ApiErrorCode;
-import com.chua.starter.ai.support.manage.common.ApiException;
-import com.chua.starter.ai.support.util.AiUserContext;
+import com.chua.starter.common.support.api.permission.PermissionRules;
+import com.chua.starter.common.support.oauth.AuthService;
+import com.chua.starter.common.support.oauth.CurrentUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -27,6 +30,9 @@ public class AiSessionManagementService {
     /** 本模块会话与消息的查询出口。 */
     private final JdbcTemplate jdbcTemplate;
 
+    /** 仅消费平台身份契约；宿主未装配鉴权时拒绝读取。 */
+    private final ObjectProvider<AuthService> authService;
+
     /** 管理视图仅公开必要元信息，不返回会话设置、工作目录或凭据。 */
     private static final String SESSION_COLUMNS = "sys_ai_session_id, sys_ai_session_title, sys_user_id, "
             + "model_id, character_id, is_archived, create_time, update_time";
@@ -42,12 +48,12 @@ public class AiSessionManagementService {
      * @return 分页与服务端确认的查看范围
      */
     public SessionPage list(String scope, String archive, String keyword, int page, int pageSize) {
-        String actor = requireActor();
-        boolean admin = AiUserContext.isAdmin();
+        Actor actor = requireActor();
+        boolean admin = actor.admin();
         String selectedScope = choice(scope, "mine", List.of("mine", "all"));
         String selectedArchive = choice(archive, "all", List.of("all", "active", "archived"));
         if ("all".equals(selectedScope) && !admin) {
-            throw new ApiException(ApiErrorCode.FORBIDDEN, "仅管理员可查看全部用户会话");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员可查看全部用户会话");
         }
         int current = Math.max(page, 1);
         int size = pageSize < 1 ? 20 : Math.min(pageSize, 100);
@@ -55,7 +61,7 @@ public class AiSessionManagementService {
         List<Object> args = new ArrayList<>();
         if ("mine".equals(selectedScope)) {
             where.append(" AND sys_user_id = ?");
-            args.add(actor);
+            args.add(actor.id());
         }
         if ("archived".equals(selectedArchive)) {
             where.append(" AND is_archived = ?");
@@ -129,27 +135,35 @@ public class AiSessionManagementService {
         return new MessagePage(items, total, current, size);
     }
 
-    /** @return 有效登录用户，匿名兜底编号 0 同样拒绝。 */
-    private static String requireActor() {
-        String actor = AiUserContext.requireUserId();
-        if ("0".equals(actor)) {
-            throw new ApiException(ApiErrorCode.UNAUTHORIZED, "请先登录");
+    /** @return 当前身份快照，空身份与匿名兜底编号 0 均拒绝。 */
+    private Actor requireActor() {
+        AuthService service = authService.getIfAvailable();
+        CurrentUser user = service == null ? null : service.getCurrentUser();
+        String id = user == null ? null : user.getUserId();
+        if (id == null || id.isBlank() || "0".equals(id)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录");
         }
-        return actor;
+        return new Actor(id, user.hasRole(new String[]{PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN}));
     }
 
     /** @param id 会话主键 @return 本人或管理员可读取的已存在会话 */
     private SessionView readableSession(String id) {
-        String actor = requireActor();
+        Actor actor = requireActor();
         Long sessionId = numericId(id);
         if (sessionId == null) {
-            throw new ApiException(ApiErrorCode.NOT_FOUND, "会话不存在");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "会话不存在");
+        }
+        List<Object> args = new ArrayList<>();
+        args.add(sessionId);
+        String ownerFilter = actor.admin() ? "" : " AND sys_user_id = ?";
+        if (!actor.admin()) {
+            args.add(actor.id());
         }
         List<SessionView> items = jdbcTemplate.query("SELECT " + SESSION_COLUMNS
-                        + " FROM sys_ai_session WHERE sys_ai_session_id = ?",
-                (rs, row) -> sessionView(rs), sessionId);
-        if (items.isEmpty() || (!actor.equals(items.get(0).userId()) && !AiUserContext.isAdmin())) {
-            throw new ApiException(ApiErrorCode.NOT_FOUND, "会话不存在");
+                        + " FROM sys_ai_session WHERE sys_ai_session_id = ?" + ownerFilter,
+                (rs, row) -> sessionView(rs), args.toArray());
+        if (items.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "会话不存在");
         }
         return items.get(0);
     }
@@ -164,7 +178,7 @@ public class AiSessionManagementService {
     private static String choice(String value, String fallback, List<String> allowed) {
         String selected = value == null || value.isBlank() ? fallback : value;
         if (!allowed.contains(selected)) {
-            throw new ApiException(ApiErrorCode.INVALID_PARAM, "筛选条件无效");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "筛选条件无效");
         }
         return selected;
     }
@@ -198,6 +212,10 @@ public class AiSessionManagementService {
     /** @param time 数据库时间 @return 毫秒时间戳；缺失保持 null */
     private static Long epochMillis(Timestamp time) {
         return time == null ? null : time.toInstant().toEpochMilli();
+    }
+
+    /** @param id 平台账号编号 @param admin 是否拥有跨账号只读权限 */
+    private record Actor(String id, boolean admin) {
     }
 
     /**

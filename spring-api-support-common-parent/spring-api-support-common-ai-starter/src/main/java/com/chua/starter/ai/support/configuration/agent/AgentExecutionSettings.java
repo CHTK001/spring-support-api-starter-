@@ -142,9 +142,6 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
     public void validateCapabilities(Agent agent, AgentMode effectiveMode) {
         Set<String> features = agent.supportedFeatures();
         require(features, "mode:" + effectiveMode.name(), "编排模式 " + effectiveMode);
-        if (shellTool && features.contains("native-read-only")) {
-            throw new IllegalArgumentException("所选只读 CLI 运行时不能启用命令工具，请关闭 Shell 工具");
-        }
         if (!shellTool) require(features, "shell-control", "关闭命令工具");
         if (planMaxTask > 0) require(features, "planning", "规划任务上限");
         if (retry.maxRetries() > 0) require(features, "retry", "失败重试");
@@ -158,12 +155,15 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
     /**
      * 应用与渠道无关的执行配置。
      *
-     * <p>按配置下发命令工具开关，不支持的开启请求由能力校验明确拒绝。</p>
+     * <p>原生只读运行时（如 Codex / Claude CLI）没有宿主机命令工具，其原生沙箱已限定为只读；
+     * 平台默认的 {@code shell_tool=true} 不应因此中断会话，显式关闭仍下发。</p>
      *
      * @param agent 运行时
      */
     public void apply(Agent agent) {
-        agent.shellTool(shellTool);
+        if (!shellTool || !agent.supportedFeatures().contains("native-read-only")) {
+            agent.shellTool(shellTool);
+        }
         if (planMaxTask > 0) agent.planMaxTask(planMaxTask);
         if (agent.supportedFeatures().contains("retry")) agent.retryConfig(retry.config());
         if (agent.supportedFeatures().contains("compression")) agent.compressionConfig(compression.config());

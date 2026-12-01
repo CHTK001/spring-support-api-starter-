@@ -1,8 +1,8 @@
-# spring-support-ai-starter
+# spring-api-support-common-ai-starter
 
-把 AI 能力以 Spring Boot Starter 形式装配进宿主：对话（同步 / SSE 流式）、Agent 编排、RAG 知识库、OCR / 版面 / 试卷、人脸 / 重识别、图像识别与上色、文生图 / 文生视频、用量计价、多协议网关、设置中心。在 spring-support 体系中是**业务能力层 starter**：向下消费 `utils-support-*` 底层库与 `spring-support-account-starter` 的渠道契约，向上由部署宿主依赖。独立启动选择 `spring-support-ai-application-starter`，只读诊断选择 `spring-support-ai-actuator-starter`。
+把 AI 完整业务以 Spring Boot Starter 形式装配进宿主：对话（同步 / SSE 流式）、Agent 编排、RAG 知识库、OCR / 版面 / 试卷、人脸 / 重识别、图像识别与上色、文生图 / 文生视频、用量计价、多协议网关、设置中心与只读诊断。在 API common 层向下消费 `utils-support-*` 与通用 starter，渠道契约由同层 `spring-api-support-common-account-starter` 提供；本模块只输出库 jar，不提供独立应用壳。
 
-> 边界口径：渠道管理（渠道表、Mapper、CRUD、凭据、管理 API）整体属于 `spring-support-account-starter`。本模块只通过其 Service 契约读取渠道数据做路由与鉴权，不 import 其 Mapper、不实现渠道业务规则；渠道变更经 `ChannelCatalogChangedEvent` 单向通知。
+> 边界口径：渠道管理（渠道表、Mapper、CRUD、凭据、管理 API）整体属于 `spring-api-support-common-account-starter`。本模块只通过其 Service 契约读取渠道数据做路由与鉴权，不 import 其 Mapper、不实现渠道业务规则；渠道变更经 `ChannelCatalogChangedEvent` 单向通知。
 
 ## 1. 架构图
 
@@ -12,7 +12,7 @@ flowchart TB
         MON["spring-support-monitor-starter"]
         SYS["system / oauth 等业务服务"]
     end
-    subgraph ai["spring-support-ai-starter（本模块）"]
+    subgraph ai["spring-api-support-common-ai-starter（本模块）"]
         direction TB
         AUTO["自动装配层：AutoConfiguration.imports 8 个（无 spring.factories）"]
         CFG["配置层：4 个 @ConfigurationProperties 前缀 + 8 个能力客户端管理器（懒构建 + 事件重建）"]
@@ -21,7 +21,7 @@ flowchart TB
         SPI["SPI 层：META-INF/extensions 11 个登记文件（含失效登记）+ META-INF/services 4 个"]
         AUTO --> CFG --> WEB --> SVC --> SPI
     end
-    ACC["spring-support-account-starter<br/>渠道表 / 凭据 / 管理 API"]
+    ACC["spring-api-support-common-account-starter<br/>渠道表 / 凭据 / 管理 API"]
     DS["spring-support-datasearch-starter<br/>ProviderLimitMechanism / 余额解析"]
     UTIL["utils-support-*<br/>deeplearning / openai / zhipu / zai / mosi / onnx / jvector / milvus"]
     COM["spring-support-common-starter / utils-support-common-starter<br/>SPI 契约与共享工具"]
@@ -353,7 +353,7 @@ chua:
 ```xml
 <dependency>
     <groupId>com.chua</groupId>
-    <artifactId>spring-support-ai-starter</artifactId>
+    <artifactId>spring-api-support-common-ai-starter</artifactId>
     <version>4.0.0.51</version>
 </dependency>
 ```
@@ -387,20 +387,20 @@ AiChatResult result = chatFacade.callForResult(req);
 
 | 依赖 / 资源 | 缺失时行为 |
 |---|---|
-| `spring-boot-starter-actuator`（optional） | 不引入则 `ai-*` 端点不装配，对话主链路不受影响 |
+| `spring-boot-starter-actuator`（随核心带入） | 四组 `ai-*` 只读端点由核心提供，仍遵守原有启用与暴露开关 |
 | 站内消息适配器（由 `spring-api-support-common-system-starter` 提供） | 宿主未装配适配器时，余额低量消息告警跳过；不影响余额查询主链路 |
 | MySQL（`sys_ai_*` 表） | **硬前提**：`AiConfiguration` 无条件 Mapper 扫描，缺库启动失败；表由 `db/init/V7.7__init_all_ai.sql` 初始化 |
 | Redis | **可降级**：`CacheResilienceConfiguration` 把缓存读写异常降为 WARN，读回源 DB |
 | ONNX 模型权重（`utils-support-models-onnx-*`） | 刻意不引入，由应用按需声明；缺模型时对应能力报「未配置」 |
 
-> 独立启动：选择 `spring-support-ai-application-starter`，主类 `com.chua.starter.aiapplication.AiStarterApplication`，默认端口 **8787**；`ai-starter.yml` 随独立宿主提供，**不能改名成 `application.yml`**。核心始终输出库 jar，独立宿主以 `-Dspring-boot.repackage.skip=false` 构建 `*-exec.jar`。诊断扩展保留四组只读端点及原配置开关。
+> 本模块没有启动主类和固定端口。部署宿主负责 Web 容器、数据库驱动、配置与打包；核心内置四组只读诊断端点，保留原配置开关。
 
 ## 7. 使用场景
 
 适用：
 
 - 业务宿主嵌入 AI 能力：monitor / system / oauth 等以 jar 引入，注入 `AiChatFacadeService` 即得对话 / 流式 / 工具调用。
-- 独立 AI 中台：用 `spring-support-ai-application-starter` 跑在 8787，承载会话、设置中心、模型管理、用量看板及只读诊断。
+- AI 中台宿主：由 API 应用装配本模块，承载会话、设置中心、模型管理、用量看板及只读诊断。
 - 知识库与文档结构化：RAG 建库问答；OCR + 版面 + 试卷识别 / 批改。
 - 多协议模型网关与用量运营：暴露 OpenAI / Claude / Gemini 兼容端点，配合限流、计价、日聚合做成本管控。
 
@@ -409,7 +409,7 @@ AiChatResult result = chatFacade.callForResult(req);
 - 只需链式图像 API（`AiChat` / `AiService`）时，直接用底层 `utils-support-deeplearning-starter`，不必引入本 starter 的 Web 与持久层。
 - 没有 MySQL 的轻量环境慎用：本模块无条件扫描 `sys_ai_*` Mapper，缺库起不来。
 
-与相邻模块取舍：渠道管理（表 / CRUD / 凭据 / 管理 API）在 `spring-support-account-starter`，本模块只消费；厂商限流机制与余额解析在 `spring-support-datasearch-starter`；`swagger-annotations` 仅用于接口文档注解，不引入 swagger UI。
+与相邻模块取舍：渠道管理（表 / CRUD / 凭据 / 管理 API）在 `spring-api-support-common-account-starter`，本模块只消费；厂商限流机制与余额解析在 `spring-support-datasearch-starter`；`swagger-annotations` 仅用于接口文档注解，不引入 swagger UI。
 
 ## 8. 扩展点
 
@@ -449,7 +449,7 @@ AiChatResult result = chatFacade.callForResult(req);
 - **`plugin.ai.chat` 是双条件装配**：`enabled=true` 且 `app-key` 非空才创建 `yamlChatClient`；只开开关不给密钥不会起客户端（避免「显示可用、调用必 401」）。
 - **协议网关是双开关**：`plugin.protocol.enable=true`（yaml，重启生效）+ 设置表 `runtime.protocol_server_enabled=true` 同时满足；过滤器在启动期装配，运行期改设置不会摘除已注册端点。
 - **`plugin.ai.settings.*` 优先级最高**：yaml 钦定键会压住设置页与用户覆盖；升级或交接时先盘点 yaml 里残留的钦定键，避免「设置页改了不生效」的排查弯路。
-- **`ai-starter.yml` 不要改名成 `application.yml`**：类路径首匹配会顶掉宿主配置；独立启动固定 8787 端口，构建可执行包用 `-Dspring-boot.repackage.skip=false`。
+- **公共业务库不携带宿主配置**：Web 容器、监听端口、数据库驱动与应用配置由部署宿主提供，不向消费方注入 `application.yml`。
 - **ONNX 模型权重按需引入**：`utils-support-models-onnx-*` 刻意不传递依赖；缺模型的能力报「未配置」，不影响其它能力启动。
 - **`aiCacheManager` 未标 `@Primary`**：注入缓存请按名引用（`@Qualifier("aiCacheManager")`），避免与宿主缓存管理器产生歧义。
 - **Actuator 端点只读**：`/actuator/ai-config`、`/actuator/ai-models`、`/actuator/ai-beans`、`/actuator/ai-cache` 仅用于观测，不要接自动化写操作。

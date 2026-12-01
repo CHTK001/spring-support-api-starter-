@@ -65,6 +65,12 @@
 
 渠道管理整体属于 `spring-api-support-common-account-starter`；`spring-api-support-common-ai-starter` 只是 `FreeChatClient` 消费方。渠道规则只在 common-account 实现，common-ai 只消费契约，部署壳只做装配。
 
+## Agent 业务持久化归属（2026-12-01 用户明确）
+
+- Agent 底层核心只提供通用执行与存储契约、进程内默认状态；`pages/ai` 对应 AI 业务后端负责配置、会话、审批、挂起状态、运行记录、评测、长期记忆及 CLI 原生会话映射的持久化。
+- 持久化实现通过底层契约注入，不让 utils 反向依赖业务模块；前端只经后端 API 读写，不直接实现数据库规则。
+- 托管 Agent、会话 Agent 与独立子 Agent 共用业务装配器，先确定授权目录和权限，再注入记忆及原生运行时状态存储；默认核心运行不得自行建表或选择长期目录。
+
 ### OpenAI 双协议选择（2026-12-01 定版）
 
 - 渠道协议持久化在 `extra.protocol`（创建/编辑都写入），历史数据仍可从模型能力节点回退；解析统一走 `ProviderProtocols`，混装协议不猜。

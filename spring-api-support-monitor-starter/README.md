@@ -1,6 +1,6 @@
 # spring-api-support-monitor-starter
 
-服务器监控中心应用模块（启动类 `MonitorServerApplication`），装配服务器/组件布局与系统指标（APM）代理接口。ACME 完整业务由 `spring-support-server-starter` 提供，本模块通过依赖装配，不再持有 ACME 控制器、服务、持久层、任务或建表脚本。证书页位于前端 `pages/server`，管理接口统一使用 `/v1/cert/**`。
+服务器监控中心应用模块（启动类 `MonitorServerApplication`），装配服务器/组件布局与系统指标（APM）代理接口。ACME 完整业务由 `spring-api-support-common-server-starter` 提供，本模块通过依赖装配，不再持有 ACME 控制器、服务、持久层、任务或建表脚本。证书页位于前端 `pages/server`，管理接口统一使用 `/v1/cert/**`。
 
 > 历史说明：Docker 软件库（在线搜索/私有仓库同步）功能于 2026-07-28 暂时移除，相关接口（`/v1/system/soft/*`）暂不可用，后续按需恢复。
 
@@ -32,7 +32,7 @@ flowchart TB
         B3["spring-support-datasource-starter"]
         B4["spring-support-job-starter"]
         B5["spring-support-socket-starter / socket-io-starter"]
-        B6["spring-support-server-starter（含 ACME 完整业务）"]
+        B6["spring-api-support-common-server-starter（含 ACME 完整业务）"]
         B7["spring-api-support-common-service-starter"]
         B8["spring-api-support-oauth-starter"]
     end
@@ -48,7 +48,7 @@ flowchart TB
 
 ## 2. ACME 业务边界
 
-ACME 的控制器、服务、任务与三张表均归 `spring-support-server-starter`；本模块只通过依赖装配，不定义任何 ACME 业务实现。
+ACME 的控制器、服务、任务与三张表均归 `spring-api-support-common-server-starter`；本模块只通过依赖装配，不定义任何 ACME 业务实现。
 
 ```mermaid
 flowchart LR
@@ -70,9 +70,9 @@ flowchart LR
 | 服务器主机管理 | `MonitorServerController`、`MonitorServerServiceImpl` | `/v1/gen/server/page`、`/list`、`/options`、`/detail/{serverId}`、`/save`、`/update`、`/remove/{serverId}` |
 | 服务器布局 | `ServerLayoutController`、`MonitorSysGenServerLayoutServiceImpl` | `/v1/gen/server/layout/**`：列表、默认布局、保存/更新/删除、从组件生成、应用、复制、按类型查询、组件图表配置 |
 | 组件布局 | `ServerComponentLayoutController`、`MonitorSysGenServerComponentLayoutServiceImpl` | `/monitor/server/component/layout/**`：查询、保存/更新/删除、批量位置、启停、统计、复制、重置 |
-| ACME 账户/证书/订单（server 提供） | `spring-support-server-starter` 的 ACME 服务族 | `/v1/cert/**`：账户 CRUD、申请、续签、吊销、下载、重新验证、订单、统计 |
-| ACME HTTP-01 验证（server 提供） | `spring-support-server-starter` 的 challenge 服务 | `GET /.well-known/acme-challenge/{token}` |
-| 证书自动续签（server 提供） | `spring-support-server-starter` 的续签任务 | `@Scheduled(cron = ${monitor.acme.renew-cron:0 0 2 * * ?})` |
+| ACME 账户/证书/订单（server 提供） | `spring-api-support-common-server-starter` 的 ACME 服务族 | `/v1/cert/**`：账户 CRUD、申请、续签、吊销、下载、重新验证、订单、统计 |
+| ACME HTTP-01 验证（server 提供） | `spring-api-support-common-server-starter` 的 challenge 服务 | `GET /.well-known/acme-challenge/{token}` |
+| 证书自动续签（server 提供） | `spring-api-support-common-server-starter` 的续签任务 | `@Scheduled(cron = ${monitor.acme.renew-cron:0 0 2 * * ?})` |
 | 系统指标（APM）代理 | `SystemMetricController`、`SystemMetricRegistry`、`SystemMetricProvider` SPI | `/api/apm/**`（GET/POST/PUT/DELETE/PATCH）、`/api/apm/stream`（SSE）、`/api/apm/provider` |
 | APM 自动装配 | `SystemMetricAutoConfiguration`、`SystemMetricControllerRegistrar` | `META-INF/spring/...AutoConfiguration.imports` |
 | ACME 自动装配（server 提供） | `com.chua.starter.server.support.acme.config.AcmeAutoConfiguration` | server 的 `AutoConfiguration.imports`；原生 `/v1/cert/**` |
@@ -160,8 +160,8 @@ Maven 坐标：
 **与相邻模块取舍：**
 
 - 与 `spring-api-support-system-starter`：系统服务可共享同一套 APM 自动装配；以监控大屏、证书为主诉求时选本模块；
-- 与 `spring-support-account-starter`：账号、渠道等用户体系在 account，本模块不含用户业务，仅经 `spring-api-support-oauth-starter` 做接入（且默认 `plugin.oauth.enable=false`）；
-- 只需证书业务时直接引入 `spring-support-server-starter`；无需为 ACME 引入本应用模块。
+- 与 `spring-api-support-common-account-starter`：账号、渠道等用户体系在 account，本模块不含用户业务，仅经 `spring-api-support-oauth-starter` 做接入（且默认 `plugin.oauth.enable=false`）；
+- 只需证书业务时直接引入 `spring-api-support-common-server-starter`；无需为 ACME 引入本应用模块。
 
 ## 8. 扩展点
 

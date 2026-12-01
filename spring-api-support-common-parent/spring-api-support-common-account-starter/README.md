@@ -1,22 +1,22 @@
-# spring-support-account-starter
+# spring-api-support-common-account-starter
 
-账号与渠道域 starter：**统一账号**（密钥 / 邮箱 / 短信 / AppKey / Cookie 池）、**渠道管理**（登录态渠道 + 免登录对话 / 文生图 / 文生视频 / 图生 3D）、**消息模板**、**收发信箱**、**发送日志**与**上游余额查询**。在 spring-support 体系中，它是账号与渠道能力的唯一归属模块：宿主应用引入即获得完整能力（Controller / Service / Mapper / 建表脚本一并带入）；`spring-support-ai-starter` 只是这些能力的消费方，依赖方向唯一 `account ← ai`，渠道数据变更通过 `ChannelCatalogChangedEvent` 单向广播，本模块不反向依赖 AI。
+账号与渠道域 starter：**统一账号**（密钥 / 邮箱 / 短信 / AppKey / Cookie 池）、**渠道管理**（登录态渠道 + 免登录对话 / 文生图 / 文生视频 / 图生 3D）、**消息模板**、**收发信箱**、**发送日志**与**上游余额查询**。它是账号与渠道能力的唯一归属模块：宿主引入即获得完整能力（Controller / Service / Mapper / 建表脚本一并带入）；同层 `spring-api-support-common-ai-starter` 只是消费方，依赖方向唯一 `account ← ai`，渠道变更通过 `ChannelCatalogChangedEvent` 单向广播，本模块不反向依赖 AI。
 
-> 基线：版本 `4.0.0.51`（继承父 POM `spring-support-parent-starter`），Spring Boot 4.x，Java 25，持久层走 `mybatis-plus-spring-boot4-starter`。
+> 基线：版本 `4.0.0.51`（继承父 POM `spring-api-support-common-parent`），Spring Boot 4.x，Java 25，持久层走 `mybatis-plus-spring-boot4-starter`。跨仓迁移保留原 Java 包名与 SPI FQN。
 
 ## 1. 架构图
 
 ```mermaid
 flowchart TB
     HOST["宿主应用（设备 / 模板 / AI 控制台等 Spring Boot 4 服务）"]
-    ACC["spring-support-account-starter（本模块）<br/>统一账号 + 渠道管理 + 消息模板 + 收发信"]
-    AI["spring-support-ai-starter<br/>FreeChatClient 消费方：路由 / 探针 / 指标"]
+    ACC["spring-api-support-common-account-starter（本模块）<br/>统一账号 + 渠道管理 + 消息模板 + 收发信"]
+    AI["spring-api-support-common-ai-starter<br/>FreeChatClient 消费方：路由 / 探针 / 指标"]
     COMMON["spring-support-common-starter<br/>契约：AccountChannelAuthManager / ChannelUpstream* / Keyless*Channel"]
     MB["spring-support-mybatis-starter<br/>+ mybatis-plus-spring-boot4-starter"]
     DS["spring-support-datasearch-starter<br/>CreditQueryProvider / CreditSigner"]
     EMAIL["utils-support-email-starter<br/>IMAP / POP3 收信 + EmailPush 发信"]
     DUCK["utils-support-duckduckgo-starter<br/>ChatClient 扩展 duckduckgo"]
-    SOCKET["spring-support-socket-starter（optional）"]
+    SOCKET["spring-support-socket-starter（核心内置通知契约）"]
 
     HOST --> ACC
     AI -->|"account ← ai 单向依赖"| ACC
@@ -86,7 +86,7 @@ sequenceDiagram
 | 打印模板（hiprint） | `TemplateController`、`TemplateServiceImpl`、`SourceSyncerRegistry` | `/api/template`：分页 / 设计器 / 打印机 / sync 来源同步 |
 | 发送日志 | `SendLogController`、`SendLogService` | `/api/accounts/send-logs`（分页查询 / `?before=` 清理） |
 | 账号事件推送 | `AccountEventController`、`AccountEventSseService` | `/api/accounts/events`（GET / POST SSE） |
-| 定时任务 | `SmsDirectoryPoller`、`MailNewMessagePoller`、`ChannelHealthLogCleaner`（新邮件通知的 Socket 实现在独立扩展 `spring-support-account-socket-starter`） | `@Scheduled`，全部有开关门控（见第 5 节） |
+| 定时任务 | `SmsDirectoryPoller`、`MailNewMessagePoller`、`ChannelHealthLogCleaner`（新邮件 Socket 通知由本模块内置） | `@Scheduled`，全部有开关门控（见第 5 节） |
 | 自动装配 | `AccountAutoConfiguration`、`AccountChannelCacheConfiguration`、`TemplateAutoConfiguration` | `META-INF/spring/...AutoConfiguration.imports` |
 
 建表脚本集中在 `src/main/resources/db/init/V8.1__init_all_account.sql`（17 张表，`CREATE TABLE IF NOT EXISTS` 幂等）与 `V8.1__initdata_all_account.sql`（种子数据），由宿主的 FlywayLike 机制按版本执行；`ChannelConnectionSchemaMigrator` 启动后为 `sys_account_channel_connection` 幂等补列与联合索引。
@@ -305,7 +305,7 @@ Maven 坐标：
 ```xml
 <dependency>
     <groupId>com.chua</groupId>
-    <artifactId>spring-support-account-starter</artifactId>
+    <artifactId>spring-api-support-common-account-starter</artifactId>
     <version>4.0.0.51</version>
 </dependency>
 ```
@@ -339,7 +339,7 @@ curl -X POST http://localhost:8080/api/channels/chat-duckduckgo/chat \
 
 可选 / 特殊依赖说明：
 
-- 新邮件通知：SSE 由账号模块自带（`AccountEventSseService`），通过 `NewMailNotifier` 契约支持可安装的通知实现。Socket 推送实现在独立扩展 `spring-support-account-socket-starter`（按需引入或经 OSGi 后装）；未安装时轮询器取不到实现，只走 SSE 通道，不报错、不影响轮询。
+- 新邮件通知：SSE 由账号模块自带（`AccountEventSseService`），Socket 推送由本模块内置的 `SocketNewMailPublisher` 实现 `NewMailNotifier`。具体协议由宿主选择；未开启 Socket 或无会话模板时只走 SSE，不影响轮询。
 - `utils-support-duckduckgo-starter`：免登录渠道的 ChatClient 扩展。渠道侧只按扩展名解析，缺失时优雅降级为「空模型 + 明确提示」（`available=false`），不需要可在宿主 POM 里排除。
 - `lombok`、`jakarta.servlet-api` 为 `provided`，由宿主编译环境提供；其余依赖（common / mybatis / datasearch / email 等）随坐标必选带入，缺失会直接影响对应能力装配。
 
@@ -354,7 +354,7 @@ curl -X POST http://localhost:8080/api/channels/chat-duckduckgo/chat \
 
 **不适用 / 慎用**：
 
-- 只想要模型路由、探针、指标、ONNX 物化——那是 `spring-support-ai-starter` 的职责，本模块不含。
+- 只想要模型路由、探针、指标、ONNX 物化——那是 `spring-api-support-common-ai-starter` 的职责，本模块不含。
 - 不需要 Web / 数据库能力的纯工具库——本模块强依赖 Web 与 MyBatis-Plus，引入即带入 Controller 与建表脚本（R5：先确认宿主真的需要）。
 
 **与相邻模块的取舍**：渠道表 / 渠道 CRUD / 模型开关用本模块（渠道管理整体归 account，仓库铁律）；按模型路由对话、探针、`sys_ai_provider_metric` 用 `ai-starter`（经 SPI 取用渠道能力）；「去哪查余额」的字段解析 / 签名在 `datasearch-starter`（本模块持有上游配置并提供统一出口）；免登录模型目录由 `common-starter` 的 `KeylessChatChannel` / `KeylessMediaChannel` 契约声明，不进 `sys_account_channel_model`。

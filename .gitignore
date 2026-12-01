@@ -181,3 +181,7 @@ node_modules/.tmp/
 
 
 osgi-cache/
+
+# 服务器上传路径配置器是源码包，不是运行时 environment 目录。
+!spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/config/environment/
+!spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/config/environment/*.java

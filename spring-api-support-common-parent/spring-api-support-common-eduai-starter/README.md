@@ -1,6 +1,6 @@
 # spring-api-support-common-eduai-starter
 
-教育 AI 公共业务模块：面向 K12 教学场景提供题库管理、AI 组卷、AI 阅卷（扫描识别 + SSE 进度）、知识库语义检索、错题库、考试管理，以及汉字/成语/古诗/词语/昆虫等语文与自然素质教育语料接口。向下消费 `spring-support-ai-starter` 的 AI 管线与 account / oauth 等能力，向宿主提供 `/v2/edu/**` REST API；可执行工作台由 `spring-api-support-eduai-starter` 装配。
+教育 AI 公共业务模块：面向 K12 教学场景提供题库管理、AI 组卷、AI 阅卷（扫描识别 + SSE 进度）、知识库语义检索、错题库、考试管理，以及汉字/成语/古诗/词语/昆虫等语文与自然素质教育语料接口。消费同层 `spring-api-support-common-ai-starter` 的 AI 管线与 common-account / oauth 等能力，向宿主提供 `/v2/edu/**` REST API；可执行工作台由 `spring-api-support-eduai-starter` 装配。
 
 - 自动配置入口：`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` → `com.chua.starter.eduai.configuration.EduAiAutoConfiguration`（本模块未使用已废弃的 `spring.factories` 机制）。
 - 本模块只产出业务库；`com.chua.starter.eduai.EduAiApplication` 位于部署壳 `spring-api-support-eduai-starter`。
@@ -22,8 +22,8 @@ flowchart TB
         AC -. 仅工作台/宿主显式扫描时装配 .-> SPI
     end
     subgraph siblings["依赖的兄弟 starter"]
-        AI["spring-support-ai-starter<br/>PaperPipelineProperties / PaperScanPipeline / PaperAiService"]
-        ACCOUNT["spring-support-account-starter<br/>TemplateService 统一模板库"]
+        AI["spring-api-support-common-ai-starter<br/>PaperPipelineProperties / PaperScanPipeline / PaperAiService"]
+        ACCOUNT["spring-api-support-common-account-starter<br/>TemplateService 统一模板库"]
         OAUTH["spring-support-oauth-starter<br/>@Permission / CredentialProvider / LoginHandler 契约"]
         COLLECT["spring-support-collect-starter<br/>/v2/collect/** 采集平台"]
     end
@@ -359,7 +359,7 @@ plugin:
 
 | 依赖 | 何时可选 | 缺了会怎样 |
 |:-----|:---------|:-----------|
-| `spring-support-ai-starter` | 必需（已 exclusion `spring-boot-starter-web`） | 无它则 AI 组卷、阅卷判分、模型调用整条管线不可用；WebMVC 由宿主提供 |
+| `spring-api-support-common-ai-starter` | 必需 | 无它则 AI 组卷、阅卷判分、模型调用整条管线不可用；Web 容器由宿主提供，不用消费方 exclusions 掩盖上游依赖 |
 | `spring-support-collect-starter` | 不需要「采集管理」页时可移除 | `/v2/collect/**` 请求 404（页面能加载） |
 | `utils-support-deeplearning-starter` | 不用扫描阅卷时可移除 | ONNX 模型资产（paddleocrv6-tiny / ppdoclayoutv3 / doc-orientation，约 137MB）**不随 maven 分发**，需按 `-Ddeeplearning.model.root-dir`（默认 `models/onnx`）部署；缺模型时扫描识别不可用 |
 | `spring-support-osgi-starter` | 不需要 SPI 源码热改时可移除 | 未放置 `./osgi-source` 源码时自动跳过，无副作用 |
@@ -387,11 +387,11 @@ plugin:
 
 **不适用 / 慎用**：
 
-- 通用 AI 网关、对话、模型与渠道管理 —— 用 `spring-support-ai-starter`（eduai 不管理渠道，也不是 `FreeChatClient` 提供方）；
+- 通用 AI 网关、对话与模型管理 —— 用 `spring-api-support-common-ai-starter`；渠道管理归 `spring-api-support-common-account-starter`（eduai 不管理渠道，也不是 `FreeChatClient` 提供方）；
 - 只做题目采集、不需要教育业务闭环 —— 用 `spring-support-collect-starter`；
 - 不需要 AI 的纯题库 CRUD 极简场景 —— 本模块引入成本（Redis/队列/模型资产）偏高，可自行裁剪。
 
-**与相邻模块的取舍**：`spring-support-ai-starter` 提供 AI 管线，eduai 将 `plugin.eduai.*` 映射给 `PaperPipelineProperties`；collect 提供采集平台；account 提供统一模板库；oauth 提供凭据解析与签发；common 提供 `@Permission`、`ReturnResult`、`ServiceInfoContributor` 等公共契约。
+**与相邻模块的取舍**：`spring-api-support-common-ai-starter` 提供 AI 管线，eduai 将 `plugin.eduai.*` 映射给 `PaperPipelineProperties`；collect 提供采集平台；common-account 提供统一模板库；oauth 提供凭据解析与签发；common 提供 `@Permission`、`ReturnResult`、`ServiceInfoContributor` 等公共契约。
 
 ## 8. 扩展点
 
@@ -418,4 +418,4 @@ plugin:
 - **装配不生效**：检查 `AutoConfiguration.imports` 是否包含 `EduAiAutoConfiguration`。凭据配置由本模块扫描；Mapper 扫描只覆盖 `com.chua.starter.eduai.mapper` 与 `com.chua.starter.eduai.dimension.mapper`，job 内部 Mapper 由 job 自行装配。SSE Hub、组卷设置与应用配置的额外组件扫描见第 4 节。
 - **CacheManager 启动报「required a single bean, but 10 were found」**：框架 4.0.0.51 起 `@Primary` 移到了 h2 profile 的 NoOp 实现上，连 MySQL 时无 `@Primary` 候选。本模块 `EduAiCachePrimaryConfiguration#cacheManager`（Redis 源，TTL 3600s）以 `@Primary` 兜底；宿主若另有 `@Primary` CacheManager 会双主冲突，需二选一。
 - **阅卷「点了没反应」/参数口径**：扫描链路是「立即返回 taskId + 后台处理」，进度订阅 `GET /v2/edu/marking/stream/{taskId}`（SSE）或轮询 `/result/{taskId}`，不要等 scan 请求本身返回结果。`marking.max-concurrent` 默认 1（每个任务都跑 ONNX 版面 + OCR，原生内存不受 `-Xmx` 约束，实测 5 路并发触发内核 OOM 后崩溃循环）；`marking.timeout` 是单任务总预算、`marking.call-timeout` 是单次模型调用上限，两者不可混用。
-- **运行时装配**：本模块通过 `AutoConfiguration.imports` 注册，Web 容器、数据库驱动与应用配置由部署壳提供。AI 管线仍由 `spring-support-ai-starter` 实现，其传递依赖应连同宿主依赖树核对。
+- **运行时装配**：本模块通过 `AutoConfiguration.imports` 注册，Web 容器、数据库驱动与应用配置由部署壳提供。AI 管线由 `spring-api-support-common-ai-starter` 实现，其传递依赖应连同宿主依赖树核对。

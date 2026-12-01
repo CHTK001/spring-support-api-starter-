@@ -23,8 +23,6 @@ import com.chua.starter.monitor.support.model.AiAnalyzeVO;
 import com.chua.starter.monitor.support.model.AiHostAnalyzeVO;
 import com.chua.starter.monitor.support.model.AiStatusVO;
 import com.chua.starter.monitor.support.model.DashboardOverviewVO;
-import com.chua.starter.monitor.support.model.RedisCacheSummaryVO;
-import com.chua.starter.monitor.support.model.RedisOperationKeyDetailVO;
 import com.chua.starter.monitor.support.model.dto.AiAnalyzeDTO;
 import com.chua.starter.monitor.support.model.dto.AiHostAnalyzeDTO;
 
@@ -32,7 +30,6 @@ import com.chua.starter.ai.support.chat.ChatClientSettings;
 import com.chua.starter.ai.support.chat.ChatClientSettingsResolver;
 import com.chua.starter.ai.support.service.AiChatFacadeService;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
-import com.chua.starter.monitor.support.registry.ProviderRegistry;
 import com.chua.starter.monitor.support.scheduler.MonitorScheduler;
 import com.chua.starter.monitor.support.service.MonitorConfigService;
 
@@ -41,8 +38,6 @@ import com.chua.starter.monitor.support.service.MonitorMetricConfigService;
 import com.chua.starter.monitor.support.service.MetricService;
 import com.chua.starter.monitor.support.service.MonitorService;
 import com.chua.starter.monitor.support.service.MonitorTaskService;
-import com.chua.starter.monitor.support.spi.CollectContext;
-import com.chua.starter.monitor.support.spi.OperationProvider;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -59,13 +54,11 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 import org.springframework.beans.factory.ObjectProvider;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import com.chua.starter.ai.support.model.AiChatRequest;
 import com.chua.starter.ai.support.model.AiChatResult;
@@ -78,7 +71,7 @@ import com.chua.common.support.utils.CollectionUtils;
  * @since 2026/8/4
  * @author CH
  */
-@Tag(name = "监控管理", description = "资产/任务/指标/Redis操作/AI分析")
+@Tag(name = "监控管理", description = "资产/任务/指标/AI分析")
 @RestController
 @RequestMapping("/ms/monitor")
 @RequiredArgsConstructor
@@ -114,11 +107,6 @@ public class MonitorController {
      * 指标服务（查询/聚合/导出）
      */
     private final MetricService metricService;
-
-    /**
-     * 提供者注册表（SPI 操作路由）
-     */
-    private final ProviderRegistry providerRegistry;
 
     /**
      * 采集调度器（手动触发复用其采集管道）
@@ -730,203 +718,6 @@ public class MonitorController {
                 "attachment; filename=\"monitor_metrics_" + (monitorId == null ? "all" : monitorId) + ".csv\"");
         response.getWriter().write(result.getData() == null ? "" : result.getData());
         response.getWriter().flush();
-    }
-
-    // ==================== 数据源管理 ====================
-    // 数据源台账 CRUD/测试/类型已抽为独立模块 spring-support-datapool-starter，
-
-    // ==================== Redis 操作 ====================
-
-    /**
-     * 扫描 Redis Keys（SCAN 游标，单批 100 个）。
-     *
-     * @param taskId  任务 ID
-     * @param pattern 匹配模式（默认 "*"）
-     * @return 扫描结果（键列表 + 下一个游标）
-     */
-    @Operation(summary = "扫描 Redis Keys")
-    @GetMapping("/operation/redis/{taskId}/keys")
-    public Mono<OperationProvider.ScanResult> scanKeys(
-            @PathVariable Long taskId,
-            @RequestParam(defaultValue = "*") String pattern) {
-        MsMonitorTask task = taskService.findById(taskId).getData();
-        if (task == null) {
-            return Mono.error(new IllegalArgumentException("任务不存在"));
-        }
-        Optional<OperationProvider> op = providerRegistry.resolveOperation(ServiceType.REDIS);
-        if (op.isEmpty()) {
-            return Mono.error(new UnsupportedOperationException("未找到 Redis 操作 Provider"));
-        }
-        MsMonitor monitor = monitorService.findById(task.getMonitorId()).getData();
-        CollectContext ctx = CollectContext.builder().task(task).monitor(monitor).build();
-        return op.get().scanKeys(ctx, pattern, null, 100);
-    }
-
-    /**
-     * 获取 Redis Key 的当前值。
-     * @param taskId 任务 ID，路径参数，不能为 null
-     * @param key 配置键名，路径参数，不能为 null
-     * @return 键值结构 {key, value, ttl, type, size}；Key 不存在时 value 为空串
-     */
-    @Operation(summary = "读取 Redis Key")
-    @GetMapping("/operation/redis/{taskId}/kv/{key}")
-    public Mono<RedisOperationKeyDetailVO> getValue(@PathVariable Long taskId, @PathVariable String key) {
-        return getKeyDetail(taskId, key);
-    }
-
-    /**
-     * 写入 Redis Key。
-     *
-     * @param taskId 任务 ID
-     * @param key    Key 名
-     * @param value  键值文本
-     * @param ttl    过期秒数（可选，空则不设过期）
-     * @return 是否写入成功
-     */
-    @Operation(summary = "写入 Redis Key")
-    @PutMapping("/operation/redis/{taskId}/kv/{key}")
-    public Mono<Boolean> setValue(@PathVariable Long taskId, @PathVariable String key,
-                                   @RequestBody String value,
-                                   @RequestParam(required = false) Integer ttl) {
-        return resolveOperation(taskId).flatMap(op -> {
-            CollectContext ctx = buildContext(taskId);
-            Duration duration = ttl != null ? Duration.ofSeconds(ttl) : null;
-            return op.setValue(ctx, key, value, duration);
-        });
-    }
-
-    /**
-     * 批量删除指定 Redis Key。
-     * @param taskId 任务 ID，路径参数，不能为 null
-     * @param keys 待删除的 Redis Key 列表，不能为 null 或空
-     * @return 实际删除的 Key 数量
-     */
-    @Operation(summary = "批量删除 Redis Key")
-    @DeleteMapping("/operation/redis/{taskId}/keys")
-    public Mono<Long> deleteKeys(@PathVariable Long taskId, @RequestBody List<String> keys) {
-        return resolveOperation(taskId).flatMap(op -> {
-            CollectContext ctx = buildContext(taskId);
-            return op.deleteKeys(ctx, keys);
-        });
-    }
-
-    /**
-     * 设置过期时间。
-     *
-     * @param taskId     任务 ID
-     * @param key        Key 名
-     * @param ttlSeconds 过期秒数
-     * @return 是否设置成功
-     */
-    @Operation(summary = "设置过期时间")
-    @PostMapping("/operation/redis/{taskId}/expire/{key}")
-    public Mono<Boolean> expire(@PathVariable Long taskId, @PathVariable String key,
-                                 @RequestParam long ttlSeconds) {
-        return resolveOperation(taskId).flatMap(op -> {
-            CollectContext ctx = buildContext(taskId);
-            return op.expire(ctx, key, Duration.ofSeconds(ttlSeconds));
-        });
-    }
-
-    /**
-     * 获取缓存前缀汇总（按前缀分组统计 Key 数量）
-     *
-     * @param taskId 任务 ID，路径参数，不能为 null
-     * @param prefix 前缀匹配模式（可选，默认 "*"）
-     * @return 缓存前缀汇总列表
-     */
-    @Operation(summary = "获取缓存前缀汇总")
-    @GetMapping("/operation/redis/{taskId}/cache-summary")
-    public Mono<List<RedisCacheSummaryVO>> getCacheSummary(
-            @PathVariable Long taskId,
-            @RequestParam(defaultValue = "*") String prefix) {
-        return resolveOperation(taskId).flatMap(op -> {
-            CollectContext ctx = buildContext(taskId);
-            return op.scanKeys(ctx, prefix, null, 10000)
-                    .map(result -> {
-                        Map<String, List<String>> grouped = new java.util.LinkedHashMap<>();
-                        if (result.keys() != null) {
-                            for (String key : result.keys()) {
-                                String group = key.contains(":") ? key.substring(0, key.indexOf(":") + 1) + "*" : key;
-                                grouped.computeIfAbsent(group, k -> new java.util.ArrayList<>()).add(key);
-                            }
-                        }
-                        String cursor = result.nextCursor();
-                        int maxIterations = 10;
-                        int iteration = 0;
-                        while (cursor != null && !"0".equals(cursor) && iteration < maxIterations) {
-                            final String c = cursor;
-                            OperationProvider.ScanResult next = op.scanKeys(ctx, prefix, c, 1000).block();
-                            if (next != null && next.keys() != null) {
-                                for (String key : next.keys()) {
-                                    String group = key.contains(":") ? key.substring(0, key.indexOf(":") + 1) + "*" : key;
-                                    grouped.computeIfAbsent(group, k -> new java.util.ArrayList<>()).add(key);
-                                }
-                                cursor = next.nextCursor();
-                            } else {
-                                break;
-                            }
-                            iteration++;
-                        }
-                        List<RedisCacheSummaryVO> resultList = new java.util.ArrayList<>();
-                        for (Map.Entry<String, List<String>> entry : grouped.entrySet()) {
-                            resultList.add(new RedisCacheSummaryVO(entry.getKey(), entry.getValue().size()));
-                        }
-                        resultList.sort((a, b) -> Integer.compare(b.count(), a.count()));
-                        return resultList;
-                    });
-        });
-    }
-
-    /**
-     * 获取指定 Redis Key 的详细信息（类型、TTL、大小、值）
-     *
-     * @param taskId 任务 ID，路径参数，不能为 null
-     * @param key    配置键名，路径参数，不能为 null
-     * @return key 详细信息
-     */
-    @Operation(summary = "获取 Redis key 详细信息")
-    @GetMapping("/operation/redis/{taskId}/kv/{key}/detail")
-    public Mono<RedisOperationKeyDetailVO> getKeyDetail(@PathVariable Long taskId, @PathVariable String key) {
-        return resolveOperation(taskId).flatMap(op -> {
-            CollectContext ctx = buildContext(taskId);
-            return Mono.zip(
-                    op.getValue(ctx, key).defaultIfEmpty(""),
-                    op.ttl(ctx, key).defaultIfEmpty(-1L),
-                    op.type(ctx, key).defaultIfEmpty("STRING")
-            ).map(tuple -> new RedisOperationKeyDetailVO(key, tuple.getT1(), tuple.getT2(), tuple.getT3(),
-                    tuple.getT1() != null ? tuple.getT1().length() : 0));
-        });
-    }
-
-    /**
-     * 解析 Redis 操作 提供者
-     *
-     * @param taskId taskId ID，路径参数
-     * @return 响应式操作 提供者
-     */
-    private Mono<OperationProvider> resolveOperation(Long taskId) {
-        MsMonitorTask task = taskService.findById(taskId).getData();
-        if (task == null) {
-            return Mono.error(new IllegalArgumentException("任务不存在"));
-        }
-        Optional<OperationProvider> op = providerRegistry.resolveOperation(ServiceType.REDIS);
-        if (op.isEmpty()) {
-            return Mono.error(new UnsupportedOperationException("未找到 Redis 操作 Provider"));
-        }
-        return Mono.just(op.get());
-    }
-
-    /**
-     * 构建采集上下文
-     *
-     * @param taskId taskId ID，路径参数
-     * @return 采集上下文
-     */
-    private CollectContext buildContext(Long taskId) {
-        MsMonitorTask task = taskService.findById(taskId).getData();
-        MsMonitor monitor = task != null ? monitorService.findById(task.getMonitorId()).getData() : null;
-        return CollectContext.builder().task(task).monitor(monitor).build();
     }
 
     // ==================== 全局概览 ====================

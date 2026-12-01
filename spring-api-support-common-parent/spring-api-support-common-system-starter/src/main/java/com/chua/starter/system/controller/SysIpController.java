@@ -3,7 +3,6 @@ import com.chua.starter.common.support.annotations.SysLog;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.lang.ReturnPageResult;
-import com.chua.starter.common.support.service.IptablesService;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.mybatis.utils.PageResultUtils;
@@ -20,13 +19,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * IP 地址查询接口
+ * IP 黑白名单管理接口。
  *
- * <p>提供 IP 地址的地理位置和运营商信息查询, 以及 IP 黑白名单管理能力。</p>
+ * <p>只负责 IP 黑白名单管理；公共归属地查询由 datasearch 模块提供。</p>
  *
  * @since 4.0.0.42
  * @author CH
@@ -38,26 +36,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class SysIpController {
 
     /**
-     * Iptables服务
-    */
-    private final IptablesService iptablesService;
-
-    /**
      * IP黑白名单服务
     */
     private final SysIpBlackwhiteService sysIpBlackwhiteService;
-
-    /**
-     * 查询 IP 地址的地理位置和运营商信息
-     *
-     * @param ip IP 地址
-     * @return 地理位置信息(国家/省份/城市/ISP 等)
-     */
-    @Operation(summary = "IP 地址归属地查询")
-    @GetMapping("/lookup")
-    public ReturnResult<?> lookup(@RequestParam String ip) {
-        return iptablesService.transferAddress(ip);
-    }
 
     /**
      * IP黑白名单分页

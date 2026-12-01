@@ -61,7 +61,7 @@ flowchart LR
 | 时序引擎 | `SeriesEngineConfiguration#seriesEngine` | `plugin.monitor.timeseries.engine` |
 | 聚合/清理 | `MonitorScheduler#aggregateHourly` / `#cleanupOldData` | `@Scheduled(cron="0 0 * * * ?")` / `monitor.cleanup.cron` |
 | 告警 | `AlarmController`、`AlarmEngineServiceImpl`、`NotifySender` SPI | `/ms/monitor/alarm` |
-| Redis 运维 | datapool `RedisManageService` / monitor `OperationProvider` | `/ms/monitor/redis-manage`、`/ms/monitor/operation/redis/{taskId}` |
+| Redis 运维（由 datapool-starter 提供） | `RedisManageService` | `/ms/monitor/redis-manage`；monitor 只保留 Redis 指标采集与历史 |
 | 主机运维（由 server-starter 提供） | `HostOperations` + `HostOperationsProvider` SPI（Posix/Windows/Mac） | `/ms/server/host/**`、`/ms/system` |
 | 网络抓包 | `TsharkCaptureController`、`TsharkCaptureService`、`TsharkRuntime` | `/ms/monitor/tshark` |
 | 数据同步（由 datapool-starter 提供） | `SyncTaskService`、`JdbcCsvLoader` SPI（mysql/postgresql） | `ms_sync_task`，`/ms/monitor/datasync` |
@@ -86,7 +86,6 @@ flowchart LR
 
 | Bean 名 | 类型 | 装配条件（含默认值） | 可否覆盖 | 典型用途 |
 |---|---|---|---|---|
-| `datasearchConflictResolve` | `DatasearchConflictResolve` | 无条件 | 可 | 移除与 datasearch 冲突的旧 `/v2/**` 映射 |
 | `monitorSchemaInitializer` | `ApplicationDataSourceScriptDatabaseInitializer` | 无条件（需容器存在 `DataSource`） | 可 | 让 `spring.sql.init` 脚本真正执行 |
 | `monitorServiceInfoContributor` | `ServiceInfoContributor` | 无条件 | 可 | 服务信息面板展示「监控 [Influx: 开/关]」 |
 | `seriesEngine` | `SeriesEngine` | 按 `plugin.monitor.timeseries.engine`（属性默认 `influxdb`，样例 yml 用 `datasource`）；`none`/扩展缺失 → `NoopSeriesEngine`，永不为 null | 可（无 `@ConditionalOnMissingBean`，覆盖需开 `spring.main.allow-bean-definition-overriding`） | 时序读写唯一出口 |
@@ -373,7 +372,7 @@ plugin:
 - vs `spring-support-apm-*`：APM 面向「接入该体系的应用」的调用链/指标（`/api/apm/v1`）；monitor 面向「主机与中间件」的资产化运维。
 - vs `spring-support-server-starter`：server 管主机台账与探活调度；monitor 消费其 `HostOnlineScheduler` 钩子做实时推送与告警评估（`HostPushBridgeConfiguration` / `HostRealtimePushConfiguration`），并只保留 `HostAgentHistoryWriter` 的 monitor 适配；主机运行时与采集/探测 SPI 已归 server-starter。
 - vs `spring-support-ai-starter`：monitor 是 AI 能力的消费方（智能分析），不是提供方。
-- vs `spring-support-datasearch-starter`：宿主同时装有旧版 `/v2/**` 控制器与 datasearch 新控制器时，`DatasearchConflictResolve` 在注册中心级别移走旧的，避免 `Ambiguous handler methods mapped`。
+- vs `spring-support-datasearch-starter`：公共数据查询由 datasearch 提供，端点去重由各业务所有者处理；monitor 不移除其它模块的 Bean。
 
 ## 8. 扩展点
 
@@ -382,7 +381,6 @@ plugin:
 | 扩展点接口 | 已内置实现 | 用途 |
 |---|---|---|
 | `...monitor.support.spi.MetricProvider` | `ServerLocalProvider`、`ServerTerminalProvider`、`ServerHttpProvider`、`RedisLocalProvider`、`PrometheusProvider` | 新增采集方式/服务类型 |
-| `...monitor.support.spi.OperationProvider` | `RedisOperationProvider` | 中间件运维操作 |
 | `...server.support.spi.SystemInfoProvider` | `LocalOshiProvider`、`AgentProvider`、`SshProvider`、`WindowsWinrmProvider` | 系统信息分区采集（server-starter） |
 | `...server.support.spi.HostOperationsProvider` | `PosixHostOperationsProvider`、`WindowsHostOperationsProvider`、`MacHostOperationsProvider` | 主机运维动作（server-starter） |
 | `...monitor.support.service.alarm.NotifySender` | `LogNotifySender`、`WebhookNotifySender` | 告警通知渠道 |

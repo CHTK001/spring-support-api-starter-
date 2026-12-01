@@ -29,7 +29,7 @@ flowchart TB
     REDIS["spring-support-redis-starter"]
     DS["spring-support-datasource-starter（optional）"]
     SW["spring-support-swagger-starter"]
-    ACC["spring-support-account-starter"]
+    ACC["spring-api-support-common-account-starter"]
     SOCK["spring-support-socket-starter"]
     UTL["utils-support-email-starter"]
     MOD --> ENT
@@ -154,7 +154,7 @@ Maven 坐标（版本随父 POM `spring-api-support-common-parent` 管理）：
 4. 按需配置第 5 节 `plugin.*` 属性；生产环境必须显式设置 `allowed-system-callback-hosts`、`third-party-callback-key`、`tenant-password-cipher-key`（前两项由 sso 模块的 `SsoProperties` 绑定，本模块随传递依赖带入）。
 5. 启动即自动装配，无需额外注解：AutoConfiguration.imports 指向 SystemAutoConfiguration，自动完成组件扫描、Mapper 扫描与属性绑定。
 
-依赖的数据库/中间件：MySQL（必须）、Redis（必须）、SMTP/IMAP 邮件与短信通道（经 `spring-support-account-starter`，由 AccountMailDeliveryCapability / AccountSmsDeliveryCapability 桥接）、可选第二个 MySQL 库 eduai（学生登录，见 `plugin.edu-auth.datasource.url`）。
+依赖的数据库/中间件：MySQL（必须）、Redis（必须）、SMTP/IMAP 邮件与短信通道（经 `spring-api-support-common-account-starter`，由 AccountMailDeliveryCapability / AccountSmsDeliveryCapability 桥接）、可选第二个 MySQL 库 eduai（学生登录，见 `plugin.edu-auth.datasource.url`）。
 
 ### 手机号登录与验证码策略
 
@@ -196,7 +196,7 @@ plugin:
 
 - 认证协议、token、AuthClient 细节归 `spring-support-oauth-starter`；本模块只做系统侧登录编排与账号数据落地；
 - 三方登录（授权码、绑定、解绑、换票、待绑定身份）归 `spring-support-oauth-third-starter`；本模块只实现其 `SsoLoginBridge`，提供账密校验、本地令牌签发与 GitHub 首次登录自动注册；
-- 邮件 / 短信发送通道归 `spring-support-account-starter`；本模块经 Account*Capability 调用，不再自研 MessagePush 发送实现；
+- 邮件 / 短信发送通道归 `spring-api-support-common-account-starter`；本模块经 Account*Capability 调用，不再自研 MessagePush 发送实现；
 - 实体与跨模块契约在 `spring-api-support-common-entity-starter` / `spring-api-support-common-service-starter`；本模块专注系统业务规则与编排。
 
 ## 8. 扩展点

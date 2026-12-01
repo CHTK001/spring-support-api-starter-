@@ -82,12 +82,14 @@ public class ManagedAgentRuntimeFactory {
                 definition.systemPrompt(record.getSystemPrompt());
             }
             if (profile.maxToolIterations() > 0) definition.maxToolIterations(profile.maxToolIterations());
+            String executionWorkspace = workspace != null ? workspace
+                    : workspaces.managedAgentWorkspace(record.getAgentId()).toString();
+            String invocationSession = "invoke-" + UUID.randomUUID();
             agent.definition(definition.build()).chatClient(AgentChatClient.borrowedClient(client))
-                    .mode(AgentMode.SINGLE).sessionId("invoke-" + UUID.randomUUID())
-                    .workspace(workspace != null ? workspace
-                            : workspaces.managedAgentWorkspace(record.getAgentId()).toString());
+                    .mode(AgentMode.SINGLE).sessionId(invocationSession)
+                    .workspace(executionWorkspace);
             if (agent.supportedFeatures().contains("decision-risk")) agent.riskAdjudicator(approval);
-            var decisions = execution.configure(agent, profile, AgentMode.SINGLE);
+            var decisions = execution.configure(agent, profile, AgentMode.SINGLE, executionWorkspace, invocationSession);
             if (decisions != null) resources.add(decisions);
             if (!shellAllowed) agent.shellTool(false);
             if (profile.maxToolIterations() > 0) agent.maxToolIterations(profile.maxToolIterations());

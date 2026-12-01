@@ -1,6 +1,6 @@
 # spring-api-support-common-message-starter
 
-统一消息推送 Starter：以「提供商表 + 模板表 + 推送日志表」三张表驱动多渠道消息发送，渠道能力经 utils 侧 `MessagePush` SPI 在运行期发现；业务侧只调 `/v2/message/**` 或注入 `SysMessageService`，不直接对接各渠道 SDK。在 spring-support 体系中，本模块承担「渠道配置管理 + 模板管理/预览 + 发送编排 + 日志与已读追踪」；具体渠道实现归 `utils-support-*` 渠道包，模板集中展示归 `spring-support-account-starter` 统一模板库。
+统一消息推送 Starter：以「提供商表 + 模板表 + 推送日志表」三张表驱动多渠道消息发送，渠道能力经 utils 侧 `MessagePush` SPI 在运行期发现；业务侧只调 `/v2/message/**` 或注入 `SysMessageService`，不直接对接各渠道 SDK。在 spring-support 体系中，本模块承担「渠道配置管理 + 模板管理/预览 + 发送编排 + 日志与已读追踪」；具体渠道实现归 `utils-support-*` 渠道包，模板集中展示归 `spring-api-support-common-account-starter` 统一模板库。
 
 - 包名：`com.chua.starter.message.support`；版本 `4.0.0.51`（继承父 POM `spring-api-support-common-parent:4.0.0.51`，Java 25）
 - 自动装配入口：`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` → `MessageAutoConfiguration`（**无 `spring.factories`**）
@@ -27,7 +27,7 @@ flowchart TB
     end
 
     subgraph SIB["依赖的兄弟 starter"]
-        ACC["spring-support-account-starter：TemplateService / SourceSyncer / ProviderSource"]
+        ACC["spring-api-support-common-account-starter：TemplateService / SourceSyncer / ProviderSource"]
         SOCK["spring-support-socket-starter：SocketSessionTemplate"]
         MB["spring-support-mybatis-starter：SysBase / PageResultUtils / 分页"]
         OAC["spring-support-oauth-starter：AuthConstant（@Permission 来自 common-starter）"]
@@ -55,7 +55,7 @@ flowchart TB
     CTRL -->|"AuthConstant 角色常量"| OAC
 ```
 
-依赖方向：本模块依赖 common / mybatis / account / socket / oauth-client 五个 spring 侧 starter；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 `spring-support-account-starter` 的邮件编排依赖传递带入）。`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant` 等基础契约。
+依赖方向：本模块依赖 common / mybatis / common-account / socket / oauth-client 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 `spring-api-support-common-account-starter` 的邮件编排依赖传递带入）。`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant` 等基础契约。
 
 ## 2. 核心流程图
 
@@ -219,7 +219,7 @@ plugin:
 </dependency>
 ```
 
-pom 内依赖（common / mybatis / account / socket / oauth-client / swagger-annotations）均为必选传递；**渠道实现包未在本模块 pom 声明**，由宿主按需引入（相当于可选依赖）。注意 `spring-support-account-starter` 自身依赖 `utils-support-email-starter`（账号侧邮件收发复用同一个 `MessagePush`），因此 `email` 渠道会随账号模块传递进 classpath、开箱即用；除它之外一个渠道包都不引时，`/v2/message/channel/list` 只有 `email`、其它渠道发送返回「暂不支持的消息渠道」，但管理接口与模板同步仍可用。`spring-support-datasource-starter` 同样未声明（mybatis-starter 对它是 `<optional>`）：不引入则需手工执行 `V2.1__init_all_message.sql` 建表。socket-starter 虽是必选依赖，但只有容器里存在 `SocketSessionTemplate` Bean 时站内推送执行器才装配。
+pom 内依赖以实际 POM 为准，Swagger 注解通过 `spring-support-swagger-starter` 的 `provided` 契约提供；**渠道实现包未在本模块 pom 声明**，由宿主按需引入。注意 `spring-api-support-common-account-starter` 自身依赖 `utils-support-email-starter`（账号侧邮件收发复用同一个 `MessagePush`），因此 `email` 渠道会随账号模块传递进 classpath、开箱即用；除它之外一个渠道包都不引时，`/v2/message/channel/list` 只有 `email`、其它渠道发送返回「暂不支持的消息渠道」，但管理接口与模板同步仍可用。数据库初始化能力以宿主装配为准，必要时执行 `V2.1__init_all_message.sql` 建表。socket-starter 虽是必选依赖，但只有容器里存在 `SocketSessionTemplate` Bean 时站内推送执行器才装配。
 
 ### 6.2 渠道包（按需引入，SPI 扩展名已逐包核对；`email` 由 account-starter 传递带入，无需重复声明）
 
@@ -284,7 +284,7 @@ POST /v2/message/send            {"target":["user@example.com"],"sysMessageTempl
 1. 双向 IM / 会话聊天：本模块是单向推送 + 流水日志，无会话、回复、收件箱交互。
 2. 大规模异步群发、重试队列、状态回执对账：发送在请求线程内同步循环，无队列/限流/重发（防抖仅分钟粒度）。
 
-**与相邻模块的取舍**：`spring-support-account-starter` 提供统一模板库展示（增删改在消息侧，模板库只读）；`spring-support-socket-starter` 仅为站内渠道服务；`spring-api-support-common-system-starter` 通过本模块的服务契约消费消息能力，两者组件名称已区分，运行态组合仍待验证；`utils-support-*` 渠道包按需取用。
+**与相邻模块的取舍**：`spring-api-support-common-account-starter` 提供统一模板库展示（增删改在消息侧，模板库只读）；`spring-support-socket-starter` 为站内渠道提供实时传输，本身不实现通知业务；`spring-api-support-common-system-starter` 通过本模块的服务契约消费消息能力，两者组件名称已区分，运行态组合仍待验证；`utils-support-*` 渠道包按需取用。
 
 ## 8. 扩展点
 

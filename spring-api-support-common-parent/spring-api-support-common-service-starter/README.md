@@ -169,7 +169,7 @@ Maven 坐标（版本经父 POM `spring-api-support-common-parent` 管理）：
 
 - `spring-api-support-common-entity-starter`：只给实体与表结构；需要服务与接口时引本模块。
 - `spring-api-support-common-configuration-starter`：只给配置项定义；本模块在其上提供运行期 CRUD、历史回滚与热更新。
-- `spring-support-account-starter`：邮件/短信等凭据已收口到账号管理（V1.1 起 `smtp`/`sms` 分组只存 `accountId`），本模块通过 `MailDeliveryCapability`/`SmsDeliveryCapability` 探测能力，不反向依赖账号模块。
+- `spring-api-support-common-account-starter`：邮件/短信等凭据已收口到账号管理（V1.1 起 `smtp`/`sms` 分组只存 `accountId`），本模块通过 `MailDeliveryCapability`/`SmsDeliveryCapability` 探测能力，不反向依赖账号模块。
 
 ## 8. 扩展点
 

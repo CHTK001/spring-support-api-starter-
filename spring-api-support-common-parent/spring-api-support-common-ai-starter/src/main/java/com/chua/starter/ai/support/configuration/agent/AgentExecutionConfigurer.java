@@ -26,6 +26,34 @@ public class AgentExecutionConfigurer {
      * @return 本次独立决策客户端，未启用时为 null
      */
     public DecisionsClient configure(Agent agent, AgentRuntimeProfile profile, AgentMode mode) {
+        return configure(agent, profile, mode, null);
+    }
+
+    /**
+     * 按业务授权的目录装配执行能力及可选状态存储。
+     *
+     * @param agent 已创建引擎
+     * @param profile 当前 Agent 配置
+     * @param mode 最终编排模式
+     * @param workspace 业务层解析的执行目录；null 时保留底层进程内默认状态
+     * @return 本次独立决策客户端，未启用时为 null
+     */
+    public DecisionsClient configure(Agent agent, AgentRuntimeProfile profile, AgentMode mode, String workspace) {
+        return configure(agent, profile, mode, workspace, null);
+    }
+
+    /**
+     * 在业务目录内按会话隔离压缩基线与原生运行时状态。
+     *
+     * @param agent 已创建引擎
+     * @param profile 当前 Agent 配置
+     * @param mode 最终编排模式
+     * @param workspace 业务层解析的执行目录
+     * @param sessionScope 当前业务会话或调用标识
+     * @return 本次独立决策客户端，未启用时为 null
+     */
+    public DecisionsClient configure(Agent agent, AgentRuntimeProfile profile, AgentMode mode,
+                                     String workspace, String sessionScope) {
         AgentExecutionSettings settings = profile.execution();
         settings.validateCapabilities(agent, mode);
         if (com.chua.common.support.ai.agent.AgentTaskOrchestrator.supports(mode)) {
@@ -61,6 +89,10 @@ public class AgentExecutionConfigurer {
         }
         DecisionsClient client = null;
         try {
+            if (workspace != null && !workspace.isBlank()) {
+                AgentRuntimeStateConfigurer.configure(agent, workspace);
+                AgentMemoryConfigurer.configure(agent, profile, workspace, sessionScope);
+            }
             if (settings.decision().config().enabled()) {
                 client = decisions.client(settings.decision().providerId(), settings.decision().model());
                 if (client == null) throw new IllegalArgumentException("所选决策渠道或模型当前不可用");

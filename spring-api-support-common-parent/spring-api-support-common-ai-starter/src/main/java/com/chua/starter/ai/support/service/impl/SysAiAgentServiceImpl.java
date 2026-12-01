@@ -952,15 +952,16 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
             AgentDefinition definition = masterBuilder.build();
             agentInstance.definition(definition);
             if (!opencodeRuntime) definition.getAgents().forEach(agentInstance::subAgent);
-            var decisionClient = executionConfigurer.configure(agentInstance, profile, mode);
+            String executionWorkspace = workspacePathResolver.managedAgentWorkspace(agent.getAgentId()).toString();
+            agentInstance.workspace(executionWorkspace).sessionId("managed-" + agent.getAgentId());
+            var decisionClient = executionConfigurer.configure(agentInstance, profile, mode, executionWorkspace,
+                    "managed-" + agent.getAgentId());
             if (decisionClient != null) resources.add(decisionClient);
             // 切片四：挂上无状态风险裁决门——低风险放行、高危转人工确认、
             // 非管理员 shell 类工具拒绝；裁决异常 fail-close 转确认。
             if (agentInstance.supportedFeatures().contains("decision-risk")) {
                 agentInstance.riskAdjudicator(agentApprovalGate);
             }
-            agentInstance.workspace(workspacePathResolver.managedAgentWorkspace(agent.getAgentId()).toString())
-                    .sessionId("managed-" + agent.getAgentId());
             // 当前记录的 Token 总量上限；各引擎分别消费 AgentBudget，0/未配不限。
             long budgetTokens = profile.maxTotalTokens();
             if (budgetTokens > 0) {

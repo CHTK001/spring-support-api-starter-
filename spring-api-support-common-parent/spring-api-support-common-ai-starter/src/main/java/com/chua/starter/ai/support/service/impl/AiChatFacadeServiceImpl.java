@@ -1603,7 +1603,6 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                 && profile.execution().decision().config().decisionTool()) {
             throw new IllegalArgumentException("当前账号未开放 Agent 决策工具权限");
         }
-        decisionsClient = executionConfigurer.configure(agent, profile, effectiveMode);
         // 业务会话标识作为 defaultSessionId：进入 Plan / 读取 AgentState 必需，缺失会抛 NPE
         if (request.getSessionId() != null && !request.getSessionId().isBlank()) {
             agent.sessionId(request.getSessionId());
@@ -1613,6 +1612,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         if (agentWorkspace != null) {
             agent.workspace(agentWorkspace);
         }
+        decisionsClient = executionConfigurer.configure(agent, profile, effectiveMode, agentWorkspace,
+                request.getSessionId() != null && !request.getSessionId().isBlank()
+                        ? request.getSessionId() : "chat-" + java.util.UUID.randomUUID());
         if (subAgentOn && selectedManaged != null) {
             managedChildren = managedAgentService.configureSessionSubAgents(selectedManaged.getName(), agent, agentWorkspace);
         }

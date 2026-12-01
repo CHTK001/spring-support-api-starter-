@@ -1,11 +1,9 @@
 package com.chua.starter.monitor.support.config;
 
-import com.chua.starter.server.support.service.HostProfileService;
 import com.chua.starter.monitor.support.service.HostMetricHistoryService;
 import com.chua.starter.monitor.support.service.alarm.AlarmEngineService;
 import com.chua.starter.monitor.support.service.impl.MonitorPushService;
 import com.chua.starter.server.support.entity.MsServerHost;
-import com.chua.starter.server.support.enums.HostCollectType;
 import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.server.support.scheduler.HostOnlineScheduler;
 import lombok.RequiredArgsConstructor;
@@ -54,11 +52,6 @@ public class HostRealtimePushConfiguration {
      * 主机台账服务（采集后重读最新台账）
     */
     private final ServerHostService serverHostService;
-
-    /**
-     * 主机画像服务（AGENT 方式采集时拉 agent 快照，可能未装配）
-    */
-    private final ObjectProvider<HostProfileService> profileServiceProvider;
 
     /**
      * 主机内置指标历史（采集后旁路写一行，不依赖监控项）
@@ -170,25 +163,14 @@ public class HostRealtimePushConfiguration {
     /**
      * 采集完成后取一份可用的最新台账
      * <p>
-     * AGENT 方式下 Provider 只回写在线状态，使用率要靠拉取 agent 画像才会更新，
-     * 所以这里按采集方式补一次画像拉取；其余方式（本机 OSHI / SSH 探测）Provider 已把值写进库，
-     * 只需重读台账 —— 钩子拿到的是采集前加载的旧对象。
+     * 所有采集方式均由服务器模块完成画像与台账更新；
+     * 监控只重读已完成的采集结果，不触发服务器业务写入。
      * </p>
      *
      * @param host 采集前加载的主机
      * @return 最新台账，重读失败时回退出入参
      */
     private MsServerHost pullSnapshot(MsServerHost host) {
-        if (HostCollectType.AGENT.getCode().equalsIgnoreCase(nullToEmpty(host.getServerHostCollectMode()))) {
-            HostProfileService profileService = profileServiceProvider.getIfAvailable();
-            if (profileService != null) {
-                try {
-                    profileService.refresh(host.getId(), true);
-                } catch (Exception e) {
-                    log.debug("[monitor] 采集期画像拉取失败 hostId={}: {}", host.getId(), e.getMessage());
-                }
-            }
-        }
         try {
             MsServerHost latest = serverHostService.findById(host.getId());
             return latest == null ? host : latest;
@@ -229,13 +211,4 @@ public class HostRealtimePushConfiguration {
         }
     }
 
-    /**
-     * 空值转空串
-     *
-     * @param value 原值
-     * @return 文本
-     */
-    private String nullToEmpty(String value) {
-        return value == null ? "" : value;
-    }
 }

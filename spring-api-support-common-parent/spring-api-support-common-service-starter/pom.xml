@@ -16,6 +16,11 @@
       <groupId>org.aspectj</groupId>
       <artifactId>aspectjweaver</artifactId>
     </dependency>
+    <!-- 节假日与 IP 等公共数据查询的唯一端点，避免各业务模块重复实现同一路径 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-datasearch-starter</artifactId>
+    </dependency>
     <!-- 公共实体基类 SysBase 与映射注解契约 -->
     <dependency>
       <groupId>com.chua</groupId>
