@@ -41,6 +41,13 @@
             <artifactId>spring-support-common-starter</artifactId>
         </dependency>
 
+        <!-- 分发器推送：DispatcherMessagePush 经 utils DispatcherProvider（memory/redis-bean/…）
+             异步投递，由 socket:push 桥接送达前端；未装配模板时该渠道返回失败 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-dispatcher-starter</artifactId>
+        </dependency>
+
         <!-- 消息模板 → 统一模板库（消息模板同时接入 template_info）；
              account-starter 同时传递提供 MyBatis-Plus 基础 -->
         <dependency>

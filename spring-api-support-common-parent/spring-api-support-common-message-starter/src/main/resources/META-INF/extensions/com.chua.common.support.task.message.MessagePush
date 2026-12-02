@@ -1,1 +1,2 @@
 station=com.chua.starter.message.support.push.StationMessagePush
+dispatcher=com.chua.starter.message.support.push.DispatcherMessagePush
