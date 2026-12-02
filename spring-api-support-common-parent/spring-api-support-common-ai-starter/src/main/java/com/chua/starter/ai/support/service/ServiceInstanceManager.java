@@ -5,6 +5,8 @@ import com.chua.common.support.ai.AiUsage;
 import com.chua.common.support.ai.agent.AgentTrace;
 import com.chua.common.support.ai.chat.ChatTool;
 import com.chua.common.support.ai.chat.ChatToolCallData;
+import com.chua.common.support.ai.chat.ToolOutputContent;
+import com.chua.common.support.ai.chat.ToolOutputImageHandler;
 import com.chua.starter.ai.support.entity.SysAiAppKey;
 import com.chua.starter.ai.support.entity.SysAiServiceAccessLog;
 import com.chua.starter.ai.support.entity.SysAiServiceInstance;
@@ -639,21 +641,15 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
         if (content instanceof String text) {
             return text;
         }
-        if (content instanceof List<?> blocks) {
-            StringBuilder text = new StringBuilder();
-            for (Object o : blocks) {
-                if (o instanceof Map<?, ?> block) {
-                    String part = str(block.get("text"));
-                    if (!part.isBlank()) {
-                        text.append(part);
-                    } else if ("input_image".equals(str(block.get("type")))) {
-                        text.append("[image]");
-                    }
-                } else if (o != null) {
-                    text.append(o);
-                }
+        if (content instanceof List<?> || content instanceof Map<?, ?>) {
+            ToolOutputContent.Parsed parsed = ToolOutputContent.parse(content);
+            if (!parsed.hasImages()) {
+                return parsed.text();
             }
-            return text.toString();
+            ToolOutputImageHandler.Result result = ToolOutputImageHandler.normalize(
+                    new ToolOutputImageHandler.Context(null, null, parsed.text(), parsed.images(), null));
+            String text = result.text();
+            return text.isBlank() ? "[图片]" : text;
         }
         return str(content);
     }
