@@ -1,6 +1,9 @@
 package com.chua.starter.server.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.chua.common.support.lang.cmd.CmdExecutors;
+import com.chua.common.support.lang.cmd.CmdResult;
+import com.chua.common.support.lang.cmd.LineCallback;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.server.support.config.ServerProperties;
 import com.chua.starter.server.support.connection.ConnectionManager;
@@ -350,7 +353,7 @@ public class ExecServiceImpl implements ExecService {
     }
 
     /**
-     * 本机执行的进程构造：Windows 下按命令语法选择 shell。
+     * 本机执行的命令数组：Windows 下按命令语法选择 shell。
      *
      * <p>项目脚本、端点探测、日志读取用的都是 PowerShell，而 {@code cmd.exe /c}
      * 解释不了 {@code $var}、{@code function}、{@code Get-Content} 这类语法，
@@ -363,16 +366,16 @@ public class ExecServiceImpl implements ExecService {
      * 而读取端按 UTF-8 解码，日志就成了乱码。</p>
      *
      * @param command 待执行的命令
-     * @return 已配置好的进程构造器
+     * @return 可直接交给命令执行 SPI 的参数数组
      */
-    private ProcessBuilder localProcessBuilder(String command) {
+    private String[] localCommand(String command) {
         boolean windows = System.getProperty("os.name", "")
                 .toLowerCase(java.util.Locale.ROOT).contains("win");
         if (!windows) {
-            return new ProcessBuilder("/bin/sh", "-c", command);
+            return new String[]{"/bin/sh", "-c", command};
         }
         if (!looksLikePowerShell(command)) {
-            return new ProcessBuilder("cmd.exe", "/c", command);
+            return new String[]{"cmd.exe", "/c", command};
         }
         String script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
                 + "$ProgressPreference='SilentlyContinue';"
@@ -380,8 +383,8 @@ public class ExecServiceImpl implements ExecService {
                 + command;
         String encoded = java.util.Base64.getEncoder()
                 .encodeToString(script.getBytes(java.nio.charset.StandardCharsets.UTF_16LE));
-        return new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive",
-                "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded);
+        return new String[]{"powershell.exe", "-NoProfile", "-NonInteractive",
+                "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded};
     }
 
     /**
@@ -449,21 +452,29 @@ public class ExecServiceImpl implements ExecService {
         // 免去回环密钥/口令依赖（未配 authorized_keys 也能用）
         if ("LOCAL".equalsIgnoreCase(host.getServerHostCollectMode()) && localFile == null) {
             try {
-                ProcessBuilder builder = localProcessBuilder(commandOrPath);
-                builder.redirectErrorStream(true);
-                Process process = builder.start();
-                String output = new String(process.getInputStream().readAllBytes(),
-                        java.nio.charset.StandardCharsets.UTF_8);
-                boolean finished = process.waitFor(Math.max(1, timeoutSeconds), java.util.concurrent.TimeUnit.SECONDS);
-                if (!finished) {
-                    process.destroyForcibly();
+                StringBuilder output = new StringBuilder();
+                CmdResult result = CmdExecutors.executeWithOutput(localCommand(commandOrPath),
+                        Math.max(1, timeoutSeconds), TimeUnit.SECONDS, new LineCallback() {
+                            @Override
+                            public void onLine(String line) {
+                                if (output.length() < OUTPUT_TRUNCATE) {
+                                    output.append(line).append('\n');
+                                }
+                            }
+                        });
+                if (result.isTimeout()) {
                     throw new IllegalStateException("本机命令执行超时: " + timeoutSeconds + "s");
                 }
-                item.setServerExecLogOutput(truncate(output));
-                item.setServerExecLogExitCode(process.exitValue());
-                if (process.exitValue() != 0) {
-                    throw new IllegalStateException("退出码非 0: " + process.exitValue()
-                            + (output.isBlank() ? "" : " " + output.trim()));
+                if (result.getThrowable() != null && result.getExitCode() == CmdResult.EXIT_CODE_ERROR) {
+                    throw new IllegalStateException("本机命令执行失败: " + result.getThrowable().getMessage(),
+                            result.getThrowable());
+                }
+                String text = output.toString();
+                item.setServerExecLogOutput(truncate(text));
+                item.setServerExecLogExitCode(result.getExitCode());
+                if (result.getExitCode() != 0) {
+                    throw new IllegalStateException("退出码非 0: " + result.getExitCode()
+                            + (text.isBlank() ? "" : " " + text.trim()));
                 }
                 item.setServerExecLogStatus(ServerConstants.EXEC_STATUS_SUCCESS);
             } catch (Exception e) {

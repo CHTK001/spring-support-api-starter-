@@ -1,5 +1,8 @@
 package com.chua.starter.ai.support.npm;
 
+import com.chua.common.support.lang.cmd.CmdExecutors;
+import com.chua.common.support.lang.cmd.CmdResult;
+import com.chua.common.support.lang.cmd.LineCallback;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +19,7 @@ import java.nio.file.Paths;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -289,37 +292,33 @@ public class NpmPluginManagerService {
      * @throws IllegalStateException 非零退出或超时
      */
     private String runCommand(List<String> cmd, long timeoutSeconds) throws IOException, InterruptedException {
-        ProcessBuilder pb = new ProcessBuilder(cmd);
+        Map<String, String> environment = new HashMap<>();
         String nodeDir = nodeDirForPath();
         if (nodeDir != null) {
-            pb.environment().put("PATH", nodeDir + File.pathSeparator + pb.environment().getOrDefault("PATH", ""));
+            environment.put("PATH", nodeDir + File.pathSeparator
+                    + System.getenv().getOrDefault("PATH", ""));
         }
-        pb.environment().put("npm_config_cache", installDir().resolve(".npm-cache").toString());
-        pb.redirectErrorStream(true);
-        Process process = pb.start();
+        environment.put("npm_config_cache", installDir().resolve(".npm-cache").toString());
         StringBuilder output = new StringBuilder();
-        Thread pump = new Thread(() -> {
-            try (InputStream in = process.getInputStream()) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    if (output.length() < 100_000) {
-                        output.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+        CmdResult result = CmdExecutors.executeWithOutput(cmd.toArray(String[]::new),
+                timeoutSeconds, TimeUnit.SECONDS, new LineCallback() {
+                    @Override
+                    public void onLine(String line) {
+                        if (output.length() < 100_000) {
+                            output.append(line).append('\n');
+                        }
                     }
-                }
-            } catch (IOException ignored) {
-                // 进程结束时流自然关闭
-            }
-        }, "npm-cmd-pump");
-        pump.setDaemon(true);
-        pump.start();
-        if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
+                }, null, environment, null);
+        if (result.isTimeout()) {
             throw new IllegalStateException("命令执行超时(" + timeoutSeconds + "s): " + String.join(" ", cmd));
         }
-        pump.join(5000);
-        if (process.exitValue() != 0) {
-            throw new IllegalStateException("命令失败(exit=" + process.exitValue() + "): " + tail(output.toString(), 1500));
+        if (result.getThrowable() != null && result.getExitCode() == CmdResult.EXIT_CODE_ERROR) {
+            throw new IllegalStateException("命令启动失败: " + result.getThrowable().getMessage(),
+                    result.getThrowable());
+        }
+        if (result.getExitCode() != 0) {
+            throw new IllegalStateException("命令失败(exit=" + result.getExitCode() + "): "
+                    + tail(output.toString(), 1500));
         }
         return output.toString();
     }

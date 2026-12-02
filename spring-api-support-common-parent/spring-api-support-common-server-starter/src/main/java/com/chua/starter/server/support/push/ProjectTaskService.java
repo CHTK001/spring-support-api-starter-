@@ -1,5 +1,11 @@
 package com.chua.starter.server.support.push;
 
+import com.chua.common.support.lang.cmd.CmdExecutor;
+import com.chua.common.support.lang.cmd.CmdExecutors;
+import com.chua.common.support.lang.cmd.CmdOptions;
+import com.chua.common.support.lang.cmd.CmdResult;
+import com.chua.common.support.lang.cmd.CmdSession;
+import com.chua.common.support.lang.cmd.LineCallback;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.text.json.Json;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -34,8 +40,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -262,11 +266,11 @@ public class ProjectTaskService {
         /**
          * 跟随通道（SSH StreamHandle 或 WinRM FollowHandle），关闭即停止跟随
          */
-        private final AutoCloseable streamHandle;
+        private AutoCloseable streamHandle;
         /**
          * SSH 连接句柄；WinRM 跟随为 null
          */
-        private final SshClients.Handle sshHandle;
+        private SshClients.Handle sshHandle;
         private final Long hostId;
         /**
          * 发布管理 SSE 客户端标识；为空表示回退到 Socket 推送
@@ -573,18 +577,18 @@ public class ProjectTaskService {
             System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
 
     /**
-     * 构造本机命令进程：Windows 走 PowerShell（EncodedCommand 规避中文/引号转义），
+     * 构造本机命令参数：Windows 走 PowerShell（EncodedCommand 规避中文/引号转义），
      * 其它平台走 POSIX shell。
      *
      * <p>本机主机的脚本由 {@code expandProjectScripts} 按目标平台生成 ——
      * 平台是 Linux 时给的就是 shell 命令，不能再套 powershell.exe（那里根本没有这个可执行文件）。</p>
      *
      * @param command 目标平台脚本
-     * @return 进程构造器（调用方负责 redirectErrorStream / start）
+     * @return 可直接交给命令执行 SPI 的参数数组
      */
-    private static ProcessBuilder localProcessBuilder(String command) {
+    private static String[] localCommand(String command) {
         if (!LOCAL_WINDOWS) {
-            return new ProcessBuilder("/bin/sh", "-c", command);
+            return new String[]{"/bin/sh", "-c", command};
         }
         String script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
                 + "$ProgressPreference='SilentlyContinue';"
@@ -592,8 +596,8 @@ public class ProjectTaskService {
                 + command;
         String encoded = Base64.getEncoder()
                 .encodeToString(script.getBytes(StandardCharsets.UTF_16LE));
-        return new ProcessBuilder("powershell.exe", "-NoProfile",
-                "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded);
+        return new String[]{"powershell.exe", "-NoProfile",
+                "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded};
     }
 
     /** 本机一步执行的结果（只需要退出码与合并输出） */
@@ -629,24 +633,24 @@ public class ProjectTaskService {
                                           java.util.function.Consumer<String> lineHandler) {
         StringBuilder merged = new StringBuilder();
         try {
-            ProcessBuilder builder = localProcessBuilder(psCommand);
-            builder.redirectErrorStream(true);
-            Process process = builder.start();
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (lineHandler != null) {
-                        lineHandler.accept(line);
-                    }
-                    merged.append(line).append('\n');
-                }
-            }
-            if (!process.waitFor(LOCAL_STEP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
+            CmdResult result = CmdExecutors.executeWithOutput(localCommand(psCommand),
+                    LOCAL_STEP_TIMEOUT_SECONDS, TimeUnit.SECONDS, new LineCallback() {
+                        @Override
+                        public void onLine(String line) {
+                            if (lineHandler != null) {
+                                lineHandler.accept(line);
+                            }
+                            merged.append(line).append('\n');
+                        }
+                    });
+            if (result.isTimeout()) {
                 return new LocalExecResult(1, "本机命令执行超时: " + LOCAL_STEP_TIMEOUT_SECONDS + "s");
             }
-            return new LocalExecResult(process.exitValue(), merged.toString().trim());
+            if (result.getThrowable() != null) {
+                String message = result.getThrowable().getMessage();
+                return new LocalExecResult(1, message == null ? result.getThrowable().toString() : message);
+            }
+            return new LocalExecResult(result.getExitCode(), merged.toString().trim());
         } catch (Exception e) {
             return new LocalExecResult(1, e.getMessage() == null ? e.toString() : e.getMessage());
         }
@@ -662,30 +666,21 @@ public class ProjectTaskService {
      * @return 关闭句柄：关闭即终止进程
      */
     private AutoCloseable followLocalLog(String psCommand, java.util.function.Consumer<String> onLine) {
-        Process process;
+        CmdExecutor executor = CmdExecutors.getExecutor();
+        if (!executor.supportsSession()) {
+            throw new IllegalStateException("本机日志跟随需要会话式命令执行器，当前执行器: " + executor.getName());
+        }
+        CmdSession session;
         try {
-            process = localProcessBuilder(psCommand)
-                    .redirectErrorStream(true)
-                    .start();
+            session = executor.open(localCommand(psCommand), CmdOptions.none(), line -> {
+                if (onLine != null) {
+                    onLine.accept(line.text());
+                }
+            });
         } catch (Exception e) {
             throw new IllegalStateException("本机日志跟随启动失败: " + e.getMessage(), e);
         }
-        Thread worker = new Thread(() -> {
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (onLine != null) {
-                        onLine.accept(line);
-                    }
-                }
-            } catch (Exception ignore) {
-                // 跟随结束（进程被关闭）属正常
-            }
-        }, "local-log-follow");
-        worker.setDaemon(true);
-        worker.start();
-        return process::destroyForcibly;
+        return () -> session.close(true);
     }
 
     // ==================== 实时日志 ====================
@@ -727,10 +722,17 @@ public class ProjectTaskService {
      */
     public String startLogTail(Long hostId, Long projectId, String logPath, String clientId, int lines) {
         String sessionId = "log-" + projectId + "-" + System.currentTimeMillis() + "-" + seq.incrementAndGet();
-        taskPool.execute(() -> {
+        // 先登记可取消的占位会话，避免 stop 先于异步连接返回时找不到会话。
+        LogSession session = new LogSession(null, null, hostId, clientId);
+        logSessions.put(sessionId, session);
+        try {
+            taskPool.execute(() -> {
             SshClients.Handle sshHandle = null;
             AutoCloseable streamHandle = null;
             try {
+                if (logSessions.get(sessionId) != session) {
+                    return;
+                }
                 MsServerHost host = hostMapper.selectById(hostId);
                 if (host == null) {
                     throw new IllegalStateException("主机不存在: " + hostId);
@@ -740,22 +742,49 @@ public class ProjectTaskService {
                     throw new IllegalStateException(rr.getMsg() == null ? "凭据解析失败" : rr.getMsg());
                 }
                 String command = buildTailCommand(host.getServerHostOsType(), logPath, lines);
+                if (logSessions.get(sessionId) != session) {
+                    return;
+                }
+                java.util.function.Consumer<String> onLine = line -> {
+                    if (logSessions.get(sessionId) == session) {
+                        pushLogLine(sessionId, projectId, clientId, line);
+                    }
+                };
                 if ("LOCAL".equalsIgnoreCase(host.getServerHostCollectMode())) {
                     // 本机主机不经 SSH：直接在进程内跟随日志文件（与执行通道同一口径）
-                    streamHandle = followLocalLog(command,
-                            line -> pushLogLine(sessionId, projectId, clientId, line));
+                    streamHandle = followLocalLog(command, onLine);
                 } else if (WindowsSshShell.isWindows(host)) {
                     // Windows 经 OpenSSH 持续跟随（Get-Content -Wait），follow 内部包 EncodedCommand
-                    streamHandle = windowsSshShell.follow(host, rr.getData(), command,
-                            line -> pushLogLine(sessionId, projectId, clientId, line));
+                    streamHandle = windowsSshShell.follow(host, rr.getData(), command, onLine);
                 } else {
                     sshHandle = connectionManager.borrow(host, rr.getData());
-                    streamHandle = sshHandle.client().exec().command(command)
-                            .follow(line -> pushLogLine(sessionId, projectId, clientId, line));
+                    streamHandle = sshHandle.client().exec().command(command).follow(onLine);
                 }
-                logSessions.put(sessionId, new LogSession(streamHandle, sshHandle, hostId, clientId));
-                pushLogControl(sessionId, projectId, clientId, "STARTED", "实时日志已连接");
+                synchronized (session) {
+                    if (logSessions.get(sessionId) != session) {
+                        return;
+                    }
+                    session.streamHandle = streamHandle;
+                    session.sshHandle = sshHandle;
+                    // 句柄所有权转给已登记会话；迟到连接仍由 finally 回收。
+                    streamHandle = null;
+                    sshHandle = null;
+                    pushLogControl(sessionId, projectId, clientId, "STARTED", "实时日志已连接");
+                }
             } catch (Exception e) {
+                if (logSessions.remove(sessionId, session)) {
+                    synchronized (session) {
+                        if (session.streamHandle != null) {
+                            streamHandle = session.streamHandle;
+                            sshHandle = session.sshHandle;
+                            session.streamHandle = null;
+                            session.sshHandle = null;
+                        }
+                    }
+                    pushLogControl(sessionId, projectId, clientId, "ERROR",
+                            e.getMessage() == null ? "日志连接失败" : e.getMessage());
+                }
+            } finally {
                 if (streamHandle != null) {
                     try {
                         streamHandle.close();
@@ -766,10 +795,12 @@ public class ProjectTaskService {
                 if (sshHandle != null) {
                     connectionManager.release(hostId);
                 }
-                pushLogControl(sessionId, projectId, clientId, "ERROR",
-                        e.getMessage() == null ? "日志连接失败" : e.getMessage());
             }
-        });
+            });
+        } catch (RuntimeException e) {
+            logSessions.remove(sessionId, session);
+            throw e;
+        }
         return sessionId;
     }
 
@@ -783,13 +814,17 @@ public class ProjectTaskService {
         if (session == null) {
             return;
         }
-        try {
-            session.streamHandle.close();
-        } catch (Exception ignored) {
-            // 关闭异常不处理
-        }
-        if (session.sshHandle != null) {
-            connectionManager.release(session.hostId);
+        synchronized (session) {
+            if (session.streamHandle != null) {
+                try {
+                    session.streamHandle.close();
+                } catch (Exception ignored) {
+                    // 关闭异常不处理
+                }
+            }
+            if (session.sshHandle != null) {
+                connectionManager.release(session.hostId);
+            }
         }
     }
 
@@ -1221,18 +1256,11 @@ public class ProjectTaskService {
      */
     @PreDestroy
     public void destroy() {
-        logSessions.values().forEach(s -> {
+        logSessions.keySet().forEach(sessionId -> {
             try {
-                s.streamHandle.close();
-            } catch (Exception ignored) {
-                // 关闭异常不处理
-            }
-            if (s.sshHandle != null) {
-                try {
-                    connectionManager.release(s.hostId);
-                } catch (Exception ignore) {
-                    // 释放异常不处理
-                }
+                stopLogTail(sessionId);
+            } catch (Exception ignore) {
+                // 单个会话回收失败不影响其它会话与线程池关闭。
             }
         });
         taskPool.shutdownNow();    }}
