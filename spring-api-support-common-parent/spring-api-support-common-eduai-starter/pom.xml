@@ -63,7 +63,7 @@
         <!-- 消息队列（异步阅卷任务） -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-queue-starter</artifactId>
+            <artifactId>spring-support-dispatcher-starter</artifactId>
         </dependency>
 
         <!-- ZXing：整卷二维码识别（卷面打印 PAPER:{paperId}，阅卷上传时解码归回内置卷） -->

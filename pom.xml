@@ -352,7 +352,7 @@
             <!-- 公共业务模块直接使用的基础能力 -->
             <dependency>
                 <groupId>com.chua</groupId>
-                <artifactId>spring-support-queue-starter</artifactId>
+                <artifactId>spring-support-dispatcher-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
             <dependency>

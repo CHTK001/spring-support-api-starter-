@@ -109,7 +109,7 @@
              socket-starter 的 SocketSessionTemplate；本模块只声明原文转发协议 -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-queue-starter</artifactId>
+            <artifactId>spring-support-dispatcher-starter</artifactId>
         </dependency>
         <!-- SSE 会话类型：MonitorSseCompatibilityConfiguration 编译期需要，provided 不绑定部署协议 -->
         <dependency>
