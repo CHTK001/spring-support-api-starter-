@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.chat;
 
-import com.chua.starter.account.channel.event.ChannelModelsImportedEvent;
+import com.chua.starter.common.support.channel.event.ChannelModelsImportedEvent;
 import com.chua.starter.ai.support.manage.service.AiChannelRouteCacheInvalidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;

@@ -1,6 +1,6 @@
 package com.chua.starter.account.channel.cache;
 
-import com.chua.starter.account.channel.event.ChannelCatalogChangedEvent;
+import com.chua.starter.common.support.channel.event.ChannelCatalogChangedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.event.TransactionPhase;

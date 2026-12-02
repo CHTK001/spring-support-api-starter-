@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.chat;
 
-import com.chua.starter.account.channel.event.ChannelModelSavedEvent;
+import com.chua.starter.common.support.channel.event.ChannelModelSavedEvent;
 import com.chua.starter.ai.support.manage.service.AiChannelModelViewContributor;
 import com.chua.starter.ai.support.manage.service.AiChannelRouteCacheInvalidator;
 import com.chua.starter.ai.support.manage.service.OnnxProviderMaterializer;

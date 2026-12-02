@@ -2,7 +2,7 @@ package com.chua.starter.account.web;
 
 import com.chua.common.support.spi.ServiceProvider;
 import com.chua.starter.account.ChannelRegistry;
-import com.chua.starter.account.channel.event.ChannelCatalogChangedEvent;
+import com.chua.starter.common.support.channel.event.ChannelCatalogChangedEvent;
 import com.chua.starter.account.spi.ChatChannelProvider;
 import com.chua.starter.account.spi.ImageChannelProvider;
 import com.chua.starter.account.spi.Model3DChannelProvider;

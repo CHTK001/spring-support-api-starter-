@@ -1,8 +1,8 @@
 package com.chua.starter.account.channel.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.chua.starter.account.channel.event.ChannelCatalogChangedEvent;
-import com.chua.starter.account.channel.event.ChannelRemovedEvent;
+import com.chua.starter.common.support.channel.event.ChannelCatalogChangedEvent;
+import com.chua.starter.common.support.channel.event.ChannelRemovedEvent;
 import com.chua.starter.account.channel.mapper.SysAccountChannelConnectionMapper;
 import com.chua.starter.account.channel.mapper.SysAccountChannelMapper;
 import com.chua.starter.account.channel.mapper.SysAccountChannelModelMapper;

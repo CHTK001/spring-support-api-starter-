@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.chat;
 
-import com.chua.starter.account.channel.event.ChannelCatalogChangedEvent;
+import com.chua.starter.common.support.channel.event.ChannelCatalogChangedEvent;
 import com.chua.starter.ai.support.service.ChannelHealthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,7 +11,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * 渠道目录变更监听：把账号模块的数据变更翻译成路由缓存失效 + 健康状态复位。
  *
- * <p>渠道、渠道模型、渠道连接三项数据的读写全部归账号模块（{@code spring-support-account-starter}），
+ * <p>渠道、渠道模型、渠道连接三项数据的读写全部归账号模块（{@code spring-api-support-common-account-starter}），
  * 但路由缓存（{@link MagpieRouteSource}、{@link ModelClientResolver}）和探针状态
  * （{@link ChannelHealthService}）属于 AI 运行时。账号模块改完数据只发布
  * {@link ChannelCatalogChangedEvent}，由本监听器承担 AI 侧的副作用，依赖方向保持

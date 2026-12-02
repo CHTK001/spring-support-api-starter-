@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.chat;
 
-import com.chua.starter.account.channel.event.ChannelModelRemovedEvent;
+import com.chua.starter.common.support.channel.event.ChannelModelRemovedEvent;
 import com.chua.starter.account.channel.event.ChannelModelsRemovedEvent;
 import com.chua.starter.account.channel.service.AccountChannelModelService;
 import com.chua.starter.account.channel.service.AccountChannelService;

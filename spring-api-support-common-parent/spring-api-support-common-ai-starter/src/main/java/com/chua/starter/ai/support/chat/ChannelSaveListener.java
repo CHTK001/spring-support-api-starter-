@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.chat;
 
-import com.chua.starter.account.channel.event.ChannelSavedEvent;
+import com.chua.starter.common.support.channel.event.ChannelSavedEvent;
 import com.chua.starter.account.channel.support.AccountChannelPlatforms;
 import com.chua.starter.ai.support.manage.service.OnnxProviderMaterializer;
 import lombok.RequiredArgsConstructor;

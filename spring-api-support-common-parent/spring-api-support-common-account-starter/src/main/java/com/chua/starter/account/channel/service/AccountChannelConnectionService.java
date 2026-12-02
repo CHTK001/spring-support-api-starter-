@@ -1,7 +1,7 @@
 package com.chua.starter.account.channel.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.chua.starter.account.channel.event.ChannelCatalogChangedEvent;
+import com.chua.starter.common.support.channel.event.ChannelCatalogChangedEvent;
 import com.chua.starter.account.channel.mapper.SysAccountChannelConnectionMapper;
 import com.chua.starter.account.channel.store.SysAccountChannelConnection;
 import com.chua.starter.account.common.ApiErrorCode;

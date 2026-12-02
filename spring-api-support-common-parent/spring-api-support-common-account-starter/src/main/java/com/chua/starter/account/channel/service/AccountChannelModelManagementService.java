@@ -1,8 +1,8 @@
 package com.chua.starter.account.channel.service;
 
-import com.chua.starter.account.channel.event.ChannelModelRemovedEvent;
+import com.chua.starter.common.support.channel.event.ChannelModelRemovedEvent;
 import com.chua.starter.account.channel.event.ChannelModelsRemovedEvent;
-import com.chua.starter.account.channel.event.ChannelModelSavedEvent;
+import com.chua.starter.common.support.channel.event.ChannelModelSavedEvent;
 import com.chua.starter.account.channel.store.SysAccountChannel;
 import com.chua.starter.account.channel.store.SysAccountChannelModel;
 import com.chua.starter.account.channel.support.AccountChannelModelInput;

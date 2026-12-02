@@ -3,7 +3,7 @@ package com.chua.starter.account.channel.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.chua.starter.account.channel.cache.AccountChannelModelCache;
-import com.chua.starter.account.channel.event.ChannelCatalogChangedEvent;
+import com.chua.starter.common.support.channel.event.ChannelCatalogChangedEvent;
 import com.chua.starter.account.channel.mapper.SysAccountChannelModelMapper;
 import com.chua.starter.account.channel.store.SysAccountChannelModel;
 import com.chua.starter.account.common.ApiErrorCode;
