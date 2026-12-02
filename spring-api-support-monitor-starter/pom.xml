@@ -96,7 +96,7 @@
     <build>
         <plugins>
             <!--
-                可执行薄 jar：classpath 指向 lib/，配置外置到 config/，与 collect-scheduler 同一套部署形态。
+                可执行薄 jar：classpath 指向 lib/，配置外置到 config/，与 scheduler 同一套部署形态。
                 启动类：com.chua.starter.monitor.MonitorServerApplication
             -->
             <plugin>

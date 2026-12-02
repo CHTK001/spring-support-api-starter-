@@ -7,7 +7,7 @@
     <version>4.0.0.51</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
-  <artifactId>spring-api-support-collect-scheduler-starter</artifactId>
+  <artifactId>spring-api-support-scheduler-starter</artifactId>
   <description>采集调度系统：采集与调度两个平级系统的可部署载体（启动类 + 调度控制台出口），
     依赖采集调度扩展与调度持久化扩展。
     采集能力与调度台账分别由两个被依赖模块提供，本模块只做装配与打包，不含业务实现。</description>
@@ -23,10 +23,10 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-swagger-starter</artifactId>
     </dependency>
-    <!-- 采集模块：流程编排 / 执行引擎 / 任务与结果 / 变量与函数 / 通知 -->
+    <!-- 采集平台：流程编排 / 执行引擎 / 任务与结果 / 变量与函数 / 排期与告警 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-collect-job-starter</artifactId>
+      <artifactId>spring-support-collect-starter</artifactId>
     </dependency>
     <!-- 数据中台生命周期与 /v2/datalake/** 管线管理：宿主只装配，执行能力来自 utils datalake -->
     <dependency>

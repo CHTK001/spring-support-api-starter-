@@ -1,4 +1,4 @@
-# spring-api-support-collect-scheduler-starter
+# spring-api-support-scheduler-starter
 
 数据采集与调度的一体化可部署载体：把采集系统 `spring-support-collect-starter` 与调度系统 `spring-support-job-starter` 装配成一个可直接 `java -jar` 运行的 Spring Boot 应用。本模块只含启动类 `CollectApplication` 与调度控制台出口 `CollectSchedulerConsoleController`，不含业务实现。在 `spring-support-api-starter` 体系中属于**应用层**：同级的 `spring-api-support-*-starter` 多为契约/装配层，本模块是其中的可运行交付形态，依赖方向遵循 `spring-support-api-* → spring-support-parent → utils-*`。
 
@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart TB
-    subgraph APP["spring-api-support-collect-scheduler-starter（本模块：装配与打包）"]
+    subgraph APP["spring-api-support-scheduler-starter（本模块：装配与打包）"]
         MAIN["CollectApplication 启动类<br/>扫描 collect.scheduler / system / service<br/>业务 Mapper 由各 starter 自行注册"]
         CONSOLE["CollectSchedulerConsoleController<br/>/v2/scheduler/** 调度控制台出口"]
         CONF["application*.yml + logback-spring.xml<br/>打包时外置到 config/"]
@@ -21,8 +21,7 @@ flowchart TB
         LOOP["JobLeaderLoop：SINGLE 角色自带 Leader 扫描与执行"]
     end
     OSGI["spring-support-osgi-starter<br/>/osgi/** 插件中心（Felix）"]
-    BRIDGE["spring-support-collect-job-starter<br/>JobFlowSchedulePort / CollectFlowJobHandler"]
-    STORE["spring-support-job-mybatis-starter<br/>任务台账 / 日志 / 数据库选主"]
+    BRIDGE["spring-support-collect-starter<br/>JobFlowSchedulePort / CollectFlowJobHandler"]
     CONTRACT["common 层契约<br/>CollectAiInvoker / TenantDatasourceLookup<br/>缺实现时明确降级"]
     DB[("194 本机 MySQL，默认 127.0.0.1:3306/collectdb<br/>生产与验收使用真实数据库")]
     MAIN --> CONSOLE
@@ -35,7 +34,6 @@ flowchart TB
     LOOP --> GOV
     MAIN --> OSGI
     MAIN --> BRIDGE
-    MAIN --> STORE
     ENG --> CONTRACT
     ENG --> DB
     LOOP --> DB
@@ -69,7 +67,7 @@ cron 为空的流程只登记不派发（`JobSpec.TYPE_NONE`），"能不能定�
 | 流程设计与执行 | `CollectFlowController`、`CollectDesignerController`、`CollectExecutionController`、`CollectFlowVersionController` | `/v2/collect/flow`、`/v2/collect/designer`、`/v2/collect/execution`、`/v2/collect/flow-version` |
 | 任务、结果与告警 | `CollectTaskController`、`CollectRecordController`、`CollectAlertRuleController` | `/v2/collect/task`、`/v2/collect/record`、`/v2/collect/alert-rule` |
 | 变量、函数、数据源 | `CollectVariableController`、`CollectFunctionController`、`CollectDatasourceController`、`CollectFieldController`、`CollectCategoryController`、`CollectSettingsController`、`CollectNoticeController` | `/v2/collect/variable`、`/v2/collect/function`、`/v2/collect/datasource` 等 |
-| 流程排期登记 | collect-job 扩展的 `JobFlowSchedulePort`、`CollectJobAutoConfiguration` | `sys_job` 台账（分组 `collect-flow`），由 job-mybatis 扩展持久化 |
+| 流程排期登记 | collect 的 `JobFlowSchedulePort`、`CollectJobAutoConfiguration` | `sys_job` 台账（分组 `collect-flow`），由 job-starter 内置 MyBatis 台账持久化 |
 | 调度治理 | `JobManageController`、`JobGovernanceService`（job-starter） | `/v2/job/**` |
 | 插件中心 | `OsgiMonitorController`（osgi-starter） | `/osgi/**` |
 | 认证 | common-system-starter 登录服务（static 协议） | `/v2/user/login`，令牌头 `x-oauth-token` |
@@ -167,15 +165,15 @@ Maven 坐标：
 ```xml
 <dependency>
     <groupId>com.chua</groupId>
-    <artifactId>spring-api-support-collect-scheduler-starter</artifactId>
+    <artifactId>spring-api-support-scheduler-starter</artifactId>
     <version>4.0.0.51</version>
 </dependency>
 ```
 
-作为可部署应用使用（推荐）：在模块目录执行 `mvn package`，得到 `target/spring-api-support-collect-scheduler-starter-4.0.0.51.jar` 与外置的 `lib/`（全部运行期依赖）、`config/`（yml 与 logback，外部配置优先级高于包内）。启动：
+作为可部署应用使用（推荐）：在模块目录执行 `mvn package`，得到 `target/spring-api-support-scheduler-starter-4.0.0.51.jar` 与外置的 `lib/`（全部运行期依赖）、`config/`（yml 与 logback，外部配置优先级高于包内）。启动：
 
 ```bash
-java -jar target/spring-api-support-collect-scheduler-starter-4.0.0.51.jar
+java -jar target/spring-api-support-scheduler-starter-4.0.0.51.jar
 # 生产 profile + 换库：系统属性（或同名环境变量）替代外置 config，不必重新打包
 # 注意 -D 必须写在 -jar 之前，写在后面只会被当成普通启动参数而失效
 java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
@@ -206,7 +204,7 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 - 需要完整租户管理面的系统 —— 本应用仅打包 tenant 契约类（为 datapool 的 `DatasourceTenantLookupAdapter` 提供接口），不扫描 `com.chua.starter.tenant`、不启用租户服务端；
 - 想用嵌入式库（H2 / SQLite）跑演示 —— 生产部署壳按 R7 不携带嵌入式数据库，演示请另起临时模块或把 `COLLECT_DB_URL` 指向真实库。
 
-与相邻模块取舍：同仓库的 `spring-api-support-system-starter` / `spring-api-support-oauth-starter` 提供独立系统能力；本部署壳以实际 POM 为准装配 collect-job、datalake 与 job-mybatis，不默认引入 AI 业务。需要 AI 时由 `spring-api-support-common-ai-starter` 提供，采集执行器通过契约消费，不在本模块实现 AI 业务。
+与相邻模块取舍：同仓库的 `spring-api-support-system-starter` / `spring-api-support-oauth-starter` 提供独立系统能力；本部署壳以实际 POM 为准装配 collect、datalake 与 job，不默认引入 AI 业务。需要 AI 时由 `spring-api-support-common-ai-starter` 提供，采集执行器通过契约消费，不在本模块实现 AI 业务。
 
 ## 8. 扩展点
 

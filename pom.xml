@@ -16,7 +16,7 @@
         <module>spring-api-support-common-parent</module>
         <!-- 采集调度系统：可部署载体，依赖采集模块与调度模块；采集/调度实现分别下沉到
              common-parent 的 collect-starter 与 spring-support-job-starter -->
-        <module>spring-api-support-collect-scheduler-starter</module>
+        <module>spring-api-support-scheduler-starter</module>
         <module>spring-api-support-geo-starter</module>
         <module>spring-api-support-eduai-starter</module>
         <module>spring-api-support-monitor-starter</module>

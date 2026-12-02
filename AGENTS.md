@@ -27,7 +27,7 @@
 - **不声明源码零引用的依赖**：先 `grep` 再删，禁止「怕以后要用」留着。
 - 三方库按「谁直接用谁声明」归属：只被本模块使用的（如 `easy-captcha`）落在本模块，不许塞进部署壳。
 
-**部署壳（可执行 starter，如 `system-starter` / `tenanted-starter` / `collect-scheduler-starter`）**：
+**部署壳（可执行 starter，如 `system-starter` / `tenanted-starter` / `scheduler-starter`）**：
 
 - 只声明五类：①数据库驱动（`runtime`）；②web 容器 / health；③自己源码直接引用的业务 starter；④部署级实现选择（socket-io、sharding、osgi 等）与必需运行时；⑤**一个**聚合入口 `common-*-starter`。
 - 不声明业务细节三方库、子模块已传递的重复声明、无引用依赖。

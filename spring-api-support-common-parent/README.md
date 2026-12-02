@@ -15,7 +15,7 @@ graph TB
         OAUTH["spring-api-support-oauth-starter"]
         TENANTED["spring-api-support-tenanted-starter"]
         MONITOR_APP["spring-api-support-monitor-starter"]
-        SCHEDULER["spring-api-support-collect-scheduler-starter"]
+        SCHEDULER["spring-api-support-scheduler-starter"]
         EDUAI_APP["spring-api-support-eduai-starter"]
         PAYMENT_APP["spring-api-support-payment-starter"]
     end

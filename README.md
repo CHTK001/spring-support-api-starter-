@@ -36,7 +36,7 @@ graph TB
         SYSTEM["system-starter<br/>平台端"]
         MONITOR["monitor-starter<br/>服务器监控 / ACME"]
         TENANTED["tenanted-starter<br/>租户端"]
-        CSCHED["collect-scheduler-starter<br/>采集调度载体"]
+        CSCHED["scheduler-starter<br/>采集调度载体"]
         GEO["geo-starter<br/>地理空间数据服务 :18171"]
     end
 
@@ -122,7 +122,7 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 ├── spring-api-support-system-starter/                 # 应用层：平台端
 ├── spring-api-support-monitor-starter/                # 应用层：服务器监控 / ACME 证书
 ├── spring-api-support-tenanted-starter/               # 应用层：租户端
-├── spring-api-support-collect-scheduler-starter/      # 应用层：采集调度载体
+├── spring-api-support-scheduler-starter/      # 应用层：采集调度载体
 └── spring-api-support-geo-starter/                    # 应用层：地理空间数据服务（:18171）
 ```
 
@@ -136,7 +136,7 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-system-starter` | 应用层 | 平台端：RBAC、用户/角色/菜单/部门、文件服务、调度工作台（`SystemApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-system-starter/README.md) |
 | `spring-api-support-monitor-starter` | 应用层 | 服务器监控中心：主机管理、服务器/组件布局、ACME 证书自动化（`MonitorServerApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-monitor-starter/README.md) |
 | `spring-api-support-tenanted-starter` | 应用层 | 租户端（`TenantApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-tenanted-starter/README.md) |
-| `spring-api-support-collect-scheduler-starter` | 应用层 | 采集调度可部署载体：复用 `spring-support-collect-starter` 与 `spring-support-job-starter`（`CollectApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-collect-scheduler-starter/README.md) |
+| `spring-api-support-scheduler-starter` | 应用层 | 采集调度可部署载体：复用 `spring-support-collect-starter` 与 `spring-support-job-starter`（`CollectApplication`） | 见模块 application.yml | [📖 文档](./spring-api-support-scheduler-starter/README.md) |
 | `spring-api-support-geo-starter` | 应用层 | Geo 地理空间数据下载服务（`GeoApplication`） | 18171 | [📖 文档](./spring-api-support-geo-starter/README.md) |
 | `spring-api-support-common-configuration-starter` | 基础层 | 全局配置、拦截器、过滤器等公共基础设施 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-configuration-starter/README.md) |
 | `spring-api-support-common-entity-starter` | 基础层 | 统一实体定义，按业务域分包 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-entity-starter/README.md) |
@@ -165,7 +165,7 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 - `oauth-starter` → `common-system-starter`、`common-service-starter`
 - `system-starter` → `common-system-starter`、`common-service-starter`、`common-tenant-starter`、`spring-support-job-starter`、`spring-support-filesystem-starter`、`spring-support-datasource-starter`、`spring-support-redis-starter`、`spring-support-socket-io-starter`
 - `tenanted-starter` → `common-system-starter`、`common-tenant-starter`
-- `collect-scheduler-starter` → `spring-support-collect-job-starter`、`spring-support-datalake-starter`、`spring-support-job-mybatis-starter`；采集与调度核心由对应扩展传递提供
+- `scheduler-starter` → `spring-support-collect-job-starter`、`spring-support-datalake-starter`、`spring-support-job-mybatis-starter`；采集与调度核心由对应扩展传递提供
 - `geo-starter` → `spring-support-common-starter`、`spring-support-swagger-starter`
 - `common-system-starter` → `spring-api-support-common-account-starter`（邮件/短信发送能力）、`spring-support-oauth-starter`、`spring-support-redis-starter`、`spring-support-mybatis-starter`、`spring-support-oauth-third-starter`（三方登录业务，宿主实现 `SsoLoginBridge`）
 - `common-eduai-starter` → `spring-api-support-common-ai-starter`、`spring-api-support-common-account-starter`、`spring-support-collect-starter`、`spring-support-datalake-starter`
@@ -249,7 +249,7 @@ cd spring-api-support-system-starter && mvn spring-boot:run
 
 ## OAuth 客户端接入
 
-应用作为 OAuth 客户端时，经 parent 反应堆的 `spring-support-oauth-starter` 装配统一认证过滤器，配置键位前缀为 `plugin.oauth.*`。示例取自 collect-scheduler-starter 的 `application.yml`：
+应用作为 OAuth 客户端时，经 parent 反应堆的 `spring-support-oauth-starter` 装配统一认证过滤器，配置键位前缀为 `plugin.oauth.*`。示例取自 scheduler-starter 的 `application.yml`：
 
 ```yaml
 plugin:
@@ -320,7 +320,7 @@ chore: 构建/工具链相关
 - [支付业务模块文档](./spring-api-support-common-parent/spring-api-support-common-payment-starter/README.md)
 - [Docker 管理模块文档](./spring-api-support-common-parent/spring-api-support-common-docker-starter/README.md)
 - [核心层聚合器文档](./spring-api-support-common-parent/README.md)
-- [采集调度载体文档](./spring-api-support-collect-scheduler-starter/README.md)
+- [采集调度载体文档](./spring-api-support-scheduler-starter/README.md)
 
 ## 许可证
 
