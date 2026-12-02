@@ -3,7 +3,7 @@ package com.chua.starter.monitor.support.service.impl;
 import com.chua.common.support.lang.json.Json;
 import com.chua.starter.monitor.support.alarm.AlarmEventStreamRegistry;
 import com.chua.starter.monitor.support.tshark.TsharkInstallStreamRegistry;
-import com.chua.common.support.concurrent.dispatcher.message.MessageTemplate;
+import com.chua.common.support.concurrent.dispatcher.message.MessageQueueTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -98,7 +98,7 @@ public class MonitorPushService {
     /**
      * 消息模板（队列 未启用时为空实现，推送静默跳过）
     */
-    private final ObjectProvider<MessageTemplate> messageTemplateProvider;
+    private final ObjectProvider<MessageQueueTemplate> messageTemplateProvider;
 
     /**
      * 告警 SSE 订阅表。
@@ -347,7 +347,7 @@ public class MonitorPushService {
      */
     public void broadcast(String event, Object data, String dataId) {
         try {
-            MessageTemplate template = messageTemplateProvider.getIfAvailable();
+            MessageQueueTemplate template = messageTemplateProvider.getIfAvailable();
             if (template == null) {
                 return;
             }

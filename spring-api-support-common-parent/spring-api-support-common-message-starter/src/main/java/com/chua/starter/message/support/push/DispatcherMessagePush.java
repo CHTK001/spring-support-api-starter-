@@ -1,6 +1,6 @@
 package com.chua.starter.message.support.push;
 
-import com.chua.common.support.concurrent.dispatcher.message.MessageTemplate;
+import com.chua.common.support.concurrent.dispatcher.message.MessageQueueTemplate;
 import com.chua.common.support.concurrent.dispatcher.message.SendResult;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.spi.annotations.SpiDescribe;
@@ -23,7 +23,7 @@ import java.util.UUID;
  * 业务发送仍由 message-starter 统一编排：本实现不直接连前端，而是把消息投递到
  * 分发器（utils {@code DispatcherProvider} 的 {@code memory} / {@code redis-bean} /
  * {@code kafka} 等实现），再由消费端送达——内置的 {@code socket:push} 桥接会把它广播到
- * 前端会话。没有装配 {@code MessageTemplate} 时返回失败，不影响其它渠道。
+ * 前端会话。没有装配 {@code MessageQueueTemplate} 时返回失败，不影响其它渠道。
  * </p>
  *
  * <h3>载荷协议</h3>
@@ -60,9 +60,9 @@ public class DispatcherMessagePush implements MessagePush {
 
     @Override
     public MessageResponse send(MessageRequest request) throws Exception {
-        MessageTemplate template = messageTemplate();
+        MessageQueueTemplate template = messageTemplate();
         if (template == null) {
-            return MessageResponse.failure("分发器未启用：缺少 MessageTemplate");
+            return MessageResponse.failure("分发器未启用：缺少 MessageQueueTemplate");
         }
         String messageId = UUID.randomUUID().toString();
         Map<String, Object> data = new LinkedHashMap<>(4);
@@ -101,11 +101,11 @@ public class DispatcherMessagePush implements MessagePush {
      *
      * @return 模板，未启用返回 null
      */
-    private MessageTemplate messageTemplate() {
+    private MessageQueueTemplate messageTemplate() {
         ApplicationContext context = SpringBeanUtils.getApplicationContext();
         if (context == null) {
             return null;
         }
-        return context.getBeanProvider(MessageTemplate.class).getIfAvailable();
+        return context.getBeanProvider(MessageQueueTemplate.class).getIfAvailable();
     }
 }

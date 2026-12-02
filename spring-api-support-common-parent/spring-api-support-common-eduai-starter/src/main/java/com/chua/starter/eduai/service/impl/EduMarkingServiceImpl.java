@@ -53,7 +53,7 @@ import com.chua.starter.eduai.support.util.EduUserContext;
 import com.chua.starter.eduai.support.util.GradeLevels;
 import com.chua.starter.eduai.support.util.MarkingScanIntentResolver;
 import com.chua.starter.eduai.stream.EduMarkingProgressHub;
-import com.chua.common.support.concurrent.dispatcher.message.MessageTemplate;
+import com.chua.common.support.concurrent.dispatcher.message.MessageQueueTemplate;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -98,12 +98,12 @@ import com.chua.common.support.utils.ArrayUtils;
  * <ol>
  *   <li>持久化 {@code edu_answer_sheet} 答题卡</li>
  *   <li>生成 taskId，写入 {@code edu_marking_result} 状态 = PENDING</li>
- *   <li>异步路径（{@link #dispatchAsync}）通过 {@link MessageTemplate} 派发到
+ *   <li>异步路径（{@link #dispatchAsync}）通过 {@link MessageQueueTemplate} 派发到
  *       {@code edu.marking} 队列，由 {@link MarkingMessageListener} 异步消费</li>
  *   <li>同步路径立即执行阅卷并把结果落库</li>
  * </ol>
  *
- * <p>队列消费由 {@link MessageTemplate} Bean 驱动（默认实现来自 queue-starter 的 LocalMessageTemplate），
+ * <p>队列消费由 {@link MessageQueueTemplate} Bean 驱动（默认实现来自 queue-starter 的 LocalMessageTemplate），
  * 失败时记录错误到 {@code ai_comment} 列，前端轮询可观察到。</p>
  *
  * @since 4.0.0.42
@@ -211,7 +211,7 @@ public class EduMarkingServiceImpl implements IEduMarkingService {
     /**
      * 消息模板
     */
-    private final MessageTemplate messageTemplate;
+    private final MessageQueueTemplate messageTemplate;
     /**
      * 错题服务
     */

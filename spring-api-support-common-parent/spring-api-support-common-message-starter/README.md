@@ -55,7 +55,7 @@ flowchart TB
     CTRL -->|"AuthConstant 角色常量"| OAC
 ```
 
-依赖方向：本模块依赖 common / mybatis / common-account / socket / dispatcher / oauth-client 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 `spring-api-support-common-account-starter` 的邮件编排依赖传递带入）。`spring-support-dispatcher-starter` 提供 `MessageTemplate`/`DispatcherTemplate` 与死信门户，`dispatcher` 渠道据此异步投递；`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant` 等基础契约。
+依赖方向：本模块依赖 common / mybatis / common-account / socket / dispatcher / oauth-client 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 `spring-api-support-common-account-starter` 的邮件编排依赖传递带入）。`spring-support-dispatcher-starter` 提供 `MessageQueueTemplate`/`DispatcherTemplate` 与死信门户，`dispatcher` 渠道据此异步投递；`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant` 等基础契约。
 
 ## 2. 核心流程图
 

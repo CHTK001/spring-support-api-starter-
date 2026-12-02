@@ -73,7 +73,7 @@ sequenceDiagram
     H-->>T: progress 帧（15s 心跳）→ done 终态收流
 ```
 
-手工提交链路（`POST /v2/edu/marking/submit`）在 `marking.async=true` 时经 `MessageTemplate` 投递 `edu.marking` 队列，由 `MarkingMessageListener` 消费；投递失败自动回退同步判分。启动时 `resumeUnfinishedTasks`（`@EventListener(ApplicationReadyEvent)`）续跑至多 `resume-limit` 个未完成任务。
+手工提交链路（`POST /v2/edu/marking/submit`）在 `marking.async=true` 时经 `MessageQueueTemplate` 投递 `edu.marking` 队列，由 `MarkingMessageListener` 消费；投递失败自动回退同步判分。启动时 `resumeUnfinishedTasks`（`@EventListener(ApplicationReadyEvent)`）续跑至多 `resume-limit` 个未完成任务。
 
 ## 3. 能力清单
 
@@ -115,7 +115,7 @@ sequenceDiagram
 | `EduPaperTemplateSyncer` | `@Component implements SourceSyncer` | `@ComponentScan`（`template`）；同时被 account-starter 同步器注册表发现 | 不建议 | 组卷模板 → 统一模板库 |
 | `EduMarkingProgressHub` / `PaperComposeSettingService` / `EduAppConfigService` | `@Component` / `@Service` | 不在本模块定向扫描包内；部署壳 `EduAiApplication` 的应用包扫描覆盖它们 | 可以 | SSE 推送 / 组卷设置 / 应用配置 |
 
-本模块自动配置**未使用任何 `@ConditionalOnXxx`，各 `@Bean` 也没有 `@ConditionalOnMissingBean`**：引入即全量装配。运行期外部依赖（MySQL、Redis、队列）由宿主提供；`GlobalSettingReader`（组卷设置，缺失时直接用 YAML 兜底值）、`MarkingSettingService`（匹配模式，缺失按宽松处理）、`TransactionTemplate`（自动结案事务，缺失则不开事务）是 `@Autowired(required = false)` 的可选注入；`EduAiProperties`、`MessageTemplate`（queue-starter 默认 `LocalMessageTemplate`）等仍是必需构造依赖，缺失则启动失败。
+本模块自动配置**未使用任何 `@ConditionalOnXxx`，各 `@Bean` 也没有 `@ConditionalOnMissingBean`**：引入即全量装配。运行期外部依赖（MySQL、Redis、队列）由宿主提供；`GlobalSettingReader`（组卷设置，缺失时直接用 YAML 兜底值）、`MarkingSettingService`（匹配模式，缺失按宽松处理）、`TransactionTemplate`（自动结案事务，缺失则不开事务）是 `@Autowired(required = false)` 的可选注入；`EduAiProperties`、`MessageQueueTemplate`（queue-starter 默认 `LocalMessageTemplate`）等仍是必需构造依赖，缺失则启动失败。
 
 ## 5. 完整配置
 
@@ -409,7 +409,7 @@ plugin:
 
 - `AnyExtractStrategy`（ai-starter）：经 `marking.extract-strategy` 选内置实现（`whole` 默认 / `region`）；可注册自定义 Bean，`PaperScanner` 按 SPI key 匹配，未匹配的 key 回落 `whole`（无 `whole` 实现时取第一个候选），一个实现都没有才抛 `IllegalStateException`。
 - `PaperPipelineProperties`（ai-starter）：宿主接管须「同名 Bean + `allow-bean-definition-overriding=true`」或「排除 `EduAiAutoConfiguration` 后自行装配」；直接声明同类型异名 Bean 会启动失败（见第 4 节）。
-- `MessageTemplate` / `QueueListener`（queue-starter）：更换队列实现由 queue-starter 配置决定，eduai 不感知。
+- `MessageQueueTemplate` / `QueueListener`（queue-starter）：更换队列实现由 queue-starter 配置决定，eduai 不感知。
 
 **可复用的公开方法与工具**：`EduMarkingServiceImpl#markSync / applyOutcome / processTask`（同步判分、结果落库、任务处理可被队列消费或宿主复用）；`EduPaperTemplateSyncer#register(EduPaperTemplate)`；`EduUserContext`（`ownerScope()` / `requireUserId()` / `checkReadable` / `checkWritable`，教育域统一身份与归属校验，无身份查询 fail-closed）；`PaperQrDecoder` / `MarkingScanIntentResolver`（卷面二维码解码与扫描意图解析）。
 

@@ -14,7 +14,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * 告警事件的 SSE 订阅者注册表。
  *
  * <p><b>为什么在 socket.io 之外再加一条 SSE</b>：原有推送链路是
- * {@code AlarmEngineService → MonitorPushService → MessageTemplate(socket:push) → SocketQueueBridge → SocketSessionTemplate}，
+ * {@code AlarmEngineService → MonitorPushService → MessageQueueTemplate(socket:push) → SocketQueueBridge → SocketSessionTemplate}，
  * 其中只要 <b>队列插件未启用</b>或 <b>socket 组件缺失</b>，链路上的每一跳都会静默返回，
  * 前端表现为「连上了但永远收不到告警」，且没有任何错误可看。SSE 走的是 Servlet 容器
  * 自己的长连接，不依赖队列与 socket 组件，因此可以作为告警的可靠通道。</p>
