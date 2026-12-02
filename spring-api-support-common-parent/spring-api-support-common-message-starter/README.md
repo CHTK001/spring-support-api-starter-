@@ -55,7 +55,7 @@ flowchart TB
     CTRL -->|"AuthConstant 角色常量"| OAC
 ```
 
-依赖方向：本模块依赖 common / mybatis / common-account / socket / oauth-client 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 `spring-api-support-common-account-starter` 的邮件编排依赖传递带入）。`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant` 等基础契约。
+依赖方向：本模块依赖 common / mybatis / common-account / socket / dispatcher / oauth-client 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 `spring-api-support-common-account-starter` 的邮件编排依赖传递带入）。`spring-support-dispatcher-starter` 提供 `MessageTemplate`/`DispatcherTemplate` 与死信门户，`dispatcher` 渠道据此异步投递；`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant` 等基础契约。
 
 ## 2. 核心流程图
 
@@ -99,6 +99,7 @@ sequenceDiagram
 | 邮件阅读追踪 | `MessageTrackProperties`、`#markLogRead`、日志行 `sysMessageTrackToken` | `GET /v2/message/track/{token}`（返回 1x1 透明 GIF） |
 | 重复消息防抖 | `SysMessageServiceImpl#isDebounced`（提供商行 `sys_message_provider_interval`） | 发送链路内自动生效 |
 | 站内消息渠道 | `StationMessagePush`（`@Spi("station")`）、`SysMessageStationItem`、`#pageForStationMessage`、`#countStationMessageUnread`、`#markStationMessageRead` | 渠道标识 `station`；`/v2/message/sys-message/**` |
+| 分发器渠道 | `DispatcherMessagePush`（`@Spi("dispatcher")`）：投递到 utils `DispatcherProvider`（`memory`/`redis-bean`/`kafka`…），由 `socket:push` 桥接广播 | 渠道标识 `dispatcher`；集群部署把提供商 `sys_message_provider_vender` 配成 `dispatcher` 即可，默认仍为 `station` |
 | 统一模板库同步 | `MessageTemplateSyncer`（`SourceSyncer`，source=`message`）、`MessageProviderSource`（`ProviderSource`） | 由 account 侧 `SourceSyncerRegistry` 启动拉起 / 页面手动同步 |
 | 服务信息登记 | `messageServiceInfoContributor` | 启动横幅 `message` 标志 + `/v2/message/**` 端点登记 |
 
