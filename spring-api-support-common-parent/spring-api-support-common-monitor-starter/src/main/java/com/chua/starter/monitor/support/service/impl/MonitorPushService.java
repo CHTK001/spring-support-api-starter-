@@ -3,7 +3,7 @@ package com.chua.starter.monitor.support.service.impl;
 import com.chua.common.support.lang.json.Json;
 import com.chua.starter.monitor.support.alarm.AlarmEventStreamRegistry;
 import com.chua.starter.monitor.support.tshark.TsharkInstallStreamRegistry;
-import com.chua.starter.queue.MessageTemplate;
+import com.chua.common.support.concurrent.dispatcher.message.MessageTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;

@@ -105,10 +105,11 @@
             <artifactId>utils-support-prometheus-starter</artifactId>
         </dependency>
 
-        <!-- 完整队列广播扩展，传递提供 SocketSessionTemplate 与 MessageTemplate，具体协议由宿主选择 -->
+        <!-- 队列与 Socket 广播：queue-starter 内置 socket:push 桥接（SocketQueueBridge）并传递
+             socket-starter 的 SocketSessionTemplate；本模块只声明原文转发协议 -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>spring-support-socket-queue-starter</artifactId>
+            <artifactId>spring-support-queue-starter</artifactId>
         </dependency>
         <!-- SSE 会话类型：MonitorSseCompatibilityConfiguration 编译期需要，provided 不绑定部署协议 -->
         <dependency>

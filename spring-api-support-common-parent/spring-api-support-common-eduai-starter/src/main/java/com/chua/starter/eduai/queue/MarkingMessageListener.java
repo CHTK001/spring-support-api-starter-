@@ -1,7 +1,7 @@
 package com.chua.starter.eduai.queue;
 
 import com.chua.starter.eduai.service.IEduMarkingService;
-import com.chua.starter.queue.Message;
+import com.chua.common.support.concurrent.dispatcher.message.Message;
 import com.chua.starter.queue.annotation.QueueListener;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +32,7 @@ public class MarkingMessageListener {
     /**
      * 消费阅卷任务。
      *
-     * @param job    阅卷任务载荷（由 {@link com.chua.starter.queue.MessageTemplate} 反序列化得到）
+     * @param job    阅卷任务载荷（由 {@link com.chua.common.support.concurrent.dispatcher.message.MessageTemplate} 反序列化得到）
      * @param message 原始消息，用于失败日志
      */
     @QueueListener(IEduMarkingService.QUEUE_NAME)

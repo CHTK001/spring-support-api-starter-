@@ -53,7 +53,7 @@ import com.chua.starter.eduai.support.util.EduUserContext;
 import com.chua.starter.eduai.support.util.GradeLevels;
 import com.chua.starter.eduai.support.util.MarkingScanIntentResolver;
 import com.chua.starter.eduai.stream.EduMarkingProgressHub;
-import com.chua.starter.queue.MessageTemplate;
+import com.chua.common.support.concurrent.dispatcher.message.MessageTemplate;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;

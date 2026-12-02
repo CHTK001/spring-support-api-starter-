@@ -1,6 +1,6 @@
 package com.chua.starter.monitor.support.config;
 
-import com.chua.starter.socket.queue.SocketQueueBridge;
+import com.chua.starter.queue.socket.SocketQueueBridge;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
