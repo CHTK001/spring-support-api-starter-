@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.chat;
 
 import com.chua.common.support.ai.chat.DecisionsClient;
-import com.chua.starter.account.channel.service.AccountChannelDecisionClientService;
+import com.chua.starter.ai.support.channel.service.AccountChannelDecisionClientService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

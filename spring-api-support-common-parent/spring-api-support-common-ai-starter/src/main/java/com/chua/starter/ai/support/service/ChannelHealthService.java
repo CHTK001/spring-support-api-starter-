@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.service;
 
-import com.chua.starter.account.channel.store.ChannelHealth;
+import com.chua.starter.ai.support.channel.store.ChannelHealth;
 
 import java.util.List;
 import java.util.Map;

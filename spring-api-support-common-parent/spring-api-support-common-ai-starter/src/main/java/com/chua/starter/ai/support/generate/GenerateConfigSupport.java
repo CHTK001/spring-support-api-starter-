@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.generate;
 
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;

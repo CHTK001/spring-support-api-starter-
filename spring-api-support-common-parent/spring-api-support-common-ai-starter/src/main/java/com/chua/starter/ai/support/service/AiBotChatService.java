@@ -29,10 +29,10 @@ import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolv
 import com.chua.starter.ai.support.chat.AgentChatClient;
 import com.chua.starter.ai.support.interceptor.UsageRecorderInterceptor;
 import com.chua.starter.ai.support.manage.api.AgentMcpRuntimeService;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.service.AccountChannelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.ai.support.mapper.SysAiBotBindingMapper;
 import com.chua.starter.ai.support.mapper.SysAiBotMessageMapper;

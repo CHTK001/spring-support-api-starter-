@@ -35,10 +35,10 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-system-starter</artifactId>
     </dependency>
-    <!-- Redisson 客户端（分布式锁 / 限流）；版本由根 POM dependencyManagement 单源管理 -->
+    <!-- 凭据台账：OAuth 的 AppKey / AK-SK 统一由 account 维护，不再使用 sys_app_key -->
     <dependency>
-      <groupId>org.redisson</groupId>
-      <artifactId>redisson</artifactId>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-api-support-common-account-starter</artifactId>
     </dependency>
     <!-- MyBatis-Plus 映射与分页（用户与令牌表） -->
     <dependency>
@@ -61,6 +61,11 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datasource-starter</artifactId>
     </dependency>
+    <!-- MySQL 方言转换器：FlywayLike 需要把 ADD COLUMN IF NOT EXISTS 展开为元数据守卫 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-mysql-starter</artifactId>
+    </dependency>
     <!-- Web 容器与 MVC（鉴权端点宿主） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -71,11 +76,6 @@
       <groupId>com.mysql</groupId>
       <artifactId>mysql-connector-j</artifactId>
       <scope>runtime</scope>
-    </dependency>
-    <!-- Jedis 客户端（Redis 连接实现） -->
-    <dependency>
-      <groupId>redis.clients</groupId>
-      <artifactId>jedis</artifactId>
     </dependency>
     <!-- JustAuth 第三方登录 SDK -->
     <dependency>
@@ -109,13 +109,7 @@
       <groupId>com.chua</groupId>
       <artifactId>utils-support-network-starter</artifactId>
     </dependency>
-    <!-- RSocket 传输（鉴权会话，按需） -->
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-rsocket</artifactId>
-    </dependency>
-    
-    
+
     
     
           <!-- KCP 可靠 UDP 传输实现 -->

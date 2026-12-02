@@ -1,20 +1,14 @@
 package com.chua.starter.ai.support.schedule;
 
 import com.chua.common.support.task.timer.Timer;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.account.channel.service.AccountChannelCreditRenewalService;
-import com.chua.starter.account.channel.service.AccountChannelCreditRenewalService.CreditRenewReport;
-import com.chua.starter.account.channel.support.AccountChannelCreditRenewalPolicy;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditRenewalService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -24,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>与 {@link CreditRefreshScheduler} 的分工：余额刷新保「读数新鲜」，本任务保
  * 「令牌活着」。巡检周期 60 秒，逐供应商判定是否到点，到点才出网回访（无头、
-     * 无人值守）；判定口径见 {@link AccountChannelCreditRenewalPolicy#isDue(Map, long)}：</p>
+ * 无人值守）；判定口径由账号模块统一维护：</p>
  * <ul>
  *   <li>JWT 令牌（解得出 exp）：到期前 {@code credit_renew_ahead_minutes}
  *       （默认 30 分钟）即续；</li>
@@ -32,8 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *       {@code credit_renew_interval_minutes}（默认 720 分钟）周期回访保活。</li>
  * </ul>
  *
- * <p>续期资格与到期规则由 {@link AccountChannelCreditRenewalPolicy} 判定，
- * 续期执行与状态落库由 {@link AccountChannelCreditRenewalService} 承接；
+ * <p>续期资格、到期规则、批量执行与状态落库由 {@link AccountChannelCreditRenewalService} 承接；
  * 本任务负责巡检调度与运行计数。全局开关
  * {@code global.credit_renew_enabled} 每轮 tick 实时读取，改配置无需重启；
  * 渠道级开关 {@code extra.credit_renew_enabled} 缺省视为开启。</p>
@@ -68,11 +61,6 @@ public class CreditTokenRenewScheduler {
      * 启动后首个 tick 的延迟：避开迁移、缓存预热等启动期工作。
      */
     private static final long INITIAL_DELAY_SECONDS = 30;
-
-    /**
-     * 渠道服务（取已启用供应商清单）。
-     */
-    private final AccountChannelService channelService;
 
     /**
      * 渠道续期服务：执行续期、状态回写与同步失败事件发布。
@@ -226,41 +214,15 @@ public class CreditTokenRenewScheduler {
     private void renewAll() {
         long start = System.currentTimeMillis();
         lastRunAt = start;
-        List<SysAccountChannel> channels = channelService.listEnabled();
-        lastProviders = channels.size();
-        int due = 0;
-        int renewed = 0;
-        int rejected = 0;
-        for (SysAccountChannel channel : channels) {
-            try {
-                Map<String, Object> extra = channel.getExtra();
-                if (!AccountChannelCreditRenewalPolicy.isRenewalCandidate(extra)
-                        || !AccountChannelCreditRenewalPolicy.isDue(extra, System.currentTimeMillis())) {
-                    continue;
-                }
-                due++;
-                CreditRenewReport report =
-                        creditRenewalService.renewProviderCreditToken(channel);
-                if (report == null) {
-                    continue;
-                }
-                if (CreditRenewReport.RENEWED.equals(report.status())) {
-                    renewed++;
-                } else if (CreditRenewReport.REJECTED.equals(report.status())) {
-                    rejected++;
-                }
-            } catch (Exception e) {
-                log.warn("[CreditRenew] provider={} 余额令牌续期失败: {}",
-                        channel.getProviderId(), e.getMessage());
-            }
-        }
-        lastDue = due;
-        lastRenewed = renewed;
-        lastRejected = rejected;
+        var report = creditRenewalService.renewDueEnabledChannels();
+        lastProviders = report.providers();
+        lastDue = report.due();
+        lastRenewed = report.renewed();
+        lastRejected = report.rejected();
         lastDurationMs = System.currentTimeMillis() - start;
-        if (due > 0) {
+        if (lastDue > 0) {
             log.info("[CreditRenew] 余额令牌续期巡检完成：{} 个供应商到点回访，{} 个续期成功，{} 个失败（耗时 {} ms）",
-                    due, renewed, rejected, lastDurationMs);
+                    lastDue, lastRenewed, lastRejected, lastDurationMs);
         }
     }
 

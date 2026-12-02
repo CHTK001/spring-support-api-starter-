@@ -1,25 +1,24 @@
 package com.chua.starter.system.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.spring.service.IService;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.entity.service.SysMessage;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.system.pojo.message.MessageStatisticVO;
 
 import java.util.List;
-import java.util.Map;
 
 /**
- * 系统消息服务接口
+ * 系统消息服务接口（兼容门面）
  *
- * <p>提供当前用户站内消息的分页查询、未读数统计与已读标记能力，
- * 供登录后的站内消息中心使用。</p>
+ * <p>站内消息业务归 message 模块，本接口仅保留系统侧既有调用签名，
+ * 实现全部委托给 {@code com.chua.starter.message.support.service.SysMessageStationService}。
+ * 不再持有 mapper，也不再实现 {@code IService}，避免与消息模块重复实现同一业务（R1）。</p>
  *
  * @since 4.0.0.42
  * @author CH
  */
-public interface SysMessageService extends IService<SysMessage> {
+public interface SysMessageService {
 
     /**
      * 分页查询当前用户消息
@@ -70,6 +69,16 @@ public interface SysMessageService extends IService<SysMessage> {
      * @return 发送后的消息
      */
     ReturnResult<SysMessage> sendMessage(SysMessage message);
+
+    /**
+     * 留一条站内消息记录（邮件/短信推送留痕）
+     *
+     * <p>保留原 {@code IService#save} 的签名与布尔返回值，供既有调用方零改动使用。</p>
+     *
+     * @param message 消息实体
+     * @return 是否写入成功
+     */
+    boolean save(SysMessage message);
 
     /**
      * 撤回消息(状态置为已撤回)

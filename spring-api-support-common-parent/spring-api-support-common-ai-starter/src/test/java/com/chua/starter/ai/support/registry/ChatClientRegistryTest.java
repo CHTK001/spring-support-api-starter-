@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.registry;
 
 import com.chua.common.support.ai.chat.ChatClientSetting;
-import com.chua.starter.account.channel.free.FreeChannelChatClient;
+import com.chua.starter.ai.support.channel.free.FreeChannelChatClient;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

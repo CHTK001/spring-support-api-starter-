@@ -1,9 +1,9 @@
 package com.chua.starter.ai.support.manage.service;
 
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
-import com.chua.starter.account.channel.support.AccountChannelPlatforms;
-import com.chua.starter.account.channel.view.AccountChannelModelViewContributor;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.support.AccountChannelPlatforms;
+import com.chua.starter.ai.support.channel.view.AccountChannelModelViewContributor;
 import com.chua.starter.ai.support.manage.store.SysAiModelMetrics;
 import com.chua.starter.ai.support.util.AiModelMetricKeys;
 import com.chua.starter.datasearch.provider.support.ProviderModelMetrics;

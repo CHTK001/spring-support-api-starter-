@@ -2,8 +2,8 @@ package com.chua.starter.system.support.verify;
 
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.spring.support.configuration.SpringBeanUtils;
-import com.chua.starter.account.mail.MailboxSendRequest;
-import com.chua.starter.account.mail.MailboxService;
+import com.chua.starter.message.support.mail.MailboxSendRequest;
+import com.chua.starter.message.support.mail.MailboxService;
 import com.chua.starter.account.manage.store.AccountKind;
 import lombok.extern.slf4j.Slf4j;
 

@@ -5,12 +5,12 @@ import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.MapUtils;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.entity.system.SysAppKey;
+import com.chua.starter.account.manage.service.SysAccountAppKeyService;
+import com.chua.starter.account.manage.store.SysAccountAppKey;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.oauth.sso.support.information.OauthAuthInformation;
 import com.chua.starter.oauth.sso.support.token.TokenBlacklistService;
-import com.chua.starter.system.service.SysAppKeyService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -32,13 +32,17 @@ public class AppKeyAuthorizationHandler implements AuthorizationHandler {
             if (StringUtils.isBlank(key)) {
                 key = userCode;
             }
-            SysAppKeyService service = information.getApplicationContext().getBean(SysAppKeyService.class);
-            SysAppKey record = service.getByAppKey(key);
+            SysAccountAppKeyService service = information.getApplicationContext()
+                    .getBean(SysAccountAppKeyService.class);
+            SysAccountAppKey record = service.getByAppKey(key);
             if (!service.isUsable(record, information.resolveTrustedClientAddress())
                     || !verifyCredential(information, record)) {
                 return ReturnResult.error("应用凭据无效或不允许访问");
             }
-            String owner = String.valueOf(record.getSysUserId());
+            String owner = record.getOwner();
+            if (StringUtils.isBlank(owner)) {
+                return ReturnResult.error("应用凭据未绑定账号");
+            }
             TokenBlacklistService blacklist = information.getApplicationContext().getBean(TokenBlacklistService.class);
             if (blacklist.isUserBlacklisted(owner)) {
                 return ReturnResult.error("用户已被禁用");
@@ -52,7 +56,7 @@ public class AppKeyAuthorizationHandler implements AuthorizationHandler {
             }
             // 不向返回对象写入 AppKey 或 secret。
             try {
-                service.updateUseInfoByAppKey(key);
+                service.touch(key);
             } catch (Exception exception) {
                 log.warn("应用认证使用统计提交失败", exception);
             }
@@ -69,7 +73,7 @@ public class AppKeyAuthorizationHandler implements AuthorizationHandler {
      * @param record 密钥记录
      * @return 凭据是否匹配
      */
-    protected boolean verifyCredential(OauthAuthInformation information, SysAppKey record) {
+    protected boolean verifyCredential(OauthAuthInformation information, SysAccountAppKey record) {
         return true;
     }
 

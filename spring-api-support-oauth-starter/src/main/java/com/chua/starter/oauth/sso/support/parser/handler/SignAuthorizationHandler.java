@@ -1,7 +1,7 @@
 package com.chua.starter.oauth.sso.support.parser.handler;
 
 import com.chua.common.support.spi.annotations.Spi;
-import com.chua.starter.entity.system.SysAppKey;
+import com.chua.starter.account.manage.store.SysAccountAppKey;
 import com.chua.starter.oauth.sso.support.information.OauthAuthInformation;
 import com.chua.starter.oauth.sso.support.validator.HmacSha256AppIdValidator;
 
@@ -14,7 +14,7 @@ public class SignAuthorizationHandler extends AppKeyAuthorizationHandler {
     private final HmacSha256AppIdValidator validator = new HmacSha256AppIdValidator();
 
     @Override
-    protected boolean verifyCredential(OauthAuthInformation information, SysAppKey record) {
+    protected boolean verifyCredential(OauthAuthInformation information, SysAccountAppKey record) {
         return validator.validate(information, record).isValid();
     }
 

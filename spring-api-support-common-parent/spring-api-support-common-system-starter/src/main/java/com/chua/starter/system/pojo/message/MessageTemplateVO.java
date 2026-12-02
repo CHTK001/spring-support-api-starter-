@@ -1,6 +1,6 @@
 package com.chua.starter.system.pojo.message;
 
-import com.chua.starter.account.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
 import com.chua.starter.system.validator.group.AddGroup;
 import com.chua.starter.system.validator.group.UpdateGroup;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -101,9 +101,8 @@ public record MessageTemplateVO(
         if (template == null) {
             return null;
         }
-        List<String> variables = template.getTemplateVariables();
         return new MessageTemplateVO(
-                template.getTemplateId(),
+                template.getTemplateId() == null ? null : String.valueOf(template.getTemplateId()),
                 template.getTemplateCode(),
                 template.getTemplateName(),
                 template.getTemplateSubject(),
@@ -115,7 +114,7 @@ public record MessageTemplateVO(
                 null,
                 template.getTemplateEnabled() == null || template.getTemplateEnabled() ? 1 : 0,
                 template.getTemplateCode(),
-                variables == null ? null : String.join(",", variables)
+                template.getTemplateVariables()
         );
     }
 
@@ -126,7 +125,7 @@ public record MessageTemplateVO(
      */
     public SysAiChannelMessageTemplate toAccountTemplate() {
         SysAiChannelMessageTemplate target = new SysAiChannelMessageTemplate();
-        target.setTemplateId(sysMessageTemplateId);
+        target.setTemplateId(parseId(sysMessageTemplateId));
         target.setTemplateKind(sysMessageChannel);
         target.setTemplateCode(sysMessageTemplateCode);
         target.setTemplateName(sysMessageTemplateName);
@@ -134,27 +133,24 @@ public record MessageTemplateVO(
         target.setTemplateContent(sysMessageTemplateContent);
         target.setTemplateEnabled(sysMessageTemplateStatus == null || sysMessageTemplateStatus != 0);
         target.setTemplateSortOrder(sysMessageTemplateSort == null ? 0 : sysMessageTemplateSort);
-        target.setTemplateVariables(splitVariables(sysMessageParamSchema));
+        target.setTemplateVariables(sysMessageParamSchema);
         return target;
     }
 
     /**
-     * 拆分变量说明为变量清单。
+     * 解析字符串模板标识为统一表自增主键。
      *
-     * @param schema 逗号分隔的变量名
-     * @return 变量清单；入参为空返回 {@code null}
+     * @param templateId 模板标识
+     * @return 主键；为空或非法返回 {@code null}
      */
-    private static List<String> splitVariables(String schema) {
-        if (schema == null || schema.isBlank()) {
+    private static Integer parseId(String templateId) {
+        if (templateId == null || templateId.isBlank()) {
             return null;
         }
-        List<String> variables = new ArrayList<>();
-        for (String item : schema.split(",")) {
-            String name = item.trim();
-            if (!name.isEmpty()) {
-                variables.add(name);
-            }
+        try {
+            return Integer.valueOf(templateId.trim());
+        } catch (NumberFormatException e) {
+            return null;
         }
-        return variables;
     }
 }

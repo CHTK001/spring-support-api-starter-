@@ -1,0 +1,4 @@
+com.chua.starter.ai.support.channel.spi.impl.DuckDuckGoImageChannel
+com.chua.starter.ai.support.channel.spi.impl.PollinationsImageChannel
+com.chua.starter.ai.support.channel.spi.impl.DoubaoVideoChannel
+com.chua.starter.ai.support.channel.spi.impl.QwenVideoChannel

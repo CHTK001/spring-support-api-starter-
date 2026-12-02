@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.controller.settings;
 
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.service.AccountChannelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

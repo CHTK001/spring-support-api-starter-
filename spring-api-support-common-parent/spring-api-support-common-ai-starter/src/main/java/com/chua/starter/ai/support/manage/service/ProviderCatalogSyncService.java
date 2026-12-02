@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.manage.service;
 
-import com.chua.starter.account.channel.service.AccountChannelCatalogSyncService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.service.AccountChannelCatalogSyncService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.datasearch.provider.model.ProviderModelCatalog;
 import com.chua.starter.datasearch.provider.model.ProviderModelInfo;
 import com.chua.starter.datasearch.provider.model.ProviderPricingRule;

@@ -2,7 +2,6 @@ package com.chua.starter.oauth.sso.support;
 
 import com.chua.starter.oauth.client.support.properties.AuthClientProperties;
 import com.chua.starter.oauth.sso.support.properties.AuthServerProperties;
-import com.chua.starter.service.ServiceConfiguration;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Contact;
 import io.swagger.v3.oas.annotations.info.Info;
@@ -23,7 +22,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
  */
 // @EnableCaching
 @EnableAsync
-@SpringBootApplication(scanBasePackages = {"com.chua.starter.oauth.sso"}, exclude = {ServiceConfiguration.class})
+@SpringBootApplication(scanBasePackages = {"com.chua.starter.oauth.sso"})
 @EnableConfigurationProperties({AuthServerProperties.class, AuthClientProperties.class})
 @MapperScan({
         "com.chua.starter.oauth.sso",

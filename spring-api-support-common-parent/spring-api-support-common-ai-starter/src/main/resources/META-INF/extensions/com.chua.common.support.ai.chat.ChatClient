@@ -1,3 +1,4 @@
 custom=com.chua.openai.support.OpenAiChatClient
 workbuddy=com.chua.starter.ai.support.spi.impl.WorkBuddyChatClient
 magpie=com.chua.starter.ai.support.spi.impl.MagpieChatClient
+free-channel=com.chua.starter.ai.support.channel.free.FreeChannelChatClient

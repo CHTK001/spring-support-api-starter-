@@ -3,7 +3,7 @@ package com.chua.starter.ai.support.chat;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.chua.starter.common.support.channel.event.ChannelRemovedEvent;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
 import com.chua.starter.ai.support.entity.SysAiGlobalSetting;
 import com.chua.starter.ai.support.manage.service.OnnxProviderMaterializer;
 import com.chua.starter.ai.support.mapper.SysAiGlobalSettingMapper;

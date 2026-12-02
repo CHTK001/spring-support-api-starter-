@@ -6,3 +6,5 @@ com.chua.starter.ai.support.configuration.usage.UsageAutoConfiguration
 com.chua.starter.ai.support.configuration.cache.AiCacheAutoConfiguration
 com.chua.starter.ai.support.configuration.limit.ProviderLimitAutoConfiguration
 com.chua.starter.aiactuator.AiActuatorAutoConfiguration
+com.chua.starter.ai.support.channel.cache.AccountChannelCacheConfiguration
+com.chua.starter.ai.support.channel.configuration.AccountChannelAutoConfiguration

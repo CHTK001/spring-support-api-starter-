@@ -7,10 +7,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.manage.common.ApiResult;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
 import com.chua.starter.ai.support.manage.store.SysAiConversationStore;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.manage.ApiWebSocketPushService;
 import com.chua.starter.ai.support.util.AiMemoryOwnership;
 import lombok.RequiredArgsConstructor;
@@ -77,7 +77,7 @@ public class ApiAgentController {
     /**
      * 渠道业务（账号模块）：健康检测读取凭证与地址
      */
-    private final com.chua.starter.account.channel.service.AccountChannelService channelService;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelService channelService;
 
     /**
      * 供应商模型 映射器（健康检测读取能力并回写结果）

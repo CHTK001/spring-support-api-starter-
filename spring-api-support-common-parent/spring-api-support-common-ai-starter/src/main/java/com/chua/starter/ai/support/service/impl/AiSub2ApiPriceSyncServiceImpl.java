@@ -2,8 +2,8 @@ package com.chua.starter.ai.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.service.AccountChannelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.entity.SysAiModelSetting;
 import com.chua.starter.ai.support.entity.SysAiPricing;
 import com.chua.starter.ai.support.mapper.SysAiModelSettingMapper;

@@ -10,7 +10,6 @@ import com.chua.starter.message.support.entity.SysMessageTemplate;
 import com.chua.starter.message.support.pojo.ChannelInfo;
 import com.chua.starter.message.support.pojo.MessageContentSendRequest;
 import com.chua.starter.message.support.pojo.MessageSendRequest;
-import com.chua.starter.message.support.pojo.SysMessageStationItem;
 import com.chua.starter.message.support.pojo.TemplatePreviewRequest;
 import com.chua.starter.message.support.pojo.TemplatePreviewResponse;
 import com.chua.starter.message.support.service.SysMessageService;
@@ -41,7 +40,8 @@ import java.util.List;
  * </p>
  * <p>
  * 使用消息推送域的独立 Bean 名，与 system 的站内消息控制器并存。
- * 服务实现同样使用独立名称，Mapper 由本模块以全限定名注册。
+ * 站内消息（{@code /v2/message/sys-message/**}）以 system 侧控制器为兼容入口，
+ * 业务统一委托给消息模块的站内消息服务，本控制器不再重复暴露同一路由。
  * </p>
  *
  * @since 2026/08/03
@@ -55,7 +55,7 @@ public class SysMessageController {
 
     /**
      * SYS消息服务
-    */
+     */
     private final SysMessageService sysMessageService;
 
     /**
@@ -266,7 +266,6 @@ public class SysMessageController {
      *
      * @param beforeTime 截止时间（ISO 时间串，如 2026-01-01T00:00:00）
      * @return 删除条数
-     * @param false false
      */
     @Operation(summary = "清理推送日志")
     @PostMapping("/log/clean")
@@ -290,51 +289,6 @@ public class SysMessageController {
                                                       @RequestParam(value = "page", defaultValue = "1") long page,
                                                       @RequestParam(value = "pageSize", defaultValue = "10") long pageSize) {
         return PageResultUtils.ok(sysMessageService.pageForLog(log, page, pageSize));
-    }
-
-    /**
-     * 当前用户站内消息分页查询
-     * <p>
-     * 返回当前登录用户接收的站内消息（渠道 station），按发送时间倒序分页。
-     * </p>
-     *
-     * @param page     页码
-     * @param pageSize 每页条数
-     * @return 分页结果
-     * @param "1" "1"
-     */
-    @Operation(summary = "当前用户站内消息分页查询")
-    @GetMapping("/sys-message/page")
-    public ReturnPageResult<SysMessageStationItem> pageForStationMessage(@RequestParam(value = "page", defaultValue = "1") long page,
-                                                                         @RequestParam(value = "pageSize", defaultValue = "20") long pageSize) {
-        return PageResultUtils.ok(sysMessageService.pageForStationMessage(page, pageSize));
-    }
-
-    /**
-     * 当前用户站内消息未读数
-     *
-     * @return 未读数
-     */
-    @Operation(summary = "当前用户站内消息未读数")
-    @GetMapping("/sys-message/unread-count")
-    public ReturnResult<Long> countStationMessageUnread() {
-        return sysMessageService.countStationMessageUnread();
-    }
-
-    /**
-     * 当前用户站内消息标记已读
-     * <p>
-     * 将当前用户所有未读站内消息标记为已读；传 最后一个标识 时仅标记该游标及之前的消息。
-     * </p>
-     *
-     * @param lastId 已读游标（消息标识），可空
-     * @return 是否已更新
-     * @param false false
-     */
-    @Operation(summary = "当前用户站内消息标记已读")
-    @PutMapping("/sys-message/read")
-    public ReturnResult<Boolean> markStationMessageRead(@RequestParam(required = false) Integer lastId) {
-        return sysMessageService.markStationMessageRead(lastId);
     }
 
     /**

@@ -1,1 +1,3 @@
 com.chua.starter.message.support.configuration.MessageAutoConfiguration
+com.chua.starter.message.support.template.support.configuration.TemplateAutoConfiguration
+com.chua.starter.message.support.socket.AccountSocketAutoConfiguration

@@ -20,6 +20,8 @@ import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.ai.chat.aggregate.AggregateChatClient;
 import com.chua.starter.ai.support.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.support.configuration.agent.RoleAgentSettings;
+import com.chua.starter.ai.support.configuration.agent.RoleAgentConfigurationValidator;
 import com.chua.starter.ai.support.configuration.agent.AgentExecutionSettings;
 import com.chua.starter.ai.support.configuration.agent.AgentExecutionConfigurer;
 import com.chua.starter.ai.support.configuration.agent.QueryComplexityRouter;
@@ -33,11 +35,11 @@ import com.chua.starter.ai.support.entity.SysAiGroup;
 import com.chua.starter.ai.support.entity.SysAiRole;
 import com.chua.starter.ai.support.entity.SysAiServiceAccessLog;
 import com.chua.starter.ai.support.entity.settings.SysAiModel;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelConnection;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.service.AccountChannelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelConnection;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.common.support.log.MdcWrap;
 import com.chua.starter.ai.support.manage.api.AgentMcpRuntimeService;
 import com.chua.starter.ai.support.mapper.SysAiGroupMapper;
@@ -141,6 +143,8 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
     private final SysAiServiceAccessLogMapper accessLogMapper; // 访问日志：路由拓扑页「入站流量」的唯一写入口
     private final SysAiGroupRoleResolver sysAiGroupRoleResolver; // 分组默认角色（分组 → 角色 → 分形态提示词）
     private final SysAiRoleMapper sysAiRoleMapper; // 角色表：把子代理白名单（settings.agents）解析成可路由子 Agent
+    /** 保存与执行使用同一套角色图归属、循环与可用性校验。 */
+    private final RoleAgentConfigurationValidator roleAgentConfigurations;
     private final AgentExecutionConfigurer executionConfigurer; // 所有 Agent 共用决策与执行配置
     private final SysAiAgentService managedAgentService; // 只读取托管配置，不借用可变运行时
     private final AiSessionTodoService sessionTodoService; // 会话待办镜像（opencode todowrite → sys_ai_session_todo）
@@ -1473,6 +1477,17 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
      * @return Agent 包装客户端或原直连客户端
      */
     private ChatClient maybeWrapAgent(ChatClient configured, AiChatRequest request) {
+        return maybeWrapAgent(configured, request, null);
+    }
+
+    /**
+     * 子角色复用完整会话装配入口，不退化为只带提示词的裸模型调用。
+     * @param configured 本节点独立模型客户端
+     * @param request 本节点角色与请求参数
+     * @param roleScope 当前图快照和父级授权的工作目录；null表示根会话
+     * @return 由父级持有关闭权的完整Agent客户端
+     */
+    private ChatClient maybeWrapAgent(ChatClient configured, AiChatRequest request, RoleAssemblyScope roleScope) {
         // 实例端口（/v1 协议网关）是程序化透传：调用方没有业务会话，也没有工作间。
         // 这类请求若走 Agent 运行时，会为每一次 API 调用拉起 opencode 子进程
         // （首启慢到调用方超时；实测 OpenAI/Claude 端口 15s 无任何出字），
@@ -1488,6 +1503,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         // 这一组决定 MCP/子代理/默认技能/记忆体/规划/工具轮数/Token 预算的基线；
         // 默认值全部为「不接管」，因此不配置时行为与改造前完全一致。
         AgentRuntimeProfile profile = AgentRuntimeProfile.resolve(globalSettingService);
+        Map<String, Object> roleSettings = request.getRoleSettings();
+        RoleAgentSettings roleAgent = RoleAgentSettings.from(roleSettings);
+        if (roleAgent.name() != null) profile = profile.withAgentName(roleAgent.name());
         SysAiAgent selectedManaged = profile.agentName() == null ? null
                 : managedAgentService.findAgentByName(profile.agentName());
         if (selectedManaged != null) {
@@ -1506,7 +1524,12 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                     profile.maxToolIterations(), profile.maxTotalTokens(), withDecision);
         }
 
-        Map<String, Object> roleSettings = request.getRoleSettings();
+        profile = roleAgent.apply(profile);
+        // 会话目标的预算必须在选择引擎前生效，不能等装配时才发现原生 CLI 无法执行熔断。
+        Long sessionBudget = sessionTokenBudget(request.getSessionId());
+        if (sessionBudget != null) {
+            profile = profile.withMaxTotalTokens(sessionBudget);
+        }
         Map<?, ?> plugins = roleSettings != null && roleSettings.get("plugins") instanceof Map<?, ?> p
                 ? p : null;
         // 角色/会话是否显式配置了这两项能力（三态判定里「角色显式优先于平台 ON」的前提）。
@@ -1543,7 +1566,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         // workspace 为根，管理员若在"无能力"时早退，就拿不到 agent+workspace，
         // AI 只能回「我当前没有可用的文件工具来创建文件」（用户实测 2026-10-08：
         // 三个模型一致复现）。因此把 hasWorkspace 纳入早退判据。
-        String agentWorkspace = resolveSessionWorkspace(request.getSessionId());
+        String agentWorkspace = roleScope == null ? resolveSessionWorkspace(request.getSessionId()) : roleScope.workspace();
         boolean hasWorkspace = agentWorkspace != null && !agentWorkspace.isBlank();
 
         // MCP / 子代理 / Plan 均未开启：
@@ -1551,7 +1574,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         //  - 普通账号、以及任何有工作间的会话仍然构建 Agent —— 他们要的正是「有自己的工作间」+ 文件工具。
         // 平台基线要求了任何 Agent 能力（MCP/子代理/默认技能/记忆体/规划/工具轮数/预算）时
         // 也不能直连，否则「配置了却不生效」。
-        if (!mcpOn && !subAgentOn && !planOn && !profile.requiresAgent(toolsAllowed) && admin && !hasWorkspace) {
+        if (roleScope == null && !mcpOn && !subAgentOn && !planOn && !profile.requiresAgent(toolsAllowed) && admin && !hasWorkspace) {
             log.debug("[AiChat] 管理员会话未启用任何 Agent 能力且无工作间，保持标准非 Agent 客户端 model={}",
                     request.getModel());
             return configured;
@@ -1606,6 +1629,18 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
             throw new IllegalArgumentException("所选 Agent 运行时不支持平台 MCP 接入");
         }
         boolean opencodeRuntime = agent instanceof OpencodeServerAgent;
+        List<RoleAgentConfigurationValidator.RoleNode> roleNodes = subAgentOn
+                ? roleScope == null
+                    ? roleAgentConfigurations.resolveChildren(roleSettings, AiUserContext.requireUserId())
+                    : roleScope.children()
+                : List.of();
+        if (!roleNodes.isEmpty() && effectiveMode == AgentMode.SINGLE) {
+            throw new IllegalArgumentException("SINGLE模式不会执行子Agent，请选择ROUTER、AUTO、PIPELINE或FAN_OUT");
+        }
+        if (!roleNodes.isEmpty() && opencodeRuntime
+                && (effectiveMode == AgentMode.AUTO || effectiveMode == AgentMode.ROUTER)) {
+            throw new IllegalArgumentException("当前原生Agent不支持执行平台角色子Agent，请选择支持平台委派的托管Agent运行时");
+        }
         AgentDefinition.Builder definitionBuilder = AgentDefinition.builder()
                 .id(agentId)
                 .name(profile.agentName() != null ? profile.agentName() : "Assistant")
@@ -1620,7 +1655,20 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                 .planning(toolsAllowed && profile.planning());
         // 子代理白名单（settings.agents）：仅总开关开启时消费，选中的角色解析为可路由的子 Agent；
         // 开关关闭时不消费残留白名单（与前端「总开关关闭不写残留」口径对齐）。
-        int routedSubAgents = subAgentOn ? attachRoleSubAgents(definitionBuilder, roleSettings) : 0;
+        List<ChatClient> roleClients = new ArrayList<>();
+        managedChildren = () -> {
+            RuntimeException failure = null;
+            for (int index = roleClients.size() - 1; index >= 0; index--) {
+                try { roleClients.get(index).close(); }
+                catch (RuntimeException closeFailure) {
+                    if (failure == null) failure = closeFailure;
+                    else failure.addSuppressed(closeFailure);
+                }
+            }
+            if (failure != null) throw failure;
+        };
+        int routedSubAgents = subAgentOn ? attachRoleSubAgents(definitionBuilder, roleNodes, request,
+                agentWorkspace, roleScope == null ? qualifiedModel(request) : roleScope.modelKey(), agent, roleClients) : 0;
         if ((request.getSystemPrompt() == null || request.getSystemPrompt().isBlank())
                 && selectedManaged != null && selectedManaged.getSystemPrompt() != null
                 && !selectedManaged.getSystemPrompt().isBlank()) {
@@ -1635,7 +1683,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         if (agent.supportedFeatures().contains("decision-risk")) {
             agent.riskAdjudicator(agentApprovalGate);
         }
-        if (!opencodeRuntime) definition.getAgents().forEach(agent::subAgent);
+        definition.getAgents().forEach(agent::subAgent);
         if (!admin && !toolsAllowed && agent.supportedFeatures().contains("native-read-only")) {
             throw new IllegalArgumentException("当前账号未开放原生 Agent 工具权限");
         }
@@ -1656,7 +1704,16 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                 request.getSessionId() != null && !request.getSessionId().isBlank()
                         ? request.getSessionId() : "chat-" + java.util.UUID.randomUUID());
         if (subAgentOn && selectedManaged != null) {
-            managedChildren = managedAgentService.configureSessionSubAgents(selectedManaged.getName(), agent, agentWorkspace);
+            AutoCloseable roleResources = managedChildren;
+            AutoCloseable managedResources = managedAgentService.configureSessionSubAgents(selectedManaged.getName(), agent, agentWorkspace);
+            managedChildren = () -> {
+                try { managedResources.close(); }
+                finally { roleResources.close(); }
+            };
+        }
+        if ((effectiveMode == AgentMode.ROUTER || effectiveMode == AgentMode.PIPELINE || effectiveMode == AgentMode.FAN_OUT)
+                && agent.getSubAgents().isEmpty()) {
+            throw new IllegalArgumentException("当前编排模式至少需要一个可执行的子Agent");
         }
         // shell 通道只留给管理员。
         // 文件工具由框架的路径白名单挡住越界（默认 ROOTED，实测 .. 与绝对路径都被拒），
@@ -1700,8 +1757,8 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         if (!planOn && profile.maxToolIterations() > 0) {
             agent.maxToolIterations(profile.maxToolIterations());
         }
-        // B1/B2/B4：会话预算熔断 + 评测落库。预算来源 = 会话目标 settings.goal.tokenBudget；
-        // 会话未设预算时回落平台基线 agent_max_total_tokens。两者都没有则不熔断。
+        // B1/B2/B4：会话预算熔断 + 评测落库。预算已在路由前统一解析到 profile，
+        // 装配阶段不再重读并改变这一轮的能力要求。
         // evalHook 把每次运行结果落 agent_eval_record。
         // 各运行时按自身的预算跟踪契约执行；不将配置接收等同于真实熔断验收。
         applySessionBudgetAndEval(agent, request.getSessionId(), profile.maxTotalTokens());
@@ -1824,30 +1881,24 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
     /**
      * 为本次会话 Agent 挂载预算熔断与评测落库（B1/B2/B4 装配点）。
      *
-     * <p>预算来源：会话目标 {@code settings.goal.tokenBudget}（目标面板设置的令牌预算），
-     * 仅约束 Token 总量，其余维度不限；会话未设时回落平台预算，均未设时不熔断。
+     * <p>预算已在创建运行时前按会话目标优先、平台基线兜底解析到配置快照，
+     * 这里只应用同一份 Token 总量，其余维度不限；0 表示不熔断。
      * 评测：把每次运行结果落 {@code agent_eval_record}（进程内单例记录器）。</p>
      *
      * <p>预算由各运行时实现的跟踪器执行，评测回调由支持该回调的实现消费。
-     * 装配异常只告警，不阻断对话主流程；真实熔断与落库需另行验收。</p>
+     * 预算装配失败必须阻断，不能静默转成无预算执行；评测记录失败只告警。</p>
      *
      * @param agent     待装配的 Agent 实例
      * @param sessionId 会话标识（可空）
-     * @param baselineTokenBudget 平台基线预算，0 表示未配置
+     * @param effectiveTokenBudget 本轮已解析预算，0 表示不设预算
      */
-    private void applySessionBudgetAndEval(Agent agent, String sessionId, long baselineTokenBudget) {
-        try {
-            Long budgetTokens = sessionTokenBudget(sessionId);
-            // 会话目标自带的预算优先；会话未设预算时回落平台基线 agent_max_total_tokens。
-            if (budgetTokens == null && baselineTokenBudget > 0) {
-                budgetTokens = baselineTokenBudget;
+    private void applySessionBudgetAndEval(Agent agent, String sessionId, long effectiveTokenBudget) {
+        if (effectiveTokenBudget > 0) {
+            if (!agent.supportedFeatures().contains("budget")) {
+                throw new IllegalArgumentException("所选 Agent 运行时不支持会话 Token 预算熔断");
             }
-            if (budgetTokens != null && budgetTokens > 0) {
-                agent.budget(new AgentBudget(budgetTokens, 0L, 0L, 0L, 0L, 0L));
-                log.info("[AiChat] 会话预算已挂载 sessionId={} maxTotalTokens={}", sessionId, budgetTokens);
-            }
-        } catch (Exception e) {
-            log.warn("[AiChat] 会话预算解析失败，本次不设预算 sessionId={}", sessionId, e);
+            agent.budget(new AgentBudget(effectiveTokenBudget, 0L, 0L, 0L, 0L, 0L));
+            log.info("[AiChat] 会话预算已挂载 sessionId={} maxTotalTokens={}", sessionId, effectiveTokenBudget);
         }
         try {
             agent.evalHook(agentEvalRecorderProvider.recorder());
@@ -1884,62 +1935,63 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
      * @param roleSettings 角色完整设置（角色 settings JSON 的解析结果）
      * @return 实际挂载的子 Agent 数量
      */
-    private int attachRoleSubAgents(AgentDefinition.Builder builder, Map<String, Object> roleSettings) {
-        Object agentsCfg = roleSettings == null ? null : roleSettings.get("agents");
-        if (!(agentsCfg instanceof Map<?, ?> agentsMap) || agentsMap.isEmpty()) {
-            return 0;
+    private int attachRoleSubAgents(AgentDefinition.Builder builder,
+                                    List<RoleAgentConfigurationValidator.RoleNode> nodes, AiChatRequest parent,
+                                    String workspace, String inheritedModel, Agent runtime, List<ChatClient> resources) {
+        for (RoleAgentConfigurationValidator.RoleNode node : nodes) {
+            SysAiRole role = node.role();
+            String id = role.getId() == null ? "generic" : "role-sub-" + role.getId();
+            String modelKey = role.getModel() == null || role.getModel().isBlank() ? inheritedModel : role.getModel();
+            if (modelKey == null || modelKey.isBlank()) {
+                throw new IllegalArgumentException("无法解析子Agent独立模型，请为角色绑定模型: " + role.getName());
+            }
+            ChatClient ownedModel = modelClientResolver.resolveFresh(modelKey);
+            if (ownedModel == null) throw new IllegalArgumentException("子Agent模型不可用: " + role.getName());
+            resources.add(ownedModel);
+            AiChatRequest child = new AiChatRequest();
+            child.setModel(ownedModel.getModel());
+            child.setTemperature(role.getTemperature());
+            child.setSystemPrompt(role.getSystemPrompt() == null || role.getSystemPrompt().isBlank()
+                    ? String.valueOf(node.settings().getOrDefault("systemPrompt", "You are a helpful assistant."))
+                    : role.getSystemPrompt());
+            child.setRoleSettings(node.settings());
+            child.setMode(parent.getMode());
+            child.setSessionId((parent.getSessionId() == null ? "invoke-" + UUID.randomUUID() : parent.getSessionId()) + "/" + id);
+            child.setUsageSource("role-agent");
+            ChatClient configuredModel = configureClient(ownedModel, child);
+            ChatClient childRuntime = maybeWrapAgent(configuredModel, child,
+                    new RoleAssemblyScope(workspace, modelKey, node.children()));
+            if (!(childRuntime instanceof AgentChatClient)) {
+                throw new IllegalStateException("子角色未装配为独立Agent: " + role.getName());
+            }
+            resources.add(childRuntime);
+            runtime.chatClient(id, AgentChatClient.borrowedClient(childRuntime));
+            // 提示词由子运行时作为真正system指令下发；父委派工具只传任务，避免再拼入用户消息。
+            builder.subAgent(AgentDefinition.builder().id(id).name(role.getName()).description(role.getDescription())
+                    .leader(false).build());
         }
-        List<Integer> roleIds = new ArrayList<>();
-        boolean generic = false;
-        for (Map.Entry<?, ?> entry : agentsMap.entrySet()) {
-            if (!isEnabledNode(entry.getValue())) {
-                continue;
-            }
-            String key = String.valueOf(entry.getKey());
-            if (key.startsWith("__")) {
-                continue;
-            }
-            if ("generic".equalsIgnoreCase(key)) {
-                generic = true;
-                continue;
-            }
-            try {
-                roleIds.add(Integer.valueOf(key));
-            } catch (NumberFormatException ignore) {
-                log.debug("[AiChat] 子代理白名单含非角色 id，忽略 key={}", key);
-            }
-        }
-        int attached = 0;
-        if (!roleIds.isEmpty()) {
-            List<SysAiRole> roles = sysAiRoleMapper.selectList(
-                    new LambdaQueryWrapper<SysAiRole>().in(SysAiRole::getId, roleIds));
-            for (SysAiRole role : roles) {
-                if (role == null || !Integer.valueOf(1).equals(role.getStatus())) {
-                    continue;
-                }
-                builder.subAgent(AgentDefinition.builder()
-                        .id("role-sub-" + role.getId())
-                        .name(role.getName())
-                        .description(role.getDescription())
-                        .instruction(role.getSystemPrompt() != null && !role.getSystemPrompt().isBlank()
-                                ? role.getSystemPrompt() : "You are a helpful assistant.")
-                        .leader(false)
-                        .build());
-                attached++;
-            }
-        }
-        if (generic) {
-            builder.subAgent(AgentDefinition.builder()
-                    .id("generic")
-                    .name("通用子代理")
-                    .description("适用于通用任务的子代理，无需特定角色设定，权限继承父角色设置")
-                    .instruction("你是通用子代理，负责承接无需特定角色设定的通用任务；"
-                            + "严格遵循父角色的工作规范、语言与输出要求，完成后如实汇报结果。")
-                    .leader(false)
-                    .build());
-            attached++;
-        }
-        return attached;
+        return nodes.size();
+    }
+
+    /**
+     * 当前子树只复用父级已授权目录，不用子角色标识查询或伪造业务会话。
+     * @param workspace 父会话授权目录
+     * @param modelKey 当前模型的限定标识，供未绑定模型的后代继承
+     * @param children 单次读取并校验的角色图快照
+     */
+    private record RoleAssemblyScope(String workspace, String modelKey,
+                                     List<RoleAgentConfigurationValidator.RoleNode> children) { }
+
+    /**
+     * 使用会话已选渠道与模型作为子角色的默认模型，不借用可变客户端实例。
+     * @param request 已完成会话模型解析的请求
+     * @return 渠道限定模型标识；未配置时返回null
+     */
+    private static String qualifiedModel(AiChatRequest request) {
+        String model = request.getModel();
+        if (model == null || model.isBlank()) return null;
+        String provider = request.getProviderId();
+        return provider == null || provider.isBlank() || model.startsWith(provider + ":") ? model : provider + ":" + model;
     }
 
     /**

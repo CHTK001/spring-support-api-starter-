@@ -1,0 +1,4 @@
+com.chua.starter.message.support.mail.EmailKindProvider
+com.chua.starter.message.support.phone.SmsKindProvider
+com.chua.starter.message.support.phone.TempPhoneKindProvider
+com.chua.starter.message.support.phone.PhoneKindProvider

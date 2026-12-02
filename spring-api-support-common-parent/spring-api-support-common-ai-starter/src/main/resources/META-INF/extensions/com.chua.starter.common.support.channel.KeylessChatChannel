@@ -1,0 +1,3 @@
+com.chua.starter.ai.support.channel.spi.impl.DuckDuckGoChatChannel
+com.chua.starter.ai.support.channel.spi.impl.PollinationsChatChannel
+com.chua.starter.ai.support.channel.spi.impl.CustomChatChannel

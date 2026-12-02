@@ -1,8 +1,8 @@
 package com.chua.starter.ai.support.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

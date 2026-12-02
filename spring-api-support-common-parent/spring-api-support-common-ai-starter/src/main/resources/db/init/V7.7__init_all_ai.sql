@@ -1901,7 +1901,7 @@ CREATE TABLE IF NOT EXISTS `sys_ai_world` (
   `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   KEY `idx_world_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟-世界';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模拟-世界';
 
 -- ---------------------------------------------------------------------
 -- 场景（世界内的地点，NPC 分布在各场景）
@@ -1918,7 +1918,7 @@ CREATE TABLE IF NOT EXISTS `sys_ai_world_scene` (
   PRIMARY KEY (`id`),
   KEY `idx_world_scene_world` (`world_id`),
   KEY `idx_world_scene_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟-世界场景';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模拟-世界场景';
 
 -- ---------------------------------------------------------------------
 -- 世界 NPC（复用 sys_ai_role 角色库；本表记录它在这个世界的"身份/位置/配置"）
@@ -1948,7 +1948,7 @@ CREATE TABLE IF NOT EXISTS `sys_ai_world_npc` (
   KEY `idx_world_npc_scene` (`scene_id`),
   KEY `idx_world_npc_user` (`user_id`),
   KEY `idx_npc_age` (`age_enabled`, `age`, `status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟-世界NPC';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模拟-世界NPC';
 
 -- ---------------------------------------------------------------------
 -- 关系（NPC 间好感度 + 关系标签，互动后自动增减）
@@ -1967,7 +1967,7 @@ CREATE TABLE IF NOT EXISTS `sys_ai_world_relationship` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_world_rel_pair` (`world_id`, `from_npc_id`, `to_npc_id`),
   KEY `idx_world_rel_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟-NPC关系';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模拟-NPC关系';
 
 -- ---------------------------------------------------------------------
 -- 世界动态事件时间线（推进/对话/系统 产生的事件流）
@@ -1985,7 +1985,7 @@ CREATE TABLE IF NOT EXISTS `sys_ai_world_event` (
   PRIMARY KEY (`id`),
   KEY `idx_world_event_world` (`world_id`),
   KEY `idx_world_event_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟-世界事件时间线';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模拟-世界事件时间线';
 
 -- ---------------------------------------------------------------------
 -- 场景对话消息（指定场景内的多角色对话历史）
@@ -2005,7 +2005,7 @@ CREATE TABLE IF NOT EXISTS `sys_ai_world_message` (
   PRIMARY KEY (`id`),
   KEY `idx_world_msg_world_scene` (`world_id`, `scene_id`),
   KEY `idx_world_msg_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模拟-场景对话消息';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模拟-场景对话消息';
 
 -- =====================================================================
 -- V6.3__init_terminal_session.sql
@@ -2402,52 +2402,6 @@ CREATE TABLE IF NOT EXISTS `sys_ai_model_price` (
     UNIQUE KEY `uk_sys_ai_model_price_key` (`sys_ai_model_price_model_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模型价格库（与指标分离，按模型键独立计费）';
 
--- 存量回填：把指标表中含任一价格数据的行迁入价格表（幂等，已有键不重复插入）。
--- legacy manual_locked 中若锁定过价格字段，则整组复制进价格表；
--- 价格表读取锁时只认价格字段名，多余条目无副作用。
-INSERT INTO `sys_ai_model_price` (
-    `sys_ai_model_price_model_key`, `sys_ai_model_price_model`, `sys_ai_model_price_provider`,
-    `sys_ai_model_price_input`, `sys_ai_model_price_output`,
-    `sys_ai_model_price_cache_hit`, `sys_ai_model_price_cache_write`,
-    `sys_ai_model_price_cost_per_task`, `sys_ai_model_price_pricing_rules`,
-    `sys_ai_model_price_manual_locked`, `sys_ai_model_price_source`,
-    `sys_ai_model_price_status`, `create_time`, `update_time`
-)
-SELECT
-    m.`sys_ai_model_metrics_model_key`,
-    m.`sys_ai_model_metrics_model`,
-    m.`sys_ai_model_metrics_provider`,
-    m.`sys_ai_model_metrics_price_input`,
-    m.`sys_ai_model_metrics_price_output`,
-    m.`sys_ai_model_metrics_price_cache_hit`,
-    m.`sys_ai_model_metrics_price_cache_write`,
-    m.`sys_ai_model_metrics_cost_per_task`,
-    m.`sys_ai_model_metrics_pricing_rules`,
-    CASE
-        WHEN m.`sys_ai_model_metrics_manual_locked` IS NOT NULL
-             AND (m.`sys_ai_model_metrics_manual_locked` LIKE '%price_input_per_musd%'
-                  OR m.`sys_ai_model_metrics_manual_locked` LIKE '%price_output_per_musd%'
-                  OR m.`sys_ai_model_metrics_manual_locked` LIKE '%price_cache_hit_per_musd%'
-                  OR m.`sys_ai_model_metrics_manual_locked` LIKE '%price_cache_write_per_musd%'
-                  OR m.`sys_ai_model_metrics_manual_locked` LIKE '%cost_per_task%')
-        THEN m.`sys_ai_model_metrics_manual_locked`
-        ELSE NULL
-    END,
-    m.`sys_ai_model_metrics_source`,
-    1,
-    m.`create_time`,
-    m.`update_time`
-FROM `sys_ai_model_metrics` m
-WHERE (m.`sys_ai_model_metrics_price_input` IS NOT NULL
-        OR m.`sys_ai_model_metrics_price_output` IS NOT NULL
-        OR m.`sys_ai_model_metrics_price_cache_hit` IS NOT NULL
-        OR m.`sys_ai_model_metrics_price_cache_write` IS NOT NULL
-        OR m.`sys_ai_model_metrics_cost_per_task` IS NOT NULL)
-  AND NOT EXISTS (
-        SELECT 1 FROM `sys_ai_model_price` p
-        WHERE p.`sys_ai_model_price_model_key` = m.`sys_ai_model_metrics_model_key`
-  );
-
 -- =====================================================================
 -- 以下并入原 V7.7__add_ai_role_group_binding.sql（助手分组归属）
 -- 只补可空列与索引，既有助手保持未分组，不回写业务值；information_schema 守卫幂等。
@@ -2475,3 +2429,129 @@ SET @role_group_index_sql := IF(@has_role_group_index = 0,
 PREPARE role_group_index_stmt FROM @role_group_index_sql;
 EXECUTE role_group_index_stmt;
 DEALLOCATE PREPARE role_group_index_stmt;
+
+-- =====================================================================
+-- 渠道管理五表：由 AI 与渠道业务共同持有，沿用存量表名和列定义。
+-- CREATE TABLE IF NOT EXISTS 保持可重复执行，不删除或复制存量渠道数据。
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `sys_account_channel` (
+    `sys_account_channel_id`              VARCHAR(64)  NOT NULL COMMENT '渠道ID（UUIDv7）',
+    `sys_account_channel_platform`        VARCHAR(64)  NOT NULL COMMENT '平台类型 / 渠道键（openai/anthropic/google 等）',
+    `sys_account_channel_name`            VARCHAR(255) NOT NULL COMMENT '渠道展示名',
+    `sys_account_channel_base_url`        VARCHAR(512) NOT NULL DEFAULT '' COMMENT 'API 基础地址（免费渠道为空串）',
+    `sys_account_channel_auth_scheme`     VARCHAR(32)  NOT NULL DEFAULT 'api_key' COMMENT '认证方式（api_key/bearer/oauth/none）',
+    `sys_account_channel_credentials`     TEXT         NULL COMMENT '凭证JSON（写入后不回显）',
+    `sys_account_channel_enabled`         TINYINT      NOT NULL DEFAULT 1 COMMENT '渠道是否启用',
+    `sys_account_channel_bedrock_config`  TEXT         NULL COMMENT 'AWS Bedrock配置JSON',
+    `sys_account_channel_extra`           TEXT         NULL COMMENT '扩展配置JSON（如自定义请求头）',
+    `sys_account_channel_proxy`           VARCHAR(512) NULL COMMENT 'HTTP代理地址',
+    `sys_account_channel_sort_order`      INT          NOT NULL DEFAULT 0 COMMENT '排序序号',
+    `sys_account_channel_create_time`     BIGINT       NOT NULL DEFAULT 0 COMMENT '创建时间（毫秒）',
+    `sys_account_channel_update_time`     BIGINT       NOT NULL DEFAULT 0 COMMENT '更新时间（毫秒）',
+    `sys_account_channel_type`            VARCHAR(64)  NULL DEFAULT 'custom' COMMENT '渠道类型（openai/anthropic/gemini/qwen/custom）',
+    `sys_account_channel_api_key`         VARCHAR(512) NULL COMMENT '渠道 API Key（旧列，保留兼容）',
+    `sys_account_channel_logo`            VARCHAR(1024) NULL COMMENT 'Logo 图片地址',
+    `sys_account_channel_models`          TEXT         NULL COMMENT '可用模型列表（JSON 字符串，旧列）',
+    `sys_account_channel_deleted`         INT          NOT NULL DEFAULT 0 COMMENT '逻辑删除标记',
+    `create_name` VARCHAR(64) NULL COMMENT '创建人姓名',
+    `create_by`   INT         NULL COMMENT '创建人',
+    `create_time` DATETIME    NULL COMMENT '创建时间',
+    `update_name` VARCHAR(64) NULL COMMENT '更新人姓名',
+    `update_by`   INT         NULL COMMENT '更新人',
+    `update_time` DATETIME    NULL COMMENT '更新时间',
+    PRIMARY KEY (`sys_account_channel_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='渠道管理-渠道';
+
+CREATE TABLE IF NOT EXISTS `sys_account_channel_model` (
+    `sys_account_channel_model_provider_id`        VARCHAR(64)  NOT NULL COMMENT '所属渠道ID',
+    `sys_account_channel_model_model`              VARCHAR(255) NOT NULL COMMENT '模型名称',
+    `sys_account_channel_model_alias`              VARCHAR(128) NULL COMMENT '模型别名',
+    `sys_account_channel_model_enabled`            TINYINT      NOT NULL DEFAULT 0 COMMENT '模型是否启用（同步进来默认关）',
+    `sys_account_channel_model_sort_order`         INT          NOT NULL DEFAULT 0 COMMENT '排序序号',
+    `sys_account_channel_model_description`        TEXT         NULL COMMENT '模型描述',
+    `sys_account_channel_model_capabilities`       TEXT         NULL COMMENT '任务能力JSON数组',
+    `sys_account_channel_model_metrics`            TEXT         NULL COMMENT '模型指标JSON（延迟/智能/输出速度等）',
+    `sys_account_channel_model_context_window`     INT          NULL COMMENT '上下文窗口',
+    `sys_account_channel_model_max_tokens`         INT          NULL COMMENT '最大输出令牌',
+    `sys_account_channel_model_temperature`        DOUBLE       NULL COMMENT '温度',
+    `sys_account_channel_model_top_p`              DOUBLE       NULL COMMENT 'Top-P 采样',
+    `sys_account_channel_model_frequency_penalty`  DOUBLE       NULL COMMENT '频率惩罚',
+    `sys_account_channel_model_family`             VARCHAR(255) NULL COMMENT '模型系列（family）',
+    `sys_account_channel_model_knowledge`          VARCHAR(255) NULL COMMENT '知识截止日期',
+    `sys_account_channel_model_release_date`       VARCHAR(64)  NULL COMMENT '发布日期',
+    `sys_account_channel_model_last_updated`       VARCHAR(64)  NULL COMMENT '最后更新时间',
+    `sys_account_channel_model_modalities`         TEXT         NULL COMMENT '输入/输出模态JSON',
+    `sys_account_channel_model_open_weights`       TINYINT      NULL COMMENT '是否开源权重',
+    `sys_account_channel_model_attachment`         TINYINT      NULL COMMENT '是否支持附件',
+    `sys_account_channel_model_reasoning`          TINYINT      NULL COMMENT '是否支持深度思考',
+    `sys_account_channel_model_tool_call`          TINYINT      NULL COMMENT '是否支持工具调用',
+    `sys_account_channel_model_temperature_supported` TINYINT   NULL COMMENT '是否支持温度调节',
+    `sys_account_channel_model_create_time`        BIGINT       NOT NULL DEFAULT 0 COMMENT '创建时间（毫秒）',
+    `sys_account_channel_model_update_time`        BIGINT       NOT NULL DEFAULT 0 COMMENT '更新时间（毫秒）',
+    PRIMARY KEY (`sys_account_channel_model_provider_id`, `sys_account_channel_model_model`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='渠道管理-渠道模型';
+
+CREATE TABLE IF NOT EXISTS `sys_account_channel_connection` (
+    `sys_account_channel_connection_id`            VARCHAR(64)  NOT NULL COMMENT '连接ID（UUID）',
+    `sys_account_channel_connection_provider_id`   VARCHAR(64)  NOT NULL COMMENT '所属渠道ID',
+    `sys_account_channel_connection_role`          VARCHAR(64)  NOT NULL DEFAULT 'default' COMMENT '连接角色（default/backup等）',
+    `sys_account_channel_connection_account_type`  VARCHAR(16)  NOT NULL DEFAULT 'FIXED' COMMENT '账号类型（FIXED/TEMPORARY）',
+    `sys_account_channel_connection_label`         VARCHAR(255) NULL COMMENT '连接标签',
+    `sys_account_channel_connection_user_id`       VARCHAR(64)  NULL COMMENT '归属用户（账号隔离）',
+    `sys_account_channel_connection_base_url`      VARCHAR(512) NULL COMMENT '覆盖的基础URL',
+    `sys_account_channel_connection_auth_scheme`   VARCHAR(32)  NULL COMMENT '覆盖的认证方式',
+    `sys_account_channel_connection_credentials`   TEXT         NULL COMMENT '凭证JSON（写入后不回显）',
+    `sys_account_channel_connection_extra`         TEXT         NULL COMMENT '扩展字段JSON',
+    `sys_account_channel_connection_create_time`   BIGINT       NOT NULL DEFAULT 0 COMMENT '创建时间（毫秒）',
+    `sys_account_channel_connection_update_time`   BIGINT       NOT NULL DEFAULT 0 COMMENT '更新时间（毫秒）',
+    PRIMARY KEY (`sys_account_channel_connection_id`),
+    KEY `idx_account_channel_conn_pid` (`sys_account_channel_connection_provider_id`),
+    KEY `idx_account_channel_conn_user` (`sys_account_channel_connection_user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='渠道管理-渠道连接';
+
+CREATE TABLE IF NOT EXISTS `sys_account_channel_health` (
+    `sys_account_channel_health_id` VARCHAR(36) NOT NULL COMMENT '健康记录标识',
+    `provider_id`   VARCHAR(64) NOT NULL COMMENT '渠道标识（UUID）',
+    `connection_id` VARCHAR(36)  NOT NULL COMMENT '连接标识（UUID）',
+    `channel`       VARCHAR(64)  NOT NULL COMMENT '渠道键（平台）',
+    `label`         VARCHAR(128) DEFAULT NULL COMMENT '渠道展示名',
+    `state`         VARCHAR(20)  NOT NULL DEFAULT 'UNKNOWN' COMMENT '状态 (UNKNOWN/ONLINE/WARNING/DOWN/RATE_LIMITED)',
+    `circuit_state` VARCHAR(16)  NOT NULL DEFAULT 'AUTO' COMMENT '人工熔断状态（AUTO/OPEN/CLOSED）',
+    `circuit_reason` VARCHAR(512) DEFAULT NULL COMMENT '人工熔断/放行的原因说明',
+    `circuit_updated_at` BIGINT  DEFAULT NULL COMMENT '人工熔断状态变更时间（毫秒）',
+    `failures`      BIGINT NOT NULL DEFAULT 0 COMMENT '累计失败次数',
+    `successes`     BIGINT NOT NULL DEFAULT 0 COMMENT '累计成功次数',
+    `consecutive_failures`  INT NOT NULL DEFAULT 0 COMMENT '连续失败次数',
+    `consecutive_successes` INT NOT NULL DEFAULT 0 COMMENT '连续成功次数',
+    `last_probe_at`      BIGINT DEFAULT NULL COMMENT '最近探针时间（毫秒）',
+    `last_probe_status`  INT    DEFAULT NULL COMMENT '最近探针 HTTP 状态码',
+    `last_probe_latency` INT    DEFAULT NULL COMMENT '最近探针延迟（毫秒）',
+    `last_probe_error`   VARCHAR(512) DEFAULT NULL COMMENT '最近探针错误信息',
+    `average_latency`    INT    DEFAULT NULL COMMENT '平均延迟（毫秒）',
+    `total_failures`     BIGINT DEFAULT 0 COMMENT '计费/熔断口径累计失败次数',
+    `interval_seconds`   INT NOT NULL DEFAULT 0 COMMENT '探针间隔秒（0=走全局设置）',
+    `enabled`            TINYINT NOT NULL DEFAULT 1 COMMENT '是否启用探针',
+    `created_at`         BIGINT DEFAULT NULL COMMENT '创建时间（毫秒）',
+    `updated_at`         BIGINT DEFAULT NULL COMMENT '更新时间（毫秒）',
+    PRIMARY KEY (`sys_account_channel_health_id`),
+    UNIQUE KEY `uk_provider_connection` (`provider_id`, `connection_id`),
+    KEY `idx_state` (`state`),
+    KEY `idx_channel` (`channel`),
+    KEY `idx_updated` (`updated_at`),
+    KEY `idx_circuit_state` (`circuit_state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='渠道管理-渠道健康探针记录';
+
+CREATE TABLE IF NOT EXISTS `sys_account_channel_health_log` (
+    `sys_account_channel_health_log_id` VARCHAR(36) NOT NULL COMMENT '健康历史标识',
+    `provider_id`   VARCHAR(64) NOT NULL COMMENT '渠道标识（UUID）',
+    `connection_id` VARCHAR(36) NOT NULL COMMENT '连接标识（UUID）',
+    `channel`       VARCHAR(64) DEFAULT NULL COMMENT '渠道键（平台）',
+    `state`         VARCHAR(20) NOT NULL DEFAULT 'UNKNOWN' COMMENT '本次探针结论 (UNKNOWN/ONLINE/WARNING/DOWN/RATE_LIMITED)',
+    `latency_ms`    INT         DEFAULT NULL COMMENT '本次探针延迟（毫秒）',
+    `http_status`   INT         DEFAULT NULL COMMENT '本次探针 HTTP 状态码',
+    `error`         VARCHAR(255) DEFAULT NULL COMMENT '本次探针错误摘要（截断）',
+    `created_at`    BIGINT      NOT NULL COMMENT '记录时间（毫秒）',
+    PRIMARY KEY (`sys_account_channel_health_log_id`),
+    KEY `idx_chlog_conn_time` (`connection_id`, `created_at`),
+    KEY `idx_chlog_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='渠道管理-渠道健康探针历史（保留7天）';

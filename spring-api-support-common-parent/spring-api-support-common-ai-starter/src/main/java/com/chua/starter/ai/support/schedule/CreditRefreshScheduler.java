@@ -1,8 +1,6 @@
 package com.chua.starter.ai.support.schedule;
 
 import com.chua.common.support.task.timer.Timer;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
 import com.chua.starter.ai.support.manage.service.ProviderCreditReadService;
 import jakarta.annotation.PostConstruct;
@@ -11,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -28,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>调度复用 {@link com.chua.common.support.task.timer.Timer} 时间轮（自续调度：
  * 每轮 tick 执行完再注册下一次，天然不重叠），与 {@link UsageAggregationTask} 的
  * 时间轮口径一致。余额查询逻辑直接复用
- * {@link ProviderCreditReadService#refreshProviderCredit(SysAccountChannel)}——
+ * {@link ProviderCreditReadService#refreshEnabledChannelCredits()}——
  * 该方法与「同步」余额分节、面板强制刷新共用同一套候选实现、鉴权与落库口径；
  * 渠道查询由账号模块负责，快照与缓存由共享读取服务维护。</p>
  *
@@ -69,11 +66,6 @@ public class CreditRefreshScheduler {
      * 启动后首个 tick 的延迟：避开迁移、缓存预热等启动期工作。
      */
     private static final long INITIAL_DELAY_SECONDS = 60;
-
-    /**
-     * 渠道服务（取已启用供应商清单）。
-     */
-    private final AccountChannelService channelService;
 
     /**
      * 与余额面板和同步操作共用的读取、快照及缓存服务。
@@ -227,36 +219,20 @@ public class CreditRefreshScheduler {
 
     /**
      * 刷新全部已启用供应商的余额；无 Key / 无余额口径的供应商由
-     * {@link ProviderCreditReadService#refreshProviderCredit(SysAccountChannel)}
+     * 账号模块的批量查询命令
      * 返回 null 跳过，不出网。本轮的扫描 / 触达 / 成功计数写入可观测字段。
      */
     private void refreshAll() {
         long start = System.currentTimeMillis();
         lastRunAt = start;
-        List<SysAccountChannel> channels = channelService.listEnabled();
-        lastProviders = channels.size();
-        int touched = 0;
-        int succeeded = 0;
-        for (SysAccountChannel channel : channels) {
-            try {
-                ProviderCreditReadService.CreditSyncReport report = creditReadService.refreshProviderCredit(channel);
-                if (report != null) {
-                    touched++;
-                    if (report.ok()) {
-                        succeeded++;
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("[CreditRefresh] provider={} 余额刷新失败: {}",
-                        channel.getProviderId(), e.getMessage());
-            }
-        }
-        lastTouched = touched;
-        lastSucceeded = succeeded;
+        var report = creditReadService.refreshEnabledChannelCredits();
+        lastProviders = report.providers();
+        lastTouched = report.touched();
+        lastSucceeded = report.succeeded();
         lastDurationMs = System.currentTimeMillis() - start;
-        if (touched > 0) {
+        if (lastTouched > 0) {
             log.info("[CreditRefresh] 余额定时刷新完成：{} 个供应商有余额口径，其中 {} 个全部 Key 查到读数（耗时 {} ms）",
-                    touched, succeeded, lastDurationMs);
+                    lastTouched, lastSucceeded, lastDurationMs);
         }
     }
 }

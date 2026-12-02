@@ -1,15 +1,8 @@
 package com.chua.starter.ai.support.schedule;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.chua.common.support.spi.ServiceProvider;
 import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.manage.common.ApiException;
-import com.chua.starter.account.channel.service.AccountChannelConnectionService;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelConnection;
+import com.chua.starter.ai.support.channel.service.AccountChannelCheckinService;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
-import com.chua.starter.common.support.channel.AccountChannelAuthManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.Trigger;
@@ -23,9 +16,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -40,16 +30,8 @@ import java.util.concurrent.TimeUnit;
  *       保存上次签到的日期（yyyy-MM-dd）做去重</li>
  * </ul>
  *
- * <p>执行逻辑：</p>
- * <ol>
- *   <li>遍历 {@code ServiceProvider.of(AccountChannelAuthManager.class).list()}，
- *       仅保留 {@code supportsCheckin()==true} 且 {@code supportsAutoCheckin()==true} 的渠道实现
- *       （后者让自带签到定时器的网关，如 magpie，不被重复签到）；</li>
- *   <li>每个渠道取 {@code sys_account_channel} 下所有 {@code enabled=true} 的
- *       {@code sys_account_channel_connection} 行；</li>
- *   <li>逐账号串行调用 {@link AccountChannelAuthManager#checkin(Map)}（单条失败不中断批次）；</li>
- *   <li>把更新后的凭据（含 credits/message 等）回写 connection 行。</li>
- * </ol>
+ * <p>宿主只管理设置和触发时间；渠道筛选、签到执行、凭据合并与更新统一交给
+ * {@link AccountChannelCheckinService}，不在 AI 模块实现渠道业务。</p>
  *
  * <p>与 {@code auto-checkin.ts} 的「UTC+8 日期守卫 + 首日 30s 延迟」对齐：本任务由
  * 动态间隔驱动（默认 1h 一次），每次触发时先判定「今天是否已签到」，只有首次触发
@@ -115,19 +97,9 @@ public class ChannelCheckinTask implements SchedulingConfigurer {
     private final SysAiGlobalSettingService globalSettingService;
 
     /**
-     * 渠道业务（账号模块）：渠道启用口径
+     * 渠道签到命令，返回无凭据的汇总。
      */
-    private final AccountChannelService channelService;
-
-    /**
-     * 渠道连接业务（账号模块）：后台签到需要全量凭据
-     */
-    private final AccountChannelConnectionService connectionService;
-
-    /**
-     * 渠道鉴权 SPI 实现映射（懒加载，首次调用时从 SPI 注册表拉取）
-     */
-    private volatile Map<String, AccountChannelAuthManager> channelManagers;
+    private final AccountChannelCheckinService checkinService;
 
     /**
      * 注册动态调度任务，每次执行后按配置间隔计算下次执行时间。
@@ -155,112 +127,14 @@ public class ChannelCheckinTask implements SchedulingConfigurer {
             return;
         }
 
-        Map<String, AccountChannelAuthManager> managers = managers();
-        int totalChannels = 0;
-        int totalAccounts = 0;
-        int okAccounts = 0;
-        int failedAccounts = 0;
-
-        for (Map.Entry<String, AccountChannelAuthManager> entry : managers.entrySet()) {
-            String channel = entry.getKey();
-            AccountChannelAuthManager impl = entry.getValue();
-            if (!impl.supportsCheckin() || !impl.supportsAutoCheckin()) {
-                continue;
-            }
-            totalChannels++;
-            List<SysAccountChannelConnection> connections = connectionsOf(channel);
-            if (connections.isEmpty()) {
-                continue;
-            }
-            for (SysAccountChannelConnection conn : connections) {
-                totalAccounts++;
-                if (!hasCredentials(conn)) {
-                    continue;
-                }
-                try {
-                    Map<String, Object> credentials = new LinkedHashMap<>(conn.getCredentials());
-                    Map<String, Object> after = impl.checkin(credentials);
-                    if (after != null && after != credentials) {
-                        Map<String, Object> merged = new LinkedHashMap<>(after);
-                        merged.put("channel", channel);
-                        conn.setCredentials(merged);
-                        conn.setUpdatedAt(System.currentTimeMillis());
-                        connectionService.update(conn);
-                        okAccounts++;
-                        log.info("[ChannelCheckin] 签到成功 channel={} label={}",
-                                channel, conn.getLabel());
-                    } else {
-                        okAccounts++;
-                        log.debug("[ChannelCheckin] 签到无变化 channel={} label={}",
-                                channel, conn.getLabel());
-                    }
-                } catch (ApiException e) {
-                    failedAccounts++;
-                    log.warn("[ChannelCheckin] 签到失败 channel={} label={} code={} cause={}",
-                            channel, conn.getLabel(),
-                            e.getErrorCode() == null ? "UNKNOWN" : e.getErrorCode().getCode(),
-                            e.getMessage());
-                } catch (Exception e) {
-                    failedAccounts++;
-                    log.warn("[ChannelCheckin] 签到异常 channel={} label={} cause={}",
-                            channel, conn.getLabel(), e.getMessage());
-                }
-            }
-        }
-
-        if (totalAccounts > 0) {
-            // 把「今天」落库，让下一轮触发跳过；即使部分账号失败也标记（避免反复重试
-            // 已确认失败的渠道在当日继续打上游）。
+        var report = checkinService.checkinEnabledChannels();
+        if (report.accounts() > 0) {
             globalSettingService.upsertValue(GROUP, SETTING_LAST_DATE, today, "渠道自动签到：上次完成签到的日期（UTC+8）");
             log.info("[ChannelCheckin] 当日签到完成 date={} channels={} accounts={} ok={} failed={}",
-                    today, totalChannels, totalAccounts, okAccounts, failedAccounts);
+                    today, report.channels(), report.accounts(), report.succeeded(), report.failed());
         } else {
             log.debug("[ChannelCheckin] 无可签到账号，跳过当日标记");
         }
-    }
-
-    /**
-     * 取指定渠道下全部「有凭据」的 connection（该渠道 provider 行必须 enabled）。
-     *
-     * @param channel 渠道标识
-     * @return 连接列表（可能为空）
-     */
-    private List<SysAccountChannelConnection> connectionsOf(String channel) {
-        SysAccountChannel provider = channelService.find(channel);
-        if (provider == null || !Boolean.TRUE.equals(provider.getEnabled())) {
-            return List.of();
-        }
-        List<SysAccountChannelConnection> connections = connectionService.listAll(channel);
-        return connections == null ? List.of() : connections;
-    }
-
-    /**
-     * 该连接是否持有非空凭据（缺凭据的账号签到必失败，跳过以省上游调用）。
-     *
-     * @param conn 连接行
-     * @return 是否可签到
-     */
-    private static boolean hasCredentials(SysAccountChannelConnection conn) {
-        return conn.getCredentials() != null && !conn.getCredentials().isEmpty();
-    }
-
-    /**
-     * 懒加载渠道实现映射（幂等）。
-     *
-     * @return channel → 实现
-     */
-    private Map<String, AccountChannelAuthManager> managers() {
-        Map<String, AccountChannelAuthManager> local = channelManagers;
-        if (local == null) {
-            synchronized (this) {
-                local = channelManagers;
-                if (local == null) {
-                    local = ServiceProvider.of(AccountChannelAuthManager.class).list();
-                    channelManagers = local;
-                }
-            }
-        }
-        return local;
     }
 
     /**

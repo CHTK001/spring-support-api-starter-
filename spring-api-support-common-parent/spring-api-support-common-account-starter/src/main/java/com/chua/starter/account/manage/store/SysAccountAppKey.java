@@ -82,6 +82,24 @@ public class SysAccountAppKey implements Serializable {
     private String remark;
 
     /**
+     * OAuth 授权范围（逗号分隔；仅 AppKey 作为 OAuth 客户端时使用）
+     */
+    @TableField("sys_account_app_key_scope")
+    private String scope;
+
+    /**
+     * OAuth 授权类型（逗号分隔；仅 AppKey 作为 OAuth 客户端时使用）
+     */
+    @TableField("sys_account_app_key_grant_types")
+    private String grantTypes;
+
+    /**
+     * OAuth 回调地址（逗号分隔；仅 AppKey 作为 OAuth 客户端时使用）
+     */
+    @TableField("sys_account_app_key_redirect_uris")
+    private String redirectUris;
+
+    /**
      * 最近使用时间（毫秒）
      */
     @TableField("sys_account_app_key_last_used_at")

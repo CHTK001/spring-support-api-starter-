@@ -1,0 +1,8 @@
+com.chua.starter.ai.support.channel.spi.impl.OpencodeConfigImportParser
+com.chua.starter.ai.support.channel.spi.impl.CcSwitchConfigImportParser
+com.chua.starter.ai.support.channel.spi.impl.ClaudeSettingsConfigImportParser
+com.chua.starter.ai.support.channel.spi.impl.EnvConfigImportParser
+com.chua.starter.ai.support.channel.spi.impl.MagpieConfigImportParser
+com.chua.starter.ai.support.channel.spi.impl.CursorConfigImportParser
+com.chua.starter.ai.support.channel.spi.impl.GeminiCliConfigImportParser
+com.chua.starter.ai.support.channel.spi.impl.CodexCliConfigImportParser

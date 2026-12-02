@@ -1,0 +1,7 @@
+com.chua.starter.message.support.mail.impl.EmailInboxProvider
+com.chua.starter.message.support.mail.impl.EmailPop3InboxProvider
+com.chua.starter.message.support.mail.impl.TempMailInboxProvider
+com.chua.starter.message.support.phone.TempPhoneInboxProvider
+com.chua.starter.message.support.phone.PhoneInboxProvider
+com.chua.starter.message.support.mail.impl.GuerrillaMailInboxProvider
+com.chua.starter.message.support.mail.impl.TempMailIoInboxProvider

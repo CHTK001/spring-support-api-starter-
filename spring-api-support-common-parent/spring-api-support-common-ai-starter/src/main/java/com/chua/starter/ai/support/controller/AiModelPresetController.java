@@ -1,8 +1,8 @@
 package com.chua.starter.ai.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;

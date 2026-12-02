@@ -1,6 +1,6 @@
 package com.chua.starter.oauth.sso.support.validator;
 
-import com.chua.starter.entity.system.SysAppKey;
+import com.chua.starter.account.manage.store.SysAccountAppKey;
 import com.chua.starter.oauth.sso.support.information.OauthAuthInformation;
 
 /**
@@ -24,8 +24,8 @@ public interface AppIdValidator {
      * @param appKey         数据库中的 app键 信息
      * @return 验证结果
      */
-    default ValidationResult validate(String processedAppId, SysAppKey appKey) {
-        return ValidationResult.failure("请实现 validate(OauthAuthInformation, SysAppKey) 方法");
+    default ValidationResult validate(String processedAppId, SysAccountAppKey appKey) {
+        return ValidationResult.failure("请实现 validate(OauthAuthInformation, SysAccountAppKey) 方法");
     }
 
     /**
@@ -38,7 +38,7 @@ public interface AppIdValidator {
      * @param appKey         数据库中的 app键 信息
      * @return 验证结果
      */
-    default ValidationResult validate(OauthAuthInformation authInformation, SysAppKey appKey) {
+    default ValidationResult validate(OauthAuthInformation authInformation, SysAccountAppKey appKey) {
         // 默认实现：调用旧方法（向后兼容）
         String processedAppId = authInformation.getRequestHeader(authInformation.getRequest(), "appKey");
         return validate(processedAppId, appKey);

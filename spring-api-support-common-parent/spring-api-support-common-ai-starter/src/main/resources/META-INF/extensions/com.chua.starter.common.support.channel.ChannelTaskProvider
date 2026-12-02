@@ -1,5 +1,5 @@
-com.chua.starter.ai.support.spi.impl.LobsteraiChannelTaskProvider
-com.chua.starter.ai.support.spi.impl.QoderChannelTaskProvider
-com.chua.starter.ai.support.spi.impl.QoderCnChannelTaskProvider
-com.chua.starter.ai.support.spi.impl.TraeChannelTaskProvider
-com.chua.starter.ai.support.spi.impl.WorkBuddyChannelTaskProvider
+com.chua.starter.ai.support.channel.spi.impl.LobsteraiChannelTaskProvider
+com.chua.starter.ai.support.channel.spi.impl.QoderChannelTaskProvider
+com.chua.starter.ai.support.channel.spi.impl.QoderCnChannelTaskProvider
+com.chua.starter.ai.support.channel.spi.impl.TraeChannelTaskProvider
+com.chua.starter.ai.support.channel.spi.impl.WorkBuddyChannelTaskProvider

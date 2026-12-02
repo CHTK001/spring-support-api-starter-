@@ -1,12 +1,12 @@
 package com.chua.starter.ai.support.manage.service;
 
 import com.chua.common.support.utils.CollectionUtils;
-import com.chua.starter.account.channel.service.AccountChannelCreditCredentialService;
-import com.chua.starter.account.channel.service.AccountChannelCreditProviderService;
-import com.chua.starter.account.channel.service.AccountChannelCreditQueryService;
-import com.chua.starter.account.channel.service.AccountChannelCreditQueryService.CreditPart;
-import com.chua.starter.account.channel.service.AccountChannelCreditQueryService.CreditReading;
-import com.chua.starter.account.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditCredentialService;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditProviderService;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditQueryService;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditQueryService.CreditPart;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditQueryService.CreditReading;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.manage.common.ApiResult;
 import com.chua.starter.ai.support.manage.store.SysAiProviderCredit;
 import com.chua.starter.ai.support.manage.store.SysAiProviderCreditHistory;
@@ -230,19 +230,7 @@ public class ProviderCreditReadService {
      * @return 64 位十六进制串
      */
     private static String creditKeyHash(String key) {
-        try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] bytes = digest.digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(bytes.length * 2);
-            for (byte b : bytes) {
-                hex.append(Character.forDigit((b >> 4) & 0xF, 16))
-                        .append(Character.forDigit(b & 0xF, 16));
-            }
-            return hex.toString();
-        } catch (java.security.NoSuchAlgorithmException e) {
-            // JVM 必有 SHA-256；异常环境退化为哈希码，至少不落明文
-            return String.format("%064x", key.hashCode());
-        }
+        return AccountChannelCreditQueryService.creditKeyHash(key);
     }
 
     /**
@@ -255,6 +243,12 @@ public class ProviderCreditReadService {
      * @param rows       creditOfKey 产出的逐 Key 读数
      */
     private void persistCreditSnapshots(String providerId, List<String> keys, List<CreditReading> rows) {
+        persistCreditSnapshotsByHash(providerId, keys.stream().map(
+                ProviderCreditReadService::creditKeyHash).toList(), rows);
+    }
+
+    /** 账号模块已脱敏的读数直接写入 AI 自有快照与历史。 */
+    private void persistCreditSnapshotsByHash(String providerId, List<String> keyHashes, List<CreditReading> rows) {
         try {
             long now = System.currentTimeMillis();
             List<SysAiProviderCredit> snapshots = new ArrayList<>(rows.size());
@@ -262,7 +256,7 @@ public class ProviderCreditReadService {
                 CreditReading row = rows.get(i);
                 SysAiProviderCredit snapshot = new SysAiProviderCredit();
                 snapshot.setProviderId(providerId);
-                snapshot.setKeyHash(creditKeyHash(keys.get(i)));
+                snapshot.setKeyHash(keyHashes.get(i));
                 // 掩码取读数行自带值：正常 Key 是 maskKey(key)，AK/SK 占位链路是「AK/SK」
                 snapshot.setKeyMask(rows.get(i).mask());
                 snapshot.setOk(row.ok());
@@ -477,33 +471,30 @@ public class ProviderCreditReadService {
      * @return 余额报告（keys / ok / success / failed / synced_at）；无 Key 或无余额口径时返回 null
      */
     public CreditSyncReport refreshProviderCredit(SysAccountChannel entity) {
-        Map<String, Object> extra = entity.getExtra() == null ? new HashMap<>(4) : entity.getExtra();
-        // 与 /credit 同口径：显式余额密钥优先，无令牌但配齐 AK/SK 时走签名链路（见 effectiveCreditKeys）
-        List<String> keys = effectiveCreditKeys(entity, extra);
-        if (keys.isEmpty()) {
+        var reading = creditQueryService.refreshProviderCredit(entity);
+        if (reading == null) {
             return null;
         }
-        // 无上游地址（none）或官方站点未收录余额接口（uncovered）：没有可查的口径，不浪费出网
-        String level = creditLevel(entity, extra);
-        if ("none".equals(level) || "uncovered".equals(level)) {
-            return null;
-        }
-        List<CreditReading> rows = new ArrayList<>(keys.size());
-        for (int i = 0; i < keys.size(); i++) {
-            rows.add(creditOfKey(entity, extra, keys.get(i), i));
-        }
-        // AK/SK 占位链路：唯一读数行标「AK/SK」，快照与面板同口径
-        if (keys.size() == 1 && CREDIT_AKSK_KEY.equals(keys.get(0)) && !rows.isEmpty()) {
-            rows.set(0, withMask(rows.get(0), CREDIT_AKSK_MASK));
-        }
-        long success = rows.stream().filter(CreditReading::ok).count();
-        persistCreditSnapshots(entity.getProviderId(), keys, rows);
-        // 刷新后失效面板的进程内读缓存：下次打开 /credit 会读到刚落库的新快照
-        CREDIT_CACHE.remove(creditFingerprint(entity.getProviderId(),
-                entity.getBaseUrl() == null ? "" : entity.getBaseUrl().trim(),
-                keys, str(extra, "credit_kind"), extra));
-        return new CreditSyncReport(keys.size(), success > 0, success, keys.size() - success,
+        acceptCreditRefresh(reading);
+        long success = reading.rows().stream().filter(CreditReading::ok).count();
+        int keys = reading.keyHashes().size();
+        return new CreditSyncReport(keys, success > 0, success, keys - success,
                 System.currentTimeMillis(), null);
+    }
+
+    /**
+     * 宿主触发账号模块的完整批量查询命令，仅维护 AI 自有快照与缓存。
+     *
+     * @return 账号模块的查询统计
+     */
+    public AccountChannelCreditQueryService.CreditRefreshBatch refreshEnabledChannelCredits() {
+        return creditQueryService.refreshEnabledChannels(this::acceptCreditRefresh);
+    }
+
+    /** 消费脱敏查询结果，不参与渠道选择、凭据选择或查询回落。 */
+    private void acceptCreditRefresh(AccountChannelCreditQueryService.CreditRefreshReading reading) {
+        persistCreditSnapshotsByHash(reading.providerId(), reading.keyHashes(), reading.rows());
+        CREDIT_CACHE.keySet().removeIf(key -> key.startsWith(reading.providerId() + "|"));
     }
 
     /**
@@ -729,7 +720,7 @@ public class ProviderCreditReadService {
      * @return str的结果
      */
     private String str(Map<String, Object> map, String key) {
-        return com.chua.starter.account.channel.support.AccountChannelModelInput.str(map, key);
+        return com.chua.starter.ai.support.channel.support.AccountChannelModelInput.str(map, key);
     }
 
     private List<CreditReading> queryCreditRows(SysAccountChannel entity, Map<String, Object> extra,
@@ -737,7 +728,4 @@ public class ProviderCreditReadService {
         return creditQueryService.queryCreditRows(entity, extra, keys);
     }
 
-    private CreditReading creditOfKey(SysAccountChannel entity, Map<String, Object> extra, String key, int index) {
-        return creditQueryService.creditOfKey(entity, extra, key, index);
-    }
 }

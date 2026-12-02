@@ -5,10 +5,10 @@ import com.chua.common.support.ai.chat.aggregate.RouterGroupChatClient;
 import com.chua.common.support.ai.chat.aggregate.RouterGroupSetting;
 import com.chua.common.support.ai.chat.route.RouteTarget;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.service.AccountChannelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.event.ChannelHealthProbeEvent;
 import com.chua.starter.ai.support.util.ProviderRouteTargets;
 import com.chua.starter.ai.support.util.AiUserContext;
@@ -62,7 +62,7 @@ public class ModelClientResolver {
      */
     private final AccountChannelService channelService;
     /** 账号模块拥有的客户端装配契约。 */
-    private final com.chua.starter.account.channel.service.AccountChannelChatClientService channelClients;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelChatClientService channelClients;
 
     /**
      * 渠道模型清单业务（账号模块的查询接口，含缓存）
@@ -177,7 +177,7 @@ public class ModelClientResolver {
      * @return 限流数值
      */
     static ThrottleLimits resolveThrottleLimits(Map<String, Object> extra) {
-        var limits = com.chua.starter.account.channel.support.AccountChannelLimits.resolve(extra);
+        var limits = com.chua.starter.ai.support.channel.support.AccountChannelLimits.resolve(extra);
         return new ThrottleLimits(limits.concurrency(), limits.rpm());
     }
 

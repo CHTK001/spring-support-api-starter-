@@ -1,9 +1,9 @@
 package com.chua.starter.oauth.sso.support.core;
 
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.entity.system.SysAppKey;
+import com.chua.starter.account.manage.store.SysAccountAppKey;
 import com.chua.starter.entity.system.SysAppId;
-import com.chua.starter.system.service.SysAppKeyService;
+import com.chua.starter.account.manage.service.SysAccountAppKeyService;
 import com.chua.starter.system.service.SysAppIdService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,7 +41,7 @@ public class OAuth2CoreService {
     /**
      * SYSAPP密钥服务
     */
-    private final SysAppKeyService sysAppKeyService;
+    private final SysAccountAppKeyService sysAppKeyService;
     /**
      * SYSAPPID服务
     */
@@ -272,12 +272,12 @@ public class OAuth2CoreService {
             allowedScopes = parseScopes(appId.getAppIdScope());
         } else {
  // 如果 appid 不存在，尝试通过 app键 查询
-            SysAppKey appKey = sysAppKeyService.getByAppKey(clientId);
+            SysAccountAppKey appKey = sysAppKeyService.getByAppKey(clientId);
             if (appKey == null) {
                 return ScopeValidationResult.failure("客户端不存在");
             }
  // 获取 app键 允许的 scope
-            allowedScopes = parseScopes(appKey.getSysAppKeyScope());
+            allowedScopes = parseScopes(appKey.getScope());
         }
         if (allowedScopes.isEmpty()) {
             allowedScopes = DEFAULT_SCOPES;
@@ -321,12 +321,12 @@ public class OAuth2CoreService {
             allowedGrantTypes = parseScopes(appId.getAppIdGrantTypes());
         } else {
  // 如果 appid 不存在，尝试通过 app键 查询
-            SysAppKey appKey = sysAppKeyService.getByAppKey(clientId);
+            SysAccountAppKey appKey = sysAppKeyService.getByAppKey(clientId);
             if (appKey == null) {
                 return false;
             }
  // 获取 app键 允许的 grant 类型
-            allowedGrantTypes = parseScopes(appKey.getSysAppKeyGrantTypes());
+            allowedGrantTypes = parseScopes(appKey.getGrantTypes());
         }
         if (allowedGrantTypes.isEmpty()) {
             allowedGrantTypes = DEFAULT_GRANT_TYPES;
@@ -354,11 +354,11 @@ public class OAuth2CoreService {
             allowedUris = appId.getAppIdRedirectUris();
         } else {
  // 如果 appid 不存在，尝试通过 app键 查询
-            SysAppKey appKey = sysAppKeyService.getByAppKey(clientId);
+            SysAccountAppKey appKey = sysAppKeyService.getByAppKey(clientId);
             if (appKey == null) {
                 return false;
             }
-            allowedUris = appKey.getSysAppKeyRedirectUris();
+            allowedUris = appKey.getRedirectUris();
         }
         if (StringUtils.isBlank(allowedUris)) {
             // fail-closed：没配置回调地址就等于「不知道允许回哪」，不能默认放行，

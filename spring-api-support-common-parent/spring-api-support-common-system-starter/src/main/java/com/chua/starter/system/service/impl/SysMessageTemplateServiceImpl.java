@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.account.common.ApiException;
-import com.chua.starter.account.template.MessageTemplateService;
-import com.chua.starter.account.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.message.support.template.MessageTemplateService;
+import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.system.pojo.message.MessageTemplateVO;
 import com.chua.starter.system.pojo.message.TemplatePreviewRequest;
@@ -129,7 +129,7 @@ public class SysMessageTemplateServiceImpl implements SysMessageTemplateService 
         @SuppressWarnings("unchecked")
         List<String> unresolvedParams = (List<String>) rendered.get("missing");
         TemplatePreviewResponse response = new TemplatePreviewResponse(
-                template.getTemplateId(),
+                template.getTemplateId() == null ? null : String.valueOf(template.getTemplateId()),
                 (String) rendered.get("subject"),
                 (String) rendered.get("content"),
                 unresolvedParams,

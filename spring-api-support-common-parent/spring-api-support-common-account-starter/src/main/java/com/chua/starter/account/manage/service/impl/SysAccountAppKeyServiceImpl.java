@@ -202,29 +202,70 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         if (StringUtils.isBlank(appKey) || StringUtils.isBlank(secret)) {
             return false;
         }
-        SysAccountAppKey key = appKeyCache.get(appKey.trim(), this::findByAppKey);
+        SysAccountAppKey key = getByAppKey(appKey);
+        if (!isUsable(key, remoteIp)) {
+            return false;
+        }
+        String expected = revealSecret(key);
+        if (expected == null || !MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8), secret.getBytes(StandardCharsets.UTF_8))) {
+            return false;
+        }
+        touch(appKey);
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public SysAccountAppKey getByAppKey(String appKey) {
+        if (StringUtils.isBlank(appKey)) {
+            return null;
+        }
+        return appKeyCache.get(appKey.trim(), this::findByAppKey);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean isUsable(SysAccountAppKey key, String remoteIp) {
         if (key == null || !Integer.valueOf(1).equals(key.getStatus())) {
             return false;
         }
         long now = System.currentTimeMillis();
         if (key.getExpireAt() != null && key.getExpireAt() > 0 && key.getExpireAt() <= now) {
-            log.warn("[account] 访问密钥已过期: appKey={}", appKey);
+            log.warn("[account] 访问密钥已过期: appKey={}", key.getAppKey());
             return false;
         }
         if (!ipAllowed(key.getIpWhitelist(), remoteIp)) {
-            log.warn("[account] 访问密钥 IP 不在白名单: appKey={}, ip={}", appKey, remoteIp);
+            log.warn("[account] 访问密钥 IP 不在白名单: appKey={}, ip={}", key.getAppKey(), remoteIp);
             return false;
         }
-        String expected = secretCodec.decrypt(key.getSecret());
-        if (expected == null || !MessageDigest.isEqual(
-                expected.getBytes(StandardCharsets.UTF_8), secret.getBytes(StandardCharsets.UTF_8))) {
-            return false;
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String revealSecret(SysAccountAppKey key) {
+        return key == null ? null : secretCodec.decrypt(key.getSecret());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void touch(String appKey) {
+        if (StringUtils.isBlank(appKey)) {
+            return;
         }
         SysAccountAppKey touch = new SysAccountAppKey();
-        touch.setAppKeyId(key.getAppKeyId());
-        touch.setLastUsedAt(now);
-        appKeyMapper.updateById(touch);
-        return true;
+        touch.setLastUsedAt(System.currentTimeMillis());
+        appKeyMapper.update(touch, Wrappers.<SysAccountAppKey>lambdaUpdate()
+                .eq(SysAccountAppKey::getAppKey, appKey.trim()));
     }
 
     /**

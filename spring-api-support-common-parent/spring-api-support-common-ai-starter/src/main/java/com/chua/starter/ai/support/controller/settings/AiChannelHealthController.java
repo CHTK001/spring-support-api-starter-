@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.controller.settings;
 
 import com.chua.starter.ai.support.manage.common.ApiResult;
-import com.chua.starter.account.channel.store.ChannelHealth;
+import com.chua.starter.ai.support.channel.store.ChannelHealth;
 import com.chua.starter.ai.support.model.ChannelCircuitSnapshot;
 import com.chua.starter.ai.support.service.ChannelCircuitService;
 import com.chua.starter.ai.support.service.ChannelHealthService;

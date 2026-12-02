@@ -2,8 +2,8 @@ package com.chua.starter.ai.support.service;
 
 import com.chua.common.support.ai.embedding.EmbeddingClient;
 import com.chua.common.support.spi.ServiceProvider;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.generate.KeylessGenerateCatalog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

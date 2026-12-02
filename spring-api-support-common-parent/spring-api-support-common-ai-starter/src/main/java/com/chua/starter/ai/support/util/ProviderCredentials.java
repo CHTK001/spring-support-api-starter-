@@ -11,14 +11,14 @@ public final class ProviderCredentials {
     private ProviderCredentials() { }
     /** @param credentials 凭据 @return 全部密钥 */
     public static List<String> apiKeys(Map<String, Object> credentials) {
-        return com.chua.starter.account.channel.support.ProviderCredentials.apiKeys(credentials);
+        return com.chua.starter.ai.support.channel.support.ProviderCredentials.apiKeys(credentials);
     }
     /** @param credentials 凭据 @return 首个密钥 */
     public static String firstApiKey(Map<String, Object> credentials) {
-        return com.chua.starter.account.channel.support.ProviderCredentials.firstApiKey(credentials);
+        return com.chua.starter.ai.support.channel.support.ProviderCredentials.firstApiKey(credentials);
     }
     /** @param credentials 凭据 @return 签名密钥 */
     public static String secretKey(Map<String, Object> credentials) {
-        return com.chua.starter.account.channel.support.ProviderCredentials.secretKey(credentials);
+        return com.chua.starter.ai.support.channel.support.ProviderCredentials.secretKey(credentials);
     }
 }

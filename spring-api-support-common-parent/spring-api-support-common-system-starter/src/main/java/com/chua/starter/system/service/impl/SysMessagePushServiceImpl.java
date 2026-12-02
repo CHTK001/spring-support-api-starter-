@@ -7,20 +7,19 @@ import com.chua.common.support.task.message.MessagePush;
 import com.chua.common.support.task.message.MessageRequest;
 import com.chua.common.support.task.message.MessageResponse;
 import com.chua.starter.account.common.ApiException;
-import com.chua.starter.account.mail.MailboxService;
-import com.chua.starter.account.mail.SmsTemplateSyncService;
-import com.chua.starter.account.template.MessageTemplateService;
-import com.chua.starter.account.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.message.support.mail.MailboxService;
+import com.chua.starter.message.support.mail.SmsTemplateSyncService;
+import com.chua.starter.message.support.template.MessageTemplateService;
+import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
 import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import com.chua.starter.entity.service.SysMessage;
 import com.chua.starter.entity.system.SysMessageLog;
-import com.chua.starter.entity.system.SysMessageRecipient;
 import com.chua.starter.entity.system.SysRole;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserRole;
+import com.chua.starter.message.support.service.SysMessageStationService;
 import com.chua.starter.system.async.MessageLogAsyncWriter;
-import com.chua.starter.system.mapper.SysMessageRecipientMapper;
 import com.chua.starter.system.mapper.SysRoleMapper;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.system.mapper.SysUserRoleMapper;
@@ -467,7 +466,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
             message.setSysMessageSendTime(LocalDateTime.now());
             message.setSysMessageStatus(SysMessage.Status.SENT);
             message.setSysMessageBizType("message:" + channel.toLowerCase());
-            message.setSysMessageBizId(template.getTemplateId());
+            message.setSysMessageBizId(template.getTemplateId() == null
+                    ? null : String.valueOf(template.getTemplateId()));
             sysMessageService.save(message);
             return message;
         } catch (Exception e) {

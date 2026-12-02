@@ -1,10 +1,10 @@
 package com.chua.starter.ai.support.chat;
 
 import com.chua.starter.common.support.channel.event.ChannelModelRemovedEvent;
-import com.chua.starter.account.channel.event.ChannelModelsRemovedEvent;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.event.ChannelModelsRemovedEvent;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.service.AccountChannelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.manage.service.OnnxProviderMaterializer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

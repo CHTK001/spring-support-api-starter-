@@ -6,20 +6,20 @@ import com.chua.common.support.utils.CollectionUtils;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.deeplearning.support.engine.ModelHardwareFilter;
 import com.chua.deeplearning.support.engine.ModelRegistry;
-import com.chua.starter.account.channel.service.AccountChannelModelDirectoryContributor;
-import com.chua.starter.account.channel.service.AccountChannelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelDirectoryContributor;
+import com.chua.starter.ai.support.channel.service.AccountChannelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.chat.MagpieRouteSource;
 import com.chua.starter.ai.support.chat.ModelClientResolver;
 import com.chua.starter.ai.support.service.AiModelCatalogService;
 import com.chua.starter.ai.support.util.ProviderRouteTargets;
-import com.chua.starter.account.channel.support.ChannelModelDirectoryRequest;
+import com.chua.starter.ai.support.channel.support.ChannelModelDirectoryRequest;
 import com.chua.starter.common.support.channel.KeylessMediaChannel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.util.*;
-import static com.chua.starter.account.channel.support.AccountChannelPlatforms.isWebPlatform;
+import static com.chua.starter.ai.support.channel.support.AccountChannelPlatforms.isWebPlatform;
 
 /** AI 自有的本地模型与聚合路由目录，只提供读取结果，不写渠道资产。 */
 @Service
@@ -558,6 +558,6 @@ public class AiChannelModelDirectoryContributor implements AccountChannelModelDi
     }
 
     private List<String> inferTasks(String modelId) {
-        return com.chua.starter.account.channel.service.AccountChannelModelDirectoryService.inferTasks(modelId);
+        return com.chua.starter.ai.support.channel.service.AccountChannelModelDirectoryService.inferTasks(modelId);
     }
 }

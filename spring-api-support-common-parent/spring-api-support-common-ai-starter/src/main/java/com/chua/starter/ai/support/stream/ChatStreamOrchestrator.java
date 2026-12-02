@@ -21,9 +21,9 @@ import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.chua.starter.ai.support.service.SysAiPricingService;
 import com.chua.starter.ai.support.service.SysAiRolePromptResolver;
 import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.util.AiChatErrorMessages;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.common.support.log.MdcWrap;
@@ -72,7 +72,7 @@ public class ChatStreamOrchestrator {
     private final AccountChannelModelService channelModelService;
 
     /** 供应商查询：用于把供应商标识补成可读的供应商名/平台/baseUrl，供路由日志与前端提示使用 */
-    private final com.chua.starter.account.channel.service.AccountChannelService channelService;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelService channelService;
 
     /**
      * 会话压缩记录服务：把摘要覆盖的历史替换成一条摘要

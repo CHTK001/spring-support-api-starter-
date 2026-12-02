@@ -66,4 +66,36 @@ public interface SysAccountAppKeyService {
      * @return true 表示凭据有效
      */
     boolean authenticate(String appKey, String secret, String remoteIp);
+
+    /**
+     * 按 AppKey 查询凭据行（Secret 仍为密文，仅供认证适配器使用）。
+     *
+     * @param appKey 访问 Key
+     * @return 凭据行；不存在返回 null
+     */
+    SysAccountAppKey getByAppKey(String appKey);
+
+    /**
+     * 判断凭据行是否可用于认证（启用、未过期、IP 白名单）。
+     *
+     * @param key      凭据行
+     * @param remoteIp 调用方 IP（可空；配置白名单时参与校验）
+     * @return true 表示可用
+     */
+    boolean isUsable(SysAccountAppKey key, String remoteIp);
+
+    /**
+     * 解密凭据行中的 Secret，仅供认证适配器校验签名/密码使用。
+     *
+     * @param key 凭据行
+     * @return 明文 Secret；无法解密返回 null
+     */
+    String revealSecret(SysAccountAppKey key);
+
+    /**
+     * 刷新最近使用时间。
+     *
+     * @param appKey 访问 Key
+     */
+    void touch(String appKey);
 }

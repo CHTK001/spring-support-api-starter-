@@ -1,6 +1,6 @@
 package com.chua.starter.system.support;
 
-import com.chua.starter.account.mail.MailboxService;
+import com.chua.starter.message.support.mail.MailboxService;
 import com.chua.starter.account.manage.store.AccountKind;
 import com.chua.starter.service.support.MailDeliveryCapability;
 import lombok.RequiredArgsConstructor;

@@ -25,13 +25,28 @@ import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGe
  * @author CH
  */
 @AutoConfiguration
-@MapperScan(basePackages = "com.chua.starter.message.support.mapper",
-        nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
+@MapperScan(basePackages = {
+        "com.chua.starter.message.support.mapper",
+        // 消息模板库（原账号侧 template_info / 消息模板）
+        "com.chua.starter.message.support.template.mapper",
+        // 统一发送日志（邮件 / 短信发送轨迹）
+        "com.chua.starter.message.support.sendlog.mapper"
+}, nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
 @ComponentScan({
         "com.chua.starter.message.support.controller",
         "com.chua.starter.message.support.service.impl",
         // 同步至统一模板库（message → template_info）
-        "com.chua.starter.message.support.template"
+        "com.chua.starter.message.support.template",
+        // 邮件 / 短信收发与收件箱
+        "com.chua.starter.message.support.mail",
+        // 统一发送日志
+        "com.chua.starter.message.support.sendlog",
+        // 临时手机号与短信收件箱
+        "com.chua.starter.message.support.phone",
+        // 新邮件 / 短信目录轮询
+        "com.chua.starter.message.support.schedule",
+        // 新邮件 Socket 推送
+        "com.chua.starter.message.support.socket"
 })
 @EnableConfigurationProperties(MessageTrackProperties.class)
 public class MessageAutoConfiguration {

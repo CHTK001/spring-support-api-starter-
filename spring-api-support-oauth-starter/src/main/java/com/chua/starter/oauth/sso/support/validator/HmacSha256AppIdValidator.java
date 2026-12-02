@@ -4,7 +4,8 @@ import com.chua.common.support.lang.datasource.kv.KvEngine;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.MapUtils;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.entity.system.SysAppKey;
+import com.chua.starter.account.manage.service.SysAccountAppKeyService;
+import com.chua.starter.account.manage.store.SysAccountAppKey;
 import com.chua.starter.oauth.client.support.entity.AppRequestSignature;
 import com.chua.starter.oauth.sso.support.information.OauthAuthInformation;
 import com.chua.starter.oauth.sso.support.properties.AuthServerProperties;
@@ -23,8 +24,11 @@ public class HmacSha256AppIdValidator implements AppIdValidator {
     private static final long WINDOW_MILLIS = 300_000;
 
     @Override
-    public ValidationResult validate(OauthAuthInformation information, SysAppKey appKey) {
-        if (appKey == null || StringUtils.isBlank(appKey.getSysAppKeySecret())) {
+    public ValidationResult validate(OauthAuthInformation information, SysAccountAppKey appKey) {
+        SysAccountAppKeyService service = information.getApplicationContext()
+                .getBean(SysAccountAppKeyService.class);
+        String secret = service.revealSecret(appKey);
+        if (appKey == null || StringUtils.isBlank(secret)) {
             return ValidationResult.failure("应用密钥不可用");
         }
         try {
@@ -40,7 +44,7 @@ public class HmacSha256AppIdValidator implements AppIdValidator {
             if (supplied == null || !supplied.matches("[a-fA-F0-9]{64}")) {
                 return ValidationResult.failure("签名格式错误");
             }
-            String expected = AppRequestSignature.sign(appKey.getSysAppKeyAppKey(), appKey.getSysAppKeySecret(),
+            String expected = AppRequestSignature.sign(appKey.getAppKey(), secret,
                     value(information, "requestMethod"), value(information, "requestPath"),
                     value(information, "requestQuery"), value(information, "requestBody"), time, nonce);
             if (!MessageDigest.isEqual(HexFormat.of().parseHex(expected), HexFormat.of().parseHex(supplied))) {
@@ -54,7 +58,7 @@ public class HmacSha256AppIdValidator implements AppIdValidator {
                 return ValidationResult.failure("签名存储必须支持 TTL 和原子比较更新");
             }
             String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(
-                    (appKey.getSysAppKeyAppKey() + ":" + nonce).getBytes(StandardCharsets.UTF_8)));
+                    (appKey.getAppKey() + ":" + nonce).getBytes(StandardCharsets.UTF_8)));
             // 未来时间戳也需保留到其可接受时窗结束，禁止过早释放 nonce。
             boolean reserved = engine.compareAndSet("oauth:app-sign:" + digest, null, "used",
                     Duration.ofMillis(timestamp + WINDOW_MILLIS - now + 1));

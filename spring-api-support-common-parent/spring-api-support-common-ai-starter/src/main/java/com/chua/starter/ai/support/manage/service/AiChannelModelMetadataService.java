@@ -5,9 +5,9 @@ import com.chua.common.support.ai.chat.ChatClientSetting;
 import com.chua.common.support.ai.chat.indicator.ChatClientIndicators;
 import com.chua.common.support.ai.chat.indicator.HttpChatClientIndicator;
 import com.chua.common.support.utils.CollectionUtils;
-import com.chua.starter.account.channel.service.AccountChannelModelMetadataContributor;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelMetadataContributor;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.util.AiModelMetricKeys;
 import com.chua.starter.datasearch.provider.support.ProviderModelMetrics;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static com.chua.starter.account.channel.support.AccountChannelModelInput.intOrNull;
+import static com.chua.starter.ai.support.channel.support.AccountChannelModelInput.intOrNull;
 
 /**
  * AI-owned model metadata enrichment without channel asset writes.
@@ -261,7 +261,7 @@ public class AiChannelModelMetadataService implements AccountChannelModelMetadat
      * @return 返回值
     */
     public static String extraString(Map<String, Object> extra, String key) {
-        return com.chua.starter.account.channel.support.ChannelRequestMetadata.extraString(extra, key);
+        return com.chua.starter.ai.support.channel.support.ChannelRequestMetadata.extraString(extra, key);
     }
 
     /**
@@ -272,7 +272,7 @@ public class AiChannelModelMetadataService implements AccountChannelModelMetadat
      * @return 返回值
     */
     public static Map<String, String> extractExtraHeaders(Map<String, Object> extra) {
-        return com.chua.starter.account.channel.support.ChannelRequestMetadata.extractExtraHeaders(extra);
+        return com.chua.starter.ai.support.channel.support.ChannelRequestMetadata.extractExtraHeaders(extra);
     }
 
     /**
@@ -282,6 +282,6 @@ public class AiChannelModelMetadataService implements AccountChannelModelMetadat
      * @return API Key 或 空
      */
     public String extractApiKey(Map<String, Object> credentials) {
-        return com.chua.starter.account.channel.support.ChannelRequestMetadata.extractApiKey(credentials);
+        return com.chua.starter.ai.support.channel.support.ChannelRequestMetadata.extractApiKey(credentials);
     }
 }

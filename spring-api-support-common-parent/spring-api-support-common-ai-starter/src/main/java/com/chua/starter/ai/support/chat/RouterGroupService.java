@@ -10,9 +10,9 @@ import com.chua.common.support.ai.chat.aggregate.RouterGroupSetting.Member;
 import com.chua.common.support.ai.chat.aggregate.RouterGroupSetting.RateLimitPolicy;
 import com.chua.common.support.ai.chat.aggregate.RouterGroupSetting.SlowPolicy;
 import com.chua.common.support.ai.chat.aggregate.RouterGroupSetting.Strategy;
-import com.chua.starter.account.channel.service.AccountChannelModelService;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.util.ProviderRouteTargets;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -67,7 +67,7 @@ public class RouterGroupService {
     /**
      * 渠道业务（账号模块）：成员展示需要渠道名称与平台
      */
-    private final com.chua.starter.account.channel.service.AccountChannelService channelService;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelService channelService;
 
     /**
      * 是否为路由组供应商

@@ -29,12 +29,12 @@ import com.chua.starter.ai.support.manage.service.OnnxModelTaxonomy;
 import com.chua.starter.ai.support.manage.service.PlatformAccessKeyService;
 import com.chua.starter.ai.support.manage.service.SysAiModelMetricsService;
 import com.chua.starter.ai.support.manage.service.ProviderCreditAlertLogService;
-import com.chua.starter.account.channel.service.ProviderCreditLoginService;
-import com.chua.starter.account.channel.service.AccountChannelCreditCredentialService;
-import com.chua.starter.account.channel.service.AccountChannelCreditProviderService;
-import com.chua.starter.account.channel.service.AccountChannelCreditRenewalService;
-import com.chua.starter.account.channel.service.AccountChannelCreditQueryService;
-import com.chua.starter.account.channel.service.AccountChannelCreditQueryService.CreditReading;
+import com.chua.starter.ai.support.channel.service.ProviderCreditLoginService;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditCredentialService;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditProviderService;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditRenewalService;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditQueryService;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditQueryService.CreditReading;
 import com.chua.starter.ai.support.manage.service.ProviderCreditReadService;
 import com.chua.starter.ai.support.manage.service.ProviderCreditReadService.CreditPanelPayload;
 import com.chua.starter.ai.support.manage.service.ProviderCreditReadService.CreditSyncReport;
@@ -43,14 +43,14 @@ import com.chua.starter.ai.support.manage.service.ProviderCreditReadService.Cred
 
 import static com.chua.starter.ai.support.manage.service.ProviderCreditReadService.creditTotal;
 import static com.chua.starter.ai.support.manage.service.ProviderCreditReadService.withMask;
-import com.chua.starter.account.channel.service.AccountChannelCreditRenewalService.CreditRenewReport;
-import com.chua.starter.account.channel.event.ChannelCreditTokenRejectedEvent;
+import com.chua.starter.ai.support.channel.service.AccountChannelCreditRenewalService.CreditRenewReport;
+import com.chua.starter.ai.support.channel.event.ChannelCreditTokenRejectedEvent;
 import com.chua.starter.ai.support.manage.store.SysAiProviderCredit;
 import com.chua.starter.ai.support.manage.store.SysAiProviderCreditAlertLog;
 import com.chua.starter.ai.support.manage.store.SysAiProviderCreditHistory;
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.store.SysAccountChannelConnection;
-import com.chua.starter.account.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelConnection;
+import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.chat.MagpieRouteSource;
 import com.chua.starter.ai.support.schedule.CreditRefreshScheduler;
 import com.chua.starter.ai.support.schedule.CreditTokenRenewScheduler;
@@ -136,18 +136,18 @@ public class ApiProviderController {
     /**
      * 渠道生命周期业务（账号模块）：渠道列表、判重、extra 落库
      */
-    private final com.chua.starter.account.channel.service.AccountChannelService accountChannelService;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelService accountChannelService;
 
     /**
      * 渠道模型业务（账号模块）：模型清单与元数据写入
      */
-    private final com.chua.starter.account.channel.service.AccountChannelModelService accountChannelModelService;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelModelService accountChannelModelService;
 
     /** Shared account model projection. */
-    private final com.chua.starter.account.channel.view.AccountChannelModelView accountChannelModelView;
+    private final com.chua.starter.ai.support.channel.view.AccountChannelModelView accountChannelModelView;
 
     /** 渠道基础投影与宿主运行时展示扩展。 */
-    private final com.chua.starter.account.channel.view.AccountChannelView accountChannelView;
+    private final com.chua.starter.ai.support.channel.view.AccountChannelView accountChannelView;
 
     /** AI-owned metadata enrichment. */
     private final com.chua.starter.ai.support.manage.service.AiChannelModelMetadataService modelMetadataService;
@@ -158,7 +158,7 @@ public class ApiProviderController {
     /**
      * 渠道连接业务（账号模块）：归属隔离的连接查询
      */
-    private final com.chua.starter.account.channel.service.AccountChannelConnectionService accountChannelConnectionService;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelConnectionService accountChannelConnectionService;
 
     /**
      * 平台访问密钥校验（ONNX / Web 模型目录与使用的逐请求门禁）
@@ -421,7 +421,7 @@ public class ApiProviderController {
      * @return true=Web 供应商
      */
     private static boolean isWebProvider(String providerId) {
-        return com.chua.starter.account.channel.support.AccountChannelPlatforms.isWebProvider(providerId);
+        return com.chua.starter.ai.support.channel.support.AccountChannelPlatforms.isWebProvider(providerId);
     }
 
     /**
@@ -434,7 +434,7 @@ public class ApiProviderController {
      * @return true=Web 平台
      */
     private static boolean isWebPlatform(String platform) {
-        return com.chua.starter.account.channel.support.AccountChannelPlatforms.isWebPlatform(platform);
+        return com.chua.starter.ai.support.channel.support.AccountChannelPlatforms.isWebPlatform(platform);
     }
 
     /**
@@ -444,7 +444,7 @@ public class ApiProviderController {
      * @return true=Web 供应商
      */
     private static boolean isWebRow(SysAccountChannel provider) {
-        return com.chua.starter.account.channel.support.AccountChannelPlatforms.isWebRow(provider);
+        return com.chua.starter.ai.support.channel.support.AccountChannelPlatforms.isWebRow(provider);
     }
 
     /**
@@ -453,7 +453,7 @@ public class ApiProviderController {
     private static final Duration UPSTREAM_TIMEOUT = Duration.ofSeconds(15);
 
     /** 渠道目录由账号模块统一读取，AI 仅消费探测结果。 */
-    private final com.chua.starter.account.channel.service.AccountChannelModelDirectoryService channelModelDirectory;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelModelDirectoryService channelModelDirectory;
 
     /**
      * uuidv7 格式正则：xxxxxxxx-xxxx-7xxx-xxxx-xxxxxxxxxxxx
@@ -2115,7 +2115,7 @@ public class ApiProviderController {
         for (SysAccountChannel channel : accountChannelService.listEnabled()) {
             Map<String, Object> extra = channel.getExtra();
             // 与续期巡检同口径：用过账密登录 / 显式登录钩子即列出，不再要求 credit_kind
-            if (!com.chua.starter.account.channel.support.AccountChannelCreditRenewalPolicy
+            if (!com.chua.starter.ai.support.channel.support.AccountChannelCreditRenewalPolicy
                     .isRenewalCandidate(extra)) {
                 continue;
             }
@@ -2129,7 +2129,7 @@ public class ApiProviderController {
             row.put("has_token", !keys.isEmpty());
             row.put("key_count", keys.size());
             row.put("expire_at", expireAt);
-            row.put("due", !keys.isEmpty() && com.chua.starter.account.channel.support.AccountChannelCreditRenewalPolicy.isDue(extra, now));
+            row.put("due", !keys.isEmpty() && com.chua.starter.ai.support.channel.support.AccountChannelCreditRenewalPolicy.isDue(extra, now));
             row.put("last_renew_at", longOf(extra.get("credit_last_renew_at")));
             row.put("renew_status", str(extra, "credit_renew_status"));
             row.put("fail_count", intOf(extra.get("credit_renew_fail_count")));
@@ -2162,7 +2162,7 @@ public class ApiProviderController {
      *
      * <p>判定链：账密登录口径 → SPI 支持静默续期 → 有令牌；通过后无头回访门户
      * 续期，把「新令牌（若轮换）+ 续期状态留痕」合并回 extra 一次落库——只经
-     * {@link com.chua.starter.account.channel.service.AccountChannelService#updateExtra}
+     * {@link com.chua.starter.ai.support.channel.service.AccountChannelService#updateExtra}
      * 走账号模块的命令接口，不触碰渠道表其它字段。续期失败且为首次失败时推一条
      * 余额告警（复用 credit_warn_* 渠道配置），连续失败不重复推送。</p>
      *
@@ -2708,7 +2708,7 @@ public class ApiProviderController {
      * @return 绑定厂商官方口径为 true
      */
     private static boolean isCreditKindLockedProvider(SysAccountChannel entity) {
-        return com.chua.starter.account.channel.support.AccountChannelCreditPolicy.isCreditKindLockedProvider(entity);
+        return com.chua.starter.ai.support.channel.support.AccountChannelCreditPolicy.isCreditKindLockedProvider(entity);
     }
 
     /**
@@ -3285,7 +3285,7 @@ public class ApiProviderController {
      * @return maskKey的结果
      */
     private static String maskKey(String key) {
-        return com.chua.starter.account.channel.view.AccountChannelView.maskKey(key);
+        return com.chua.starter.ai.support.channel.view.AccountChannelView.maskKey(key);
     }
 
     /**
@@ -3328,8 +3328,8 @@ public class ApiProviderController {
             }
             // 与模型页同一口径：渠道 OAuth 镀铬行（非免登录渠道）在模型页不展示；
             // chat-<渠道> 免登录行与免费渠道行一样保留
-            if (com.chua.starter.account.channel.support.AccountChannelPlatforms.isOAuthChannelRow(owner)
-                    && !com.chua.starter.account.channel.support.AccountChannelPlatforms.isFreeChannelRow(owner)) {
+            if (com.chua.starter.ai.support.channel.support.AccountChannelPlatforms.isOAuthChannelRow(owner)
+                    && !com.chua.starter.ai.support.channel.support.AccountChannelPlatforms.isFreeChannelRow(owner)) {
                 continue;
             }
             if (isOnnxRow(owner) && !onnxVisible) {
@@ -3876,7 +3876,7 @@ public class ApiProviderController {
      */
     @SuppressWarnings("unchecked")
     private SysAccountChannelModel toModelEntity(String providerId, Map<String, Object> input, long now) {
-        return com.chua.starter.account.channel.support.AccountChannelModelInput.toModelEntity(providerId, input, now, requireStr(input, "model"));
+        return com.chua.starter.ai.support.channel.support.AccountChannelModelInput.toModelEntity(providerId, input, now, requireStr(input, "model"));
     }
 
     /**
@@ -3923,7 +3923,7 @@ public class ApiProviderController {
      */
     @SuppressWarnings("unchecked")
     private void applyModelInput(SysAccountChannelModel e, Map<String, Object> input) {
-        com.chua.starter.account.channel.support.AccountChannelModelInput.applyModelInput(e, input);
+        com.chua.starter.ai.support.channel.support.AccountChannelModelInput.applyModelInput(e, input);
     }
 
 
@@ -4218,9 +4218,9 @@ public class ApiProviderController {
             Map<String, Object> credentials, UpstreamAuth auth, String proxy, boolean tryFix,
             Map<String, Object> extra, String providerId) {
         try {
-            return channelModelDirectory.fetch(new com.chua.starter.account.channel.support.ChannelModelDirectoryRequest(
+            return channelModelDirectory.fetch(new com.chua.starter.ai.support.channel.support.ChannelModelDirectoryRequest(
                     platform, baseUrl, credentials, directoryAuth(auth), proxy, tryFix, extra, providerId));
-        } catch (com.chua.starter.account.channel.support.ChannelManagementException ex) {
+        } catch (com.chua.starter.ai.support.channel.support.ChannelManagementException ex) {
             throw new ApiException(ApiErrorCode.valueOf(ex.getErrorCode().name()), ex.getMessage());
         }
     }
@@ -4232,14 +4232,14 @@ public class ApiProviderController {
         try {
             return channelModelDirectory.requestUpstreamModels(baseUrl, apiKey, googleProtocol,
                     proxy, directoryAuth(auth), platform);
-        } catch (com.chua.starter.account.channel.support.ChannelManagementException ex) {
+        } catch (com.chua.starter.ai.support.channel.support.ChannelManagementException ex) {
             throw new ApiException(ApiErrorCode.valueOf(ex.getErrorCode().name()), ex.getMessage());
         }
     }
 
     /** 保留已有探测请求的鉴权头及前缀。 */
-    private static com.chua.starter.account.channel.support.ChannelDirectoryAuth directoryAuth(UpstreamAuth auth) {
-        return auth == null ? null : new com.chua.starter.account.channel.support.ChannelDirectoryAuth(
+    private static com.chua.starter.ai.support.channel.support.ChannelDirectoryAuth directoryAuth(UpstreamAuth auth) {
+        return auth == null ? null : new com.chua.starter.ai.support.channel.support.ChannelDirectoryAuth(
                 auth.scheme(), auth.header(), auth.prefix());
     }
 
@@ -4303,7 +4303,7 @@ public class ApiProviderController {
      * @return str的结果
      */
     private String str(Map<String, Object> map, String key) {
-        return com.chua.starter.account.channel.support.AccountChannelModelInput.str(map, key);
+        return com.chua.starter.ai.support.channel.support.AccountChannelModelInput.str(map, key);
     }
 
     /**
@@ -4328,7 +4328,7 @@ public class ApiProviderController {
      * @return bool的结果
      */
     private boolean bool(Map<String, Object> map, String key, boolean def) {
-        return com.chua.starter.account.channel.support.AccountChannelModelInput.bool(map, key, def);
+        return com.chua.starter.ai.support.channel.support.AccountChannelModelInput.bool(map, key, def);
     }
 
     /**
@@ -4338,7 +4338,7 @@ public class ApiProviderController {
      * @return Boolean 或 null
      */
     private Boolean boolOrNull(Map<String, Object> map, String key) {
-        return com.chua.starter.account.channel.support.AccountChannelModelInput.boolOrNull(map, key);
+        return com.chua.starter.ai.support.channel.support.AccountChannelModelInput.boolOrNull(map, key);
     }
 
 
@@ -4350,7 +4350,7 @@ public class ApiProviderController {
      * @return intv的结果
      */
     private int intv(Map<String, Object> map, String key, int def) {
-        return com.chua.starter.account.channel.support.AccountChannelModelInput.intv(map, key, def);
+        return com.chua.starter.ai.support.channel.support.AccountChannelModelInput.intv(map, key, def);
     }
 
     /**
@@ -4364,7 +4364,7 @@ public class ApiProviderController {
      * @return 解析结果，无法解析时为 null
      */
     private Integer intOrNull(Map<String, Object> map, String key) {
-        return com.chua.starter.account.channel.support.AccountChannelModelInput.intOrNull(map, key);
+        return com.chua.starter.ai.support.channel.support.AccountChannelModelInput.intOrNull(map, key);
     }
 
     /**
@@ -4375,7 +4375,7 @@ public class ApiProviderController {
      * @return 解析结果，无法解析时为 null
      */
     private Double dblOrNull(Map<String, Object> map, String key) {
-        return com.chua.starter.account.channel.support.AccountChannelModelInput.dblOrNull(map, key);
+        return com.chua.starter.ai.support.channel.support.AccountChannelModelInput.dblOrNull(map, key);
     }
 
     @SuppressWarnings("unchecked")

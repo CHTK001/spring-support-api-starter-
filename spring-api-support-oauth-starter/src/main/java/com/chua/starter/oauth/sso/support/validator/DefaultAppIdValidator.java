@@ -2,7 +2,7 @@ package com.chua.starter.oauth.sso.support.validator;
 
 import com.chua.common.support.spi.annotations.SpiDefault;
 import com.chua.common.support.objects.annotation.AutoInject;
-import com.chua.starter.entity.system.SysAppKey;
+import com.chua.starter.account.manage.store.SysAccountAppKey;
 import com.chua.starter.entity.system.SysAppId;
 import com.chua.starter.system.service.SysAppIdService;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +37,7 @@ public class DefaultAppIdValidator implements AppIdValidator {
      * @return 验证结果
      */
     @Override
-    public ValidationResult validate(String processedAppId, SysAppKey appKey) {
+    public ValidationResult validate(String processedAppId, SysAccountAppKey appKey) {
         if (appKey == null) {
             return ValidationResult.failure("AppKey 不存在");
         }

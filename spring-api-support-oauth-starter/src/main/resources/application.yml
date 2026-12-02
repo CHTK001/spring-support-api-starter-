@@ -38,6 +38,10 @@ logging:
     # armeria 已于 2026-09-29 移除，原先在此压制其 HttpServerHandler 的日志
 
 plugin:
+  # 缓存主管理器：cache-starter 的 multiLevelCacheManager 需显式启用（与 system 宿主一致）
+  cache:
+    enabled: true
+    levels: caffeine
   api:
     platform:
       name: OAUTH

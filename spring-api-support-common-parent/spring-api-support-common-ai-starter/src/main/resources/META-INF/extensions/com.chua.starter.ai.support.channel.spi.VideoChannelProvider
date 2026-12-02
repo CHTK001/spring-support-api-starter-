@@ -1,0 +1,3 @@
+com.chua.starter.ai.support.channel.spi.impl.DoubaoVideoChannel
+com.chua.starter.ai.support.channel.spi.impl.QwenVideoChannel
+com.chua.starter.ai.support.channel.spi.impl.ViduVideoChannel

@@ -1,8 +1,8 @@
 package com.chua.starter.ai.support.manage.service;
 
-import com.chua.starter.account.channel.store.SysAccountChannel;
-import com.chua.starter.account.channel.support.AccountChannelPlatforms;
-import com.chua.starter.account.channel.view.AccountChannelViewContributor;
+import com.chua.starter.ai.support.channel.store.SysAccountChannel;
+import com.chua.starter.ai.support.channel.support.AccountChannelPlatforms;
+import com.chua.starter.ai.support.channel.view.AccountChannelViewContributor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

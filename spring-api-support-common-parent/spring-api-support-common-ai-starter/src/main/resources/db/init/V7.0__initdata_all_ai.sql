@@ -32,6 +32,11 @@ VALUES
 -- ---------------------------------------------------------------------
 SET @owner_id = COALESCE((SELECT `sys_user_id` FROM `sys_user`
                           WHERE `sys_user_username` = 'admin' ORDER BY `sys_user_id` LIMIT 1), 'admin');
+-- 显式钉住排序列的排序规则：COALESCE(int, 'admin') 的类型是字符串，赋值给用户变量后
+-- 带的是 connection collation（MySQL 8 默认 utf8mb4_0900_ai_ci），与 sys_ai_role.user_id
+-- 的 utf8mb4_unicode_ci 比较会报 1267（Illegal mix of collations）。新库由本模块建表固定为
+-- unicode_ci，所以这里必须钉到同一规则，不能依赖连接的默认排序规则。
+SET @owner_id = CONVERT(@owner_id USING utf8mb4) COLLATE utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
 -- 内置通用助手（code = general-assistant，原 V4.0.0.55 的 UPDATE 复位）
@@ -761,6 +766,54 @@ UPDATE `sys_ai_app_key`
 UPDATE `sys_ai_channel_health`
    SET `circuit_state` = 'AUTO'
  WHERE `circuit_state` IS NULL OR `circuit_state` = '';
+
+-- ---------------------------------------------------------------------
+-- 11) 模型价格存量回填（由 V7.7 init 迁入，幂等 NOT EXISTS）
+-- 把指标表中含任一价格数据的行迁入价格表；legacy manual_locked 中若锁定过
+-- 价格字段，则整组复制进价格表；价格表读取锁时只认价格字段名，多余条目无副作用。
+-- ---------------------------------------------------------------------
+INSERT INTO `sys_ai_model_price` (
+    `sys_ai_model_price_model_key`, `sys_ai_model_price_model`, `sys_ai_model_price_provider`,
+    `sys_ai_model_price_input`, `sys_ai_model_price_output`,
+    `sys_ai_model_price_cache_hit`, `sys_ai_model_price_cache_write`,
+    `sys_ai_model_price_cost_per_task`, `sys_ai_model_price_pricing_rules`,
+    `sys_ai_model_price_manual_locked`, `sys_ai_model_price_source`,
+    `sys_ai_model_price_status`, `create_time`, `update_time`
+)
+SELECT
+    m.`sys_ai_model_metrics_model_key`,
+    m.`sys_ai_model_metrics_model`,
+    m.`sys_ai_model_metrics_provider`,
+    m.`sys_ai_model_metrics_price_input`,
+    m.`sys_ai_model_metrics_price_output`,
+    m.`sys_ai_model_metrics_price_cache_hit`,
+    m.`sys_ai_model_metrics_price_cache_write`,
+    m.`sys_ai_model_metrics_cost_per_task`,
+    m.`sys_ai_model_metrics_pricing_rules`,
+    CASE
+        WHEN m.`sys_ai_model_metrics_manual_locked` IS NOT NULL
+             AND (m.`sys_ai_model_metrics_manual_locked` LIKE '%price_input_per_musd%'
+                  OR m.`sys_ai_model_metrics_manual_locked` LIKE '%price_output_per_musd%'
+                  OR m.`sys_ai_model_metrics_manual_locked` LIKE '%price_cache_hit_per_musd%'
+                  OR m.`sys_ai_model_metrics_manual_locked` LIKE '%price_cache_write_per_musd%'
+                  OR m.`sys_ai_model_metrics_manual_locked` LIKE '%cost_per_task%')
+        THEN m.`sys_ai_model_metrics_manual_locked`
+        ELSE NULL
+    END,
+    m.`sys_ai_model_metrics_source`,
+    1,
+    m.`create_time`,
+    m.`update_time`
+FROM `sys_ai_model_metrics` m
+WHERE (m.`sys_ai_model_metrics_price_input` IS NOT NULL
+        OR m.`sys_ai_model_metrics_price_output` IS NOT NULL
+        OR m.`sys_ai_model_metrics_price_cache_hit` IS NOT NULL
+        OR m.`sys_ai_model_metrics_price_cache_write` IS NOT NULL
+        OR m.`sys_ai_model_metrics_cost_per_task` IS NOT NULL)
+  AND NOT EXISTS (
+        SELECT 1 FROM `sys_ai_model_price` p
+        WHERE p.`sys_ai_model_price_model_key` = m.`sys_ai_model_metrics_model_key`
+  );
 
 -- =============================================================================
 -- 结束 —— 三国演义世界初始化数据灌装完成（全量幂等，可反复执行）。

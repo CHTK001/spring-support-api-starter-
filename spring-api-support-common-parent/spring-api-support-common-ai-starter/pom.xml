@@ -87,6 +87,11 @@
       <groupId>com.chua</groupId>
       <artifactId>utils-support-deeplearning-agentscope-starter</artifactId>
     </dependency>
+    <!-- LangChain4j Agent 运行时（全能力 SPI 实现：MCP/技能/规划/预算/决策/重试/压缩） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-deeplearning-langchain4j-starter</artifactId>
+    </dependency>
     <!-- 服务器信息（OSHI）：会话侧 server-info 端点读取 CPU/内存/系统信息 -->
     <dependency>
       <groupId>com.chua</groupId>
@@ -182,12 +187,15 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
-    <!-- 账号与渠道管理：渠道 / 渠道模型 / 渠道连接 / 渠道健康四张表及其实体、Mapper、
-          CRUD 控制器都归账号模块。AI 侧只通过本依赖使用这些 Bean 与 ChatClient SPI，
-          <b>不再持有任何渠道表</b>（原 sys_ai_provider* 已迁移为 sys_account_channel*）。 -->
+    <!-- 渠道凭据与余额配置复用账号服务；渠道规则、持久层及客户端由 AI 自身提供。 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-account-starter</artifactId>
+    </dependency>
+    <!-- 内置 DuckDuckGo 渠道的真实客户端实现，随 AI 渠道业务装配。 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-duckduckgo-starter</artifactId>
     </dependency>
     <!-- OAuth 客户端鉴权（@Permission 管理端接口鉴权、AuthController/UserAuthController 认证） -->
     <dependency>
@@ -217,7 +225,7 @@
     <!-- AI 宿主持久层与数据源完整适配：SysBase、Mapper 路由及 db/init 迁移 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-mybatis-datasource-starter</artifactId>
+      <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
     <!-- 接口文档注解：库仅编译使用，knife4j 运行时由部署宿主选择 -->
     <dependency>

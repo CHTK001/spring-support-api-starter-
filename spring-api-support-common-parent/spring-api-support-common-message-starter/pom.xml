@@ -55,10 +55,23 @@
             <artifactId>spring-api-support-common-account-starter</artifactId>
         </dependency>
 
-        <!-- Socket 会话模板（站内消息渠道推送） -->
+        <!-- 站内消息实体（SysMessage / SysMessageRecipient）与分页 Query 契约：
+             站内消息业务归 message，复用共享实体避免重复定义与跨模块 Mapper 引用 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-api-support-common-entity-starter</artifactId>
+        </dependency>
+
+        <!-- Socket 会话模板（站内消息渠道推送、新邮件实时通知） -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-socket-starter</artifactId>
+        </dependency>
+
+        <!-- 邮件收发：收信走 jakarta.mail(IMAP/POP3)，发信复用 utils 的 MessagePush SPI（EmailPush） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-email-starter</artifactId>
         </dependency>
 
         <!-- 接口文档注解（@Tag / @Operation / @Schema）：统一由 swagger-starter 以 provided 提供，不进运行时 -->
@@ -78,6 +91,8 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
                     <release>25</release>
+                    <!-- JDK 23+ 默认关闭注解处理；显式 full 才会执行 Lombok / NullAway -->
+                    <proc>full</proc>
                     <compilerArgs>
                         <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
                         <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED</arg>

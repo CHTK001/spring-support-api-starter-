@@ -119,7 +119,7 @@ public class AiSessionController {
       /**
        * 模型注册表（查上下文窗口；窗口只认注册表，不认会话快照，见 {@link #registryContextWindow}）
        */
-    private final com.chua.starter.account.channel.service.AccountChannelModelService channelModelService;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelModelService channelModelService;
 
       /**
        * 将前端 settings 对象序列化为 JSON 字符串；入参为 null 或序列化失败时返回 null。
@@ -1568,7 +1568,7 @@ public class AiSessionController {
             return 0L;
         }
         try {
-            com.chua.starter.account.channel.store.SysAccountChannelModel row = providerId == null
+            com.chua.starter.ai.support.channel.store.SysAccountChannelModel row = providerId == null
                     ? channelModelService.findAnyByModel(model)
                     : channelModelService.find(providerId, model);
             Integer window = row == null ? null : row.getContextWindow();

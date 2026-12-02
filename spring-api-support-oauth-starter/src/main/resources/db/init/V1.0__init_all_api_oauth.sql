@@ -93,6 +93,8 @@ CREATE TABLE IF NOT EXISTS `sys_setting` (
     `sys_setting_name` varchar(255) NULL DEFAULT NULL COMMENT '配置名称 - 配置项的键名',
     `sys_setting_code` varchar(255) NULL DEFAULT NULL COMMENT '配置编码 - 唯一标识码（如 login.title）',
     `sys_setting_value` text NULL COMMENT '配置值 - 配置项的值',
+    -- 出厂默认值列：与 common-service 的 sys_setting 副本保持同构；缺失时新库 /v2/setting 会报 Unknown column
+    `sys_setting_default_value` varchar(255) NULL DEFAULT NULL COMMENT '出厂默认值 - 与当前值分离，用于恢复默认',
     `sys_setting_value_type` varchar(255) NULL DEFAULT NULL COMMENT '配置类型 - Boolean/String/Number/Color/Dict等，用于前端组件判断',
     `sys_setting_group` varchar(255) NULL DEFAULT NULL COMMENT '所属分组 - 配置项所属的分组编码',
     `sys_setting_status` int NULL DEFAULT 1 COMMENT '是否启用 - 0:禁用, 1:启用',
@@ -280,42 +282,6 @@ CREATE TABLE IF NOT EXISTS `app_id` (
 COMMENT = 'AppId应用标识表 - 存储AppId相关信息，与app_key表是并列关系';
 
 -- =====================================================
--- 3. OAuth应用密钥表 (sys_app_key) - 兼容旧版本
--- 用途: 存储第三方应用的AK/SK密钥对，用于OAuth认证
--- =====================================================
-
-CREATE TABLE IF NOT EXISTS `sys_app_key` (
-    `sys_app_key_id` int NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-    `sys_app_key_app_id` varchar(64) NULL DEFAULT NULL COMMENT '应用ID',
-    `app_key` varchar(100) NOT NULL COMMENT 'AppKey - 应用访问密钥',
-    `sys_app_key_secret` varchar(100) NULL DEFAULT NULL COMMENT 'AppSecret - 应用访问密钥（需加密存储）',
-    `sys_app_key_name` varchar(100) NULL DEFAULT NULL COMMENT '应用名称',
-    `sys_user_id` int NULL DEFAULT NULL COMMENT '用户ID',
-    `sys_app_key_status` int NULL DEFAULT 0 COMMENT '状态：0-禁用，1-启用',
-    `sys_app_key_delete` int NULL DEFAULT 0 COMMENT '删除标记：0-未删除，1-已删除',
-    `sys_app_key_valid_days` int NOT NULL DEFAULT 30 COMMENT '有效天数，0表示不限时',
-    `sys_app_key_expire_time` bigint NULL DEFAULT NULL COMMENT '过期时间 - Unix时间戳(秒)',
-    `sys_app_key_ip_whitelist` varchar(1000) NULL DEFAULT NULL COMMENT 'IP白名单',
-    `sys_app_key_remark` varchar(500) NULL DEFAULT NULL COMMENT '备注',
-    `sys_app_key_last_used_time` bigint NULL DEFAULT NULL COMMENT '最后使用时间',
-    `sys_app_key_use_count` int NULL DEFAULT 0 COMMENT '使用次数',
-    `sys_app_key_scope` varchar(500) NULL DEFAULT NULL COMMENT '允许的权限范围，多个用逗号分隔',
-    `sys_app_key_grant_types` varchar(500) NULL DEFAULT NULL COMMENT '允许的授权类型，多个用逗号分隔',
-    `sys_app_key_redirect_uris` varchar(1000) NULL DEFAULT NULL COMMENT '允许的回调地址，多个用逗号分隔',
-    `create_name` varchar(255) NULL DEFAULT NULL COMMENT '创建人姓名',
-    `create_by` int NULL DEFAULT NULL COMMENT '创建人ID',
-    `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
-    `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
-    `update_name` varchar(255) NULL DEFAULT NULL COMMENT '更新人姓名',
-    `update_by` int NULL DEFAULT NULL COMMENT '更新人ID',
-    PRIMARY KEY (`sys_app_key_id`),
-    UNIQUE INDEX `sys_app_key_uk_app_key` (`app_key`),
-    INDEX `sys_app_key_idx_status` (`sys_app_key_status`),
-    INDEX `sys_app_key_idx_user_id` (`sys_user_id`),
-    INDEX `sys_app_key_idx_delete` (`sys_app_key_delete`)
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci 
-COMMENT = 'OAuth应用密钥表 - 存储第三方应用的AK/SK，用于API访问认证';
-
 -- =====================================================
 -- 4. Token黑名单表 (sys_token_blacklist)
 -- 用途: 存储已失效的Token，用于登出、踢出、密码修改等场景

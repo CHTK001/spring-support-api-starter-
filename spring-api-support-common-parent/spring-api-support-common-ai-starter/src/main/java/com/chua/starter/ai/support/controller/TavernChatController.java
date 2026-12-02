@@ -92,7 +92,7 @@ public class TavernChatController {
     private final ObjectMapper objectMapper;
 
     /** 渠道查询（账号模块）：把成员模型覆盖里的 providerId 补成可读的渠道名/平台/baseUrl */
-    private final com.chua.starter.account.channel.service.AccountChannelService channelService;
+    private final com.chua.starter.ai.support.channel.service.AccountChannelService channelService;
 
     /**
      * 群聊 SSE。
@@ -568,7 +568,7 @@ public class TavernChatController {
                 return prefix;
             }
             // onnx 等平台标识：能查到启用的供应商才认
-            com.chua.starter.account.channel.store.SysAccountChannel p =
+            com.chua.starter.ai.support.channel.store.SysAccountChannel p =
                     channelService.find(prefix);
             if (p != null && Boolean.TRUE.equals(p.getEnabled())) {
                 return prefix;
@@ -578,7 +578,7 @@ public class TavernChatController {
             // 这样角色模型配的是供应商名也能精确路由。
             // 名称匹配忽略大小写（库里是「Agnes」，配置常写「agnes」）；
             // 供应商表只有几家，全量加载在应用层匹配即可
-            for (com.chua.starter.account.channel.store.SysAccountChannel cand
+            for (com.chua.starter.ai.support.channel.store.SysAccountChannel cand
                     : channelService.listAll()) {
                 if (StringUtils.equalsIgnoreCase(cand.getName(), prefix)
                         && Boolean.TRUE.equals(cand.getEnabled())
@@ -606,7 +606,7 @@ public class TavernChatController {
         route.put("providerResolved", providerId != null && !providerId.isBlank());
         if (providerId != null && !providerId.isBlank()) {
             try {
-                com.chua.starter.account.channel.store.SysAccountChannel p =
+                com.chua.starter.ai.support.channel.store.SysAccountChannel p =
                         channelService.find(providerId);
                 if (p != null) {
                     route.put("providerName", p.getName());
