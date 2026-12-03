@@ -453,3 +453,7 @@ AiChatResult result = chatFacade.callForResult(req);
 - **ONNX 模型权重按需引入**：`utils-support-models-onnx-*` 刻意不传递依赖；缺模型的能力报「未配置」，不影响其它能力启动。
 - **`aiCacheManager` 未标 `@Primary`**：注入缓存请按名引用（`@Qualifier("aiCacheManager")`），避免与宿主缓存管理器产生歧义。
 - **Actuator 端点只读**：`/actuator/ai-config`、`/actuator/ai-models`、`/actuator/ai-beans`、`/actuator/ai-cache` 仅用于观测，不要接自动化写操作。
+
+## 11. 相关文档
+
+- [Agent 架构图](Agent架构图.md)：Agent 集成的分层结构、三段决策链路（模型复杂度路由 / 实现能力路由 / 会话归属）、SPI 能力矩阵、规划链路与持久化边界，逐节附源码行号证据。
