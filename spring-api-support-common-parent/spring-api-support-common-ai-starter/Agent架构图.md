@@ -48,6 +48,7 @@ flowchart TB
         PG["ToolOutputImageHandler<br/>工具结果图片门户"]
         PLAN["SDK plan mode<br/>模型产出计划"]
         MCP["MCP / Skills / Memory"]
+        DB["AgentToolMcpServer<br/>决策 MCP 桥（§8.1）"]
     end
 
     UI -->|SSE| C
@@ -65,6 +66,7 @@ flowchart TB
     AG --> PLAN
     AG --> MCP
     AG --> PG
+    AG --> DB
 ```
 
 **分层职责**
@@ -200,7 +202,7 @@ flowchart TB
 | `shellTool = false` | `shell-control` |
 | 重试开启 | `retry` |
 | 压缩开启 | `compression` |
-| 决策开启 | `decision-risk` / `decision-tool` |
+| 决策开启 | `decision-risk`（风险裁决）/ `decision-tool`（决策工具），按 `AgentDecisionConfig` 分别判定 |
 
 **路由内核**：`CapabilityAgentRouter.select`（`:21-40`），`usable()` 判定 = 候选存在 && `available()` && `features ⊇ needed`（`:66-68`）。内核本身**零副作用**：不实例化 Agent、不调 `available()`，只读调用方投影的候选。
 
@@ -233,35 +235,45 @@ flowchart TB
 
 **能力矩阵**（取自各自 `supportedFeatures()`，非推测）
 
-| 能力 | agentscope | langchain4j | opencode-server | codex-cli / claude-code |
-|---|:--:|:--:|:--:|:--:|
-| `mode:SINGLE` | ✓ | ✓ | ✓ | ✓ |
-| `mode:AUTO` | ✓ | ✓ | ✓ | — |
-| `mode:ROUTER` | ✓ | ✓ | ✓ | — |
-| `mode:PIPELINE` | ✓ | ✓ | — | — |
-| `mode:FAN_OUT` | ✓ | ✓ | — | — |
-| `mode:PLAN_AND_EXECUTE` | ✓ | ✓ | ✓ | — |
-| `mcp` | ✓ | ✓ | ✓ | — |
-| `skills` | ✓ | ✓ | ✓ | — |
-| `memory` | ✓ | ✓ | — | — |
-| `planning` | ✓ | ✓ | ✓ | — |
-| `plan-task-limit` | ✓ | ✓ | — | — |
-| `tool-iterations` | ✓ | ✓ | ✓ | — |
-| `shell-control` | ✓ | ✓ | ✓ | ✓ |
-| `decision-risk` | ✓ | ✓ | ✓ | — |
-| `decision-tool` | ✓ | ✓ | — | — |
-| `retry` | ✓ | ✓ | — | — |
-| `compression` | ✓ | ✓ | ✓ | — |
-| `budget` | ✓ | ✓ | ✓ | — |
-| `stream` | ✓ | ✓ | ✓ | ✓ |
-| `resume` | ✓ | ✓ | ✓ | — |
-| `runtime-state` | ✓ | — | ✓ | — |
-| `native-session` | — | — | — | ✓ |
-| `native-read-only` | — | — | — | ✓ |
+| 能力 | agentscope | langchain4j | opencode-server | codex-cli | claude-code |
+|---|:--:|:--:|:--:|:--:|:--:|
+| `mode:SINGLE` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `mode:AUTO` | ✓ | ✓ | ✓ | — | — |
+| `mode:ROUTER` | ✓ | ✓ | ✓ | — | — |
+| `mode:PIPELINE` | ✓ | ✓ | — | — | — |
+| `mode:FAN_OUT` | ✓ | ✓ | — | — | — |
+| `mode:PLAN_AND_EXECUTE` | ✓ | ✓ | ✓ | — | — |
+| `mcp` | ✓ | ✓ | ✓ | — | — |
+| `skills` | ✓ | ✓ | ✓ | — | — |
+| `memory` | ✓ | ✓ | — | — | — |
+| `planning` | ✓ | ✓ | ✓ | — | — |
+| `plan-task-limit` | ✓ | ✓ | — | — | — |
+| `tool-iterations` | ✓ | ✓ | ✓ | — | — |
+| `shell-control` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `decision-risk` | ✓ | ✓ | ✓ | — | ✓ |
+| `decision-tool` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `retry` | ✓ | ✓ | — | — | — |
+| `compression` | ✓ | ✓ | ✓ | — | — |
+| `budget` | ✓ | ✓ | ✓ | — | — |
+| `stream` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `resume` | ✓ | ✓ | ✓ | — | — |
+| `runtime-state` | ✓ | — | ✓ | — | — |
+| `native-session` | — | — | — | ✓ | ✓ |
+| `native-read-only` | — | — | — | ✓ | ✓ |
 
-证据：`AgentScopeAgent.java:1193`、`LangChain4jAgent.java:939`、`OpencodeServerAgent.java:903`、`AbstractCliAgent.java:131`。
+证据：`AgentScopeAgent.java`（`supportedFeatures()`）、`LangChain4jAgent.java`（同）、`OpencodeServerAgent.java:908`、`AbstractCliAgent.java:148`、`ClaudeCodeAgent.java:106`、`CodexCliAgent.java:48`。
 
-**口径**：CLI 只有单轮 + 流式 + 原生会话 + 原生只读 + 命令控制，**不补假能力位**。需要 MCP / 技能 / 规划 / 预算 / 决策 / 重试 / 压缩，就选 `agentscope` 或 `langchain4j`；能力路由会直接拒绝，而不是假装支持。
+**决策能力三实现全接（2026-12-03）**
+
+| 实现 | `decision-tool` | `decision-risk` | 接线方式 |
+|---|:--:|:--:|---|
+| `opencode-server` | ✓ | ✓ | `OpencodeProjectConfig` 写入 `type=remote` 的 MCP 条目（url + `Authorization: Bearer`） |
+| `claude-code` | ✓ | ✓ | `--mcp-config` 挂 MCP 工具；`--permission-prompt-tool mcp__chua_decision__ai_permission_decision` + `--permission-mode auto` + `--permission-prompts host` 承载风险审批 |
+| `codex-cli` | ✓ | — | `-c mcp_servers.<name>.url` + `-c mcp_servers.<name>.bearer_token_env_var`，令牌经子进程环境注入 |
+
+`codex-cli` **故意不声明** `decision-risk`：`codex exec` 是非交互单轮，原生侧没有把风险判定回调给宿主的通道；改成 `--ask-for-approval` 会让每轮卡在无人应答的提示上，破坏现有非交互语义。显式要求 `decision-risk` 时能力路由会拒绝，而不是给一个接不上线的能力位。
+
+**口径**：CLI 只有单轮 + 流式 + 原生会话 + 原生只读 + 命令控制，决策能力经 MCP 桥接入（见 §8.1），**不补假能力位**。需要 MCP 管理、技能、规划、预算、重试、压缩，就选 `agentscope` 或 `langchain4j`；能力路由会直接拒绝，而不是假装支持。
 
 `AgentMode` 六个取值：`SINGLE` / `PIPELINE` / `FAN_OUT` / `ROUTER` / `PLAN_AND_EXECUTE` / `AUTO`（`AgentMode.java:21-77`）。
 
@@ -316,6 +328,53 @@ flowchart LR
 
 ---
 
+## 8.1 决策 MCP 桥（`decision-tool` / `decision-risk` 的唯一通道）
+
+外部运行时（opencode 服务进程、`codex` / `claude` 子进程）无法回调宿主 JVM 里的对象，所以决策工具只能经 **MCP** 暴露。桥刻意做成「进程内 streamable-HTTP MCP 服务」而不是 stdio 子进程：
+
+| 取舍 | 结论 | 理由 |
+|---|---|---|
+| 传输 | 进程内 `com.sun.net.httpserver` + JSON-RPC | 零新依赖；不必解决 fat jar 的 classpath 启动问题；`type=remote` / `--url` / `http` 三个运行时都原生支持 |
+| 监听 | 仅 `127.0.0.1` + 随机端口 | 不出主机 |
+| 鉴权 | 每实例随机 Bearer 令牌，常数时间比较 | 决策客户端与凭据不出 JVM；子进程只拿到一次性令牌 |
+| 生命周期 | 回合开始起、`finally` 关；opencode 按 Agent 实例复用同端口同令牌 | opencode 每轮重建项目配置，重复换端口会让原生侧反复重载 MCP |
+| 工具执行 | 仍在宿主 JVM 内执行 `AgentTool` | 决策模型调用走宿主既有 `DecisionsClient`，不把模型凭据下发给子进程 |
+
+```mermaid
+flowchart LR
+    subgraph JVM["宿主 JVM"]
+        BR["AgentToolMcpServer<br/>127.0.0.1:&lt;random&gt;/&lt;server&gt;"]
+        DT["DecisionsAgentTool<br/>ai_decision"]
+        PT["AgentPermissionPromptTool<br/>ai_permission_decision"]
+        CL["DecisionsClient<br/>决策模型"]
+    end
+    subgraph NATIVE["原生运行时"]
+        OC["opencode serve<br/>type=remote"]
+        CX["codex exec<br/>mcp_servers.*.url"]
+        CC["claude --mcp-config<br/>--permission-prompt-tool"]
+    end
+    OC -->|"POST /mcp + Bearer"| BR
+    CX -->|"POST /mcp + Bearer"| BR
+    CC -->|"POST /mcp + Bearer"| BR
+    BR --> DT
+    BR --> PT
+    DT --> CL
+    PT --> RA["AgentRiskAdjudicator"]
+```
+
+| 组件 | 位置 | 职责 |
+|---|---|---|
+| `AgentToolMcpServer` | utils common `ai/mcp` | MCP 协议面：`initialize` / `ping` / `tools/list` / `tools/call`，通知回 202，未知方法 `-32601`，非 POST/GET 回 405 + `Allow`，`tools/call` 业务异常转 `isError=true`（HTTP 仍 200） |
+| `AgentPermissionPromptTool` | utils common `ai/agent` | 把 `AgentRiskAdjudicator` 翻译成 Claude 权限提示协议 `{behavior: allow|deny, message}`；`CONFIRM_REQUIRED`、异常、空裁决器一律失败关闭为 `deny` |
+| `AgentDecisionMcp` | deeplearning `agent` | 三处原生配置形态的单一来源：服务名 `chua_decision`、令牌环境变量 `CHUA_AGENT_DECISION_TOKEN`、工具引用 `mcp__chua_decision__<tool>` |
+| `AbstractCliAgent` | deeplearning `agent/cli` | 回合级起停桥；`decisionTools()` 钩子供子类追加工具 |
+
+**`decision-risk` 在 claude 上的语义**：`--permission-mode auto` 只在原生判定为有风险时升级到 `--permission-prompt-tool`，普通读取仍走原生快速路径，不会为每次 `Read` 都产生一次审批请求；未启用审批桥时回落 `--permission-mode dontAsk --permission-prompts none`（非交互、全部自动拒绝），避免出现无人应答的提示。
+
+**离线证据**：`temp/agent-decision-bridge`（`DecisionBridgeProbe` 65/65 + `OpencodeBridgeProbe` 10/10，覆盖协议、令牌校验、工具异常、端口释放、claude/codex argv、opencode 配置渲染，以及桥上真实调用权限工具）；真实 `codex mcp list` 已把该条目识别为 `enabled / Bearer token`。**未实测**：真实 `codex exec` / `claude --print` 进程内的工具调用（需启动原生 CLI 与真实上游模型）。
+
+---
+
 ## 9. 持久化边界
 
 **Agent 核心不落库**。核心只提供执行、配置、事件、存储契约与进程内默认状态。
@@ -336,14 +395,16 @@ flowchart LR
 
 | 项 | 现状 | 性质 |
 |---|---|---|
-| CLI 与全能力实现不一致 | 仅 `SINGLE/stream/native-session/native-read-only/shell-control` | 设计边界，不补假能力位 |
+| CLI 与全能力实现不一致 | 仅 `SINGLE/stream/native-session/native-read-only/shell-control` + 决策两项；无 MCP 管理/技能/规划/预算/重试/压缩 | 设计边界，不补假能力位 |
+| `codex-cli` 无 `decision-risk` | `codex exec` 非交互，无宿主审批回调通道 | 设计边界；显式要求时能力路由拒绝 |
 | Codex 主机技能目录 | `~/.agents/skills` 无法关闭（`skills={}` / `enabled=false` / `skip_host_skill_discovery=true` / 改 `HOME` 均无效） | 需 OS 级隔离或上游开关 |
 | Codex Windows 沙箱 | `elevated` 缺 provisioning 报 runner pipe-out；默认 `exec_command` 被策略拒绝；须显式 `unelevated` | 平台已在 Windows 显式设置 |
 | Codex 只读沙箱 | 只拒绝写：可读工作区外文件，回环可达、外网阻断 | 不得当成工作区隔离 |
 | Codex 协议 | 0.172 已移除 `wire_api="chat"`，只支持 `responses` | chat-only 网关需补 Responses 端点 |
-| 8787 部署 | 现役仍为 11/27 的 AI jar 历史组合 | 工具图片门户**未在 aidock 上游真实复验**；端到端验证需 AI/account/utils 整栈升级 |
+| 决策桥真实链路 | 离线探针 75/75；真实 `codex mcp list` 识别条目 | 真实 `codex exec` / `claude --print` 内工具调用**未实测** |
+| 8787 部署 | 现役仍为 11/27 的 AI jar 历史组合 | 工具图片门户与决策链路**未在 aidock 上游真实复验**；端到端验证需 AI/account/utils 整栈升级 |
 
-**未实测声明**：本文全部结论来自源码静态核对与既有探针记录；§8 的门户默认路径在真实 aidock 上游的请求级验证尚未完成，不得据此声称线上可用。
+**未实测声明**：本文全部结论来自源码静态核对与既有探针记录；§8 的门户默认路径与 §8.1 的决策桥在真实 aidock 上游、真实原生 CLI 进程内的请求级验证尚未完成，不得据此声称线上可用。
 
 ---
 
@@ -360,6 +421,8 @@ flowchart LR
 | 路由内核 | `utils-support-common-starter/.../ai/agent/CapabilityAgentRouter.java`、`AgentRouter.java` |
 | 执行模式 | `utils-support-common-starter/.../ai/agent/AgentMode.java` |
 | 目标循环 | `utils-support-common-starter/.../ai/agent/goal/` |
-| 实现能力声明 | `AgentScopeAgent.java:1193`、`LangChain4jAgent.java:939`、`OpencodeServerAgent.java:903`、`AbstractCliAgent.java:131` |
+| 实现能力声明 | `AgentScopeAgent.java` / `LangChain4jAgent.java` / `OpencodeServerAgent.java:908` / `AbstractCliAgent.java:148` / `ClaudeCodeAgent.java:106` / `CodexCliAgent.java:48` |
 | 规划链路 | `AgentScopeAgent.java:2759/3154/1474/2355/1641/3199` |
 | 工具结果图片门户 | `utils-support-common-starter/.../ai/chat/ToolOutputImageHandler.java` |
+| 决策 MCP 桥 | `utils-support-common-starter/.../ai/mcp/AgentToolMcpServer.java`、`.../ai/agent/AgentPermissionPromptTool.java`、`deeplearning-starter/.../agent/AgentDecisionMcp.java` |
+| 决策桥离线探针 | `temp/agent-decision-bridge`（`DecisionBridgeProbe`、`OpencodeBridgeProbe`、`run.ps1`） |

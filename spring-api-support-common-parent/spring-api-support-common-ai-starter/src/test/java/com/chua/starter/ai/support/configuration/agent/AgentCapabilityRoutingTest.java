@@ -107,6 +107,52 @@ class AgentCapabilityRoutingTest {
         assertFalse(required.contains("memory"));
     }
 
+    @Test
+    void decisionCapabilitiesMatchRealImplementations() {
+        Map<String, Object> opencode = row(factory.providers(), "opencode-server");
+        assumeTrue(opencode != null && Boolean.TRUE.equals(opencode.get("available")), "opencode-server 本机不可用");
+        assertTrue(features(opencode).contains("decision-tool"));
+        assertTrue(features(opencode).contains("decision-risk"));
+
+        Map<String, Object> claude = row(factory.providers(), "claude-code");
+        assumeTrue(claude != null && Boolean.TRUE.equals(claude.get("available")), "claude-code 本机不可用");
+        assertTrue(features(claude).contains("decision-tool"));
+        assertTrue(features(claude).contains("decision-risk"));
+
+        Map<String, Object> codex = row(factory.providers(), "codex-cli");
+        assumeTrue(codex != null && Boolean.TRUE.equals(codex.get("available")), "codex-cli 本机不可用");
+        assertTrue(features(codex).contains("decision-tool"));
+        // codex exec 非交互、没有宿主审批回调：宁可缺也不报一个没接线的能力位。
+        assertFalse(features(codex).contains("decision-risk"));
+    }
+
+    @Test
+    void explicitRuntimeAcceptsDeclaredDecisionTool() {
+        Map<String, Object> opencode = row(factory.providers(), "opencode-server");
+        assumeTrue(opencode != null && Boolean.TRUE.equals(opencode.get("available")), "opencode-server 本机不可用");
+        Agent agent = factory.createAgent("opencode-server", Set.of("decision-tool"), false);
+        try {
+            assertTrue(agent.supportedFeatures().contains("decision-tool"));
+        } finally {
+            agent.close();
+        }
+    }
+
+    @Test
+    void explicitCodexRejectedForDecisionRisk() {
+        Map<String, Object> codex = row(factory.providers(), "codex-cli");
+        assumeTrue(codex != null && Boolean.TRUE.equals(codex.get("available")), "codex-cli 本机不可用");
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> factory.createAgent("codex-cli", Set.of("decision-risk"), false));
+        assertTrue(failure.getMessage().contains("不满足所需能力"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<?> features(Map<String, Object> row) {
+        Object value = row.get("features");
+        return value instanceof List<?> list ? list : List.of();
+    }
+
     private static Map<String, Object> row(List<Map<String, Object>> catalog, String id) {
         for (Map<String, Object> row : catalog) {
             if (id.equalsIgnoreCase(String.valueOf(row.get("id")))) {
