@@ -972,7 +972,9 @@ public class ProviderCreditLoginService {
         BrowserOptions browserOptions = new BrowserOptions().setHeadless(true).setWidth(1600).setHeight(1000);
         CdpBrowserEngine engine;
         try {
-            engine = liveEngine(browserOptions);
+            // 持久 profile：Cookie / localStorage 落盘。同一供应商再次打开登录窗口时
+            // 直接是已登录态，只有登录态失效（平台登出 / Cookie 过期）才需要重新输入账号密码
+            engine = loginEngine(entity.getProviderId(), browserOptions);
         } catch (RuntimeException e) {
             log.warn("[credit-live-login] 供应商 {} 启动登录浏览器失败: {}", entity.getProviderId(), e.getMessage());
             return new LiveLoginHandle(false, "无法启动登录浏览器：" + e.getMessage(), null, null, 0, loginUrl, null);
@@ -980,16 +982,9 @@ public class ProviderCreditLoginService {
         String sessionToken = UUID.randomUUID().toString().replace("-", "");
         String origin = originOf(loginUrl);
         try {
-            // 复用页面同一时刻只能归一个会话：还有待登录会话时退回隔离上下文，避免画面/登录态互盖
-            boolean sharedPage = !hasPendingLiveSession();
-            BrowserPage page = sharedPage
-                    ? engine.acquireReusablePage(browserOptions)
-                    : engine.openIsolatedPage(browserOptions);
-            if (sharedPage) {
-                // 清掉上一会话残留的应用 Cookie / 站点存储 / 初始化脚本；
-                // Cloudflare 放行 Cookie（cf_clearance 等）保留，减轻下次 Turnstile 交互质询
-                engine.releaseReusablePage(origin);
-            }
+            // 登录页面跑在持久 profile 的默认上下文里（非 incognito），关闭浏览器后
+            // Cookie / localStorage 会留在磁盘，下次启动同一个 profile 即恢复登录态
+            BrowserPage page = engine.openPage(browserOptions);
             String capturePattern = hooks.capturePattern();
             if (nonBlank(capturePattern)) {
                 page.addInitScript(captureScript(capturePattern));
@@ -997,7 +992,7 @@ public class ProviderCreditLoginService {
             page.navigateEarly(loginUrl);
             LiveSession session = new LiveSession(sessionToken, entity.getProviderId(),
                     engine, page, hooks, capturePattern);
-            session.sharedPage = sharedPage;
+            session.sharedPage = false;
             session.origin = origin;
             liveSessions.put(sessionToken, session);
             // 画面/交互接管：同一 token 重复观看时旧流自动让位；会话空闲 30 分钟自动回收
@@ -1020,7 +1015,11 @@ public class ProviderCreditLoginService {
             return new LiveLoginHandle(true, "登录窗口已就绪，请在画面中完成上游门户登录",
                     sessionToken, "/live/s/" + sessionToken, server.port(), loginUrl, LiveLoginHandle.MODE_STREAM);
         } catch (RuntimeException e) {
-            closeLiveEngineQuietly();
+            try {
+                engine.close();
+            } catch (Exception ignored) {
+                // 尽力而为：启动失败时释放本次专用浏览器
+            }
             log.warn("[credit-live-login] 供应商 {} 打开登录页失败: {}", entity.getProviderId(), e.getMessage());
             return new LiveLoginHandle(false, "打开登录页失败：" + e.getMessage(), null, null, 0, loginUrl, null);
         }
@@ -1495,23 +1494,107 @@ public class ProviderCreditLoginService {
         session.engine = null;
         session.page = null;
         if (page != null) {
-            if (session.sharedPage && engine != null && page == engine.reusablePage()) {
-                // 复用页面不销毁：只清掉登录态，留给下一个供应商的登录窗口
-                engine.releaseReusablePage(session.origin);
-            } else {
-                try {
-                    // 页面关闭即销毁所属隔离上下文（引擎侧绑定），浏览器进程保留供下次复用
-                    page.close();
-                } catch (Exception e) {
-                    log.debug("[credit-live-login] 关闭登录页面失败: {}", e.getMessage());
-                }
+            try {
+                page.close();
+            } catch (Exception e) {
+                log.debug("[credit-live-login] 关闭登录页面失败: {}", e.getMessage());
             }
         }
-        if (LIVE_ENGINE_IDLE_SECONDS <= 0) {
-            closeLiveEngineQuietly();
-        } else {
-            liveEngineIdleSince = System.currentTimeMillis();
+        if (engine != null) {
+            try {
+                // 先导出登录态（含会话 Cookie），再关进程：下次登录窗口回写后即为已登录态
+                saveCookies(session.providerId, engine);
+            } catch (Exception e) {
+                log.debug("[credit-live-login] 导出登录 Cookie 失败: {}", e.getMessage());
+            }
+            try {
+                // 只关进程，profile 目录保留：Cookie / localStorage 已落盘，供下次登录直接复用
+                engine.close();
+            } catch (Exception e) {
+                log.debug("[credit-live-login] 关闭登录浏览器失败: {}", e.getMessage());
+            }
         }
+    }
+
+    /**
+     * 按供应商创建登录专用浏览器：固定 {@code userDataDir}，Cookie / localStorage 跨进程保存。
+     *
+     * <p>这样上游登录只需做一次：下次打开登录窗口时浏览器加载同一 profile，
+     * 已是登录态，截获脚本直接拿到令牌；Cookie 失效（平台登出 / 过期）时才需要重新输入。</p>
+     *
+     * @param providerId 供应商标识（决定 profile 目录）
+     * @param options    页面参数
+     * @return 已启动的浏览器引擎（调用方负责关闭）
+     */
+    private CdpBrowserEngine loginEngine(String providerId, BrowserOptions options) {
+        String dir = loginProfileDir(providerId);
+        CdpBrowserEngine engine = new CdpBrowserEngine();
+        engine.start(options.setUserDataDir(dir));
+        // 回写上次退出时导出的 Cookie：会话 Cookie 不随 profile 落盘，只有这步能让「登录一次」真正生效
+        List<Map<String, Object>> saved = loadCookies(dir);
+        if (!saved.isEmpty()) {
+            engine.importCookies(saved);
+            log.debug("[credit-live-login] 供应商 {} 已回写 {} 条登录 Cookie", providerId, saved.size());
+        }
+        return engine;
+    }
+
+    /**
+     * 读取上次退出时保存的登录 Cookie。
+     *
+     * @param dir profile 目录
+     * @return Cookie 列表；无文件或解析失败返回空列表
+     */
+    private static List<Map<String, Object>> loadCookies(String dir) {
+        java.nio.file.Path file = java.nio.file.Paths.get(dir, "cookies.json");
+        if (!java.nio.file.Files.isRegularFile(file)) {
+            return List.of();
+        }
+        try {
+            String text = java.nio.file.Files.readString(file);
+            return MAPPER.readValue(text, new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {
+            });
+        } catch (Exception e) {
+            log.debug("[credit-live-login] 读取登录 Cookie 失败: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    /**
+     * 保存登录 Cookie（含会话 Cookie）到 profile 目录，供下次启动回写。
+     *
+     * @param providerId 供应商标识
+     * @param engine     即将关闭的浏览器
+     */
+    private void saveCookies(String providerId, CdpBrowserEngine engine) {
+        List<Map<String, Object>> cookies = engine.exportCookies();
+        if (cookies.isEmpty()) {
+            return;
+        }
+        String dir = loginProfileDir(providerId);
+        try {
+            java.nio.file.Files.createDirectories(java.nio.file.Paths.get(dir));
+            java.nio.file.Files.writeString(java.nio.file.Paths.get(dir, "cookies.json"),
+                    MAPPER.writeValueAsString(cookies));
+            log.debug("[credit-live-login] 供应商 {} 已持久化 {} 条登录 Cookie", providerId, cookies.size());
+        } catch (Exception e) {
+            log.debug("[credit-live-login] 保存登录 Cookie 失败: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 登录 profile 目录：可用 {@code -Dchua.credit.profile-dir} 指定根目录，
+     * 缺省放在用户主目录下，避免与仓库、临时目录清理冲突。
+     *
+     * @param providerId 供应商标识
+     * @return profile 绝对路径
+     */
+    private static String loginProfileDir(String providerId) {
+        String base = System.getProperty("chua.credit.profile-dir");
+        if (base == null || base.isBlank()) {
+            base = System.getProperty("user.home") + "/.chua/credit-profiles";
+        }
+        return base + "/" + providerId.replaceAll("[^A-Za-z0-9._-]", "_");
     }
 
     /**

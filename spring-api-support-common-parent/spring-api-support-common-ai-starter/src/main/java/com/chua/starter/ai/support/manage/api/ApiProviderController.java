@@ -850,11 +850,19 @@ public class ApiProviderController {
      * @param locked      是否为绑定厂商官方口径的 AK/SK 签名族（类型不可改，也不写 extra.credit_kind）
      * @param canLogin    是否可用「账号密码登录」截获令牌（候选链里有可登录实现，或已配 credit_login_url）
      * @param level       余额口径分级：official / openai / relay / manual / uncovered / none
+     * @param keyReusable 余额查询是否可直接复用渠道 API Key（为 true 时留空余额密钥即继承 Key，不必另填）
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record CreditKindSpec(String kind, String label, List<String> chain, List<String> chainLabels,
-            Boolean locked, Boolean canLogin, String level) {
+            Boolean locked, Boolean canLogin, String level, Boolean keyReusable) {
     }
+
+    /**
+     * 余额可直接复用渠道 API Key 的实现：这些上游的余额接口认 {@code Authorization: Bearer <sk-Key>}，
+     * 渠道里已有的 Key 就是余额密钥，表单留空即继承，无需再填一份。
+     * 新增这类实现时同步登记，否则 UI 会把留空当成「不查余额」。
+     */
+    private static final java.util.Set<String> API_KEY_REUSABLE_KINDS = java.util.Set.of("deepseek", "sub2api");
 
     /**
      * 供应商的余额查询口径：返回后端实际会跑的候选链，供表单只读展示。
@@ -907,7 +915,8 @@ public class ApiProviderController {
         return ApiResult.ok(new CreditKindSpec(primary,
                 primary == null ? null : creditKindLabel(primary),
                 List.copyOf(chain), List.copyOf(chainLabels),
-                isCreditKindLockedProvider(entity), canLogin, creditLevel(entity, extra)));
+                isCreditKindLockedProvider(entity), canLogin, creditLevel(entity, extra),
+                primary != null && API_KEY_REUSABLE_KINDS.contains(primary)));
     }
 
     /**
