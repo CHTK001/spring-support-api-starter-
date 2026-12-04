@@ -138,6 +138,10 @@ class AgentRuntimeProfileRoutingTest {
                 assertTrue(features.contains("mode:PIPELINE"), provider);
                 assertTrue(features.contains("mode:FAN_OUT"), provider);
                 assertTrue(features.contains("runtime-state"), provider);
+                if ("opencode-server".equals(provider)) {
+                    assertTrue(features.contains("memory"), "opencode-server 必须声明 memory");
+                    assertTrue(features.contains("retry"), "opencode-server 必须声明 retry");
+                }
                 AgentExecutionSettings boundedPlan = AgentExecutionSettings.from(Map.of("plan_max_task", 3));
                 assertDoesNotThrow(() -> boundedPlan.validateCapabilities(agent, AgentMode.SINGLE), provider);
             }
