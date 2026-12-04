@@ -3,14 +3,17 @@ package com.chua.starter.ai.support.configuration.agent;
 import com.chua.common.support.ai.agent.AgentDefinition;
 import com.chua.common.support.ai.agent.AgentMode;
 import com.chua.common.support.ai.agent.AgentResponse;
+import com.chua.common.support.ai.agent.AgentStreamEvent;
 import com.chua.common.support.ai.agent.RouterAgent;
 import com.chua.common.support.ai.chat.ChatClient;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -73,6 +76,35 @@ class RouterAgentTest {
     void nonPipelineModeIsRejected() {
         assertThrows(UnsupportedOperationException.class,
                 () -> RouterAgent.create().mode(AgentMode.FAN_OUT));
+    }
+
+    /**
+     * 流式链式：同样按序传递前一步输出，并以最后一步输出作为 COMPLETE 正文。
+     */
+    @Test
+    void streamChainPassesPreviousOutputToNextAndCompletesWithLast() {
+        List<String> plannerSeen = new ArrayList<>();
+        List<String> coderSeen = new ArrayList<>();
+
+        try (RouterAgent router = RouterAgent.create()
+                .agent(definition("planner", "规划者", fake("PLAN", plannerSeen)))
+                .agent(definition("coder", "编码者", fake("CODE", coderSeen)))) {
+
+            List<AgentStreamEvent> events = router.runStream("TASK")
+                    .collectList()
+                    .block(Duration.ofSeconds(10));
+
+            assertNotNull(events, "流式事件不应为空");
+            assertEquals(List.of("TASK"), plannerSeen, "流式下第一个子 Agent 应收到原始输入");
+            assertEquals(List.of("PLAN"), coderSeen, "流式下第二个子 Agent 应收到前一步输出");
+            assertTrue(events.stream().anyMatch(event -> event.getType() == AgentStreamEvent.Type.REASONING_DELTA
+                    && "CODE".equals(event.getDelta())), "最终正文应为最后一步输出");
+            AgentStreamEvent complete = events.stream()
+                    .filter(event -> event.getType() == AgentStreamEvent.Type.COMPLETE)
+                    .reduce((first, second) -> second)
+                    .orElseThrow();
+            assertEquals("CODE", complete.getToolOutput(), "COMPLETE 应携带最后一步输出");
+        }
     }
 
     private static AgentDefinition definition(String id, String name, ChatClient client) {
