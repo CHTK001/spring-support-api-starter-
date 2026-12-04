@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
+import com.chua.common.support.ai.chat.ChatCall;
+import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.ai.chat.aggregate.MultiKeyChatClient;
 import com.chua.starter.ai.support.channel.mapper.ChannelHealthLogMapper;
 import com.chua.starter.ai.support.channel.mapper.ChannelHealthMapper;
@@ -98,11 +100,19 @@ class AccountChannelChatClientServiceTest {
         try (var first = service.create("one", "same-model", "_sys", null);
              var second = service.create("two", "same-model", "_sys", null)) {
             assertNotSame(first, second);
-            assertInstanceOf(MultiKeyChatClient.class, first);
+            // create() 返回并发准入装饰器（JDK 代理），不是裸 MultiKey 客户端
+            assertInstanceOf(ChatClient.class, first);
+            assertFalse(first instanceof MultiKeyChatClient);
+            // 委托：设置仍来自底层 MultiKey 客户端
             assertEquals("https://one.example/v1", first.getSetting().getBaseUrl());
             assertEquals("https://two.example/v1", second.getSetting().getBaseUrl());
             assertEquals("api-key", first.getSetting().getAuthHeader());
             assertEquals("", first.getSetting().getAuthPrefix());
+            // 限流装饰：等待预算入口与准入句柄都由包装器接管
+            assertSame(first, first.concurrencyWaitMillis(0));
+            try (ChatCall call = first.openCall()) {
+                assertNotNull(call);
+            }
         }
     }
 

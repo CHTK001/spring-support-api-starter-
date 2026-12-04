@@ -1,12 +1,13 @@
 package com.chua.starter.ai.support.manage.credit;
 
+import com.chua.starter.datasearch.credit.model.ProviderCreditEndpoint;
 import com.chua.starter.datasearch.credit.support.ProviderCreditEndpoints;
 import com.chua.starter.datasearch.provider.support.ProviderRegistries;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -57,14 +58,18 @@ class ProviderOfficialSiteTest {
     }
 
     /**
-     * 前提校验：mistral 这类官方站点在余额登记表里没有接口 —— 正是「官方站点·未收录」的场景
+     * 官方站点已登记的余额接口：按厂商标识与主机名都能命中，且 host/URL 与官方文档一致
      */
     @Test
-    void vendorWithoutRegisteredEndpoint() {
-        assertNull(ProviderCreditEndpoints.find("mistral"),
-                "mistral 官方文档没写余额接口，不应出现在余额登记表里");
-        assertNull(ProviderCreditEndpoints.byHost("https://api.mistral.ai/v1"),
-                "按主机名也查不到，说明官方站点上没有可用的余额接口");
+    void officialVendorEndpointIsRegisteredWithHostAndUrl() {
+        ProviderCreditEndpoint mistral = ProviderCreditEndpoints.find("mistral");
+        assertNotNull(mistral, "mistral 应已登记官方余额接口");
+        assertTrue(mistral.getHosts().contains("api.mistral.ai"),
+                "hosts 应包含官方主机 api.mistral.ai");
+        assertEquals("https://api.mistral.ai/v1/billing/subscription", mistral.getUrl(),
+                "余额接口 URL 应与登记表一致");
+        assertNotNull(ProviderCreditEndpoints.byHost("https://api.mistral.ai/v1"),
+                "按官方站点主机名应能反查到登记项");
         assertNotNull(ProviderCreditEndpoints.find("deepseek"),
                 "已登记官方余额接口的厂商仍应命中（这条不能因为改口径而丢）");
     }
