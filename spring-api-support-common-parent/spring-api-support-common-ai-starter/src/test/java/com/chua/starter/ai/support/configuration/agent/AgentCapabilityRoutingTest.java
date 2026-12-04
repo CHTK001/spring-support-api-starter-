@@ -18,6 +18,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -37,8 +38,10 @@ class AgentCapabilityRoutingTest {
     void catalogContainsRegisteredRuntimes() {
         List<Map<String, Object>> catalog = factory.providers();
         assertFalse(catalog.isEmpty());
-        assertNotNull(row(catalog, "codex-cli"));
+        assertNotNull(row(catalog, "opencode-server"));
         assertNotNull(row(catalog, "agentscope"));
+        assertNull(row(catalog, "codex-cli"));
+        assertNull(row(catalog, "claude-code"));
     }
 
     @Test
@@ -61,11 +64,11 @@ class AgentCapabilityRoutingTest {
 
     @Test
     void explicitRuntimeKeptWhenCapabilityMatches() {
-        Map<String, Object> codex = row(factory.providers(), "codex-cli");
-        assumeTrue(codex != null && Boolean.TRUE.equals(codex.get("available")), "codex-cli 本机不可用");
-        Agent agent = factory.createAgent("codex-cli", Set.of("mode:SINGLE"), false);
+        Map<String, Object> opencode = row(factory.providers(), "opencode-server");
+        assumeTrue(opencode != null && Boolean.TRUE.equals(opencode.get("available")), "opencode-server 本机不可用");
+        Agent agent = factory.createAgent("opencode-server", Set.of("mode:SINGLE"), false);
         try {
-            assertEquals("CodexCliAgent", agent.getClass().getSimpleName());
+            assertEquals("OpencodeServerAgent", agent.getClass().getSimpleName());
             assertTrue(agent.supportedFeatures().contains("mode:SINGLE"));
         } finally {
             agent.close();
@@ -74,20 +77,21 @@ class AgentCapabilityRoutingTest {
 
     @Test
     void explicitRuntimeRejectedWhenCapabilityMissing() {
-        Map<String, Object> codex = row(factory.providers(), "codex-cli");
-        assumeTrue(codex != null && Boolean.TRUE.equals(codex.get("available")), "codex-cli 本机不可用");
+        Map<String, Object> opencode = row(factory.providers(), "opencode-server");
+        assumeTrue(opencode != null && Boolean.TRUE.equals(opencode.get("available")), "opencode-server 本机不可用");
+        // native-read-only 只属于已移出目录的原生 CLI，opencode 无法兑现
         IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-                () -> factory.createAgent("codex-cli", Set.of("mode:ROUTER"), false));
+                () -> factory.createAgent("opencode-server", Set.of("native-read-only"), false));
         assertTrue(failure.getMessage().contains("不满足所需能力"));
     }
 
     @Test
     void fallbackAllowedSwitchesToCompatibleRuntime() {
-        Map<String, Object> codex = row(factory.providers(), "codex-cli");
-        assumeTrue(codex != null && Boolean.TRUE.equals(codex.get("available")), "codex-cli 本机不可用");
-        Agent agent = factory.createAgent("codex-cli", Set.of("mode:ROUTER"), true);
+        // codex-cli 已移出 SPI 目录：显式选它且允许降级时应落到仍注册的兼容实现
+        Agent agent = factory.createAgent("codex-cli", Set.of("mode:SINGLE"), true);
         try {
-            assertTrue(agent.supportedFeatures().contains("mode:ROUTER"));
+            assertFalse("CodexCliAgent".equals(agent.getClass().getSimpleName()));
+            assertTrue(agent.supportedFeatures().contains("mode:SINGLE"));
         } finally {
             agent.close();
         }
@@ -113,17 +117,6 @@ class AgentCapabilityRoutingTest {
         assumeTrue(opencode != null && Boolean.TRUE.equals(opencode.get("available")), "opencode-server 本机不可用");
         assertTrue(features(opencode).contains("decision-tool"));
         assertTrue(features(opencode).contains("decision-risk"));
-
-        Map<String, Object> claude = row(factory.providers(), "claude-code");
-        assumeTrue(claude != null && Boolean.TRUE.equals(claude.get("available")), "claude-code 本机不可用");
-        assertTrue(features(claude).contains("decision-tool"));
-        assertTrue(features(claude).contains("decision-risk"));
-
-        Map<String, Object> codex = row(factory.providers(), "codex-cli");
-        assumeTrue(codex != null && Boolean.TRUE.equals(codex.get("available")), "codex-cli 本机不可用");
-        assertTrue(features(codex).contains("decision-tool"));
-        // codex exec 非交互、没有宿主审批回调：宁可缺也不报一个没接线的能力位。
-        assertFalse(features(codex).contains("decision-risk"));
     }
 
     @Test
@@ -136,15 +129,6 @@ class AgentCapabilityRoutingTest {
         } finally {
             agent.close();
         }
-    }
-
-    @Test
-    void explicitCodexRejectedForDecisionRisk() {
-        Map<String, Object> codex = row(factory.providers(), "codex-cli");
-        assumeTrue(codex != null && Boolean.TRUE.equals(codex.get("available")), "codex-cli 本机不可用");
-        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-                () -> factory.createAgent("codex-cli", Set.of("decision-risk"), false));
-        assertTrue(failure.getMessage().contains("不满足所需能力"));
     }
 
     @SuppressWarnings("unchecked")
