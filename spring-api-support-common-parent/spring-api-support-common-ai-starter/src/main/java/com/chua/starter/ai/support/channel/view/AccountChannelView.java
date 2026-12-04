@@ -82,6 +82,15 @@ public class AccountChannelView {
                 }
                 map.put("api_keys", allKeys);
             }
+            // ChatGPT/Codex 的 access_token 不进 api_keys 列表（避免前端当普通 Key 回填）；
+            // 只回显数量与掩码，编辑时留空即保留原值。
+            Object accessToken = creds.get("access_token");
+            boolean hasAccessToken = accessToken != null && !accessToken.toString().trim().isEmpty();
+            map.put("has_access_token", hasAccessToken);
+            if (hasAccessToken) {
+                map.put("access_token_count", 1);
+                map.put("access_token_mask", maskKey(accessToken.toString().trim()));
+            }
         }
         List<Map<String, Object>> modelItems = new ArrayList<>(8);
         for (SysAccountChannelModel model : models) modelItems.add(accountChannelModelView.toResponse(provider, model));

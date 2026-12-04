@@ -49,6 +49,9 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
     /** Provider-wide admission shared across every model and credential. */
     private final AccountChannelConcurrencyService concurrency;
 
+    /** Codex 账号 accessToken 对话客户端 SPI 扩展名。 */
+    private static final String OPENAI_ACCESS_TOKEN_EXTENSION = "chatgpt";
+
     /**
      * 创建独立客户端，所有凭据处理留在账号模块。
      * @param providerId 渠道
@@ -213,6 +216,12 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
         }
         if (java.util.Set.of("claude", "anthropic", "gemini", "google").contains(normalized)) {
             return normalized;
+        }
+        // ChatGPT / Codex 账号渠道只有 Responses 端点，认证是 access_token 而非 API Key；
+        // 必须在协议映射前直接命中 accessToken 客户端，否则会被 openai-response 抢走，
+        // 落到 key 版 Responses 客户端并按 /v1/responses 拼错地址。
+        if ("chatgpt".equals(normalized) || "codex".equals(normalized)) {
+            return OPENAI_ACCESS_TOKEN_EXTENSION;
         }
         String candidate = switch (protocol == null ? "" : protocol) {
             case ProviderProtocols.OPENAI_RESPONSE -> ChatClient.OPENAI_RESPONSE_EXTENSION;

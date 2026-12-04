@@ -153,6 +153,8 @@ public class AccountChannelManagementService {
             if (credentials != null) {
                 Object apiKey = credentials.get("api_key");
                 if (apiKey != null && apiKey.toString().trim().isEmpty()) credentials.remove("api_key");
+                Object accessToken = credentials.get("access_token");
+                if (accessToken != null && accessToken.toString().trim().isEmpty()) credentials.remove("access_token");
             }
             // MyBatis 的默认更新策略跳过 null，必须写入空映射才能删除旧凭证。
             entity.setCredentials(credentials == null ? new LinkedHashMap<>() : credentials);
