@@ -73,6 +73,9 @@ public class AccountChannelCatalogSyncService {
             catalog.setPricingLive(refresh.isLive());
             catalog.setPricingFetchedAt(refresh.getFetchedAt());
             catalog.setPricingError(refresh.getError());
+            // 规则被整体替换后要重新回填模型价格：目录读取阶段回填的是静态规则，
+            // 实时抓取拿到的价若不再回填，价格页会一直停在旧价（模型价只认 price_*）。
+            ProviderPricings.applyPricing(refresh.getRules(), catalog.getModels());
         }
 
         // 流式 / 异步按协议补位，无法判定时保留 null，不能默认成支持。
