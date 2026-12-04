@@ -10,16 +10,17 @@ import com.chua.common.support.ai.chat.ChatClient;
  * 主从模式示例一：Agent 自身的「一主多从」。
  *
  * <p>主从发生在<b>同一个 Agent 实例内部</b>：主 Agent 持有路由表（system prompt 中注入子 Agent
- * 说明），由主模型判断该把任务交给哪个子 Agent；子 Agent 只是
- * {@link AgentDefinition} 定义，不单独持有进程或会话。每个子 Agent 可绑定独立 ChatClient，
- * 从而让「开发助手」和「测试助手」用不同模型。</p>
+ * 说明），由主模型判断该把任务交给哪个子 Agent。每个子 Agent 的模型直接写在
+ * {@link AgentDefinition#chatClient(ChatClient)} 上，注册时自动按 id 绑定，
+ * 不再需要额外的 {@code agent.chatClient(id, client)}。</p>
  *
  * <p>前置条件：</p>
  * <ul>
- *   <li>每个子 Agent 必须通过 {@code chatClient(id, client)} 绑定独立客户端，否则路由到该子
- *       Agent 时没有可用模型；</li>
+ *   <li>子 Agent 定义必须通过 {@code chatClient(..)} 绑定客户端，否则路由到该子 Agent
+ *       时没有可用模型；</li>
  *   <li>{@link AgentMode#ROUTER} 只由主模型选一次子 Agent；需要多步协作时改用
- *       {@link AgentMode#AUTO} 或流水线（见 {@link MultiAgentMasterSlaveExample}）。</li>
+ *       {@link AgentMode#AUTO}，或使用链式的 {@link RouterAgent}（见
+ *       {@link MultiAgentMasterSlaveExample}）。</li>
  * </ul>
  *
  * <p>本类名以 {@code Example} 结尾，不匹配 surefire 的 {@code *Test / *Tests / *Probe} 规则，
@@ -50,20 +51,20 @@ public final class SingleAgentMasterSlaveExample {
                     .leader(true)
                     .build());
             agent.chatClient(master);
-            agent.chatClient("dev-agent", dev);
-            agent.chatClient("qa-agent", qa);
             agent.mode(AgentMode.ROUTER);
             agent.subAgent(AgentDefinition.builder()
                     .id("dev-agent")
                     .name("开发助手")
                     .description("负责写实现代码")
                     .instruction("你是资深 Java 工程师，只输出代码与必要说明。")
+                    .chatClient(dev)
                     .build());
             agent.subAgent(AgentDefinition.builder()
                     .id("qa-agent")
                     .name("测试助手")
                     .description("负责补单元测试")
                     .instruction("你是测试工程师，为给定代码补 JUnit 5 用例，覆盖边界条件。")
+                    .chatClient(qa)
                     .build());
 
             AgentResponse response = agent.run("用 Java 写一个快速排序，并补一个 JUnit 5 用例。");
