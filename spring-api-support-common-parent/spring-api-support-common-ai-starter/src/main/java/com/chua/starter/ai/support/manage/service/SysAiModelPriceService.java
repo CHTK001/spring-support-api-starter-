@@ -20,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import com.chua.common.support.utils.CollectionUtils;
 import com.chua.common.support.utils.ObjectUtils;
 
@@ -102,15 +103,22 @@ public class SysAiModelPriceService {
      * 新模型直接插入；已有行按「手动锁定 &gt; 他源已有值 &gt; 本源覆盖」的顺序让步，
      * 定价规则按 {@code provider_id} 合并（保留其它厂商规则）。</p>
      *
+     * <p>本源覆盖不覆盖价格：{@code input/output/cache_price} 恒用库中现值（手动价优先）；
+     * 本同步只更新来源/审核字段，并确认「上游价 ≠ 本地价」时置
+     * {@code price_review_required=1}（由 {@link #applyPriceReviewFlags} 落），
+     * 提示人工确认，不静默改价。</p>
+     *
      * @param modelId    上游模型 id（未归一化）
      * @param providerId 服务商标识
      * @param snapshot   价格快照（{@code UPSTREAM_PRICE_KEYS} + {@code pricing_rules}）
      * @param dataSource 数据源标识
+     * @param upstreamPriceOf 上游价查询（按归一化 id 返回 input/output/cache_hit，供差异确认）
      * @return {@code inserted} / {@code updated}；无变化返回 {@code null}
      */
     @Transactional(rollbackFor = Exception.class)
     public String upsertFromSnapshot(String modelId, String providerId,
-                                     Map<String, Object> snapshot, String dataSource) {
+                                     Map<String, Object> snapshot, String dataSource,
+                                     Supplier<Map<String, Double>> upstreamPriceOf) {
         String key = truncate(AiModelMetricKeys.normalizeKey(modelId), 160);
         if (key.isEmpty() || CollectionUtils.isEmpty(snapshot)) {
             return null;

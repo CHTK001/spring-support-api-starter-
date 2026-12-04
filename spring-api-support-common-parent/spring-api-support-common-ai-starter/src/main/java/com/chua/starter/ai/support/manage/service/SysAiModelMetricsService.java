@@ -135,7 +135,7 @@ public class SysAiModelMetricsService {
                 continue;
             }
             // 价格拆分：目录价格统一落价格库（锁定 / 他源让步在价格服务内判定）
-            priceService.upsertFromSnapshot(r.getId(), null, priceSnapshotOf(r), SOURCE);
+            priceService.upsertFromSnapshot(r.getId(), null, priceSnapshotOf(r), SOURCE, null);
             SysAiModelMetrics cur = existing.get(key);
             if (cur == null) {
                 SysAiModelMetrics entity = toEntity(r, key, now);
@@ -683,7 +683,7 @@ public class SysAiModelMetricsService {
                 continue;
             }
             // 价格拆分：上游价格统一落价格库（锁定 / 他源让步在价格服务内判定）
-            priceService.upsertFromSnapshot(modelId, providerId, snapshot, dataSource);
+            priceService.upsertFromSnapshot(modelId, providerId, snapshot, dataSource, null);
             SysAiModelMetrics cur = existing.get(key);
             if (cur == null) {
                 SysAiModelMetrics entity = new SysAiModelMetrics();
