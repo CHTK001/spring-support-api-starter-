@@ -107,6 +107,28 @@ class RouterAgentTest {
         }
     }
 
+    /**
+     * 链式每一步把 definition.instruction 作为 system 注入，且 prompt 按序传递。
+     */
+    @Test
+    void chainInjectsInstructionAndPassesPromptInOrder() {
+        RecordingClient a = new RecordingClient("A1");
+        RecordingClient b = new RecordingClient("A1 B2");
+
+        try (RouterAgent router = RouterAgent.create()
+                .agent(definition("a", "A", "系统A：只输出 A1", a))
+                .agent(definition("b", "B", "系统B：回显输入并追加 B2", b))) {
+
+            AgentResponse response = router.run("TASK");
+
+            assertEquals(List.of("TASK"), a.prompts, "A 应收到原始输入");
+            assertEquals(List.of("系统A：只输出 A1"), a.systems, "A 的 instruction 应作为 system 注入");
+            assertEquals(List.of("A1"), b.prompts, "B 应收到 A 的输出");
+            assertEquals(List.of("系统B：回显输入并追加 B2"), b.systems, "B 的 instruction 应作为 system 注入");
+            assertEquals("A1 B2", response.getOutput(), "最终输出应为最后一步的返回");
+        }
+    }
+
     private static AgentDefinition definition(String id, String name, ChatClient client) {
         return AgentDefinition.builder()
                 .id(id)
@@ -115,6 +137,39 @@ class RouterAgentTest {
                 .instruction(name)
                 .chatClient(client)
                 .build();
+    }
+
+    private static AgentDefinition definition(String id, String name, String instruction, ChatClient client) {
+        return AgentDefinition.builder()
+                .id(id)
+                .name(name)
+                .description(name)
+                .instruction(instruction)
+                .chatClient(client)
+                .build();
+    }
+
+    /** 记录 system() 与 chatSync() 的假客户端。 */
+    private static final class RecordingClient implements ChatClient {
+        private final String reply;
+        private final List<String> prompts = new ArrayList<>();
+        private final List<String> systems = new ArrayList<>();
+
+        private RecordingClient(String reply) {
+            this.reply = reply;
+        }
+
+        @Override
+        public ChatClient system(String system) {
+            systems.add(system);
+            return this;
+        }
+
+        @Override
+        public String chatSync(String prompt) {
+            prompts.add(prompt);
+            return reply;
+        }
     }
 
     private static ChatClient fake(String reply, List<String> seen) {
