@@ -114,9 +114,24 @@ public class ModelPriceOverviewService {
     private static final String CURRENCY_USD = "USD";
 
     /**
+     * 按 token 计费模式标记（USD/百万 token，页面默认轴）
+     */
+    private static final String BILLING_MODE_TOKEN = "token";
+
+    /**
      * 按张计费模式标记（sys_ai_pricing.billing_mode，图像等按次计价模型）
      */
     private static final String BILLING_MODE_IMAGE = "image";
+
+    /**
+     * 按小时计费模式标记（ASR 等按音频小时计价，价格单位为 USD/小时，不参与 token 比价）
+     */
+    private static final String BILLING_MODE_HOUR = "hour";
+
+    /**
+     * 按秒计费模式标记（视频生成等按秒计价，价格单位为 USD/秒，不参与 token 比价）
+     */
+    private static final String BILLING_MODE_SECOND = "second";
 
     /**
      * JSON 解析/生成：档位、峰值、分组差异、官方价等结构化列的透出换算
@@ -237,7 +252,8 @@ public class ModelPriceOverviewService {
         List<ModelGroup> all = new ArrayList<>();
         for (ModelGroup group : groups.values()) {
             BigDecimal min = group.effectivePrice();
-            if ((min != null && min.compareTo(BigDecimal.ZERO) > 0) || group.hasRequestPricing()) {
+            if ((min != null && min.compareTo(BigDecimal.ZERO) > 0)
+                    || group.hasRequestPricing() || group.hasUnitPricing()) {
                 all.add(group);
             }
         }
@@ -347,8 +363,8 @@ public class ModelPriceOverviewService {
      * 定价行的结构化扩展（档位/峰值/分组/官方价），价格已折算为页面口径（USD/百万 token，
      * 按次价保留 USD/次），JSON 直接以结构化节点透出给前端。
      *
-     * @param billingMode     计费模式：token / image
-     * @param perRequestPrice 按次计价基准价（USD/次）
+     * @param billingMode     计费模式：token / image / hour / second
+     * @param perRequestPrice 非 token 计价的单位价（USD/次、USD/张、USD/小时、USD/秒）
      * @param rateMultiplier  分组倍率
      * @param groupName       来源分组名
      * @param tiers           分档计价节点
@@ -368,7 +384,7 @@ public class ModelPriceOverviewService {
      * @return 结构化扩展（无任何结构化数据时字段为 null）
      */
     private static PricingDetail toPricingDetail(SysAiPricing pricing) {
-        return new PricingDetail(pricing.getBillingMode(),
+        return new PricingDetail(normalizeBillingMode(pricing.getBillingMode()),
                 toBigDecimal(pricing.getPerRequestPrice()),
                 toBigDecimal(pricing.getRateMultiplier()),
                 blankToNull(pricing.getGroupName()),
@@ -696,6 +712,27 @@ public class ModelPriceOverviewService {
     }
 
     /**
+     * 归一计费单位：兼容规则登记表的 hour/hours/asr、second/seconds/video，其余原样小写返回。
+     *
+     * @param mode 原始计费模式
+     * @return token / image / hour / second；null 表示未标注
+     */
+    private static String normalizeBillingMode(String mode) {
+        String value = blankToNull(mode);
+        if (value == null) {
+            return null;
+        }
+        value = value.toLowerCase(Locale.ROOT);
+        if ("hour".equals(value) || "hours".equals(value) || "asr".equals(value)) {
+            return BILLING_MODE_HOUR;
+        }
+        if ("second".equals(value) || "seconds".equals(value) || "video".equals(value)) {
+            return BILLING_MODE_SECOND;
+        }
+        return value;
+    }
+
+    /**
      * 单个模型的聚合视图（内部构建用）。
      */
     private static final class ModelGroup {
@@ -775,7 +812,22 @@ public class ModelPriceOverviewService {
          */
         private boolean hasRequestPricing() {
             for (Quote quote : quotes.values()) {
-                if (quote.perRequestPrice != null || BILLING_MODE_IMAGE.equals(quote.billingMode)) {
+                if (BILLING_MODE_IMAGE.equals(quote.unitMode())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * 是否携带按小时 / 按秒计价（非 token 单位，单独成轴，不进入 token 比价）。
+         *
+         * @return 是否按小时或按秒计价
+         */
+        private boolean hasUnitPricing() {
+            for (Quote quote : quotes.values()) {
+                String mode = quote.unitMode();
+                if (BILLING_MODE_HOUR.equals(mode) || BILLING_MODE_SECOND.equals(mode)) {
                     return true;
                 }
             }
@@ -871,10 +923,19 @@ public class ModelPriceOverviewService {
             // 报价按基准价升序（空价最后），最低价排最上并标 cheapest
             sorted.sort(Comparator.comparing(Quote::price, Comparator.nullsLast(Comparator.naturalOrder())));
             BigDecimal maxPrice = null;
+            Map<String, BigDecimal> unitMin = new LinkedHashMap<>();
             for (Quote quote : sorted) {
                 BigDecimal price = quote.price();
                 if (price != null && (maxPrice == null || price.compareTo(maxPrice) > 0)) {
                     maxPrice = price;
+                }
+                BigDecimal comparable = quote.comparablePrice();
+                if (comparable != null) {
+                    String mode = quote.unitMode();
+                    BigDecimal min = unitMin.get(mode);
+                    if (min == null || comparable.compareTo(min) < 0) {
+                        unitMin.put(mode, comparable);
+                    }
                 }
             }
             List<Map<String, Object>> providerList = new ArrayList<>();
@@ -888,9 +949,11 @@ public class ModelPriceOverviewService {
                 item.put("cacheWrite", quote.cacheWrite);
                 item.put("price", quote.price());
                 item.put("source", quote.source);
-                item.put("cheapest", quote.price() != null && quote.price().compareTo(minPrice) == 0);
+                BigDecimal comparable = quote.comparablePrice();
+                item.put("cheapest", comparable != null
+                        && comparable.compareTo(unitMin.get(quote.unitMode())) == 0);
                 item.put("website", resolveWebsite(quote.provider));
-                item.put("billingMode", quote.billingMode);
+                item.put("billingMode", quote.unitMode());
                 item.put("perRequestPrice", quote.perRequestPrice);
                 item.put("rateMultiplier", quote.rateMultiplier);
                 item.put("groupName", quote.groupName);
@@ -1040,7 +1103,7 @@ public class ModelPriceOverviewService {
                 this.source = src;
                 if (detail != null) {
                     if (detail.billingMode() != null) {
-                        this.billingMode = detail.billingMode();
+                        this.billingMode = normalizeBillingMode(detail.billingMode());
                     }
                     if (detail.perRequestPrice() != null) {
                         this.perRequestPrice = detail.perRequestPrice();
@@ -1089,7 +1152,40 @@ public class ModelPriceOverviewService {
          * @return 基准价；两者皆空返回 null
          */
         private BigDecimal price() {
+            if (!isTokenBilling()) {
+                return null;
+            }
             return output != null ? output : input;
+        }
+
+        /**
+         * 是否为 token 计费（未标注按 token 兼容旧数据）。
+         *
+         * @return 是否 token 计费
+         */
+        private boolean isTokenBilling() {
+            return BILLING_MODE_TOKEN.equals(unitMode());
+        }
+
+        /**
+         * 报价的计费单位：token / image / hour / second；旧数据按按次价兜底 image。
+         *
+         * @return 计费单位
+         */
+        private String unitMode() {
+            if (billingMode != null) {
+                return billingMode;
+            }
+            return perRequestPrice != null ? BILLING_MODE_IMAGE : BILLING_MODE_TOKEN;
+        }
+
+        /**
+         * 同单位内可比的报价：token 用每百万基准价，其余用各自单位价。
+         *
+         * @return 可比价；无报价返回 null
+         */
+        private BigDecimal comparablePrice() {
+            return isTokenBilling() ? price() : perRequestPrice;
         }
     }
 }
