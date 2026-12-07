@@ -360,7 +360,13 @@ public class SysAiPricingServiceImpl implements SysAiPricingService {
                 || input.getModel() == null || input.getModel().isBlank()) {
             throw new IllegalArgumentException("服务商与模型名称不能为空");
         }
-        if (input.getInputPricePer1k() == null && input.getOutputPricePer1k() == null) {
+        String billingMode = normalizeBillingMode(input.getBillingMode());
+        boolean unitBilling = billingMode != null && !"token".equals(billingMode);
+        if (unitBilling) {
+            if (input.getPerRequestPrice() == null) {
+                throw new IllegalArgumentException("非 token 计费需填写单位价 perRequestPrice（USD/张、USD/小时、USD/秒）");
+            }
+        } else if (input.getInputPricePer1k() == null && input.getOutputPricePer1k() == null) {
             throw new IllegalArgumentException("输入单价与输出单价至少填写一项");
         }
         String provider = input.getProvider().trim().toLowerCase(java.util.Locale.ROOT);
@@ -380,22 +386,48 @@ public class SysAiPricingServiceImpl implements SysAiPricingService {
             row.setInputPricePer1k(input.getInputPricePer1k());
             row.setOutputPricePer1k(input.getOutputPricePer1k());
             row.setCurrency(currency);
+            row.setBillingMode(billingMode);
+            row.setPerRequestPrice(input.getPerRequestPrice());
             row.setEffectiveDate(now);
             row.setSource(SOURCE_MANUAL);
             pricingMapper.insert(row);
-            log.info("[Pricing] 新增人工单价 {}/{} in={} out={} {}", provider, model,
-                    input.getInputPricePer1k(), input.getOutputPricePer1k(), currency);
+            log.info("[Pricing] 新增人工单价 {}/{} mode={} in={} out={} unit={} {}", provider, model,
+                    billingMode, input.getInputPricePer1k(), input.getOutputPricePer1k(),
+                    input.getPerRequestPrice(), currency);
             return row;
         }
         existing.setInputPricePer1k(input.getInputPricePer1k());
         existing.setOutputPricePer1k(input.getOutputPricePer1k());
         existing.setCurrency(currency);
+        existing.setBillingMode(billingMode);
+        existing.setPerRequestPrice(input.getPerRequestPrice());
         existing.setEffectiveDate(now);
         existing.setSource(SOURCE_MANUAL);
         pricingMapper.updateById(existing);
-        log.info("[Pricing] 覆盖人工单价 {}/{} in={} out={} {}", provider, model,
-                input.getInputPricePer1k(), input.getOutputPricePer1k(), currency);
+        log.info("[Pricing] 覆盖人工单价 {}/{} mode={} in={} out={} unit={} {}", provider, model,
+                billingMode, input.getInputPricePer1k(), input.getOutputPricePer1k(),
+                input.getPerRequestPrice(), currency);
         return existing;
+    }
+
+    /**
+     * 归一计费单位：兼容规则登记表的 hour/hours/asr、second/seconds/video。
+     *
+     * @param mode 原始计费模式
+     * @return token / image / hour / second；null 表示未标注（按 token 处理）
+     */
+    private static String normalizeBillingMode(String mode) {
+        if (mode == null || mode.isBlank()) {
+            return null;
+        }
+        String value = mode.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("hour".equals(value) || "hours".equals(value) || "asr".equals(value)) {
+            return "hour";
+        }
+        if ("second".equals(value) || "seconds".equals(value) || "video".equals(value)) {
+            return "second";
+        }
+        return value;
     }
 
     /**
