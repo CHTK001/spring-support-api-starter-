@@ -3,12 +3,12 @@ package com.chua.starter.server.support.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.common.support.network.ip.pool.IpEntry;
+import com.chua.common.support.network.ip.pool.IpPool;
 import com.chua.starter.server.support.entity.MsProxy;
 import com.chua.starter.server.support.mapper.MsProxyMapper;
 import com.chua.starter.server.support.model.vo.ProxyCheckSummaryVO;
 import com.chua.starter.server.support.service.ProxyService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,7 +32,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 /**
-* 免费代理服务实现：自研抓取可用源（databay——JSON）→ 清空代理表 → 录入。
+* 免费代理服务实现：IP 池采集（IpPool 聚合 datasearch ProxyFetcher SPI 采集器）→ 清空代理表 → 录入。
 * 每次获取均为全量刷新（每次获取清空录入）；页面从表读取（快）。
 * 台账维护（新增/编辑/删除/清空）与探测并行存在，使代理表可脱离外部源独立运营。
 * @author CH
@@ -44,12 +44,10 @@ import java.util.concurrent.TimeUnit;
 public class ProxyServiceImpl implements ProxyService {
 
     /**
-     * 免费代理源（databay——JSON：数据[].ip/端口/协议）
+     * 免费代理源名称（IP 池聚合 datasearch ProxyFetcher SPI 采集器）
      */
-    private static final String SOURCE_URL = "https://databay.com/api/v1/proxy-list";
-    private static final String SOURCE_NAME = "databay"; // 源名称
+    private static final String SOURCE_NAME = "ip-pool"; // 源名称
     private static final String MANUAL_SOURCE = "manual"; // 手工录入来源
-    private static final ObjectMapper MAPPER = new ObjectMapper(); // 映射器
 
     /**
      * 协议白名单（落库统一用下列字面量，避免同一协议多种写法把筛选拆散）
@@ -460,38 +458,30 @@ public class ProxyServiceImpl implements ProxyService {
     }
 
     /**
-     * 自研抓取（databay JSON——数据[].ip/端口/协议）
+     * 从 IP 池采集免费代理：IpPool 聚合 datasearch ProxyFetcher SPI 采集器
+     * （含 scdn / databay / free-proxy-list 等源），采集失败时返回空列表。
      *
      * @return 获取从源的结果
      */
     private List<MsProxy> fetchFromSource() {
         List<MsProxy> result = new ArrayList<>();
         try {
-            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-            HttpRequest req = HttpRequest.newBuilder(URI.create(SOURCE_URL))
-                    .timeout(Duration.ofSeconds(30)).GET().build();
-            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() != 200) {
-                log.warn("[ProxyService] 免费代理源响应异常: {}", resp.statusCode());
-                return result;
-            }
-            JsonNode root = MAPPER.readTree(resp.body());
-            JsonNode data = root.path("data");
-            for (JsonNode node : data) {
-                String ip = node.path("ip").asText(null);
-                int port = node.path("port").asInt(0);
-                String proto = node.path("protocol").asText("Http");
-                if (ip == null || port <= 0) {
+            IpPool pool = IpPool.create();
+            pool.refresh();
+            for (IpEntry entry : pool.snapshot()) {
+                String protocol = normalizeProtocol(entry.protocol());
+                if (protocol == null) {
                     continue;
                 }
-                MsProxy p = new MsProxy();
-                p.setHost(ip);
-                p.setPort(port);
-                p.setProtocol(proto);
-                result.add(p);
+                MsProxy proxy = new MsProxy();
+                proxy.setHost(entry.host());
+                proxy.setPort(entry.port());
+                proxy.setProtocol(protocol);
+                result.add(proxy);
             }
-        } catch (Exception e) {
-            log.warn("[ProxyService] 免费代理抓取失败: {}", e.getMessage());
+        } catch (RuntimeException e) {
+            log.warn("[ProxyService] IP 池采集失败: {}", e.getMessage());
         }
         return result;
-    }}
+    }
+}
