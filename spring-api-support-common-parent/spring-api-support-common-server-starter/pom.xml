@@ -26,6 +26,18 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-common-starter</artifactId>
         </dependency>
+        <!-- MCP 工具契约与传输：服务器资产工具贡献者（合并自原 server-mcp 模块） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-mcp-starter</artifactId>
+        </dependency>
+        <!-- Docker 主机上下文与工作台客户端：源码直接使用 DockerChannel/DockerEngineClient，
+             但 Docker 业务只在宿主显式装配 docker-starter 时启用，故声明 provided（不强制带入） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-docker-starter</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- 自动配置内核：条件装配与属性绑定 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

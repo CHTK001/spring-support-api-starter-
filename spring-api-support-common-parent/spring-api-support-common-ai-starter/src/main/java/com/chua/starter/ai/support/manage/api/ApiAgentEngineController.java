@@ -16,11 +16,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Agent 引擎运维控制器：查询引擎可用性、手动触发 opencode 的下载与启动。
+ * Agent 引擎运维控制器：查询引擎可用性、手动准备 opencode 可执行文件。
  *
  * <p>与 {@code /v2/settings/runtime} 的分工：那个接口回带的是「配置 + 解析结果」，
- * 供设置页读取；本控制器是无状态的<b>动作面</b>——管理员点了「立即下载并启动」，
- * 请求立刻返回、后台虚拟线程去做下载与拉起，页面随后轮询状态即可。</p>
+ * 供设置页读取；本控制器是无状态的<b>动作面</b>——管理员准备运行时后，
+ * 请求立刻返回、后台虚拟线程准备可执行文件，页面随后轮询状态即可。
+ * 原生服务在业务 Agent 取得状态存储后按需启动。</p>
  *
  * <p>为什么不复用 {@code /v2/settings/runtime}：那个接口会对每个字段做脱敏与覆盖层合并，
  * 语义是「配置」；而且触发下载是副作用动作，不能挂在 GET 上。</p>
@@ -51,7 +52,7 @@ public class ApiAgentEngineController {
     }
 
     /**
-     * 手动触发一次 opencode 的下载 + 启动（后台执行，立即返回）。
+     * 手动准备一次 opencode 可执行文件（后台执行，立即返回）。
      *
      * <p>会先清掉上一次失败留下的冷却记录，让管理员点一次就是一次真实重试。</p>
      *
@@ -60,9 +61,8 @@ public class ApiAgentEngineController {
     @Permission("admin")
     @PostMapping("/prepare")
     public ApiResult<Map<String, Object>> prepare() {
-        OpencodeServerProcess.getInstance().clearFailure();
         boolean started = agentProviderFactory.prepareAsync();
-        log.info("[AgentEngine] 管理员触发 opencode 下载/启动，started={}", started);
+        log.info("[AgentEngine] 管理员触发 opencode 运行时准备，started={}", started);
         Map<String, Object> body = statusOf(agentProviderFactory.resolution());
         body.put("started", started);
         return ApiResult.ok(body);

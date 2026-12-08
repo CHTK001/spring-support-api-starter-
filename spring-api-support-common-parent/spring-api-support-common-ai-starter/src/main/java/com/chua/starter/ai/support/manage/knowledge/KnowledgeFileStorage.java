@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <h3>为什么选 spring-support-filesystem-starter</h3>
  * <ul>
- *   <li>{@code spring-support-ai-starter} 已经依赖它（含 {@code LocalFileStorage}），不需要新增依赖；</li>
+ *   <li>{@code spring-api-support-common-ai-starter} 已经依赖它（含 {@code LocalFileStorage}），不需要新增依赖；</li>
  *   <li>{@link FileStorage} 契约（{@code putObject}/{@code getObject}/{@code deleteObject}/
  *       {@code existObject}/{@code listObject}）正好覆盖知识库需要的全部字节操作；</li>
  *   <li>{@link Metadata} 带 {@code name} / {@code size} / {@code lastModified} / {@code directory}，

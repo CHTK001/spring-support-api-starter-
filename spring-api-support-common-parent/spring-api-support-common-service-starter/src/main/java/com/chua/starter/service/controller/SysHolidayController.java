@@ -17,12 +17,15 @@ import static com.chua.starter.oauth.client.support.constants.AuthConstant.SUPER
 /**
  * 节假日同步管理接口，公共列表查询由 datasearch 模块提供。
  *
+ * <p>本控制器只保留管理动作（同步落库），不占用公共数据接口的前缀：公共查询是
+ * {@code /v2/holiday/get}（datasearch），管理动作在 {@code /v2/holiday-manage/**}。</p>
+ *
  * @since 2024/8/7
  * @author CH
  */
-@Tag(name = "节假日接口")
+@Tag(name = "节假日管理接口")
 @RestController
-@RequestMapping("/v2/holiday")
+@RequestMapping("/v2/holiday-manage")
 @RequiredArgsConstructor
 public class SysHolidayController {
 

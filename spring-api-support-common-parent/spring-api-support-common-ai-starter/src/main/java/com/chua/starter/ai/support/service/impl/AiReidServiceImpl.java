@@ -186,7 +186,9 @@ public class AiReidServiceImpl implements AiReidService {
                 ? sourceId
                 : "frame-" + System.currentTimeMillis();
 
-        FaceReidPipeline.ReidResult result = pipeline.observe(resolvedCamera, resolvedSource, imageData);
+        FaceReidPipeline.ReidResult result = pipeline.observe(
+                resolvedCamera, resolvedSource, imageData,
+                box -> !MatchType.INVALID.name().equals(decide(box.confidence())));
 
         int matched = 0;
         int created = 0;

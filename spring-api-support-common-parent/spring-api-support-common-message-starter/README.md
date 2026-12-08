@@ -1,6 +1,6 @@
 # spring-api-support-common-message-starter
 
-统一消息推送 Starter：以「提供商表 + 模板表 + 推送日志表」三张表驱动多渠道消息发送，渠道能力经 utils 侧 `MessagePush` SPI 在运行期发现；业务侧只调 `/v2/message/**` 或注入 `SysMessageService`，不直接对接各渠道 SDK。在 spring-support 体系中，本模块承担「渠道配置管理 + 模板管理/预览 + 发送编排 + 日志与已读追踪」；具体渠道实现归 `utils-support-*` 渠道包，模板集中展示归 `spring-api-support-common-account-starter` 统一模板库。
+统一消息业务 Starter：**消息业务完整归本模块**——模板（`sys_message_template`）、邮件/短信发送编排、站内消息与收件箱、推送日志、模板管理 API 均由 `spring-api-support-common-message-starter` 持有；system 侧不再保留消息实现。渠道能力经 utils 侧 `MessagePush` SPI 在运行期发现，邮件/短信账号凭据经 `MailboxService` 从 account 模块读取；业务侧只调 `/v2/message/**` 或注入 `SysMessageService`，不直接对接各渠道 SDK。
 
 - 包名：`com.chua.starter.message.support`；版本 `4.0.0.51`（继承父 POM `spring-api-support-common-parent:4.0.0.51`，Java 25）
 - 自动装配入口：`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` → `MessageAutoConfiguration`（**无 `spring.factories`**）
@@ -17,20 +17,20 @@ flowchart TB
     subgraph MSG["spring-api-support-common-message-starter 内部分层"]
         direction TB
         CFG["装配层：MessageAutoConfiguration / MessageTrackProperties / stationMessagePusherInitializer"]
-        CTRL["接入层：SysMessageController（/v2/message/**，管理接口带 @Permission）"]
-        SVC["服务层：SysMessageService → SysMessageServiceImpl（编排/防抖/追踪/日志）"]
-        TPL["模板同步层：MessageTemplateSyncer / MessageProviderSource"]
-        DAL["持久层：SysMessageProviderMapper / SysMessageTemplateMapper / SysMessageLogMapper"]
-        TBL[("sys_message_provider / sys_message_template / sys_message_log")]
-        SPI["SPI 层：MessagePush.create(channel)"]
-        STA["StationMessagePush（@Spi station，本模块自带）"]
+        CTRL["接入层：SysMessageController + SysMessageStationController + SysMessageAdminController（/v2/message/**，管理接口带 @Permission）"]
+        SVC["服务层：SysMessageService/SysMessageServiceImpl（统一编排）+ MessageTemplateService（模板唯一规则）+ SysMessageStationService（站内消息）"]
+        TPL["模板同步层：MessageTemplateSyncer / MessageTemplateController（/api/channels/templates）"]
+        DAL["持久层：SysMessageProviderMapper / SysMessageTemplateMapper / SysMessageLogMapper / SysMessageStationMapper / SysMessageRecipientMapper"]
+        TBL[("sys_message_provider / sys_message_template / sys_message_log / sys_message / sys_message_recipient")]
+        SPI["SPI 层：MessagePush.create(channel)（按内容直发）+ MailboxService.mailPush/smsPush（模板发送取凭据）"]
+        STA["StationMessagePush（@Spi station）+ MessageStationSenderAdapter（平台站内投递契约）"]
     end
 
     subgraph SIB["依赖的兄弟 starter"]
-        ACC["spring-api-support-common-account-starter：TemplateService / SourceSyncer / ProviderSource"]
+        ACC["spring-api-support-common-account-starter：MailboxService（账号凭据）"]
         SOCK["spring-support-socket-starter：SocketSessionTemplate"]
         MB["spring-support-mybatis-starter：SysBase / PageResultUtils / 分页"]
-        OAC["spring-support-oauth-starter：AuthConstant（@Permission 来自 common-starter）"]
+        USR["spring-support-common-starter：UserQuery / UserContact（用户与角色联系人）"]
     end
 
     subgraph UT["底层 utils（可选渠道实现，按需引入）"]
@@ -48,14 +48,14 @@ flowchart TB
     SVC -->|"渠道发现与发送"| SPI
     SPI -.->|"运行期发现"| CH
     STA -.->|"未带 extensions 索引，需宿主补登记"| MPU
-    TPL -->|"全量同步模板 / 上报提供商"| ACC
+    SVC -->|"按渠道取邮箱/短信凭据"| ACC
+    SVC -->|"按角色解析接收人（不穿透用户表）"| USR
     STA -->|"setPusher 接 SocketSessionTemplate"| SOCK
-    DS -->|"V2.1__init_all_message.sql"| TBL
-    CFG --> MB
-    CTRL -->|"AuthConstant 角色常量"| OAC
+    CFG -->|"跨 Bean 异步写日志"| MB
+    DS -->|"V2.2__init_all_message.sql"| TBL
 ```
 
-依赖方向：本模块依赖 common / mybatis / common-account / socket / dispatcher / oauth-client 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 `spring-api-support-common-account-starter` 的邮件编排依赖传递带入）。`spring-support-dispatcher-starter` 提供 `MessageQueueTemplate`/`DispatcherTemplate` 与死信门户，`dispatcher` 渠道据此异步投递；`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant` 等基础契约。
+依赖方向：本模块依赖 common / mybatis / common-account / socket / dispatcher 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 account 的邮件编排传递带入）。`spring-support-dispatcher-starter` 提供 `MessageTemplate`/`DispatcherTemplate` 与死信门户，`dispatcher` 渠道据此异步投递；`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant`、`UserQuery` 等基础契约。用户与角色数据只经 `UserQuery` 契约读取，system 模块提供实现。
 
 ## 2. 核心流程图
 
@@ -63,26 +63,25 @@ flowchart TB
 sequenceDiagram
     autonumber
     participant C as 调用方（HTTP 或注入 SysMessageService）
-    participant S as SysMessageServiceImpl
-    participant DB as sys_message_* 三表
+    participant S as SysMessageServiceImpl（编排）
+    participant T as MessageTemplateService（模板唯一规则）
+    participant M as MailboxService（account 凭据）
+    participant U as SysMessageStationService（站内消息）
     participant P as MessagePush 渠道实现（SPI）
 
-    C->>S: send(MessageSendRequest) / sendContent(MessageContentSendRequest)
-    S->>DB: 查模板与提供商，校验 status=1（停用即拒绝）
-    S->>S: resolveChannel：vender 优先，否则 type
-    S->>P: MessagePush.create(channel)，取不到返回「暂不支持的消息渠道」
-    loop 每个接收人
-        S->>DB: isDebounced：interval 分钟内同接收人同模板/内容已有 SUCCESS？
-        alt 命中防抖
-            S-->>C: 记「间隔内已发送，防抖跳过」，不实际发送
-        else 正常发送
-            S->>S: 组装 MessageRequest（内容不改写，${var}/{{var}} 原样下发、参数放 templateParams）；email/smtp + html 且 track.enabled 时在末尾注入追踪图
-            S->>P: send(MessageRequest)
-            S->>DB: 写 sys_message_log（同请求共享 batch_id；@Async 自调用实际同步落库）
-        end
+    C->>S: send / sendByCode / sendVerification / sendContent
+    S->>T: 按 ID 或模板编码读取模板，渲染 ${var}/{{var}}（内置 date/time）
+    S->>M: mailPush(null) / smsPush(null) 取默认账号凭据（EMAIL/SMS）
+    S->>U: 留一条 EMAIL/SMS 站内消息，供接收人逐条记录送达/已读
+    loop 每个接收人（角色接收人经 UserQuery 解析并去重）
+        S->>P: MessagePush.send(MessageRequest)
+        S->>S: 异步写 sys_message_log（同请求共享 batch_id，SUCCESS/FAILURE）
+        S->>U: 写 sys_message_recipient 送达记录
     end
     S-->>C: ReturnResult，携带每个接收人的 MessageResponse（单个失败不抛异常）
 ```
+
+> 按内容直发（`sendContent`）保留 `sysMessageProviderId` 路径：按提供商行解析 `vender`/`type` 后走 `MessagePush.create`；老版 `channel` 入口对邮件/短信仍返回「必须通过模板发送」。模板发送与按内容直发是同一服务的两条编排，不再有第二份模板业务实现。
 
 ## 3. 能力清单
 
@@ -90,25 +89,67 @@ sequenceDiagram
 |---|---|---|
 | 自动装配 | `MessageAutoConfiguration` | `AutoConfiguration.imports` |
 | 提供商管理（判重/逻辑删除） | `SysMessageProvider`、`SysMessageProviderMapper`、`SysMessageService#saveProvider` 等 | `/v2/message/provider/**` |
-| 模板管理与预览 | `SysMessageTemplate`、`TemplatePreviewRequest/Response`、`#saveTemplate`、`#previewTemplate` | `/v2/message/template/**`、`POST /v2/message/template/preview` |
-| 按模板发送 | `MessageSendRequest`、`SysMessageService#send` | `POST /v2/message/send` |
-| 按内容发送 | `MessageContentSendRequest`、`SysMessageService#sendContent` | `POST /v2/message/send/content` |
-| 渠道发现 | `ChannelInfo`、`#listChannels`（遍历 `MessagePush` SPI 定义） | `GET /v2/message/channel/list` |
-| 远端模板同步 | `#syncTemplate`（走 `MessagePush#listTemplates`，按 code upsert） | `POST /v2/message/template/sync?providerId=` |
-| 推送日志与清理 | `SysMessageLog`、`SysMessageLogMapper`、`#pageForLog`、`#cleanLog` | `/v2/message/log/page`、`POST /v2/message/log/clean` |
-| 邮件阅读追踪 | `MessageTrackProperties`、`#markLogRead`、日志行 `sysMessageTrackToken` | `GET /v2/message/track/{token}`（返回 1x1 透明 GIF） |
-| 重复消息防抖 | `SysMessageServiceImpl#isDebounced`（提供商行 `sys_message_provider_interval`） | 发送链路内自动生效 |
-| 站内消息渠道 | `StationMessagePush`（`@Spi("station")`）、`SysMessageStationItem`、`#pageForStationMessage`、`#countStationMessageUnread`、`#markStationMessageRead` | 渠道标识 `station`；`/v2/message/sys-message/**` |
-| 分发器渠道 | `DispatcherMessagePush`（`@Spi("dispatcher")`）：投递到 utils `DispatcherProvider`（`memory`/`redis-bean`/`kafka`…），由 `socket:push` 桥接广播 | 渠道标识 `dispatcher`；集群部署把提供商 `sys_message_provider_vender` 配成 `dispatcher` 即可，默认仍为 `station` |
-| 统一模板库同步 | `MessageTemplateSyncer`（`SourceSyncer`，source=`message`）、`MessageProviderSource`（`ProviderSource`） | 由 account 侧 `SourceSyncerRegistry` 启动拉起 / 页面手动同步 |
+| 模板管理（唯一业务实现） | `MessageTemplateService`、`MessageTemplateVO`（字符串 ID）、`MessageTemplateController` | `/v2/message/template/**`、`/api/channels/templates` |
+| 统一发送编排 | `SysMessageServiceImpl`、`MailboxService`、`UserQuery` | `/v2/message/send`、`/send/by-code`、`/send/content` |
+| 站内消息 | `SysMessageStationService(+Impl)`、`MessageStationSenderAdapter` | `/v2/message/sys-message/**`、`/v2/message/admin/**` |
+| 推送日志与清理 | `SysMessageLog`、`SysMessageLogMapper`、`#pageForLog`、`#cleanLog` | `/v2/message/log/**` |
+| 邮件阅读追踪 | `MessageTrackProperties`、`#markLogRead`、日志行 `sysMessageTrackToken` | `GET /v2/message/track/{token}`（1x1 透明 GIF） |
+| 渠道发现 | `ChannelInfo`、`#listChannels` | `GET /v2/message/channel/list` |
 | 服务信息登记 | `messageServiceInfoContributor` | 启动横幅 `message` 标志 + `/v2/message/**` 端点登记 |
 
-### 3.1 数据表与渠道解析
+### 3.1 对外暴露的接口
 
-- 建表脚本 `src/main/resources/db/init/V2.1__init_all_message.sql`（引入 `spring-support-datasource-starter` 时自动执行）；`V2.0__initdata_all_message.sql` 仅含注释，本模块无种子数据。
-- `sys_message_template` 的完整 23 列定义统一由本模块提供；`V2.1__add_message_template_columns.sql` 为存量短表补齐渠道、外部模板码、参数结构三个可空列，不修改已有模板类型。部署 MySQL 时须同步使用支持含引号列定义的 `MysqlScriptConverter`，并确认实际由调用 `convertAll` 的 SPI `DataSourceFlyway` 执行；当前内置 `FlywayLikePopulator` 回退路径直接执行原 SQL，不能据其存在认定 MySQL 补列可用。脚本落盘不代表运行库已升级。
-- `sys_message_provider`：渠道凭据（code 唯一、type、vender、app_id/app_secret、smtp_*、webhook_url、endpoint、interval、status、sort）；`sys_message_template`：provider_id、code、name、type、content、status、sort；`sys_message_log`：target、channel、content、code（SUCCESS/FAILURE）、subject、message_id、batch_id、track_token、read_status、read_time。
-- 渠道解析 `SysMessageServiceImpl#resolveChannel`：**先取 `sys_message_provider_vender`，为空才取 `sys_message_provider_type`**，再交给 `MessagePush.create(channel)` 找 SPI 实现——用哪个渠道由提供商行决定，与模板无关。
+所有 `/v2/message/**` 端点现在**只由本模块暴露**（system 侧同名控制器已删除，避免 Ambiguous mapping）。管理端点带 `@Permission(value="sys:message:*", role={ADMIN, SUPER_ADMIN})`；`GET /v2/message/track/{token}` 为公开回执端点；站内消息当前用户端点依赖登录态。
+
+**消息与模板（控制器 `messagePushController`，`@RequestMapping("/v2/message")`）**
+
+| 方法 | 路径 | 请求/响应 | 说明 |
+|---|---|---|---|
+| GET | `/v2/message/provider/page` | `SysMessageProvider` 查询 + `page/pageSize` → `ReturnPageResult` | 提供商分页 |
+| GET | `/v2/message/provider/list` | → `List<SysMessageProvider>` | 启用提供商列表 |
+| GET | `/v2/message/channel/list` | → `List<ChannelInfo>` | SPI 已注册渠道 |
+| POST | `/v2/message/provider/save` | `SysMessageProvider` → `SysMessageProvider` | 新增（编码唯一） |
+| PUT | `/v2/message/provider/update` | `SysMessageProvider` → `Boolean` | 更新 |
+| DELETE | `/v2/message/provider/delete?providerId=` | → `Boolean` | 逻辑删除 |
+| GET | `/v2/message/template/page` | `Query<MessageTemplateVO>` + `MessageTemplateVO` 条件 → `ReturnPageResult<MessageTemplateVO>` | 模板分页 |
+| GET | `/v2/message/template/list` | → `List<MessageTemplateVO>` | 启用模板列表 |
+| POST | `/v2/message/template/save` | `MessageTemplateVO` → `MessageTemplateVO` | 新增（带模板 ID 会按更新处理） |
+| PUT | `/v2/message/template/update` | `MessageTemplateVO` → `Boolean` | 更新（ID 非法不回退新增） |
+| DELETE | `/v2/message/template/delete?sysMessageTemplateId=` | 支持逗号批量 → `Boolean` | 删除并自动补位默认模板 |
+| POST | `/v2/message/template/preview` | `TemplatePreviewRequest{target?, sysMessageTemplateId, params}` → `TemplatePreviewResponse{sysMessageTemplateId,title,content,unresolvedParams,complete,builtInVars}` | 渲染预览（不落库） |
+| POST | `/v2/message/template/sync?channel=` | `channel=EMAIL/SMS`，空默认 SMS → `Integer` | 同步运营商模板 |
+| POST | `/v2/message/send` | `MessageSendRequest{target:string[], sysMessageTemplateId:string, subject?, params?}` → `List<MessageResponse>` | 按模板 ID 发送（也兼容模板编码） |
+| POST | `/v2/message/send/by-code` | `SendByCodeRequest{templateCode, target?, roleKeys?, targets?, params?}` → `List<MessageResponse>` | 按模板编码 + 角色接收人发送 |
+| POST | `/v2/message/send/content` | `MessageContentSendRequest{sysMessageProviderId?, channel?, target?, subject?, content?, params?}` → `List<MessageResponse>` | 按内容直发（providerId 路径） |
+| POST | `/v2/message/recipient/stats?sysMessageId=` | → `MessageRecipientStatsVO` | 送达/已读统计 |
+| GET | `/v2/message/log/page` | `SysMessageLog` 条件 + `page/pageSize` → `ReturnPageResult<SysMessageLog>` | 推送日志 |
+| POST | `/v2/message/log/clean?beforeTime=` | `yyyy-MM-dd` 或 ISO → `Integer` | 清理日志 |
+| GET | `/v2/message/track/{token}` | → 1x1 GIF | 邮件阅读回执（公开） |
+
+**站内消息（控制器 `messageStationController` / `messageStationAdminController`）**
+
+| 方法 | 路径 | 请求/响应 | 说明 |
+|---|---|---|---|
+| GET | `/v2/message/sys-message/page?page=&pageSize=` | → `ReturnPageResult<SysMessageVO>` | 当前用户消息（广播按接收人已读） |
+| GET | `/v2/message/sys-message/unread-count` | → `Long` | 未读数 |
+| PUT | `/v2/message/sys-message/read?lastId=` | → `Boolean` | 标记已读 |
+| GET | `/v2/message/sys-message/admin/page` | `Query<SysMessage>` + 条件 → `ReturnPageResult<SysMessage>` | 管理端分页 |
+| POST | `/v2/message/sys-message/admin/send?templateCode=` | `SysMessage` → `SysMessage` | 管理端发送（可按模板编码渲染） |
+| PUT | `/v2/message/sys-message/admin/recall?sysMessageId=` | → `Boolean` | 撤回 |
+| DELETE | `/v2/message/sys-message/admin/delete?sysMessageId=` | 逗号批量 → `Boolean` | 删除 |
+| GET | `/v2/message/admin/page` | `Query<SysMessage>` + 条件 → `ReturnPageResult<SysMessage>` | 管理端分页 |
+| POST | `/v2/message/admin/save` | `MessageBroadcastRequest{title,content,type,level,url,targetUserIds}` → `Integer` | 广播/定向发送 |
+| DELETE | `/v2/message/admin/delete?sysMessageId=` | → `Boolean` | 删除 |
+| GET | `/v2/message/admin/statistic` | → `MessageStatisticVO{total,read,unread}` | 消息统计 |
+
+**模板库契约（`/api/channels/templates`，`@ApiReturnFormatIgnore`）**：`GET /`（按 `kind` 过滤）、`POST /`（新增/更新）、`DELETE /{templateId}`、`POST /{templateId}/default`、`POST /render`、`GET /variables?kind=`。字段名与路径保持不变。
+
+### 3.2 数据表与渠道解析
+
+- 建表脚本：`src/main/resources/db/init/V2.2__init_all_message.sql`（结构）与 `V2.2__initdata_all_message.sql`（种子）。两文件制，`CREATE TABLE IF NOT EXISTS` 幂等；同表 DDL 只由本模块持有。
+- 表：`sys_message_provider`（code 唯一、type、vender、凭据、interval、status、sort）、`sys_message_template`（provider_id、channel、code、name、title、type、content、external_code、param_schema、variables、default、status、sort、remark）、`sys_message_log`（target、template_id、provider_id、channel、content、param、cost、code、subject、message_id、batch_id、track_token、read_status/read_time）、`sys_message` / `sys_message_recipient`（站内消息与逐接收人送达/已读）、`sys_account_send_log`（账号侧发送轨迹）。
+- 模板发送渠道：`EMAIL`/`SMS` 由 `MailboxService.mailPush/smsPush(null)` 从账号模块取默认账号凭据；其它渠道按模板 `provider_id` 找提供商行，再 `resolveChannel`（`vender` 优先、否则 `type`）交给 `MessagePush.create`。按内容直发始终走提供商行解析。
+- 模板渲染唯一实现是 `MessageTemplateService#render`，同时支持 `${var}` 与 `{{var}}`，并注入 `date`/`time`/`timestamp` 内置变量；`MessageTemplateService#save` 负责同种类编码唯一、默认模板唯一与删除后补位。消息模块不再有第二份模板规则。
 
 ## 4. Bean 能力矩阵
 
@@ -119,11 +160,16 @@ sequenceDiagram
 | `messageServiceInfoContributor` | `ServiceInfoContributor` | 无条件（自动装配激活即注册） | 同类型 Bean 会并存，注入需指定名称或 `@Primary` | 登记「消息」端点与 `message` 标志 |
 | `stationMessagePusherInitializer` | `ApplicationRunner` | `@ConditionalOnClass(name="com.chua.socket.support.session.SocketSessionTemplate")` 且 `@ConditionalOnBean(SocketSessionTemplate.class)`（socket-starter 必在 classpath，实际取决于容器是否已有该 Bean） | 可：同名 Bean 覆盖，或绕开它直接调 `StationMessagePush.setPusher` | 启动时把 Socket 推送执行器注入 `StationMessagePush` |
 | `plugin.message.track-com.chua.starter.message.support.configuration.MessageTrackProperties` | `MessageTrackProperties` | `@EnableConfigurationProperties` 随自动装配注册 | 同类型 Bean 优先 | 读取 `plugin.message.track.*`，控制邮件追踪 |
-| `messagePushController` | `SysMessageController`（`@RestController`） | `@ComponentScan` 覆盖 `...support.controller` | 显式名称，与 system 控制器区分 | `/v2/message/**` HTTP 入口 |
-| `messageTemplateSyncer` | `MessageTemplateSyncer`（实现 `SourceSyncer`） | `@ComponentScan` 覆盖 `...support.template` | 同上 | 向统一模板库全量同步/清理消息模板 |
-| `messageProviderSource` | `MessageProviderSource`（实现 `ProviderSource`） | `@ComponentScan` 覆盖 `...support.template` | 同上 | 向模板库左栏上报提供商（凭据 ak/sk 置空） |
-| `com.chua.starter.message.support.mapper.*`（三个接口全限定名） | MyBatis-Plus `BaseMapper` 代理 | `@MapperScan` + `FullyQualifiedAnnotationBeanNameGenerator` | 与 system 的同简名 Mapper 区分 | 三张表持久层，按接口类型注入 |
-| `messagePushService` | `SysMessageServiceImpl`（`@Service`） | `@ComponentScan` 覆盖 `...support.service.impl` | 显式名称，与 system 服务区分 | 发送编排核心；按接口 `SysMessageService` 注入 |
+| `messagePushController` | `SysMessageController`（`@RestController`） | `@ComponentScan` 覆盖 `...support.controller` | 显式名称 | `/v2/message/**` 消息/模板/日志/发送唯一入口 |
+| `messageStationController` | `SysMessageStationController` | 同上 | 可覆盖 | `/v2/message/sys-message/**` 站内消息 |
+| `messageStationAdminController` | `SysMessageAdminController` | 同上 | 可覆盖 | `/v2/message/admin/**` 管理端 |
+| `messageTemplateSyncer` | `MessageTemplateSyncer`（实现 `SourceSyncer`） | `@ComponentScan` 覆盖 `...support.template` | 可覆盖 | 向统一模板库全量同步/清理消息模板 |
+| `messageProviderSource` | `MessageProviderSource`（实现 `ProviderSource`） | `@ComponentScan` 覆盖 `...support.template` | 可覆盖 | 向模板库左栏上报提供商（凭据 ak/sk 置空） |
+| `messageTemplateService` | `MessageTemplateService`（`@Service`） | `@ComponentScan` 覆盖 `...support.template` | 可覆盖 | 模板唯一业务：持久化/判重/默认/渲染 |
+| `com.chua.starter.message.support.mapper.*` | MyBatis-Plus `BaseMapper` 代理 | `@MapperScan` + `FullyQualifiedAnnotationBeanNameGenerator` | 按接口类型注入 | 消息域五张表持久层 |
+| `messagePushService` | `SysMessageServiceImpl`（`@Service`） | `@ComponentScan` 覆盖 `...support.service.impl` | 显式名称 | 统一发送编排；按接口 `SysMessageService` 注入 |
+| `messageStationService` | `SysMessageStationServiceImpl` | 同上 | 显式名称 | 站内消息、送达/已读、广播统计 |
+| `MessageStationSenderAdapter` | 平台 `StationMessageSender` 适配器 | 同上 | 可覆盖 | 把平台站内消息投递契约转到消息模块 |
 
 ## 5. 完整配置
 
@@ -142,7 +188,7 @@ plugin:
       base-url: "http://your-host:8080"
 ```
 
-其余运行参数不在 yaml：防抖间隔在提供商行 `sys_message_provider_interval`（分钟，实体默认 1，`0` 表示不限制，仅 `SUCCESS` 日志参与判定）；SMTP/AK/SK/Webhook 等凭据全部在 `sys_message_provider` 行内，由各渠道 `MessagePush` 实现自行读取。日志写入标了 `@Async(Constant.DEFAULT_EXECUTOR_TASK)`（限定符即 `taskExecutor`）：该执行器 Bean 不由本模块或 common-starter 提供，且调用点为同类自调用（不过 AOP 代理），故当前日志实际在调用线程同步落库；宿主若要真异步，需自行注册名为 `taskExecutor` 的执行器并改为跨 Bean 调用。
+其余运行参数不在 yaml：防抖间隔在提供商行 `sys_message_provider_interval`（分钟，实体默认 1，`0` 表示不限制，仅 `SUCCESS` 日志参与判定）；SMTP/AK/SK/Webhook 等凭据在 account 侧账号与 `sys_message_provider` 行内。日志写入经共享执行器 `Constant.DEFAULT_EXECUTOR_TASK`（`taskExecutor`）异步落库，队列拒绝只告警、不把已确定的投递结果改成「发送失败」。邮件/短信账号凭据由 `MailboxService` 统一解析，不在消息模块另读账号表。
 
 ### 5.1 逐项配置示例
 
@@ -203,7 +249,7 @@ plugin:
 
 1. **追踪地址必须外网可达**：`base-url` 要写成收件人邮件客户端能访问到的地址；写内网地址或留空，追踪图不会加载，`read_status` 永远停在 0（`track_token` 仍会写日志，仅影响已读回执）。
 2. **防抖按提供商行配置**：`interval` 未配置默认 1 分钟；验证码等高频消息建议显式置 `0` 或按需调大，避免联调/重试被「间隔内已发送，防抖跳过」吞掉。只有 `SUCCESS` 日志参与判定，失败可立即重发。
-3. **日志表增长与落库时延**：每次发送每个接收人写一条 `sys_message_log`，需定期调 `POST /v2/message/log/clean`（传 `beforeTime`）清理；当前日志为同步落库（见本节开头 `@Async` 说明），数据库抖动会直接拖慢发送接口，建议日志表单独规划容量与归档。
+3. **日志表增长与落库时延**：每次发送每个接收人写一条 `sys_message_log`，需定期调 `POST /v2/message/log/clean`（传 `beforeTime`）清理；日志走共享 `taskExecutor` 异步写入，队列满会告警但不影响发送结果，建议日志表单独规划容量与归档。
 4. **凭据安全**：SMTP 口令、AK/SK、Webhook 地址等全部存于 `sys_message_provider` 表，注意库表访问权限；向统一模板库上报提供商时（`MessageProviderSource`）ak/sk 会被置空，但提供商管理接口的返回体仍含凭据字段，前端展示需脱敏。代码、配置、文档中一律使用占位符（如 `your-password`），禁止写入真实凭据。
 5. **模块扫描**：自动配置覆盖 controller、template 与 service.impl；宿主无需补扫内部服务包。消息域组件使用独立名称，Mapper 使用全限定名；最新源码尚未完成编译和运行态装配验证。
 6. **渠道包按需引入**：classpath 缺渠道包时该渠道发送报「暂不支持的消息渠道」，不影响其它渠道与管理接口；上线前用 `GET /v2/message/channel/list` 核对实际可用渠道清单。
@@ -220,7 +266,7 @@ plugin:
 </dependency>
 ```
 
-pom 内依赖以实际 POM 为准，Swagger 注解通过 `spring-support-swagger-starter` 的 `provided` 契约提供；**渠道实现包未在本模块 pom 声明**，由宿主按需引入。注意 `spring-api-support-common-account-starter` 自身依赖 `utils-support-email-starter`（账号侧邮件收发复用同一个 `MessagePush`），因此 `email` 渠道会随账号模块传递进 classpath、开箱即用；除它之外一个渠道包都不引时，`/v2/message/channel/list` 只有 `email`、其它渠道发送返回「暂不支持的消息渠道」，但管理接口与模板同步仍可用。数据库初始化能力以宿主装配为准，必要时执行 `V2.1__init_all_message.sql` 建表。socket-starter 虽是必选依赖，但只有容器里存在 `SocketSessionTemplate` Bean 时站内推送执行器才装配。
+pom 内依赖以实际 POM 为准，Swagger 注解通过 `spring-support-swagger-starter` 的 `provided` 契约提供；**渠道实现包未在本模块 pom 声明**，由宿主按需引入。注意 `spring-api-support-common-account-starter` 自身依赖 `utils-support-email-starter`（账号侧邮件收发复用同一个 `MessagePush`），因此 `email` 渠道会随账号模块传递进 classpath、开箱即用；除它之外一个渠道包都不引时，`/v2/message/channel/list` 只有 `email`、其它渠道发送返回「暂不支持的消息渠道」，但管理接口与模板同步仍可用。数据库初始化能力以宿主装配为准，必要时执行 `V2.2__init_all_message.sql` 建表。socket-starter 虽是必选依赖，但只有容器里存在 `SocketSessionTemplate` Bean 时站内推送执行器才装配。
 
 ### 6.2 渠道包（按需引入，SPI 扩展名已逐包核对；`email` 由 account-starter 传递带入，无需重复声明）
 
@@ -266,10 +312,12 @@ POST /v2/message/provider/save   {"sysMessageProviderCode":"smtp-main","sysMessa
 POST /v2/message/template/save   {"sysMessageProviderId":1,"sysMessageTemplateCode":"EMAIL_CODE",
                                   "sysMessageTemplateName":"邮箱验证码","sysMessageTemplateType":"html",
                                   "sysMessageTemplateContent":"您的验证码是 ${code}，5 分钟内有效"}
-POST /v2/message/send            {"target":["user@example.com"],"sysMessageTemplateId":1,"subject":"验证码","params":{"code":"123456"}}
+POST /v2/message/send            {"target":["user@example.com"],"sysMessageTemplateId":"1","subject":"验证码","params":{"code":"123456"}}
+POST /v2/message/send/by-code    {"templateCode":"EMAIL_CODE","roleKeys":["USER"],"targets":["user@example.com"],"params":{"code":"123456"}}
+POST /v2/message/send/content    {"sysMessageProviderId":1,"target":["user@example.com"],"subject":"测试","content":"hello"}
 ```
 
-占位符只允许 `${var}` 与 `{{var}}`（保存时 `findIllegalPlaceholder` 校验）；**发送链路不做占位符替换**——模板内容原样写入 `MessageRequest.content`，`params` 只作为 `templateParams` 下发给渠道，`${var}`/`{{var}}` 的替换仅发生在 `#previewTemplate` 预览接口。`sysMessageTemplateType` 会原样作为 `contentType` 传给渠道实现并参与追踪判定（`html`/`text/html`/`EMAIL` 才可能被追踪）。也可注入 `SysMessageService` 直接调用，请求对象均为 `record`，按构造参数传值。
+`sysMessageTemplateId` 是字符串形式的正整数标识；按模板编码发送用 `/send/by-code`。占位符只允许 `${var}` 与 `{{var}}`（保存时校验），**发送链路与预览共用 `MessageTemplateService#render` 做替换**，并注入 `date`/`time` 内置变量。`sysMessageTemplateType` 仍参与邮件追踪判定（`html`/`text/html`/`EMAIL` 才可能被追踪）。也可注入 `SysMessageService` 直接调用，请求对象均为 `record`，按构造参数传值。
 
 ## 7. 使用场景
 
@@ -285,20 +333,20 @@ POST /v2/message/send            {"target":["user@example.com"],"sysMessageTempl
 1. 双向 IM / 会话聊天：本模块是单向推送 + 流水日志，无会话、回复、收件箱交互。
 2. 大规模异步群发、重试队列、状态回执对账：发送在请求线程内同步循环，无队列/限流/重发（防抖仅分钟粒度）。
 
-**与相邻模块的取舍**：`spring-api-support-common-account-starter` 提供统一模板库展示（增删改在消息侧，模板库只读）；`spring-support-socket-starter` 为站内渠道提供实时传输，本身不实现通知业务；`spring-api-support-common-system-starter` 通过本模块的服务契约消费消息能力，两者组件名称已区分，运行态组合仍待验证；`utils-support-*` 渠道包按需取用。
+**与相邻模块的取舍**：`spring-api-support-common-account-starter` 只提供账号凭据与 `MailboxService`，模板业务已完整归 message；`spring-support-socket-starter` 为站内渠道提供实时传输，本身不实现通知业务；`spring-api-support-common-system-starter` 只提供用户/角色数据（`UserQuery` 实现）与登录兼容端点，不再持有消息业务；`utils-support-*` 渠道包按需取用。
 
 ## 8. 扩展点
 
 1. **渠道 SPI `MessagePush`**（接口在 `utils-support-common-starter`）：新增渠道三步走——① 实现 `getProvider()` / `send()`（按需覆写 `listTemplates()` / `getTemplate()`），类上标 `@Spi("别名")` + `@SpiDescribe`；② 在实现所在 jar 的 `src/main/resources/META-INF/extensions/com.chua.common.support.task.message.MessagePush` 登记 `别名=实现类全名`（`@Spi` 只是别名声明，**没有索引文件不会被收集**）；③ 提供商行填 `sys_message_provider_vender=别名`（或 `type=别名`）即可路由。
 2. **站内推送执行器**：`StationMessagePush.setPusher(StationPusher)`（函数式接口 `push(userId, payload)`）。默认由 `stationMessagePusherInitializer` 接 `SocketSessionTemplate#sendToUser(userId, "message", payload)`；不用 socket 时宿主可在启动早期自行 `setPusher` 接任意推送通道。
 3. **统一模板库来源**：`MessageTemplateSyncer`（`SourceSyncer`）与 `MessageProviderSource`（`ProviderSource`）实现 account 侧同步契约；宿主若有其它资产要进模板库，按同契约再实现一个 Bean，`SourceSyncerRegistry` 自动收集。
-4. **服务层替换**：`SysMessageController` 只依赖 `SysMessageService` 接口，宿主提供自定义实现 Bean（补扫 / `@Import` / `@Bean` 注册）即可接管全部 `/v2/message/**` 行为（如改防抖策略、加审计）。
+4. **服务层替换**：`SysMessageController` 依赖 `SysMessageService` 与 `MessageTemplateService` 两个接口，宿主提供同接口自定义 Bean 即可接管 `/v2/message/**` 行为；站内消息端点依赖 `SysMessageStationService`。角色接收人解析通过平台 `UserQuery` 契约，未装配 system 时自动降级为只用显式接收人。
 
 ## 9. 常见问题
 
 1. **启动失败：容器里没有 `SysMessageService` Bean**：核对实际部署 jar 的 `AutoConfiguration.imports` 与 `MessageAutoConfiguration`，确认包含 `support.service.impl` 扫描；当前源码已覆盖该包，不要求宿主补扫。源码检查不能证明已部署 jar 与工作区一致。
 2. **发送返回「暂不支持的消息渠道: xxx」**：classpath 缺对应渠道包，或提供商行 `vender`/`type` 与 SPI 扩展名不一致。先 `GET /v2/message/channel/list` 看已注册渠道，再按 6.2 表核对依赖；`station` 渠道需宿主在自身 resources 补 `META-INF/extensions/com.chua.common.support.task.message.MessagePush`，内容 `station=com.chua.starter.message.support.push.StationMessagePush`，否则报「站内消息推送器未初始化」或取不到实现。
 3. **联调消息被吞（「间隔内已发送，防抖跳过」）**：提供商行 `sys_message_provider_interval` 未配置时默认 1 分钟，联调显式置 `0`；仅 `SUCCESS` 日志参与判定，失败可立即重试。
-4. **与 system 同时引入出现旧名称冲突**：核对部署 jar 是否包含 `messagePushController`、`messagePushService` 及 Mapper 全限定名策略。system 的无消费者模板 Mapper 与替代实体已删除，`sys_message_template` 归本模块；`sys_message_log` 的同简名 Mapper 仍通过名称策略区分。最新组合尚未进行运行态验证。
+4. **与 system 同时引入出现旧名称冲突**：system 侧消息控制器、服务、DTO、Mapper 与重复实体已删除，`/v2/message/**` 只有本模块一个 owner；用户与角色数据只经 `UserQuery` 契约读取。部署 jar 仍为旧制品时可能出现旧端点，需以新构建产物为准。
 5. **Spring Boot 4 兼容性**：本模块经 `AutoConfiguration.imports` 注册（未使用 Boot 3 起已移除的 `spring.factories` 自动配置），在 Spring Boot 4.1.2 + Java 25 按标准机制装配；请求 DTO 为 `record`，JSON 反序列化无兼容问题。
 6. **追踪开了收不到已读回执**：`base-url` 为空时不注入追踪图（不回退当前地址），或 `base-url` 对收件人邮件客户端不可达。追踪仅覆盖 `email`/`smtp` 渠道且内容类型为 `html`/`text/html`/`EMAIL`；`track_token` 仍会写日志，`read_status` 停在 0。

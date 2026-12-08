@@ -250,6 +250,9 @@ public class ProviderCreditReadService {
     /** 账号模块已脱敏的读数直接写入 AI 自有快照与历史。 */
     private void persistCreditSnapshotsByHash(String providerId, List<String> keyHashes, List<CreditReading> rows) {
         try {
+            if (keyHashes == null || rows == null || keyHashes.size() != rows.size()) {
+                throw new IllegalArgumentException("余额读数与凭据数量不一致");
+            }
             long now = System.currentTimeMillis();
             List<SysAiProviderCredit> snapshots = new ArrayList<>(rows.size());
             for (int i = 0; i < rows.size(); i++) {
@@ -273,7 +276,7 @@ public class ProviderCreditReadService {
                 snapshot.setUpdateTime(now);
                 snapshots.add(snapshot);
             }
-            providerCreditSnapshotService.replaceAll(snapshots);
+            providerCreditSnapshotService.replaceAll(providerId, snapshots);
             // 追加余额历史（趋势图取数）：与快照同批同参逐 Key 落一行；
             // 历史是增值数据，追加 / 清理失败只记日志，不影响快照主链路
             List<SysAiProviderCreditHistory> history = new ArrayList<>(snapshots.size());

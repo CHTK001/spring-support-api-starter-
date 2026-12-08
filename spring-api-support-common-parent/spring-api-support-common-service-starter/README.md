@@ -83,7 +83,7 @@ flowchart TD
 | 数据字典 | `SysDictController`、`SysDictItemController`、`SysDictItemPropertyController` | `/v2/dict/page`、`/list`、`/save`、`/update`、`/delete`、`/update-sort`、`/cache/refresh`；`/v2/dict/item/**`；`/v2/dict/item/property/saveOrUpdate` |
 | 行政区划 | `SysCityController`、`SysCityServiceImpl` | `GET /v2/city/children`、`GET /v2/city/childrenAll` |
 | 银行卡 BIN | `SysBankBinsController`、`SysBankBinsServiceImpl` | `GET /v2/bank/bin`、`GET /v2/bank/all` |
-| 节假日 | `SysHolidayController`、`SysHolidayServiceImpl` | `GET /v2/holiday/sync`、`GET /v2/holiday/get` |
+| 节假日 | `SysHolidayController`、`SysHolidayServiceImpl` | `GET /v2/holiday-manage/sync`（公共查询 `/v2/holiday/get` 由 datasearch 提供） |
 | 操作日志 | `SysLogController`、`SysLogServiceImpl` | `GET /v2/log/page`、`GET /v2/log/export` |
 | 本地小文件上传/回显 | `SysFileUploadController`、`SysLocalFileStorage` | `PUT\|POST /v2/file/upload`；匿名 `GET /v2/file/view/{bucket}/{fileName}` |
 | 分片文件系统 | `SysFileSystemController`、`SysFileSystemServiceImpl`、`SysFileSystemMergeTaskRegistration`、`FileStorageSupport` | `PUT /v2/file/upload`、`POST /instant-check`、`/task/create`、`/task/upload`、`GET /task/info/{taskId}`、`/task/resume`、`POST /merge/{fileId}`、`DELETE /{fileId}`、`GET /stats`、`/list`、`/group/**` |

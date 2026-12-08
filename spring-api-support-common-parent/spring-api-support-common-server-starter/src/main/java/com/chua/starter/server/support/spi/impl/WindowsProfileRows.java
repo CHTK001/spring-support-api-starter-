@@ -186,6 +186,152 @@ final class WindowsProfileRows {
     }
 
     /**
+     * 进程模块（DLL）清单。
+     *
+     * @param json PowerShell 输出
+     * @return 模块列表，解析失败为空列表
+     */
+    static List<com.chua.starter.server.support.model.ModuleRowVO> modules(String json) {
+        return rows(json, node -> new com.chua.starter.server.support.model.ModuleRowVO(
+                text(node, "Name"),
+                text(node, "Path"),
+                text(node, "BaseAddress"),
+                number(node, "Size"),
+                text(node, "Version"),
+                text(node, "Company"),
+                ""));
+    }
+
+    /**
+     * 进程句柄（可枚举的部分）。
+     *
+     * @param json PowerShell 输出
+     * @return 句柄列表，解析失败为空列表
+     */
+    static List<com.chua.starter.server.support.model.HandleRowVO> handles(String json) {
+        return rows(json, node -> new com.chua.starter.server.support.model.HandleRowVO(
+                text(node, "Id"),
+                text(node, "Kind"),
+                text(node, "Name"),
+                text(node, "Access"),
+                null));
+    }
+
+    /**
+     * 进程内存映射（模块级）。
+     *
+     * @param json PowerShell 输出
+     * @return 映射列表，解析失败为空列表
+     */
+    static List<com.chua.starter.server.support.model.MappingRowVO> mappings(String json) {
+        return rows(json, node -> new com.chua.starter.server.support.model.MappingRowVO(
+                text(node, "BaseAddress"),
+                number(node, "Size"),
+                text(node, "Protection"),
+                text(node, "Kind"),
+                text(node, "Path")));
+    }
+
+    /**
+     * 进程令牌 / 凭据。
+     *
+     * @param json PowerShell 输出
+     * @return 凭据；解析失败返回 null（调用方按「取不到」处理）
+     */
+    static com.chua.starter.server.support.model.CredentialVO credential(String json) {
+        List<com.chua.starter.server.support.model.CredentialVO> list = rows(json, node ->
+                new com.chua.starter.server.support.model.CredentialVO(
+                        text(node, "Owner"),
+                        text(node, "TokenType"),
+                        text(node, "ImpersonationLevel"),
+                        text(node, "IntegrityLevel"),
+                        null,
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        text(node, "Seccomp"),
+                        null,
+                        text(node, "SecurityLabel"),
+                        List.of()));
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    /**
+     * 内存条（SMBIOS）。
+     *
+     * @param json PowerShell 输出
+     * @return 插槽列表，解析失败为空列表
+     */
+    static List<com.chua.starter.server.support.model.MemoryModuleRowVO> memoryModules(String json) {
+        return rows(json, node -> new com.chua.starter.server.support.model.MemoryModuleRowVO(
+                text(node, "Slot"),
+                number(node, "Capacity"),
+                memoryTypeText(text(node, "MemoryType")),
+                (int) number(node, "Speed"),
+                text(node, "Manufacturer"),
+                text(node, "Serial")));
+    }
+
+    /**
+     * 磁盘 IO 累计计数。
+     *
+     * @param json PowerShell 输出
+     * @return 设备列表，解析失败为空列表
+     */
+    static List<com.chua.starter.server.support.model.DiskIoRowVO> diskIo(String json) {
+        return rows(json, node -> new com.chua.starter.server.support.model.DiskIoRowVO(
+                text(node, "Name"),
+                number(node, "ReadBytes"),
+                number(node, "WrittenBytes"),
+                number(node, "ReadCount"),
+                number(node, "WriteCount"),
+                null));
+    }
+
+    /**
+     * 电池。
+     *
+     * @param json PowerShell 输出
+     * @return 电池列表，解析失败为空列表
+     */
+    static List<com.chua.starter.server.support.model.BatteryRowVO> batteries(String json) {
+        return rows(json, node -> new com.chua.starter.server.support.model.BatteryRowVO(
+                text(node, "Name"),
+                node.hasNonNull("Percentage") ? decimal(node, "Percentage") : null,
+                text(node, "State"),
+                null,
+                null));
+    }
+
+    /**
+     * SMBIOS 内存类型编码转可读文本。
+     *
+     * <p>PowerShell 5.1 的 {@code Win32_PhysicalMemory.SMBIOSMemoryType} 是数字编码，
+     * 直接展示会出现「MemoryType=26」这种无法解读的值。</p>
+     *
+     * @param raw 原始编码文本
+     * @return 可读类型；未知编码原样返回
+     */
+    private static String memoryTypeText(String raw) {
+        String text = raw == null ? "" : raw.trim();
+        return switch (text) {
+            case "20" -> "DDR";
+            case "21" -> "DDR2";
+            case "22" -> "DDR2 FB-DIMM";
+            case "24" -> "DDR3";
+            case "26" -> "DDR4";
+            case "27" -> "LPDDR";
+            case "28" -> "LPDDR2";
+            case "29" -> "LPDDR3";
+            case "30" -> "LPDDR4";
+            case "34" -> "DDR5";
+            case "35" -> "LPDDR5";
+            case "" -> "";
+            default -> text;
+        };
+    }
+
+    /**
      * 把 JSON 解析成结构化行。
      *
      * @param json   JSON 文本
@@ -193,8 +339,7 @@ final class WindowsProfileRows {
      * @param <R>    行类型
      * @return 行列表，解析失败为空列表
      */
-    private static <R> List<R> rows(String json, Function<JsonNode, R> mapper) {
-        List<R> rows = new ArrayList<>();
+    private static <R> List<R> rows(String json, Function<JsonNode, R> mapper) {        List<R> rows = new ArrayList<>();
         if (json == null || json.isBlank()) {
             return rows;
         }

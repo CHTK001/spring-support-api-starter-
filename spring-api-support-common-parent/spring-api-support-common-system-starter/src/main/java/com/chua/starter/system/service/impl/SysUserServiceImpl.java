@@ -8,7 +8,7 @@ import com.chua.common.support.utils.BeanUtils;
 import com.chua.common.support.network.ip.GeoCity;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.utils.CollectionUtils;
-import com.chua.starter.system.util.PasswordUtils;
+import com.chua.starter.common.support.security.PasswordUtils;
 import com.chua.common.support.utils.RandomUtils;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.common.support.application.GlobalSettingFactory;

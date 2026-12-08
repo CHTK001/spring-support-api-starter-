@@ -1,10 +1,8 @@
 package com.chua.starter.monitor.support.scheduler;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.starter.monitor.support.context.MonitorAgentContext;
 import com.chua.starter.monitor.support.entity.MsMonitor;
 import com.chua.starter.monitor.support.mapper.MsMonitorMapper;
-import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.service.ServerHostService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -58,9 +56,7 @@ public class AgentOfflineChecker {
     }
 
     /**
-     * 探针翻转离线时回写主机台账离线（只影响上报过心跳的推送目标）。
-     * <p>归属优先取监控资产已绑定的主机标识，未绑定时按探针标识回查主机台账；
-     * 监控资产或主机已删除时静默跳过。</p>
+     * 加载监控目标并将离线事实交给主机台账契约，失败不影响后续目标检查。
      *
      * @param monitorId 监控目标标识
      */
@@ -70,21 +66,7 @@ public class AgentOfflineChecker {
             if (monitor == null) {
                 return;
             }
-            MsServerHost host = null;
-            if (monitor.getMsServerHostId() != null) {
-                host = serverHostService.findById(monitor.getMsServerHostId());
-            }
-            if (host == null && monitor.getMonitorAgentKey() != null && !monitor.getMonitorAgentKey().isBlank()) {
-                host = serverHostService.findByAgentKey(monitor.getMonitorAgentKey().trim());
-            }
-            if (host == null) {
-                return;
-            }
-            MsServerHost state = new MsServerHost();
-            state.setId(host.getId());
-            state.setServerHostOnline(0);
-            state.setServerHostOnlineTime(java.time.LocalDateTime.now());
-            serverHostService.saveCollectState(state);
+            serverHostService.markAgentOffline(monitor.getMsServerHostId(), monitor.getMonitorAgentKey());
         } catch (Exception e) {
             log.warn("[monitor] 探针离线回写主机状态失败 monitorId={}: {}", monitorId, e.getMessage());
         }

@@ -199,6 +199,28 @@ public interface ServerHostService {
     MsServerHost findByAgentKey(String agentKey);
 
     /**
+     * 按已绑定主机优先、探针标识回落的规则登记 Agent 在线状态。
+     *
+     * <p>只更新在线标记和在线状态时间；绑定主机及探针标识均未命中时保持台账不变。</p>
+     *
+     * @param boundHostId 调用方已绑定的主机标识，可为空
+     * @param agentKey 探针标识，可为空或空白
+     * @return 状态回写结果，无匹配主机时返回成功
+     */
+    ReturnResult<Void> markAgentOnline(Long boundHostId, String agentKey);
+
+    /**
+     * 按已绑定主机优先、探针标识回落的规则登记 Agent 离线状态。
+     *
+     * <p>只更新在线标记和在线状态时间；绑定主机及探针标识均未命中时保持台账不变。</p>
+     *
+     * @param boundHostId 调用方已绑定的主机标识，可为空
+     * @param agentKey 探针标识，可为空或空白
+     * @return 状态回写结果，无匹配主机时返回成功
+     */
+    ReturnResult<Void> markAgentOffline(Long boundHostId, String agentKey);
+
+    /**
      * 回写主机采集运行时状态
      * <p>
      * 只写采集产物列（硬件规格、实时用量、在线状态、Agent 运行信息等），

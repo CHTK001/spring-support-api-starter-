@@ -129,6 +129,9 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         row.setIpWhitelist(requireMaxLength(trimToNull(input.getIpWhitelist()), 512, "IP 白名单"));
         row.setScopes(requireMaxLength(trimToNull(input.getScopes()), 512, "API 前缀"));
         row.setRemark(requireMaxLength(trimToNull(input.getRemark()), 512, "备注"));
+        // 调用上限：0 或未填表示不限制；已用次数从 0 开始
+        row.setCallLimit(normalizeCallLimit(input.getCallLimit()));
+        row.setCallCount(0L);
         row.setDeleted(0);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
@@ -155,6 +158,10 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         existing.setIpWhitelist(requireMaxLength(trimToNull(input.getIpWhitelist()), 512, "IP 白名单"));
         existing.setScopes(requireMaxLength(trimToNull(input.getScopes()), 512, "API 前缀"));
         existing.setRemark(requireMaxLength(trimToNull(input.getRemark()), 512, "备注"));
+        // 调用上限：null 表示本次不改；显式传值才覆盖
+        if (input.getCallLimit() != null) {
+            existing.setCallLimit(normalizeCallLimit(input.getCallLimit()));
+        }
         existing.setUpdatedAt(System.currentTimeMillis());
         akSkMapper.updateById(existing);
         akSkCache.clear();
@@ -233,7 +240,22 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         if (!nonceStore.tryUse(row.getAk(), nonce.trim())) {
             return AkSkVerifyResult.fail("NONCE_REPLAYED", "请求已使用");
         }
-        touchLastUsed(row, now);
+        // 调用上限：计数以库内真实值为准（缓存里的 callCount 可能是旧的），
+        // 判定通过后再原子累加；上限 0 表示不限制
+        SysAccountAkSk freshRow = akSkMapper.selectById(row.getAkSkId());
+        long used = freshRow == null || freshRow.getCallCount() == null ? 0L : freshRow.getCallCount();
+        long limit = (freshRow != null && freshRow.getCallLimit() != null)
+                ? freshRow.getCallLimit()
+                : (row.getCallLimit() == null ? 0L : row.getCallLimit());
+        if (limit > 0L && used >= limit) {
+            log.warn("[account] AK/SK 已达调用上限: ak={}, used={}, limit={}", row.getAk(), used, limit);
+            return AkSkVerifyResult.fail("AK_QUOTA_EXCEEDED", "AccessKey 调用次数已达上限");
+        }
+        long after = bumpCallCount(row, now);
+        if (limit > 0L && after > limit) {
+            log.warn("[account] AK/SK 超出调用上限: ak={}, used={}, limit={}", row.getAk(), after, limit);
+            return AkSkVerifyResult.fail("AK_QUOTA_EXCEEDED", "AccessKey 调用次数已达上限");
+        }
         return AkSkVerifyResult.ok(row.getOwner());
     }
 
@@ -247,6 +269,64 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         return akSkMapper.selectOne(Wrappers.<SysAccountAkSk>lambdaQuery()
                 .eq(SysAccountAkSk::getAk, ak)
                 .last("limit 1"));
+    }
+
+    /**
+     * 原子累加已用调用次数并回写最近使用时间。
+     *
+     * <p>用 {@code call_count = call_count + 1} 的条件更新，避免并发下丢计；
+     * 同时把 {@code lastUsedAt} 合并进同一条 UPDATE（原先的节流逻辑改为随计数一起写）。</p>
+     *
+     * @param row 认证行
+     * @param now 当前时间
+     * @return 累加后的已用次数
+     */
+    private long bumpCallCount(SysAccountAkSk row, long now) {
+        try {
+            akSkMapper.update(null, Wrappers.<SysAccountAkSk>lambdaUpdate()
+                    .setSql("sys_account_ak_sk_call_count = sys_account_ak_sk_call_count + 1")
+                    .set(SysAccountAkSk::getLastUsedAt, now)
+                    .eq(SysAccountAkSk::getAkSkId, row.getAkSkId()));
+            SysAccountAkSk fresh = akSkMapper.selectById(row.getAkSkId());
+            long used = fresh == null || fresh.getCallCount() == null ? 0L : fresh.getCallCount();
+            row.setCallCount(used);
+            row.setLastUsedAt(now);
+            akSkCache.clear();
+            return used;
+        } catch (Exception exception) {
+            log.debug("[account] 累加 AK/SK 调用次数失败: {}", exception.getMessage());
+            long used = row.getCallCount() == null ? 0L : row.getCallCount() + 1;
+            row.setCallCount(used);
+            return used;
+        }
+    }
+
+    /**
+     * 调用上限归一：null / 负数一律按 0（不限制）处理。
+     *
+     * @param value 入参上限
+     * @return 归一后的上限
+     */
+    private static Long normalizeCallLimit(Long value) {
+        if (value == null || value < 0L) {
+            return 0L;
+        }
+        return value;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public SysAccountAkSk resetCallCount(String akSkId) {
+        SysAccountAkSk existing = requireRow(akSkId);
+        assertWritable(existing);
+        SysAccountAkSk patch = new SysAccountAkSk();
+        patch.setAkSkId(akSkId);
+        patch.setCallCount(0L);
+        patch.setUpdatedAt(System.currentTimeMillis());
+        akSkMapper.updateById(patch);
+        akSkCache.clear();
+        log.info("[account] 重置 AK/SK 调用次数: id={}, 原已用={}", akSkId, existing.getCallCount());
+        return mask(requireRow(akSkId));
     }
 
     /**

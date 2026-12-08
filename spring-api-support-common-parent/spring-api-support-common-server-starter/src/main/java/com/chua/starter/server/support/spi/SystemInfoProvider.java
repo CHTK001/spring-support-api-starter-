@@ -2,6 +2,7 @@ package com.chua.starter.server.support.spi;
 
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.starter.server.support.util.HostPlatforms;
+import com.chua.starter.server.support.enums.ProcessAction;
 import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.enums.ShellDialect;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
@@ -384,6 +385,22 @@ public interface SystemInfoProvider {
     String exec(MsServerHost host, String cmd);
 
     /**
+     * 在目标主机执行命令，并给出等待预算。
+     *
+     * <p>慢命令（首次 WMI 查询、全量进程扫描）需要更长预算，而快命令不该一起等：
+     * 通道实现按自己的承载方式使用该预算（本机走进程等待，Agent 走 HTTP 读超时，
+     * SSH / WinRM 走命令通道超时）。默认实现忽略预算，退化为 {@link #exec(MsServerHost, String)}。</p>
+     *
+     * @param host    目标主机
+     * @param cmd     命令
+     * @param seconds 等待预算（秒）
+     * @return 标准输出内容
+     */
+    default String exec(MsServerHost host, String cmd, long seconds) {
+        return exec(host, cmd);
+    }
+
+    /**
      * {@link #exec} 下发的命令在目标主机上实际运行的 shell 方言。
      *
      * <p>默认本机与 Agent 通道按 cmd.exe（Windows）或 /bin/sh（其它）执行；SSH 与 WinRM
@@ -421,6 +438,42 @@ public interface SystemInfoProvider {
      */
     default HostActionVO restartProcess(MsServerHost host, int pid) {
         return HostOperations.of(this, host).restartProcess(pid);
+    }
+
+    /**
+     * 挂起 / 恢复进程（改运行态，不终止进程）。
+     *
+     * @param host   目标主机
+     * @param pid    进程 ID
+     * @param action 挂起或恢复
+     * @return 动作结果，永不为 null
+     */
+    default HostActionVO controlProcess(MsServerHost host, int pid, ProcessAction action) {
+        return HostOperations.of(this, host).controlProcess(pid, action);
+    }
+
+    /**
+     * 设置进程优先级。
+     *
+     * @param host     目标主机
+     * @param pid      进程 ID
+     * @param priority 优先级类名
+     * @return 动作结果，永不为 null
+     */
+    default HostActionVO setProcessPriority(MsServerHost host, int pid, String priority) {
+        return HostOperations.of(this, host).setProcessPriority(pid, priority);
+    }
+
+    /**
+     * 设置进程 CPU 亲和。
+     *
+     * @param host  目标主机
+     * @param pid   进程 ID
+     * @param cpus  处理器序号列表
+     * @return 动作结果，永不为 null
+     */
+    default HostActionVO setProcessAffinity(MsServerHost host, int pid, String cpus) {
+        return HostOperations.of(this, host).setProcessAffinity(pid, cpus);
     }
 
     /**
@@ -744,4 +797,190 @@ public interface SystemInfoProvider {
         byte[] data = (text == null ? "" : text).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         return uploadFile(host, path, new java.io.ByteArrayInputStream(data), data.length);
     }
+
+    /**
+     * System Informer 扩展查询。
+     *
+     * <p>默认返回 null 表示当前通道不支持；本机 Windows 通道覆写为调用原生库。
+     * 不做平台猜测：只有明确支持的实现才返回数据，避免把\"没实现\"误报成\"没有数据\"。</p>
+     *
+     * @param host 目标主机
+     * @param op   op 名
+     * @param pid  进程 id，可为空
+     * @return 统一响应 JSON；不支持返回 null
+     */
+    default String sysInformerQuery(MsServerHost host, String op, Integer pid) {
+        return null;
+    }
+
+    /**
+     * 进程详情（System Informer 口径）。
+     *
+     * @param host 目标主机
+     * @param pid  进程 id
+     * @return 详情；通道不支持返回 null
+     */
+    default com.chua.starter.server.support.model.ProcessDetailVO processDetail(MsServerHost host, int pid) {
+        return null;
+    }
+
+    /**
+     * 进程模块列表。
+     *
+     * <p><b>默认返回 {@code null} 表示「本通道不提供该能力」</b>，与「查询成功但没有模块」
+     * 的空列表是两件事。用空列表当默认值会让服务层无法区分这两者，
+     * 从而把「通道不支持」显示成「这台机器没有模块」。</p>
+     *
+     * <p>有命令执行能力的通道（SSH / WinRM / Agent）由 {@link HostOperations} 按目标机真实平台
+     * 给出实现，只有本机原生库与平台方法集都取不到时才回 null。</p>
+     *
+     * @param host 目标主机
+     * @param pid  进程 id
+     * @return 模块列表；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.ModuleRowVO> processModules(MsServerHost host, int pid) {
+        return HostOperations.of(this, host).processModules(pid);
+    }
+
+    /**
+     * 进程句柄列表。
+     *
+     * @param host 目标主机
+     * @param pid  进程 id
+     * @return 句柄列表；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.HandleRowVO> processHandles(MsServerHost host, int pid) {
+        return HostOperations.of(this, host).processHandles(pid);
+    }
+
+    /**
+     * GPU 列表。
+     *
+     * @param host 目标主机
+     * @return GPU 列表；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.GpuRowVO> gpus(MsServerHost host) {
+        return null;
+    }
+
+    /**
+     * 传感器列表。
+     *
+     * <p>与 GPU 同理：<b>空列表 = 查到了但本机没有传感器</b>（服务器常态），
+     * {@code null} 才是「通道不提供该能力」。</p>
+     *
+     * @param host 目标主机
+     * @return 传感器列表；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.SensorRowVO> sensors(MsServerHost host) {
+        return null;
+    }
+
+    /**
+     * 进程内存映射。
+     *
+     * @param host 目标主机
+     * @param pid  进程 id
+     * @return 映射列表；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.MappingRowVO> processMappings(MsServerHost host, int pid) {
+        return HostOperations.of(this, host).processMappings(pid);
+    }
+
+    /**
+     * 进程令牌 / 凭据。
+     *
+     * @param host 目标主机
+     * @param pid  进程 id
+     * @return 凭据；通道不支持返回 null
+     */
+    default com.chua.starter.server.support.model.CredentialVO processCredential(MsServerHost host, int pid) {
+        return HostOperations.of(this, host).processCredential(pid);
+    }
+
+    /**
+     * 进程调用栈。
+     *
+     * <p>有命令执行能力的通道由 {@link HostOperations} 按目标机平台给出实现；
+     * {@code null} 表示该平台没有这项能力，带 {@code error} 的对象表示有能力但取不到。</p>
+     *
+     * @param host   目标主机
+     * @param pid    进程 ID
+     * @param tid    线程 ID，可空
+     * @param kernel 是否要内核态栈
+     * @return 调用栈；通道不支持返回 null
+     */
+    default com.chua.starter.server.support.model.ProcessStackVO processStack(
+            MsServerHost host, int pid, Long tid, boolean kernel) {
+        return HostOperations.of(this, host).processStack(pid, tid, kernel);
+    }
+
+    /**
+     * 物理内存条列表（SMBIOS）。
+     *
+     * <p>{@code null} = 通道不提供该能力；空列表 = 查到了但没有可用插槽信息
+     * （虚拟机与部分服务器不暴露 SMBIOS），两者含义不同。</p>
+     *
+     * @param host 目标主机
+     * @return 插槽列表；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.MemoryModuleRowVO> memoryModules(MsServerHost host) {
+        return HostOperations.of(this, host).memoryModules();
+    }
+
+    /**
+     * 磁盘 IO 累计计数。
+     *
+     * <p>给的是设备级累计值，不是当前速率。</p>
+     *
+     * @param host 目标主机
+     * @return 设备列表；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.DiskIoRowVO> diskIo(MsServerHost host) {
+        return HostOperations.of(this, host).diskIo();
+    }
+
+    /**
+     * 电池列表。
+     *
+     * <p>台式机与服务器返回空列表是正常结果；{@code null} 才表示通道不支持。</p>
+     *
+     * @param host 目标主机
+     * @return 电池列表；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.BatteryRowVO> batteries(MsServerHost host) {
+        return HostOperations.of(this, host).batteries();
+    }
+
+    /**
+     * 查找句柄 / 模块。
+     *
+     * <p>空列表是正常的「没有匹配项」（用户输入的关键字匹配不到任何东西），
+     * {@code null} 才是「通道不提供该能力」。</p>
+     *
+     * @param host    目标主机
+     * @param keyword 关键字
+     * @param kind    类别
+     * @param limit   条数上限
+     * @return 命中行；通道不支持返回 null
+     */
+    default List<com.chua.starter.server.support.model.FindRowVO> findHandlesOrModules(
+            MsServerHost host, String keyword, String kind, int limit) {
+        return null;
+    }
+
+    /**
+     * 释放内存。
+     *
+     * <p>pid 为空或小于等于 0 时释放全系统工作集；否则释放指定进程工作集。
+     * 默认通道不支持，Windows 本机通道覆写为 sysinformer 动作。</p>
+     *
+     * @param host 目标主机
+     * @param pid  进程 id，可为空
+     * @return 动作结果
+     */
+    default HostActionVO releaseMemory(MsServerHost host, Integer pid) {
+        return HostActionVO.fail("当前通道不支持释放内存");
+    }
+
 }

@@ -3,8 +3,9 @@ package com.chua.starter.server.support.service.impl;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.ssh.support.client.SshClient;
 import com.chua.starter.common.support.log.MdcWrap;
-import com.chua.starter.server.support.client.DockerChannel;
-import com.chua.starter.server.support.client.DockerEngineClient;
+import com.chua.starter.docker.support.DockerChannel;
+import com.chua.starter.docker.support.DockerEngineClient;
+import com.chua.starter.docker.support.DockerHostContext;
 import com.chua.starter.server.support.connection.ConnectionManager;
 import com.chua.starter.server.support.connection.WindowsSshShell;
 import com.chua.starter.server.support.entity.MsServerHost;
@@ -821,7 +822,7 @@ public class WorkbenchServiceImpl implements WorkbenchService {
      * @return true 表示 API 通道
      */
     private static boolean isApiMode(MsServerHost host) {
-        return DockerChannel.isApiMode(host);
+        return DockerChannel.isApiMode(dockerContext(host));
     }
 
     /**
@@ -831,7 +832,20 @@ public class WorkbenchServiceImpl implements WorkbenchService {
      * @return API 客户端
      */
     private static DockerEngineClient apiClient(MsServerHost host) {
-        return DockerChannel.client(host);
+        return DockerChannel.client(dockerContext(host));
+    }
+
+    /**
+     * 由主机实体构造 Docker 通道上下文（工作台只做通道判定与 Docker Engine API 访问，不含凭据）
+     *
+     * @param host 主机实体
+     * @return Docker 主机上下文
+     */
+    private static DockerHostContext dockerContext(MsServerHost host) {
+        return DockerHostContext.ofHost(host.getId(), host.getServerHostName(),
+                host.getServerHostAddress(), host.getServerHostPort(),
+                host.getServerHostOsType(), host.getServerHostDockerMode(),
+                host.getServerHostDockerApiUrl());
     }
 
     /**

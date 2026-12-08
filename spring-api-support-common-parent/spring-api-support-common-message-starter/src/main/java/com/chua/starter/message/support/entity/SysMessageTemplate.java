@@ -10,7 +10,7 @@ import lombok.EqualsAndHashCode;
 /**
  * 消息模板实体
  * <p>
- * 对应表 sys_消息_template，管理各渠道消息模板。
+ * 对应表 sys_message_template，是发送、收信展示与模板管理共用的唯一持久化实体。
  * </p>
  *
  * @since 2026/08/03
@@ -25,13 +25,10 @@ public class SysMessageTemplate extends SysBase {
      * 模板标识 - 主键自增
      */
     @TableId(value = "sys_message_template_id", type = IdType.AUTO)
-    /**
-     * SYS消息模板标识
-    */
     private Integer sysMessageTemplateId;
 
     /**
-     * 提供商标识 - 关联sys_消息_提供者表
+     * 提供商标识，关联 sys_message_provider。
      */
     private Integer sysMessageProviderId;
 
@@ -46,9 +43,24 @@ public class SysMessageTemplate extends SysBase {
     private String sysMessageTemplateName;
 
     /**
-     * 模板类型 - EMAIL/SMS/WECHAT等
+     * 内容类型：text、html、markdown；渠道单独保存。
      */
     private String sysMessageTemplateType;
+
+    /** 邮件主题，支持与正文相同的变量占位符。 */
+    private String sysMessageTemplateTitle;
+
+    /** 消息渠道，如 EMAIL、SMS、PLATFORM。 */
+    private String sysMessageChannel;
+
+    /** 厂商侧模板编码，与内部稳定编码分别保存。 */
+    private String sysMessageExternalCode;
+
+    /** 参数结构定义，保留调用方提交的 JSON Schema。 */
+    private String sysMessageParamSchema;
+
+    /** 变量名清单，逗号分隔，包含正文、主题及额外声明的变量。 */
+    private String sysMessageTemplateVariables;
 
     /**
      * 子类型 - 短信通知/验证码等

@@ -104,6 +104,236 @@ final class WindowsProfileScripts {
                   + "} | ConvertTo-Json -Depth 3 } }";
     }
 
+      /**
+       * 进程已加载模块（DLL）。
+       *
+       * <p>与线程清单同理：{@code ProcessModule} 的 {@code FileVersionInfo} 是嵌套对象，
+       * 必须在脚本里投影成文本，否则前端拿到一坨对象。</p>
+       *
+       * @param pid 进程 ID
+       * @return PowerShell 脚本
+       */
+    static String modules(int pid) {
+        return "$ProgressPreference='SilentlyContinue'; $p=Get-Process -Id " + pid + " -ErrorAction SilentlyContinue; "
+                  + "if(-not $p){ Write-Output '[]'; return }; "
+                  + "try { $p.Modules | ForEach-Object { $m=$_; $v=''; $c=''; "
+                  + "try { $fi=$m.FileVersionInfo; if($fi){ $v=[string]$fi.FileVersion; $c=[string]$fi.CompanyName } } catch { }; "
+                  + "[pscustomobject]@{ Name=[string]$m.ModuleName; Path=[string]$m.FileName; "
+                  + "BaseAddress=('0x{0:X}' -f $m.BaseAddress.ToInt64()); Size=[int64]$m.ModuleMemorySize; "
+                  + "Version=$v; Company=$c } } | ConvertTo-Json -Depth 3 "
+                  + "} catch { Write-Output '[]' }";
+    }
+
+      /**
+       * 进程持有的句柄。
+       *
+       * <p>句柄明细需要 {@code NtQuerySystemInformation(SystemExtendedHandleInformation)}，
+       * PowerShell 内置 cmdlet 给不出来：这里返回能拿到的部分（句柄总数 + 模块映射占用的句柄），
+       * 并在第一条里写明明细缺失的真实原因，避免页面把它当成「只有 1 个句柄」。</p>
+       *
+       * @param pid 进程 ID
+       * @return PowerShell 脚本
+       */
+    static String handles(int pid) {
+        return "$ProgressPreference='SilentlyContinue'; $p=Get-Process -Id " + pid + " -ErrorAction SilentlyContinue; "
+                  + "if(-not $p){ Write-Output '[]'; return }; "
+                  + "$out=@(); $mods=0; try { $mods=($p.Modules | Measure-Object).Count } catch { }; "
+                  + "$out += [pscustomobject]@{ Id='total'; Kind='句柄总数'; "
+                  + "Name=('进程持有 ' + [int64]$p.HandleCount + ' 个句柄，其中 ' + $mods + ' 个是模块映射；"
+                  + "其余明细需 NtQuerySystemInformation，当前通道未提供'); Access='' }; "
+                  + "try { $p.Modules | ForEach-Object { $out += [pscustomobject]@{ Id=('module:' + $_.ModuleName); "
+                  + "Kind='模块映射'; Name=[string]$_.FileName; Access='map' } } } catch { }; "
+                  + "$out | ConvertTo-Json -Depth 3";
+    }
+
+      /**
+       * 进程的虚拟内存映射。
+       *
+       * <p>同句柄：逐段映射需要 {@code VirtualQueryEx}，模块内只在已加载模块级别可见，
+       * 因此按模块给出基址 / 大小 / 类型，不编造权限位。</p>
+       *
+       * @param pid 进程 ID
+       * @return PowerShell 脚本
+       */
+    static String mappings(int pid) {
+        return "$ProgressPreference='SilentlyContinue'; $p=Get-Process -Id " + pid + " -ErrorAction SilentlyContinue; "
+                  + "if(-not $p){ Write-Output '[]'; return }; "
+                  + "try { $p.Modules | ForEach-Object { $m=$_; "
+                  + "[pscustomobject]@{ BaseAddress=('0x{0:X}' -f $m.BaseAddress.ToInt64()); "
+                  + "Size=[int64]$m.ModuleMemorySize; Protection=''; Kind='image'; Path=[string]$m.FileName } } "
+                  + "| ConvertTo-Json -Depth 3 } catch { Write-Output '[]' }";
+    }
+
+      /**
+       * 进程令牌 / 凭据。
+       *
+       * <p>完整性级别与特权清单需要 {@code OpenProcessToken} P/Invoke；命令层能拿到属主与是否提升。
+       * 取不到的字段写进 {@code security_label} 的原因文本，而不是留空让页面误以为「没有特权」。</p>
+       *
+       * @param pid 进程 ID
+       * @return PowerShell 脚本
+       */
+    static String credential(int pid) {
+        return "$ProgressPreference='SilentlyContinue'; $p=Get-Process -Id " + pid + " -ErrorAction SilentlyContinue; "
+                  + "if(-not $p){ Write-Output '{}'; return }; "
+                  + "$owner=''; $ownerErr=''; "
+                  + "try { $o=Get-CimInstance Win32_Process -Filter ('ProcessId=" + pid + "') "
+                  + "| Invoke-CimMethod -MethodName GetOwner -ErrorAction Stop; "
+                  + "if($o -and $o.User){ $owner=([string]$o.Domain + '\\' + [string]$o.User) } "
+                  + "else { $ownerErr='属主需管理员权限（GetOwner 返回空）' } } "
+                  + "catch { $ownerErr='属主读取失败：' + $_.Exception.Message }; "
+                  + "[pscustomobject]@{ Owner=$owner; TokenType=''; ImpersonationLevel=''; IntegrityLevel=''; "
+                  + "Elevated=$null; Groups=@(); Privileges=@(); Capabilities=@(); Seccomp=$null; "
+                  + "NoNewPrivs=$null; "
+                  + "SecurityLabel=($ownerErr + '；完整性级别与特权需 OpenProcessToken，命令层未提供'); "
+                  + "Entitlements=@() } | ConvertTo-Json -Depth 3";
+    }
+
+      /**
+       * 物理内存条（SMBIOS）。
+       *
+       * @return PowerShell 脚本
+       */
+    static String memoryModules() {
+        return "$ProgressPreference='SilentlyContinue'; "
+                  + "Get-CimInstance Win32_PhysicalMemory | ForEach-Object { "
+                  + "[pscustomobject]@{ Slot=[string]$_.DeviceLocator; Capacity=[int64]$_.Capacity; "
+                  + "MemoryType=[string]$_.SMBIOSMemoryType; Speed=[int]$_.Speed; "
+                  + "Manufacturer=[string]$_.Manufacturer; Serial=[string]$_.SerialNumber } } "
+                  + "| ConvertTo-Json -Depth 3";
+    }
+
+      /**
+       * 磁盘 IO 累计计数。
+       *
+       * <p>用 {@code Get-Counter} 读 LogicalDisk 的累计计数：Win32_PerfRawData 的字段名随系统版本漂移，
+       * 计数器路径更稳定。取不到时返回空集。</p>
+       *
+       * @return PowerShell 脚本
+       */
+    static String diskIo() {
+        return "$ProgressPreference='SilentlyContinue'; "
+                  + "try { Get-CimInstance Win32_PerfRawData_PerfDisk_LogicalDisk -ErrorAction Stop "
+                  + "| Where-Object { $_.Name -match '^[A-Za-z]:$' } | ForEach-Object { "
+                  + "[pscustomobject]@{ Name=[string]$_.Name; ReadBytes=[int64]$_.DiskReadBytesPersec; "
+                  + "WrittenBytes=[int64]$_.DiskWriteBytesPersec; ReadCount=[int64]$_.DiskReadsPersec; "
+                  + "WriteCount=[int64]$_.DiskWritesPersec; QueueDepth=$null } } | ConvertTo-Json -Depth 3 "
+                  + "} catch { Write-Output '[]' }";
+    }
+
+      /**
+       * 电池。
+       *
+       * @return PowerShell 脚本
+       */
+    static String batteries() {
+        return "$ProgressPreference='SilentlyContinue'; "
+                  + "Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | ForEach-Object { "
+                  + "[pscustomobject]@{ Name=[string]$_.Name; Percentage=[double]$_.EstimatedChargeRemaining; "
+                  + "State=$(switch([int]$_.BatteryStatus){ 1{'discharging'} 2{'charging'} 3{'full'} default{'unknown'} }); "
+                  + "TimeToEmpty=$null; TimeToFull=$null } } | ConvertTo-Json -Depth 3";
+    }
+
+      /**
+       * 挂起 / 恢复进程所需的 P/Invoke 声明。
+       *
+       * <p>Windows PowerShell 5.1 没有 {@code Suspend-Process}（那是 PowerShell 7 的 cmdlet），
+       * 只能调 {@code ntdll!NtSuspendProcess}。{@code Add-Type} 在同一会话里重复定义同名类型会报错，
+       * 因此先 {@code -as [type]} 探测再定义。</p>
+       *
+       * <p>DllImport 的文件名必须带双引号：这里用 {@code [char]34} 在 PowerShell 里拼出来，
+       * 避免 Java 字符串转义与外壳引号处理之间的来回损耗（实测直接写转义引号会被吞掉）。</p>
+       */
+    private static final String SUSPEND_HELPER = "$q=[char]34; "
+              + "$sig=('using System;using System.Runtime.InteropServices;public static class ChuaNtProc{' "
+              + "+ '[DllImport(' + $q + 'ntdll.dll' + $q + ')] public static extern int NtSuspendProcess(IntPtr h);' "
+              + "+ '[DllImport(' + $q + 'ntdll.dll' + $q + ')] public static extern int NtResumeProcess(IntPtr h);}'); "
+              + "if(-not ('ChuaNtProc' -as [type])){ Add-Type -TypeDefinition $sig -ErrorAction Stop }; ";
+
+      /**
+       * 挂起进程：NtSuspendProcess 挂起全部线程。
+       *
+       * @param pid 进程 ID
+       * @return PowerShell 脚本
+       */
+    static String suspend(int pid) {
+        return "$ProgressPreference='SilentlyContinue'; " + SUSPEND_HELPER
+                  + "$p=Get-Process -Id " + pid + " -ErrorAction Stop; "
+                  + "$rc=[ChuaNtProc]::NtSuspendProcess($p.Handle); "
+                  + "if($rc -ne 0){ throw ('NtSuspendProcess 失败，NTSTATUS=0x{0:X8}' -f $rc) }; "
+                  + "'suspended'";
+    }
+
+      /**
+       * 恢复进程：NtResumeProcess 恢复全部线程。
+       *
+       * @param pid 进程 ID
+       * @return PowerShell 脚本
+       */
+    static String resume(int pid) {
+        return "$ProgressPreference='SilentlyContinue'; " + SUSPEND_HELPER
+                  + "$p=Get-Process -Id " + pid + " -ErrorAction Stop; "
+                  + "$rc=[ChuaNtProc]::NtResumeProcess($p.Handle); "
+                  + "if($rc -ne 0){ throw ('NtResumeProcess 失败，NTSTATUS=0x{0:X8}' -f $rc) }; "
+                  + "'resumed'";
+    }
+
+      /**
+       * 读进程处于挂起态的线程数：挂起态在 .NET 里表现为 {@code WaitReason=Suspended}。
+       *
+       * @param pid 进程 ID
+       * @return PowerShell 脚本，输出一个整数
+       */
+    static String suspendedThreads(int pid) {
+        return "$ProgressPreference='SilentlyContinue'; "
+                  + "$p=Get-Process -Id " + pid + " -ErrorAction SilentlyContinue; "
+                  + "if(-not $p){ Write-Output -1 } else { "
+                  + "@($p.Threads | Where-Object { $_.WaitReason -eq 'Suspended' }).Count }";
+    }
+
+      /**
+       * 设置进程优先级类。
+       *
+       * @param pid      进程 ID
+       * @param priority 优先级类名
+       * @return PowerShell 脚本
+       */
+    static String setPriority(int pid, String priority) {
+        return "$ProgressPreference='SilentlyContinue'; "
+                  + "$p=Get-Process -Id " + pid + " -ErrorAction Stop; "
+                  + "$p.PriorityClass='" + priority + "'; "
+                  + "'priority=' + [string]$p.PriorityClass";
+    }
+
+      /**
+       * 设置进程 CPU 亲和。
+       *
+       * <p>Windows 的 {@code ProcessorAffinity} 是单个 {@code IntPtr} 位掩码，最多表达 64 个处理器；
+       * 超过 64 核需要处理器组 API，本方法不覆盖，由上层限制。</p>
+       *
+       * @param pid  进程 ID
+       * @param mask 处理器亲和掩码（十进制）
+       * @return PowerShell 脚本
+       */
+    static String setAffinity(int pid, long mask) {
+        return "$ProgressPreference='SilentlyContinue'; "
+                  + "$p=Get-Process -Id " + pid + " -ErrorAction Stop; "
+                  + "$p.ProcessorAffinity=[IntPtr]([int64]" + mask + "); "
+                  + "'affinity=' + [string]$p.ProcessorAffinity";
+    }
+
+      /**
+       * 读进程当前 CPU 亲和掩码。
+       *
+       * @param pid 进程 ID
+       * @return PowerShell 脚本
+       */
+    static String affinity(int pid) {
+        return "$ProgressPreference='SilentlyContinue'; "
+                  + "$p=Get-Process -Id " + pid + " -ErrorAction SilentlyContinue; "
+                  + "if($p){ [int64]$p.ProcessorAffinity } else { -1 }";
+    }
+
     static {
         NETWORK = "$ProgressPreference='SilentlyContinue'; $n=@{}; "
                   + "try { foreach($i in (Get-NetIPInterface -AddressFamily IPv4 -ErrorAction Stop)){ $n[[string]$i.InterfaceAlias]=[int]$i"

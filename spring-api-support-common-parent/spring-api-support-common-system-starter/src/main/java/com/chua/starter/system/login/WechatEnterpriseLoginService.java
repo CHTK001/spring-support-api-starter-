@@ -1,6 +1,7 @@
 package com.chua.starter.system.login;
 
 import com.chua.common.support.utils.DigestUtils;
+import com.chua.starter.account.manage.login.SysLoginAccount;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
@@ -37,6 +38,10 @@ public class WechatEnterpriseLoginService extends AbstractUserLoginService {
     */
     private SysUserThirdPartyService sysUserThirdPartyService;
 
+    /** 登录账号第三方绑定桥接。 */
+    @Autowired
+    private LoginAccountThirdPartyBridge loginAccountThirdPartyBridge;
+
     @Override
     /**
      * 获取login类型前缀
@@ -70,28 +75,31 @@ public class WechatEnterpriseLoginService extends AbstractUserLoginService {
     public UserResume checkLogin(String userId, String password, String address, Object ext) {
         log.debug("企业微信登录请求: userId={}, IP={}", userId, address);
 
-        // 查询第三方绑定关系
-        SysUserThirdParty thirdParty = sysUserThirdPartyService.getByThirdPartyUid(
-                SysUserThirdParty.Type.WECHAT_ENTERPRISE.name(), userId);
+        // 优先按登录账号的第三方绑定查用户；没有账号绑定时回退旧 sys_user_third_party
+        SysUser user = null;
+        SysLoginAccount account = loginAccountThirdPartyBridge.findAccount("WECHAT_ENTERPRISE", userId);
+        if (account != null) {
+            user = sysUserMapper.selectById(account.getSysUserId());
+        } else {
+            SysUserThirdParty thirdParty = sysUserThirdPartyService.getByThirdPartyUid(
+                    SysUserThirdParty.Type.WECHAT_ENTERPRISE.name(), userId);
+            if (thirdParty != null && thirdParty.getSysUserId() != null) {
+                user = sysUserMapper.selectById(thirdParty.getSysUserId());
+            }
+        }
 
-        if (thirdParty == null || thirdParty.getSysUserId() == null) {
+        if (null == user) {
             log.warn("企业微信登录失败: 未找到关联用户 userId={}", userId);
             return new UserResume("账号未绑定，请先绑定企业微信账号");
         }
 
-        // 查询系统用户
-        SysUser user = sysUserMapper.selectById(thirdParty.getSysUserId());
-        if (null == user) {
-            log.warn("企业微信登录失败: 关联的系统用户不存在 sysUserId={}", thirdParty.getSysUserId());
-            return new UserResume("账号不存在");
-        }
-
         if (SystemConstant.USER_STATUS_ENABLED != user.getSysUserStatus()) {
-            log.warn("企业微信登录失败: 账户已禁用 sysUserId={}", thirdParty.getSysUserId());
+            log.warn("企业微信登录失败: 账户已禁用 sysUserId={}", user.getSysUserId());
             return new UserResume("账号已被禁用");
         }
 
         log.info("企业微信登录成功: {} (ID:{}), wxUserId={}", user.getSysUserUsername(), user.getSysUserId(), userId);
+        loginAccountThirdPartyBridge.ensureBinding("WECHAT_ENTERPRISE", user, userId);
         return loginInfo(user.getSysUserUsername(), user, address);
     }
 

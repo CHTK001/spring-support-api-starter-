@@ -3,7 +3,7 @@ package com.chua.starter.service.support;
 /**
  * 服务器邮件发信能力探测点。
  *
- * <p>邮件 / 短信的配置与发送已统一收口到账号管理（{@code spring-support-account-starter}），
+ * <p>邮件 / 短信的配置与发送已统一收口到账号管理（{@code spring-api-support-common-account-starter}），
  * 但设置接口所在的通用服务模块不能反向依赖账号模块（账号模块会带入自己的控制器与建表脚本，
  * 视频 / OAuth / 监控等宿主也被迫承担这些依赖）。因此这里只留一个结论型接口：</p>
  *

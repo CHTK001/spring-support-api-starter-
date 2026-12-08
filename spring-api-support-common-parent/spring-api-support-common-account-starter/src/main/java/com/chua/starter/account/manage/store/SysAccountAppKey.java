@@ -106,6 +106,21 @@ public class SysAccountAppKey implements Serializable {
     private Long lastUsedAt;
 
     /**
+     * 调用上限次数（0 表示不限制）。
+     *
+     * <p>按累计成功调用计数，达到上限后拒绝继续使用；轮换 Secret 不清零，
+     * 需要恢复请在编辑里把上限调大或置 0。</p>
+     */
+    @TableField("sys_account_app_key_call_limit")
+    private Long callLimit;
+
+    /**
+     * 已用调用次数（只统计成功鉴权）
+     */
+    @TableField("sys_account_app_key_call_count")
+    private Long callCount;
+
+    /**
      * 逻辑删除（0 正常 / 1 已删除）
      */
     @TableField("sys_account_app_key_deleted")

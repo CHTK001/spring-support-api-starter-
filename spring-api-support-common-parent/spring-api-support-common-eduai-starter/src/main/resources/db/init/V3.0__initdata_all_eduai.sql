@@ -30255,18 +30255,11 @@ WHERE collect_flow_code = 'edu_hanzi_3500'
 --   「长」只有 cháng，老师要按 háng / chóng / zhǎng 检索时一条都查不到 ——
 --   这不是检索功能缺失，是**数据缺口**。
 --
--- 本文件做两件事：
+-- 本文件做一件事：
 --   1. 把常用多音字的全部读音补进 hanzi_pinyin（逗号分隔）；
---   2. 把教材里高频的通假字关系写进 edu_hanzi_tongjia（本字 → 借字）。
 --
 -- 幂等：
---   · 多音字用 UPDATE ... WHERE hanzi_char = 'x'，重复执行结果一致；
---   · 通假字用 INSERT ... SELECT ... WHERE NOT EXISTS（按「本字 id + 借字」判重），
---     且以 hanzi_char 关联本字 id，不写死自增主键（换库也不会错位）。
---
--- 为什么不用 INSERT IGNORE：
---   H2 的脚本转换器会把 INSERT IGNORE 剥成 INSERT（见 H2ScriptConverter#INSERT_IGNORE），
---   重复执行会撞唯一键。WHERE NOT EXISTS 在 MySQL 与 H2 上语义一致，是两族库都能用的写法。
+--   · 多音字用 UPDATE ... WHERE hanzi_char = 'x'，重复执行结果一致。
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -30335,139 +30328,6 @@ UPDATE edu_hanzi SET hanzi_pinyin = 'jī,jǐ' WHERE hanzi_char = '几';
 UPDATE edu_hanzi SET hanzi_pinyin = 'huá,huà' WHERE hanzi_char = '划';
 UPDATE edu_hanzi SET hanzi_pinyin = 'dōu,dū' WHERE hanzi_char = '督';
 
--- ---------------------------------------------------------------------
--- 二、通假字：本字 → 借字（教材高频，按「本字 id + 借字」判重）
---
--- 口径：本字是库里已有的那一条记录，借字写在 edu_hanzi_tongjia。
--- 检索时两个方向都通：搜本字命中本字行，搜借字也能命中本字行。
--- 这里只收**有明确教材出处**的几组，不做大规模臆测。
--- ---------------------------------------------------------------------
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '悦', '说，通「悦」，愉快（《论语》「不亦说乎」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '说'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '悦');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '披', '被，通「披」，穿着（《周亚夫军细柳》「军士吏被甲」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '被'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '披');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '智', '知，通「智」，智慧（《两小儿辩日》「孰为汝多知乎」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '知'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '智');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '返', '反，通「返」，返回（《三人成虎》「庞恭从邯郸反」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '反'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '返');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '邀', '要，通「邀」，邀请（《桃花源记》「便要还家」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '要'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '邀');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '着', '著，通「着」，穿（《木兰诗》「著我旧时裳」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '著'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '着');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '贴', '帖，通「贴」，粘贴（《木兰诗》「对镜帖花黄」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '帖'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '贴');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '伙', '火，通「伙」，同伴（《木兰诗》「出门看火伴」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '火'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '伙');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '原', '元，通「原」，本来（《示儿》「死去元知万事空」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '元'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '原');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '才', '裁，通「才」，仅仅（《山市》「裁如星点」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '裁'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '才');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '无', '乌，通「无」，没有（《山市》「一切乌有」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '乌'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '无');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '耶', '邪，通「耶」，语气词（《周亚夫军细柳》「可得而犯邪」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '邪'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '耶');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '轼', '式，通「轼」，车前横木（《周亚夫军细柳》「改容式车」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '式'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '轼');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '垄', '陇，通「垄」，田埂（《兵车行》「禾生陇亩无东西」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '陇'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '垄');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '常', '长，通「常」，经常（《酒泉子》「长忆观潮」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '长'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '常');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '否', '不，通「否」（《陌上桑》「宁可共载不」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '不'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '否');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '撼', '感，通「撼」，动摇（《野有死麕》「无感我帨兮」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '感'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '撼');
-
-INSERT INTO edu_hanzi_tongjia (tongjia_hanzi_id, tongjia_char, tongjia_note)
-SELECT h.hanzi_id, '宴', '讌，通「宴」，宴饮（《短歌行》「契阔谈讌」）'
-FROM edu_hanzi h
-WHERE h.hanzi_char = '讌'
-  AND NOT EXISTS (SELECT 1 FROM edu_hanzi_tongjia t
-                  WHERE t.tongjia_hanzi_id = h.hanzi_id AND t.tongjia_char = '宴');
-
 -- =====================================================================
 -- [9] 语料采集流程数据修复（原 V2.7 / V2.8 / V2.9 / V2.10 / V2.14 /
 --      V2.15 / V2.16 / V2.18 增量脚本，本次收敛已删除，语句并入本节）
@@ -30525,7 +30385,7 @@ WHERE `collect_flow_code` = 'edu_poem_songci'
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, '.CLOB', '.json'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%.CLOB%';
 
 -- ---------------------------------------------------------------------
@@ -30537,19 +30397,19 @@ WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, '.CLOB', '.json'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%.CLOB%';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'xinhuaat master', 'xinhua@master'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%xinhuaat master%';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'at master/', '@master/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%at master/%';
 
 -- ---------------------------------------------------------------------
@@ -30558,13 +30418,13 @@ WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'xinhuaat master', 'xinhua/master'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%xinhuaat master%';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'at master', '/master'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%at master%';
 
 -- ---------------------------------------------------------------------
@@ -30585,55 +30445,55 @@ WHERE `collect_task_status` IN ('READY', 'RUNNING');
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'pwxcoo/chinese-xinhuaat ', 'pwxcoo/chinese-xinhua/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%pwxcoo/chinese-xinhuaat %';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'chinese-poetry/chinese-poetry-zhCNat ', 'chinese-poetry/chinese-poetry-zhCN/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%chinese-poetry/chinese-poetry-zhCNat %';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'chinese-poetry/chinese-poetryat ', 'chinese-poetry/chinese-poetry/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%chinese-poetry/chinese-poetryat %';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, '7jul/yuwen_wordsat ', '7jul/yuwen_words/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%7jul/yuwen_wordsat %';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'https://fastly.jsdelivr.net/gh/', 'https://raw.githubusercontent.com/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%fastly.jsdelivr.net/gh/%';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'https://cdn.jsdelivr.net/gh/', 'https://raw.githubusercontent.com/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%cdn.jsdelivr.net/gh/%';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'https://ghfast.top/https://raw.githubusercontent.com/', 'https://raw.githubusercontent.com/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%ghfast.top/https://raw.githubusercontent.com/%';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, 'https://raw.githubusercontent.com/', 'https://ghfast.top/https://raw.githubusercontent.com/'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%https://raw.githubusercontent.com/%';
 
 UPDATE `collect_flow`
 SET `collect_flow_dsl` = REPLACE(`collect_flow_dsl`, '"name":"timeout","value":"300000"', '"name":"timeout","value":"900000"'),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_dsl` LIKE '%"name":"timeout","value":"300000"%';
 
 -- ---------------------------------------------------------------------
@@ -30642,7 +30502,7 @@ WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
 UPDATE `collect_flow`
 SET `collect_flow_remark` = REPLACE(`collect_flow_remark`, '.CLOB', ''),
     `update_time` = CURRENT_TIMESTAMP
-WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
+WHERE LEFT(`collect_flow_code`, 4) = 'edu_'
   AND `collect_flow_remark` LIKE '%.CLOB%';
 
 -- ---------------------------------------------------------------------
@@ -30652,3 +30512,159 @@ WHERE `collect_flow_code` LIKE 'edu\_%' ESCAPE '\'
 DELETE FROM `edu_fun_config`
 WHERE `fun_config_grade_level` IS NULL
   AND `module_code` IN ('INSECT', 'IDIOM_GAME', 'poem-challenge', 'IDIOM_BANK', 'poem-game');
+
+-- moved from V3.1 init: collect_flow edu_word_ci_xinhua (idempotent NOT EXISTS)
+INSERT INTO `collect_flow`
+    (`collect_flow_name`, `collect_flow_category_id`, `collect_flow_code`, `collect_flow_dsl`,
+     `collect_flow_cron`, `collect_flow_status`, `collect_flow_concurrency`, `collect_flow_running`,
+     `collect_flow_thread_count`, `collect_flow_remark`, `collect_flow_last_exec_time`,
+     `collect_flow_exec_count`, `collect_flow_is_deleted`, `create_time`, `update_time`)
+SELECT
+    '词语采集·汉语词典',
+    0,
+    'edu_word_ci_xinhua',
+    '{"name":"词语采集·汉语词典","threadCount":4,"headers":[],"cookies":[],"variables":[],"nodes":[{"id":"start","shape":"start","name":"开始","x":40,"y":160,"params":[{"name":"urls","value":"https://raw.githubusercontent.com/pwxcoo/chinese-xinhua/master/data/ci.json"}],"fields":[]},{"id":"req","shape":"request","name":"抓取汉语词典","x":260,"y":160,"params":[{"name":"url","value":"${url[0]}"},{"name":"method","value":"GET"},{"name":"saveDocument","value":"0"},{"name":"timeout","value":"600000"},{"name":"retry","value":"3"},{"name":"retryInterval","value":"3000"},{"name":"outputVariable","value":"respCi"}],"fields":[]},{"id":"ext","shape":"extract","name":"抽取词语与释义","x":480,"y":160,"params":[{"name":"source","value":"${respCiJson}"},{"name":"mode","value":"list"},{"name":"outputVariable","value":"rows"}],"fields":[{"name":"ci","parserType":"JSONPATH","expression":"ci"},{"name":"explanation","parserType":"JSONPATH","expression":"explanation"}]},{"id":"sql","shape":"sql","name":"查已存在词语","x":700,"y":160,"params":[{"name":"datasource","value":"app"},{"name":"statement","value":"SELECT word_content AS k FROM edu_word"},{"name":"outputVariable","value":"existing"}],"fields":[]},{"id":"scr","shape":"script","name":"过滤已存在","x":920,"y":160,"params":[{"name":"script","value":"def seen=(existing?:[])*.k as Set; rows.unique{ it.ci }.findAll{ it.ci && !seen.contains(it.ci) }"},{"name":"outputVariable","value":"fresh"}],"fields":[]},{"id":"out","shape":"output","name":"写入 edu_word","x":1140,"y":160,"params":[{"name":"each","value":"${fresh}"},{"name":"key","value":"${ci}"},{"name":"datasource","value":"app"},{"name":"targetTable","value":"edu_word"},{"name":"cell:word_content","value":"${ci}"},{"name":"cell:word_meaning","value":"${explanation}"},{"name":"cell:word_kind","value":"WORD"},{"name":"cell:word_grade_level","value":"小学"},{"name":"cell:word_status","value":"1"}],"fields":[]},{"id":"end","shape":"end","name":"结束","x":1360,"y":160,"params":[]}],"edges":[{"id":"e1","from":"start","to":"req"},{"id":"e2","from":"req","to":"ext"},{"id":"e3","from":"ext","to":"sql"},{"id":"e4","from":"sql","to":"scr"},{"id":"e5","from":"scr","to":"out"},{"id":"e6","from":"out","to":"end"}]}',
+    NULL,
+    0,
+    1,
+    0,
+    4,
+    '词语采集：公开数据集 chinese-xinhua 的 ci.json（约 26 万条词语），按 word_content 去重后写入 edu_word。源里没有拼音与近义/反义/同音词，这几列留空由页面维护；词与释义采集完即可按整词、释义检索。该文件 26MB，只能走 raw.githubusercontent（jsDelivr 对 >20MB 直接 403），一次执行约数分钟。默认停用：请在采集平台设置 cron 后启用，或点「立即执行」取数。注意「试运行」不落库，去重判断不生效。',
+    NULL,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM `collect_flow` WHERE `collect_flow_code` = 'edu_word_ci_xinhua'
+);
+
+-- moved from V3.1 init: collect_flow edu_xiehouyu_xinhua (idempotent NOT EXISTS)
+INSERT INTO `collect_flow`
+    (`collect_flow_name`, `collect_flow_category_id`, `collect_flow_code`, `collect_flow_dsl`,
+     `collect_flow_cron`, `collect_flow_status`, `collect_flow_concurrency`, `collect_flow_running`,
+     `collect_flow_thread_count`, `collect_flow_remark`, `collect_flow_last_exec_time`,
+     `collect_flow_exec_count`, `collect_flow_is_deleted`, `create_time`, `update_time`)
+SELECT
+    '歇后语采集·chinese-xinhua',
+    0,
+    'edu_xiehouyu_xinhua',
+    '{"name":"歇后语采集·chinese-xinhua","threadCount":4,"headers":[],"cookies":[],"variables":[],"nodes":[{"id":"start","shape":"start","name":"开始","x":40,"y":160,"params":[{"name":"urls","value":"https://raw.githubusercontent.com/pwxcoo/chinese-xinhua/master/data/xiehouyu.json"}],"fields":[]},{"id":"req","shape":"request","name":"抓取歇后语数据集","x":260,"y":160,"params":[{"name":"url","value":"${url[0]}"},{"name":"method","value":"GET"},{"name":"saveDocument","value":"0"},{"name":"timeout","value":"120000"},{"name":"outputVariable","value":"respXhy"}],"fields":[]},{"id":"ext","shape":"extract","name":"抽取引子与后语","x":480,"y":160,"params":[{"name":"source","value":"${respXhyJson}"},{"name":"mode","value":"list"},{"name":"outputVariable","value":"rows"}],"fields":[{"name":"riddle","parserType":"JSONPATH","expression":"riddle"},{"name":"answer","parserType":"JSONPATH","expression":"answer"}]},{"id":"sql","shape":"sql","name":"查已存在歇后语","x":700,"y":160,"params":[{"name":"datasource","value":"app"},{"name":"statement","value":"SELECT word_content AS k FROM edu_word WHERE word_kind = ''XIEHOUYU''"},{"name":"outputVariable","value":"existing"}],"fields":[]},{"id":"scr","shape":"script","name":"拼整句并过滤","x":920,"y":160,"params":[{"name":"script","value":"def seen=(existing?:[])*.k as Set; def rows2=rows.findAll{ it.riddle && it.answer }; rows2.collect{ [content: it.riddle + ''——'' + it.answer, riddle: it.riddle, answer: it.answer] }.unique{ it.content }.findAll{ !seen.contains(it.content) }"},{"name":"outputVariable","value":"fresh"}],"fields":[]},{"id":"out","shape":"output","name":"写入 edu_word（歇后语）","x":1140,"y":160,"params":[{"name":"each","value":"${fresh}"},{"name":"key","value":"${content}"},{"name":"datasource","value":"app"},{"name":"targetTable","value":"edu_word"},{"name":"cell:word_content","value":"${content}"},{"name":"cell:word_meaning","value":"${answer}"},{"name":"cell:word_structure","value":"${riddle}"},{"name":"cell:word_kind","value":"XIEHOUYU"},{"name":"cell:word_grade_level","value":"小学"},{"name":"cell:word_status","value":"1"}],"fields":[]},{"id":"end","shape":"end","name":"结束","x":1360,"y":160,"params":[]}],"edges":[{"id":"e1","from":"start","to":"req"},{"id":"e2","from":"req","to":"ext"},{"id":"e3","from":"ext","to":"sql"},{"id":"e4","from":"sql","to":"scr"},{"id":"e5","from":"scr","to":"out"},{"id":"e6","from":"out","to":"end"}]}',
+    NULL,
+    0,
+    1,
+    0,
+    4,
+    '歇后语采集：公开数据集 chinese-xinhua 的 xiehouyu.json（约 1.4 万条），把「引子——后语」拼成整句写入 edu_word，word_kind=XIEHOUYU；引子存结构位、后语存释义位，原始两段信息不丢。按整句去重，可反复执行续采。默认停用。',
+    NULL,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM `collect_flow` WHERE `collect_flow_code` = 'edu_xiehouyu_xinhua'
+);
+
+-- moved from V3.1 init: collect_flow edu_question_idiom (idempotent NOT EXISTS)
+INSERT INTO `collect_flow`
+    (`collect_flow_name`, `collect_flow_category_id`, `collect_flow_code`, `collect_flow_dsl`,
+     `collect_flow_cron`, `collect_flow_status`, `collect_flow_concurrency`, `collect_flow_running`,
+     `collect_flow_thread_count`, `collect_flow_remark`, `collect_flow_last_exec_time`,
+     `collect_flow_exec_count`, `collect_flow_is_deleted`, `create_time`, `update_time`)
+SELECT
+    '题库采集·成语典故',
+    0,
+    'edu_question_idiom',
+    '{"name":"题库采集·成语典故","threadCount":4,"headers":[],"cookies":[],"variables":[],"nodes":[{"id":"start","shape":"start","name":"开始","x":40,"y":160,"params":[{"name":"urls","value":"https://raw.githubusercontent.com/pwxcoo/chinese-xinhua/master/data/idiom.json"}],"fields":[]},{"id":"req","shape":"request","name":"抓取成语数据集","x":260,"y":160,"params":[{"name":"url","value":"${url[0]}"},{"name":"method","value":"GET"},{"name":"saveDocument","value":"0"},{"name":"timeout","value":"300000"},{"name":"outputVariable","value":"respIdiom"}],"fields":[]},{"id":"ext","shape":"extract","name":"抽取成语字段","x":480,"y":160,"params":[{"name":"source","value":"${respIdiomJson}"},{"name":"mode","value":"list"},{"name":"outputVariable","value":"rows"}],"fields":[{"name":"word","parserType":"JSONPATH","expression":"word"},{"name":"explanation","parserType":"JSONPATH","expression":"explanation"},{"name":"derivation","parserType":"JSONPATH","expression":"derivation"},{"name":"example","parserType":"JSONPATH","expression":"example"}]},{"id":"sql","shape":"sql","name":"查已存在题干","x":700,"y":160,"params":[{"name":"datasource","value":"app"},{"name":"statement","value":"SELECT question_stem AS k FROM edu_question WHERE question_source_type = ''CRAWL''"},{"name":"outputVariable","value":"existing"}],"fields":[]},{"id":"scr","shape":"script","name":"成语转题并过滤","x":920,"y":160,"params":[{"name":"script","value":"def seen=(existing?:[])*.k as Set; def rows2=rows.findAll{ it.word && it.explanation }; rows2.collect{ def stem=''下列释义所指的成语是什么？'' + it.explanation.toString().take(600) + (it.derivation ? ''（出处：'' + it.derivation.toString().take(200) + ''）'' : ''''); [stem: stem, word: it.word, explanation: it.explanation, example: it.example] }.unique{ it.stem }.findAll{ !seen.contains(it.stem) }"},{"name":"outputVariable","value":"fresh"}],"fields":[]},{"id":"out","shape":"output","name":"写入 edu_question","x":1140,"y":160,"params":[{"name":"each","value":"${fresh}"},{"name":"key","value":"${stem}"},{"name":"datasource","value":"app"},{"name":"targetTable","value":"edu_question"},{"name":"cell:question_type","value":"FILL"},{"name":"cell:question_subject","value":"语文"},{"name":"cell:question_grade_level","value":"小学"},{"name":"cell:question_grade","value":"一年级"},{"name":"cell:question_difficulty","value":"3"},{"name":"cell:question_score","value":"5"},{"name":"cell:question_stem","value":"${stem}"},{"name":"cell:question_answer","value":"${word}"},{"name":"cell:question_analysis","value":"${example}"},{"name":"cell:question_source","value":"chinese-xinhua/idiom.json"},{"name":"cell:question_source_type","value":"CRAWL"},{"name":"cell:question_audit_status","value":"0"},{"name":"cell:question_status","value":"1"}],"fields":[]},{"id":"end","shape":"end","name":"结束","x":1360,"y":160,"params":[]}],"edges":[{"id":"e1","from":"start","to":"req"},{"id":"e2","from":"req","to":"ext"},{"id":"e3","from":"ext","to":"sql"},{"id":"e4","from":"sql","to":"scr"},{"id":"e5","from":"scr","to":"out"},{"id":"e6","from":"out","to":"end"}]}',
+    NULL,
+    0,
+    1,
+    0,
+    4,
+    '题库采集：公开数据集 chinese-xinhua 的 idiom.json（约 3 万条成语典故），逐条转成「给释义猜成语」的填空题写入 edu_question（题型 FILL、学科语文、来源类型 CRAWL、审核状态待审核）。题干带出处、解析带例句，老师可在题库管理里逐条审核通过后直接用于组卷。按题干去重（edu_question 的题干有唯一键），可反复执行续采。默认停用。',
+    NULL,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM `collect_flow` WHERE `collect_flow_code` = 'edu_question_idiom'
+);
+
+-- moved from V3.1 init: collect_flow edu_question_tangpoem (idempotent NOT EXISTS)
+INSERT INTO `collect_flow`
+    (`collect_flow_name`, `collect_flow_category_id`, `collect_flow_code`, `collect_flow_dsl`,
+     `collect_flow_cron`, `collect_flow_status`, `collect_flow_concurrency`, `collect_flow_running`,
+     `collect_flow_thread_count`, `collect_flow_remark`, `collect_flow_last_exec_time`,
+     `collect_flow_exec_count`, `collect_flow_is_deleted`, `create_time`, `update_time`)
+SELECT
+    '题库采集·唐诗名句',
+    0,
+    'edu_question_tangpoem',
+    '{"name":"题库采集·唐诗名句","threadCount":4,"headers":[],"cookies":[],"variables":[],"nodes":[{"id":"start","shape":"start","name":"开始","x":40,"y":160,"params":[{"name":"urls","value":"https://raw.githubusercontent.com/chinese-poetry/chinese-poetry-zhCN/master/poetry/poet.tang.0.json"}],"fields":[]},{"id":"req","shape":"request","name":"抓取全唐诗分片","x":260,"y":160,"params":[{"name":"url","value":"${url[0]}"},{"name":"method","value":"GET"},{"name":"saveDocument","value":"0"},{"name":"timeout","value":"300000"},{"name":"outputVariable","value":"respTang"}],"fields":[]},{"id":"ext","shape":"extract","name":"抽取诗词字段","x":480,"y":160,"params":[{"name":"source","value":"${respTangJson}"},{"name":"mode","value":"list"},{"name":"outputVariable","value":"rows"}],"fields":[{"name":"title","parserType":"JSONPATH","expression":"title"},{"name":"author","parserType":"JSONPATH","expression":"author"},{"name":"paragraphs","parserType":"JSONPATH","expression":"paragraphs"}]},{"id":"sql","shape":"sql","name":"查已存在题干","x":700,"y":160,"params":[{"name":"datasource","value":"app"},{"name":"statement","value":"SELECT question_stem AS k FROM edu_question WHERE question_source_type = ''CRAWL''"},{"name":"outputVariable","value":"existing"}],"fields":[]},{"id":"scr","shape":"script","name":"诗句转题并过滤","x":920,"y":160,"params":[{"name":"script","value":"def seen=(existing?:[])*.k as Set; def rows2=rows.findAll{ it.paragraphs instanceof List && it.paragraphs.size() >= 2 }; rows2.collect{ def first=it.paragraphs[0].toString(); def second=it.paragraphs[1].toString(); def stem=''补全下句：'' + first + '' ____（'' + it.title + '' · '' + it.author + ''）''; [stem: stem, answer: second, full: it.paragraphs.join(''\\\\n'')] }.unique{ it.stem }.findAll{ !seen.contains(it.stem) }"},{"name":"outputVariable","value":"fresh"}],"fields":[]},{"id":"out","shape":"output","name":"写入 edu_question","x":1140,"y":160,"params":[{"name":"each","value":"${fresh}"},{"name":"key","value":"${stem}"},{"name":"datasource","value":"app"},{"name":"targetTable","value":"edu_question"},{"name":"cell:question_type","value":"FILL"},{"name":"cell:question_subject","value":"语文"},{"name":"cell:question_grade_level","value":"小学"},{"name":"cell:question_grade","value":"一年级"},{"name":"cell:question_difficulty","value":"2"},{"name":"cell:question_score","value":"5"},{"name":"cell:question_stem","value":"${stem}"},{"name":"cell:question_answer","value":"${answer}"},{"name":"cell:question_analysis","value":"${full}"},{"name":"cell:question_source","value":"chinese-poetry/poet.tang.0.json"},{"name":"cell:question_source_type","value":"CRAWL"},{"name":"cell:question_audit_status","value":"0"},{"name":"cell:question_status","value":"1"}],"fields":[]},{"id":"end","shape":"end","name":"结束","x":1360,"y":160,"params":[]}],"edges":[{"id":"e1","from":"start","to":"req"},{"id":"e2","from":"req","to":"ext"},{"id":"e3","from":"ext","to":"sql"},{"id":"e4","from":"sql","to":"scr"},{"id":"e5","from":"scr","to":"out"},{"id":"e6","from":"out","to":"end"}]}',
+    NULL,
+    0,
+    1,
+    0,
+    4,
+    '题库采集：开源《全唐诗》简体镜像 chinese-poetry-zhCN 的 poet.tang.0.json 分片，把每首前两句转成「补全下句」的填空题写入 edu_question（题型 FILL、学科语文、解析存全诗）。只取段落数 ≥2 的诗。本仓库只灌这一个分片，其余分片自行在开始节点加种子 URL。按题干去重，可反复执行。默认停用。',
+    NULL,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM `collect_flow` WHERE `collect_flow_code` = 'edu_question_tangpoem'
+);
+
+-- moved from V3.1 init: collect_flow edu_question_songpoem (idempotent NOT EXISTS)
+INSERT INTO `collect_flow`
+    (`collect_flow_name`, `collect_flow_category_id`, `collect_flow_code`, `collect_flow_dsl`,
+     `collect_flow_cron`, `collect_flow_status`, `collect_flow_concurrency`, `collect_flow_running`,
+     `collect_flow_thread_count`, `collect_flow_remark`, `collect_flow_last_exec_time`,
+     `collect_flow_exec_count`, `collect_flow_is_deleted`, `create_time`, `update_time`)
+SELECT
+    '题库采集·宋诗名句',
+    0,
+    'edu_question_songpoem',
+    '{"name":"题库采集·宋诗名句","threadCount":4,"headers":[],"cookies":[],"variables":[],"nodes":[{"id":"start","shape":"start","name":"开始","x":40,"y":160,"params":[{"name":"urls","value":"https://raw.githubusercontent.com/chinese-poetry/chinese-poetry-zhCN/master/poetry/poet.song.0.json"}],"fields":[]},{"id":"req","shape":"request","name":"抓取宋诗分片","x":260,"y":160,"params":[{"name":"url","value":"${url[0]}"},{"name":"method","value":"GET"},{"name":"saveDocument","value":"0"},{"name":"timeout","value":"300000"},{"name":"outputVariable","value":"respSong"}],"fields":[]},{"id":"ext","shape":"extract","name":"抽取诗词字段","x":480,"y":160,"params":[{"name":"source","value":"${respSongJson}"},{"name":"mode","value":"list"},{"name":"outputVariable","value":"rows"}],"fields":[{"name":"title","parserType":"JSONPATH","expression":"title"},{"name":"author","parserType":"JSONPATH","expression":"author"},{"name":"paragraphs","parserType":"JSONPATH","expression":"paragraphs"}]},{"id":"sql","shape":"sql","name":"查已存在题干","x":700,"y":160,"params":[{"name":"datasource","value":"app"},{"name":"statement","value":"SELECT question_stem AS k FROM edu_question WHERE question_source_type = ''CRAWL''"},{"name":"outputVariable","value":"existing"}],"fields":[]},{"id":"scr","shape":"script","name":"诗句转题并过滤","x":920,"y":160,"params":[{"name":"script","value":"def seen=(existing?:[])*.k as Set; def rows2=rows.findAll{ it.paragraphs instanceof List && it.paragraphs.size() >= 2 }; rows2.collect{ def first=it.paragraphs[0].toString(); def second=it.paragraphs[1].toString(); def stem=''补全下句：'' + first + '' ____（'' + it.title + '' · '' + it.author + ''）''; [stem: stem, answer: second, full: it.paragraphs.join(''\\\\n'')] }.unique{ it.stem }.findAll{ !seen.contains(it.stem) }"},{"name":"outputVariable","value":"fresh"}],"fields":[]},{"id":"out","shape":"output","name":"写入 edu_question","x":1140,"y":160,"params":[{"name":"each","value":"${fresh}"},{"name":"key","value":"${stem}"},{"name":"datasource","value":"app"},{"name":"targetTable","value":"edu_question"},{"name":"cell:question_type","value":"FILL"},{"name":"cell:question_subject","value":"语文"},{"name":"cell:question_grade_level","value":"小学"},{"name":"cell:question_grade","value":"一年级"},{"name":"cell:question_difficulty","value":"2"},{"name":"cell:question_score","value":"5"},{"name":"cell:question_stem","value":"${stem}"},{"name":"cell:question_answer","value":"${answer}"},{"name":"cell:question_analysis","value":"${full}"},{"name":"cell:question_source","value":"chinese-poetry/poet.song.0.json"},{"name":"cell:question_source_type","value":"CRAWL"},{"name":"cell:question_audit_status","value":"0"},{"name":"cell:question_status","value":"1"}],"fields":[]},{"id":"end","shape":"end","name":"结束","x":1360,"y":160,"params":[]}],"edges":[{"id":"e1","from":"start","to":"req"},{"id":"e2","from":"req","to":"ext"},{"id":"e3","from":"ext","to":"sql"},{"id":"e4","from":"sql","to":"scr"},{"id":"e5","from":"scr","to":"out"},{"id":"e6","from":"out","to":"end"}]}',
+    NULL,
+    0,
+    1,
+    0,
+    4,
+    '题库采集：开源宋代诗词简体镜像 chinese-poetry-zhCN 的 poet.song.0.json 分片，把每首前两句转成「补全下句」的填空题写入 edu_question（题型 FILL、学科语文、解析存全诗）。只取段落数 ≥2 的诗。与唐诗那条分成两条流程，可分别执行、互不影响。按题干去重，可反复执行。默认停用。',
+    NULL,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM `collect_flow` WHERE `collect_flow_code` = 'edu_question_songpoem'
+);
+
+-- moved from V3.1 init: collect_flow edu_idiom_synonym_fill (idempotent NOT EXISTS)
+INSERT INTO `collect_flow`
+    (`collect_flow_name`, `collect_flow_category_id`, `collect_flow_code`, `collect_flow_dsl`,
+     `collect_flow_cron`, `collect_flow_status`, `collect_flow_concurrency`, `collect_flow_running`,
+     `collect_flow_thread_count`, `collect_flow_remark`, `collect_flow_last_exec_time`,
+     `collect_flow_exec_count`, `collect_flow_is_deleted`, `create_time`, `update_time`)
+SELECT
+    '成语库补全·近义候选',
+    0,
+    'edu_idiom_synonym_fill',
+    '{"name":"成语库补全·近义候选","threadCount":1,"headers":[],"cookies":[],"variables":[],"nodes":[{"id":"start","shape":"start","name":"开始","x":40,"y":160,"params":[{"name":"urls","value":"about:blank"}],"fields":[]},{"id":"sql1","shape":"sql","name":"读未配近义的成语","x":260,"y":160,"params":[{"name":"datasource","value":"app"},{"name":"statement","value":"SELECT idiom_id AS id, idiom_content AS content, SUBSTRING(idiom_meaning, 1, 12) AS head FROM edu_idiom WHERE (idiom_synonyms IS NULL OR idiom_synonyms = '''') AND idiom_meaning IS NOT NULL AND idiom_meaning <> '''' LIMIT 3000"},{"name":"outputVariable","value":"rows"}],"fields":[]},{"id":"scr","shape":"script","name":"按释义首句分组","x":480,"y":160,"params":[{"name":"script","value":"def groups=(rows?:[]).groupBy{ it.head?.toString()?.trim() }; def out=[]; groups.each{ k, list -> if(list.size() >= 2){ list.each{ r -> def others=list.findAll{ it.id != r.id }.take(3)*.content; if(others){ out << [id: r.id, synonyms: others.join('','')] } } } }; out"},{"name":"outputVariable","value":"updates"}],"fields":[]},{"id":"out","shape":"output","name":"回写近义候选","x":700,"y":160,"params":[{"name":"each","value":"${updates}"},{"name":"key","value":"${id}"},{"name":"datasource","value":"app"},{"name":"targetTable","value":"edu_idiom"},{"name":"mode","value":"update"},{"name":"where:idiom_id","value":"${id}"},{"name":"cell:idiom_synonyms","value":"${synonyms}"}],"fields":[]},{"id":"end","shape":"end","name":"结束","x":920,"y":160,"params":[]}],"edges":[{"id":"e1","from":"start","to":"sql1"},{"id":"e2","from":"sql1","to":"scr"},{"id":"e3","from":"scr","to":"out"},{"id":"e4","from":"out","to":"end"}]}',
+    NULL,
+    0,
+    1,
+    0,
+    1,
+    '成语库补全：给「近义词」为空、但有释义的成语，按释义首句分组，把同组其它成语作为近义候选回写。只补近义候选，不推断反义（语义反义无法可靠自动推导，反义由老师维护）。写库走 UPDATE，需要 plugin.collect.sql-allow-write=true；默认停用，管理员确认后再启用。',
+    NULL,
+    0,
+    0,
+    CURRENT_TIMESTAMP,
+    CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM `collect_flow` WHERE `collect_flow_code` = 'edu_idiom_synonym_fill'
+);

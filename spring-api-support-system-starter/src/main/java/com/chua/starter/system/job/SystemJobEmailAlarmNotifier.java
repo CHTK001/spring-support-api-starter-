@@ -1,7 +1,7 @@
 package com.chua.starter.system.job;
 
-import com.chua.starter.account.mail.MailboxSendRequest;
-import com.chua.starter.account.mail.MailboxService;
+import com.chua.starter.message.support.mail.MailboxSendRequest;
+import com.chua.starter.message.support.mail.MailboxService;
 import com.chua.starter.account.manage.store.AccountKind;
 import com.chua.starter.job.support.notify.JobAlarmMessage;
 import com.chua.starter.job.support.notify.JobAlarmNotifier;

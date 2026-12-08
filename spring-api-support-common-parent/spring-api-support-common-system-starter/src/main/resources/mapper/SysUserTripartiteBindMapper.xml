@@ -4,7 +4,7 @@
 
   <select id="getSysUser" resultType="com.chua.starter.entity.system.SysUser">
     select su.* from sys_user su
-    LEFT JOIN  sys_user_tripartite_bind sutb ON su.user_id = sutb.user_id
+    LEFT JOIN  sys_user_tripartite_bind sutb ON su.sys_user_id = sutb.user_id
     WHERE login_uuid = #{uuid} AND login_code_type = #{loginType}
   </select>
 </mapper>

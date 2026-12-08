@@ -93,6 +93,8 @@ CREATE TABLE IF NOT EXISTS `sys_setting` (
     `sys_setting_name` varchar(255) NULL DEFAULT NULL COMMENT '配置名称 - 配置项的键名',
     `sys_setting_code` varchar(255) NULL DEFAULT NULL COMMENT '配置编码 - 唯一标识码（如 login.title）',
     `sys_setting_value` text NULL COMMENT '配置值 - 配置项的值',
+    -- 出厂默认值列：与 common-service 的 sys_setting 副本保持同构；缺失时新库 /v2/setting 会报 Unknown column
+    `sys_setting_default_value` varchar(255) NULL DEFAULT NULL COMMENT '出厂默认值 - 与当前值分离，用于恢复默认',
     `sys_setting_value_type` varchar(255) NULL DEFAULT NULL COMMENT '配置类型 - Boolean/String/Number/Color/Dict等，用于前端组件判断',
     `sys_setting_group` varchar(255) NULL DEFAULT NULL COMMENT '所属分组 - 配置项所属的分组编码',
     `sys_setting_status` int NULL DEFAULT 1 COMMENT '是否启用 - 0:禁用, 1:启用',

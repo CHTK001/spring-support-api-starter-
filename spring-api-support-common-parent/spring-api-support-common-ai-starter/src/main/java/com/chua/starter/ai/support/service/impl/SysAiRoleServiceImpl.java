@@ -63,6 +63,8 @@ public class SysAiRoleServiceImpl implements SysAiRoleService {
 
     /** 全局助手分组映射器，仅在本模块业务服务内使用。 */
     private final SysAiRoleGroupMapper sysAiRoleGroupMapper;
+    /** 角色编排图与主Agent绑定校验。 */
+    private final com.chua.starter.ai.support.configuration.agent.RoleAgentConfigurationValidator agentConfigurations;
 
     /**
      * 查询当前用户所有未删除的角色列表，按排序值升序。
@@ -173,6 +175,7 @@ public class SysAiRoleServiceImpl implements SysAiRoleService {
         String userId = AiUserContext.requireUserId();
         validateGroup(role.getGroupId());
         role.setUserId(userId);
+        agentConfigurations.validate(role, userId);
         if (role.getStatus() == null) {
             role.setStatus(STATUS_ENABLED);
         }
@@ -234,6 +237,9 @@ public class SysAiRoleServiceImpl implements SysAiRoleService {
         }
         // 归属不可变更，强制锁定为当前用户
         role.setUserId(existing.getUserId());
+        if (role.isSettingsSpecified()) {
+            agentConfigurations.validate(role, existing.getUserId());
+        }
         if (role.isGroupIdSpecified()) {
             validateGroup(role.getGroupId());
         }

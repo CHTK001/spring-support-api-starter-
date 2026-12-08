@@ -332,6 +332,17 @@ public class RagClientManager implements RagClientProvider {
     }
 
     /**
+     * 取首个非空文本值。
+     *
+     * @param first 首选值
+     * @param fallback 回退值
+     * @return 首个非空值；均为空时返回 null
+     */
+    private static String firstText(String first, String fallback) {
+        return StringUtils.hasText(first) ? first : fallback;
+    }
+
+    /**
      * 全局设置读取工具
      */
     private final GlobalSettingReader settingReader;
@@ -1326,6 +1337,15 @@ public class RagClientManager implements RagClientProvider {
                         .baseUrl(StringUtils.hasText(embBase) ? embBase.trim() : null)
                         .model(StringUtils.hasText(embModel) ? embModel.trim() : null)
                         .dimensions(embeddingDimensions)
+                        // 认证方案：rag 分组优先（rag_embedding_auth_*），未配置时沿用 runtime 分组的
+                        // provider_auth_scheme / provider_auth_header / provider_auth_prefix，
+                        // 用于 Dots Studio 这类只认 api-key 头、不认 Authorization 的服务商。
+                        .authScheme(firstText(settingReader.getStr(GROUP, "rag_embedding_auth_scheme"),
+                                settingReader.getStr("runtime", "provider_auth_scheme")))
+                        .authHeader(firstText(settingReader.getStr(GROUP, "rag_embedding_auth_header"),
+                                settingReader.getStr("runtime", "provider_auth_header")))
+                        .authPrefix(firstText(settingReader.getStr(GROUP, "rag_embedding_auth_prefix"),
+                                settingReader.getStr("runtime", "provider_auth_prefix")))
                         .build();
                 EmbeddingClient client = EmbeddingClient.create(setting);
                 if (client != null) {

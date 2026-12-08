@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS `sys_account_app_key` (
     `sys_account_app_key_grant_types` VARCHAR(512) DEFAULT NULL COMMENT 'OAuth 授权类型（逗号分隔）',
     `sys_account_app_key_redirect_uris` VARCHAR(2000) DEFAULT NULL COMMENT 'OAuth 回调地址（逗号分隔）',
     `sys_account_app_key_last_used_at` BIGINT      DEFAULT NULL COMMENT '最近使用时间（毫秒）',
+    `sys_account_app_key_call_limit`  BIGINT      NOT NULL DEFAULT 0 COMMENT '调用上限次数（0 表示不限制）',
+    `sys_account_app_key_call_count`  BIGINT      NOT NULL DEFAULT 0 COMMENT '已用调用次数（仅统计成功鉴权）',
     `sys_account_app_key_deleted`     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除（0 正常 / 1 已删除）',
     `sys_account_app_key_created_at`  BIGINT       DEFAULT NULL COMMENT '创建时间（毫秒）',
     `sys_account_app_key_updated_at`  BIGINT       DEFAULT NULL COMMENT '更新时间（毫秒）',
@@ -153,6 +155,8 @@ CREATE TABLE IF NOT EXISTS `sys_account_ak_sk` (
     `sys_account_ak_sk_scopes`      VARCHAR(512) DEFAULT NULL COMMENT '允许的 API 前缀（逗号分隔，空=不限制）',
     `sys_account_ak_sk_remark`      VARCHAR(512) DEFAULT NULL COMMENT '备注',
     `sys_account_ak_sk_last_used_at` BIGINT      DEFAULT NULL COMMENT '最近使用时间（毫秒）',
+    `sys_account_ak_sk_call_limit`  BIGINT      NOT NULL DEFAULT 0 COMMENT '调用上限次数（0 表示不限制）',
+    `sys_account_ak_sk_call_count`  BIGINT      NOT NULL DEFAULT 0 COMMENT '已用调用次数（仅统计成功验签）',
     `sys_account_ak_sk_deleted`     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除（0 正常 / 1 已删除）',
     `sys_account_ak_sk_created_at`  BIGINT       DEFAULT NULL COMMENT '创建时间（毫秒）',
     `sys_account_ak_sk_updated_at`  BIGINT       DEFAULT NULL COMMENT '更新时间（毫秒）',
@@ -202,3 +206,15 @@ CREATE TABLE IF NOT EXISTS `sys_login_account_third_party` (
     UNIQUE KEY `uk_login_third_party_provider_open` (`sys_login_account_third_party_provider`, `sys_login_account_third_party_open_id`),
     KEY `idx_login_third_party_account` (`sys_login_account_third_party_account_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录账号第三方身份绑定';
+
+-- ---------------------------------------------------------------------
+-- 存量库增量迁移：调用上限次数（V8.2 追加）
+-- 新列已并入上面两处建表语句；这里用 IF NOT EXISTS 兜住已存在的旧表。
+-- ---------------------------------------------------------------------
+ALTER TABLE `sys_account_app_key`
+    ADD COLUMN IF NOT EXISTS `sys_account_app_key_call_limit` BIGINT NOT NULL DEFAULT 0 COMMENT '调用上限次数（0 表示不限制）',
+    ADD COLUMN IF NOT EXISTS `sys_account_app_key_call_count` BIGINT NOT NULL DEFAULT 0 COMMENT '已用调用次数（仅统计成功鉴权）';
+
+ALTER TABLE `sys_account_ak_sk`
+    ADD COLUMN IF NOT EXISTS `sys_account_ak_sk_call_limit` BIGINT NOT NULL DEFAULT 0 COMMENT '调用上限次数（0 表示不限制）',
+    ADD COLUMN IF NOT EXISTS `sys_account_ak_sk_call_count` BIGINT NOT NULL DEFAULT 0 COMMENT '已用调用次数（仅统计成功验签）';

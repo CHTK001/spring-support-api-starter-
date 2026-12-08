@@ -20,12 +20,7 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
-    <!-- 底层通用工具：HTTP / JSON / SPI / 反射 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-common-starter</artifactId>
-    </dependency>
-    <!-- 共享契约：ReturnResult / 鉴权与异常 -->
+    <!-- 共享契约：ReturnResult / 鉴权与异常；compile 传递 utils 通用工具 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>

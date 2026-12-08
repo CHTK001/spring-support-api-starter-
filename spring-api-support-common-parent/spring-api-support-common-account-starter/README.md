@@ -1,6 +1,6 @@
 # spring-api-support-common-account-starter
 
-账号与渠道域 starter：**统一账号**（密钥 / 邮箱 / 短信 / AppKey / Cookie 池）、**渠道管理**（登录态渠道 + 免登录对话 / 文生图 / 文生视频 / 图生 3D）、**消息模板**、**收发信箱**、**发送日志**与**上游余额查询**。它是账号与渠道能力的唯一归属模块：宿主引入即获得完整能力（Controller / Service / Mapper / 建表脚本一并带入）；同层 `spring-api-support-common-ai-starter` 只是消费方，依赖方向唯一 `account ← ai`，渠道变更通过 `ChannelCatalogChangedEvent` 单向广播，本模块不反向依赖 AI。
+账号与渠道域 starter：**统一账号**（密钥 / 邮箱 / 短信 / AppKey / Cookie 池）、**渠道管理**（登录态渠道 + 免登录对话 / 文生图 / 文生视频 / 图生 3D）、**收发信箱**、**发送日志**与**上游余额查询**。它是账号与渠道能力的唯一归属模块：宿主引入即获得完整能力（Controller / Service / Mapper / 建表脚本一并带入）；同层 `spring-api-support-common-ai-starter` 只是消费方，依赖方向唯一 `account ← ai`，渠道变更通过 `ChannelCatalogChangedEvent` 单向广播，本模块不反向依赖 AI。消息模板、站内消息与发送编排完整归 `spring-api-support-common-message-starter`，本模块只通过 `MailboxService` 提供账号凭据。
 
 > 基线：版本 `4.0.0.51`（继承父 POM `spring-api-support-common-parent`），Spring Boot 4.x，Java 25，持久层走 `mybatis-plus-spring-boot4-starter`。跨仓迁移保留原 Java 包名与 SPI FQN。
 
@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TB
     HOST["宿主应用（设备 / 模板 / AI 控制台等 Spring Boot 4 服务）"]
-    ACC["spring-api-support-common-account-starter（本模块）<br/>统一账号 + 渠道管理 + 消息模板 + 收发信"]
+    ACC["spring-api-support-common-account-starter（本模块）<br/>统一账号 + 渠道管理 + 收发信"]
     AI["spring-api-support-common-ai-starter<br/>FreeChatClient 消费方：路由 / 探针 / 指标"]
     COMMON["spring-support-common-starter<br/>契约：AccountChannelAuthManager / ChannelUpstream* / Keyless*Channel"]
     MB["spring-support-mybatis-starter<br/>+ mybatis-plus-spring-boot4-starter"]
@@ -35,10 +35,10 @@ flowchart TB
 ```mermaid
 flowchart TB
     A["自动装配层<br/>AutoConfiguration.imports 登记 3 个 @AutoConfiguration"] --> B["@ComponentScan 类白名单 + @MapperScan（4+1 个包）"]
-    B --> C["核心服务层：账号 / 渠道 / 模板 / 信箱 / 发送日志 Service<br/>（规则 + 约束 + 级联 + 事务 + 事件发布）"]
-    B --> D["Web 层：/api/accounts、/api/channels、/api/template 等 Controller"]
-    C --> E["SPI 扩展层：META-INF/extensions + META-INF/services<br/>@Spi 注册，ServiceProvider 发现"]
-    C --> F["持久层：sys_account* / sys_account_channel* /<br/>sys_ai_channel_message_template（历史名）/ template_*"]
+    B --> C["核心服务层：账号 / 渠道 / 信箱 / 发送日志 Service<br/>（规则 + 约束 + 级联 + 事务 + 事件发布）"]
+    B --> D["Web 层：/api/accounts、/api/channels 等 Controller"]
+    C --> E["SPI 扩展层：META-INF/extensions<br/>@Spi 注册，ServiceProvider 发现"]
+    C --> F["持久层：sys_account* / sys_account_channel* /<br/>sys_account_app_key / sys_account_ak_sk / sys_account_secret"]
     D --> C
 ```
 
@@ -82,18 +82,31 @@ sequenceDiagram
 | 收 / 发信箱 | `MailboxController`、`MailboxService`、`EmailInboxProvider` 等收发实现 | `/api/accounts/{accountId}/mailbox`：overview / messages / seen / send |
 | 临时邮箱 / 临时手机号 | `TempMailController`、`TempMailService`、`TempPhoneController`、`TempPhoneService` | `/api/accounts/temp-mail`、`/api/accounts/temp-phone`（claim / list / destroy） |
 | 账号测试草稿 | `AccountMockDraftController` | `/api/accounts/mock-draft?kind=credit-card`（随机生成可回填表单的测试画像，不落库） |
-| 消息模板（短信 / 邮件） | `MessageTemplateController`、`MessageTemplateService`、`SmsTemplateSyncController`、`SmsTemplateSyncService` | `/api/channels/templates`（list / save / render / variables）、`/api/accounts/{accountId}/sms/templates/sync` |
-| 打印模板（hiprint） | `TemplateController`、`TemplateServiceImpl`、`SourceSyncerRegistry` | `/api/template`：分页 / 设计器 / 打印机 / sync 来源同步 |
+| 短信模板同步（同步到 message 模块） | `SmsTemplateSyncController`、`SmsTemplateSyncService`（业务落 message） | `/api/accounts/{accountId}/sms/templates/sync`；模板管理端点 `/api/channels/templates`、`/v2/message/template/**` 归 `common-message-starter` |
+| 打印模板（hiprint） | 归 `common-message-starter`（`TemplateController`、`TemplateServiceImpl`、`SourceSyncerRegistry`，端点 `/api/template`） | account 侧不再持有打印模板实现 |
 | 发送日志 | `SendLogController`、`SendLogService` | `/api/accounts/send-logs`（分页查询 / `?before=` 清理） |
 | 账号事件推送 | `AccountEventController`、`AccountEventSseService` | `/api/accounts/events`（GET / POST SSE） |
 | 定时任务 | `SmsDirectoryPoller`、`MailNewMessagePoller`、`ChannelHealthLogCleaner`（新邮件 Socket 通知由本模块内置） | `@Scheduled`，全部有开关门控（见第 5 节） |
-| 自动装配 | `AccountAutoConfiguration`、`AccountChannelCacheConfiguration`、`TemplateAutoConfiguration` | `META-INF/spring/...AutoConfiguration.imports` |
+| 自动装配 | `AccountAutoConfiguration`、`AccountCredentialCacheConfiguration` | `META-INF/spring/...AutoConfiguration.imports` |
 
 建表脚本集中在 `src/main/resources/db/init/V8.1__init_all_account.sql`（17 张表，`CREATE TABLE IF NOT EXISTS` 幂等）与 `V8.1__initdata_all_account.sql`（种子数据），由宿主的 FlywayLike 机制按版本执行；`ChannelConnectionSchemaMigrator` 启动后为 `sys_account_channel_connection` 幂等补列与联合索引。
 
 ### 3.1 凭据管理：AppKey（直接比对）、AK/SK（签名）与密钥库
 
 本模块的 REST 信封是 `{ success, data }`（没有 `code` 字段），脚本 / 前端按 `success` 判断成败。
+
+**对外暴露的接口一览（凭据域）**
+
+| 方法 | 路径 | 用途 | 认证 |
+|---|---|---|---|
+| GET / POST | `/api/accounts/app-keys` | AppKey 列表 / 新建 | 平台登录令牌 |
+| PUT / POST / DELETE | `/api/accounts/app-keys/{appKeyId}`、`.../{appKeyId}/rotate` | 更新 / 轮换 / 逻辑删除 | 平台登录令牌 |
+| GET / POST | `/api/accounts/ak-sk` | AK/SK 列表 / 新建 | 平台登录令牌 |
+| PUT / POST / DELETE | `/api/accounts/ak-sk/{akSkId}`、`.../{akSkId}/rotate` | 更新 / 轮换 / 删除 | 平台登录令牌 |
+| GET / POST | `/api/accounts/secrets`、`/api/accounts/secrets/{secretId}` | 密钥库（Secret 只写不读） | 平台登录令牌 |
+| GET | `/api/open/probe` | 凭据接入探针，回 `credentialType`（`aksk`/`appkey`）与 `owner` | `X-Ak`/`X-Time`/`X-Random`/`X-Sign` 或 `X-App-Key`/`X-App-Secret`；`@TokenForIgnore` |
+
+> 注意：`/api/open/probe` 是**被保护示例端点**，由 `plugin.account.api-credential.prefixes` 决定哪些路径走凭据过滤器；宿主必须把该前缀从 OAuth 令牌鉴权中豁免，否则请求会先被令牌过滤器拒绝。独立 oauth 宿主的上下文是 `/oauth`，对应前缀为 `/oauth/api/open/**`。
 
 **外部访问密钥 AppKey（`sys_account_app_key`）**
 
@@ -115,6 +128,26 @@ sequenceDiagram
 - 接入入口：`AccountApiCredentialFilter`（默认关闭，按 `plugin.account.api-credential.*` 启用）；探针 `GET /api/open/probe` 返回 `credentialType` 与 `owner`，端点用 `@TokenForIgnore` 豁免 OAuth 令牌鉴权。宿主需把保护前缀从令牌鉴权中豁免，否则会先被令牌过滤器拒绝。
 - 缓存：验签行按 AK 缓存、列表按「用户 + 关键词」缓存（`AccountAkSkCache`，5 分钟 TTL）；写操作整体失效。
 - oauth 客户端 SDK：`spring-support-oauth-starter` 提供 `AkSkSigner` 与 `AkSkRequestInterceptor`；配置 `plugin.oauth.ak-sk.enabled=true` + `ak` / `sk` 后，把 `AkSkRequestInterceptor` 加入 RestTemplate 即自动附加签名头，SK 不出网。
+
+**调用方接入（SDK 契约）**
+
+```yaml
+plugin:
+  oauth:
+    ak-sk:
+      enabled: true
+      ak: "ak_..."      # 新建 AK/SK 时回显的 AK
+      sk: "sk_..."      # 仅新建/轮换时回显一次，勿写入仓库
+```
+
+```java
+// RestTemplate 注入拦截器后，业务代码无需自己拼签名头
+restTemplate.getInterceptors().add(new AkSkRequestInterceptor(properties));
+```
+
+- 签名头契约：`X-Ak`（AK）、`X-Time`（毫秒时间戳）、`X-Random`（nonce）、`X-Sign`（HMAC，算法 `oauth-app-v1`，与 common 的 `AppRequestSignature` 同一实现）。服务端校验 5 分钟时间窗 + nonce 防重放；多实例部署需把进程内 `AkSkNonceStore` 换成共享实现。
+- AppKey 走另一组头：`X-App-Key` / `X-App-Secret`，由 `AccountApiCredentialFilter` 在 `plugin.account.api-credential.prefixes` 命中的路径上校验。
+- SDK 发布位置约定：通用传输客户端留在 `spring-support-oauth-starter`；若外部系统需要独立语言/独立坐标的 SDK，应放到 `sdk-parent` 下的对应模块，README 只引用该模块的坐标，不在业务 starter 内再包一层 SDK。
 
 **密钥库（`sys_account_secret`，AccessKeyId / AccessKeySecret）**
 
@@ -325,7 +358,6 @@ public class DemoApplication {
 public class ConsoleFacade {
     private final ManageAccountService accountService;    // 统一账号：CRUD / 校验 / 批量
     private final MailboxService mailboxService;          // 收发信箱编排
-    private final MessageTemplateService templateService; // 短信/邮件模板与渲染
 }
 ```
 
@@ -361,7 +393,7 @@ curl -X POST http://localhost:8080/api/channels/chat-duckduckgo/chat \
 
 ## 8. 扩展点
 
-本模块暴露的 SPI 通过 utilities 的 `@Spi` 注册 + `META-INF/extensions` 登记（余额实现走 `META-INF/services`）；Spring 环境下实现类可正常 `@Autowired` 宿主 Bean。调用方不要直接枚举 SPI，走门面 `ChannelRegistry`（渠道）与 `AccountKindCatalog`（账号种类）：
+本模块暴露的 SPI 统一走 utilities 的 `ServiceProvider`：实现类标 `@Spi(value="别名", order=N)`，索引写 `META-INF/extensions/<接口全限定名>`（不使用 `META-INF/services`）；需要优先级自动兜底时给最高优先级实现加 `fallback=true`。Spring 环境下实现类可正常 `@Autowired` 宿主 Bean。调用方不要直接枚举 SPI，走门面 `ChannelRegistry`（渠道）与 `AccountKindCatalog`（账号种类）：
 
 | SPI 接口 | 登记文件 | 本模块内置实现（`@Spi` 别名） |
 | --- | --- | --- |
@@ -375,10 +407,10 @@ curl -X POST http://localhost:8080/api/channels/chat-duckduckgo/chat \
 | `AccountChannelAuthManager` | `.../AccountChannelAuthManager` | `MagpieAccountChannelAuthManager`（magpie） |
 | `ChannelUpstreamProvider` / `Codec` / `Admin`（common 契约） | `.../ChannelUpstreamProvider` 等 | `MagpieUpstreamProvider`、`MagpieProviderCodec`、`MagpieUpstreamAdmin`、`MagpieDbCreditProvider`（自建余额回落） |
 | `KeylessChatChannel` / `KeylessMediaChannel`（common 契约） | `.../KeylessChatChannel` 等 | 上述免登录实现（供 ai 侧免登录目录读取） |
-| `CreditQueryProvider`（datasearch SPI） | `META-INF/services/com.chua.starter.datasearch.credit.spi.CreditQueryProvider` | 13 个厂商实现（cline / eac / gemini / lobsterai / loomy / minimax / opencode / qoder / qoder-cn / raccoon / trae / workbuddy / zcode）+ `MagpieCreditQueryProvider` |
+| `CreditQueryProvider`（datasearch SPI） | `META-INF/extensions/com.chua.starter.datasearch.credit.spi.CreditQueryProvider` | 13 个厂商实现（cline / eac / gemini / lobsterai / loomy / minimax / opencode / qoder / qoder-cn / raccoon / trae / workbuddy / zcode）+ `MagpieCreditQueryProvider` |
 | `ChatClient` / `ImageClient`（utils AI SPI） | `META-INF/extensions/com.chua.common.support.ai.chat.ChatClient` 等 | `FreeChannelChatClient`、`FreeChannelImageClient`（别名 `free-channel`，免费渠道聚合路由层） |
 
-自定义实现注册方式：实现 SPI 接口 → 类上加 `@Spi("唯一别名")` → 在对应 `META-INF/extensions/<接口全名>` 文件中登记一行实现类全名（`CreditQueryProvider` 登记 `META-INF/services`）。示例见仓库内 `spi/impl` 包各实现；`AccountKindProvider` 的字段 / 能力位契约见 `AccountField`、`AccountCapability`。
+自定义实现注册方式：实现 SPI 接口 → 类上加 `@Spi(value="唯一别名", order=N)` → 在对应 `META-INF/extensions/<接口全名>` 文件中登记一行实现类全名（`别名=实现类全名` 或裸全名）；需要自动降级时给最高优先级实现加 `fallback=true`，不要在业务代码里手写 `try-catch` 回退。示例见仓库内 `spi/impl` 包各实现；`AccountKindProvider` 的字段 / 能力位契约见 `AccountField`、`AccountCapability`。
 
 ## 9. 常见问题
 

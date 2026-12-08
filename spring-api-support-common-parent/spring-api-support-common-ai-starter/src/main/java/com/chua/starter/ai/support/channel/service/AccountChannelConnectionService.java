@@ -92,6 +92,22 @@ public class AccountChannelConnectionService {
     }
 
     /**
+     * 批量读取渠道连接供资金归属核验；由调用方先限定业务范围，绝不隐式混入系统池。
+     * @param providerIds 待核验渠道
+     * @param userId 指定用户；null 仅供已授权的全账户统计或内部归属核验
+     * @return 连接凭据（仅内部业务使用，不可直接序列化返回）
+     */
+    public List<SysAccountChannelConnection> listForFinance(java.util.Collection<String> providerIds, String userId) {
+        if (providerIds == null || providerIds.isEmpty()) {
+            return List.of();
+        }
+        return connectionMapper.selectList(new LambdaQueryWrapper<SysAccountChannelConnection>()
+                .in(SysAccountChannelConnection::getProviderId, providerIds)
+                .eq(userId != null, SysAccountChannelConnection::getUserId, userId)
+                .orderByAsc(SysAccountChannelConnection::getCreatedAt));
+    }
+
+    /**
      * 按归属作用域取渠道下的连接。
      *
      * <p>作用域口径（与路由侧 {@code ownerScope} 一致）：</p>

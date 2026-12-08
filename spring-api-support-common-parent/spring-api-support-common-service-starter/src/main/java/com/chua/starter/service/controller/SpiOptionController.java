@@ -40,7 +40,7 @@ import static com.chua.starter.common.support.constant.CacheConstant.REDIS_CACHE
  */
 @RestController
 @RequestMapping("/v1/option")
-@ConditionalOnProperty(prefix = OptionalProperties.PRE, name = "enable", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = OptionalProperties.PRE, name = "enable", havingValue = "false", matchIfMissing = true)
 @Tag(name = "选项")
 public class SpiOptionController {
 

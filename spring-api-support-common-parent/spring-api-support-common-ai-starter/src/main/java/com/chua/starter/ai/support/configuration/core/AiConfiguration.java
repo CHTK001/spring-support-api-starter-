@@ -68,7 +68,9 @@ import java.util.Set;
 @Slf4j
 @AutoConfiguration
 @ComponentScan(basePackages = "com.chua.starter.ai.support")
-@MapperScan("com.chua.starter.ai.support.mapper")
+// 渠道持久层由账号模块自足装配；此处仅扫描 AI 自有持久层。
+@MapperScan({"com.chua.starter.ai.support.mapper", 
+        "com.chua.starter.ai.support.manage.mapper"})
 @EnableConfigurationProperties(AiChatProperties.class)
 public class AiConfiguration {
 

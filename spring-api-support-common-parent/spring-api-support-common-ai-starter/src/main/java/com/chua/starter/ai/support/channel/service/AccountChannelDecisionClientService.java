@@ -82,10 +82,24 @@ public class AccountChannelDecisionClientService {
             row.put("platform", p.getPlatform());
             String model = extraString(p, "decision_model");
             List<String> enabledModels = modelService.listEnabled(p.getProviderId()).stream()
+                    // 决策下拉只暴露明确不是 chat-only 的模型；能力缺失的旧行由
+                    // isDecisionModelAllowed 保留，以免旧渠道目录因升级而消失。
+                    .filter(candidate -> isDecisionModelAllowed(p.getProviderId(), candidate.getModel()))
                     .map(com.chua.starter.ai.support.channel.store.SysAccountChannelModel::getModel).toList();
+            if (model != null && !model.isBlank() && !isDecisionModelAllowed(p.getProviderId(), model)) {
+                if (enabledModels.isEmpty()) continue;
+                model = null;
+            }
             if (model != null && !model.isBlank() && !modelAvailable(p.getProviderId(), model)) {
                 if (enabledModels.isEmpty()) continue;
                 model = null;
+            }
+            // 未点名默认模型时，如果目录已经物化且所有启用模型都明确为 chat-only，
+            // 不能把整个渠道伪装成可用的决策供应商。
+            if ((model == null || model.isBlank())
+                    && !modelService.listEnabled(p.getProviderId()).isEmpty()
+                    && enabledModels.isEmpty()) {
+                continue;
             }
             row.put("model", model);
             row.put("models", enabledModels);
@@ -134,11 +148,15 @@ public class AccountChannelDecisionClientService {
         SysAccountChannel p = channelService.listEnabled().stream()
                 .filter(channel -> providerId.equals(channel.getProviderId()))
                 .findFirst().orElse(null);
-        if (p == null || !isDecisionChannel(p)) {
+        if (p == null || !isStructuralDecisionChannel(p)) {
             return null;
         }
         String model = requestedModel == null || requestedModel.isBlank()
                 ? extraString(p, "decision_model") : requestedModel.trim();
+        if (!isDecisionModelAllowed(providerId, model)
+                || ((model == null || model.isBlank()) && !hasAllowedModel(providerId))) {
+            return null;
+        }
         if (model != null && !model.isBlank() && !modelAvailable(providerId, model)) return null;
         if (requestedModel != null && !requestedModel.isBlank() && modelService.find(providerId, model) == null) return null;
         List<String> keys = ProviderCredentials.apiKeys(p.getCredentials());
@@ -166,11 +184,83 @@ public class AccountChannelDecisionClientService {
     /**
      * 决策平台、显式决策协议或 JEV 模型均可声明决策能力。
      */
-    private static boolean isDecisionChannel(SysAccountChannel channel) {
+    private boolean isDecisionChannel(SysAccountChannel channel) {
+        if (!isStructuralDecisionChannel(channel)) {
+            return false;
+        }
+        // 默认模型可能是旧配置或 chat-only；候选计算会将其清空并从同渠道的
+        // enabledModels 中选择真正的决策模型。只有整条目录没有可用模型时才隐藏渠道。
+        return hasAllowedModel(channel.getProviderId());
+    }
+
+    /**
+     * 仅按渠道配置判断决策意图，不读取模型目录。
+     *
+     * <p>客户端创建时先用这一层筛掉普通聊天渠道，再对最终选中的模型做能力门禁。</p>
+     */
+    private static boolean isStructuralDecisionChannel(SysAccountChannel channel) {
+        if (channel == null) {
+            return false;
+        }
         String model = extraString(channel, "decision_model");
         return isDecisionPlatform(channel.getPlatform())
                 || isSupportedProtocol(extraString(channel, "decision_protocol"))
                 || (model != null && model.toLowerCase(Locale.ROOT).startsWith("jev"));
+    }
+
+    /**
+     * 检查模型是否明确声明了决策能力。
+     *
+     * <p>模型目录是渐进迁移的：旧行可能没有 capabilities，继续按渠道协议兼容；
+     * 一旦目录明确标记为 chat 且没有 decision/systemone 能力，则必须拒绝，防止聊天
+     * 模型进入决策端点。该方法故意不探测上游，避免候选列表加载被网络延迟拖住。</p>
+     *
+     * @param providerId 渠道身份
+     * @param model      模型身份，可空
+     * @return 是否允许作为决策模型
+     */
+    private boolean isDecisionModelAllowed(String providerId, String model) {
+        if (model == null || model.isBlank()) {
+            return true;
+        }
+        var row = modelService.find(providerId, model);
+        if (row == null || row.getCapabilities() == null || row.getCapabilities().isEmpty()) {
+            return true;
+        }
+        boolean decision = false;
+        boolean chat = false;
+        for (Map<String, Object> capability : row.getCapabilities()) {
+            if (capability == null) {
+                continue;
+            }
+            String task = capability.get("task") == null
+                    ? null : String.valueOf(capability.get("task")).trim().toLowerCase(Locale.ROOT);
+            if (task == null || task.isBlank()) {
+                continue;
+            }
+            if (switch (task) {
+                case "decision", "decisions", "systemone", "system-one", "typesafe", "jev" -> true;
+                default -> false;
+            }) {
+                decision = true;
+            }
+            if ("chat".equals(task)) {
+                chat = true;
+            }
+        }
+        return decision || !chat;
+    }
+
+    /**
+     * 没有显式默认模型时，阻止渠道回退到一个已登记但明确 chat-only 的模型。
+     * 空目录属于旧渠道配置，保持原有按协议创建客户端的兼容行为。
+     */
+    private boolean hasAllowedModel(String providerId) {
+        List<com.chua.starter.ai.support.channel.store.SysAccountChannelModel> rows = modelService.listEnabled(providerId);
+        if (rows.isEmpty()) {
+            return true;
+        }
+        return rows.stream().anyMatch(row -> isDecisionModelAllowed(providerId, row.getModel()));
     }
 
     /**

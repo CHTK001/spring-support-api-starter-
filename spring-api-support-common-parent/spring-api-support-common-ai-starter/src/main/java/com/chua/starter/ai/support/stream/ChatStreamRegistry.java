@@ -161,9 +161,26 @@ public class ChatStreamRegistry {
      * @param actorUserId 操作人标识
      */
     public void requestStop(String sessionId, String actorUserId) {
+        requestStop(sessionId, actorUserId, null);
+    }
+
+    /**
+     * 请求停止指定会话，并要求当前活跃槽必须是调用方持有的同一个实例。
+     * WebSocket 连接关闭或多标签页停止时使用此重载，避免旧连接按 sessionId
+     * 误停后来连接已经启动的新轮次。
+     *
+     * @param sessionId 会话标识
+     * @param actorUserId 操作人标识
+     * @param expectedSink 期望的本轮帧槽，可为空表示不做实例约束
+     * @return true 表示本次确实停止了一个活跃轮次
+     */
+    public boolean requestStop(String sessionId, String actorUserId, ChatFrameSink expectedSink) {
         ActiveChat chat = active.get(sessionId);
         if (chat == null) {
-            return;
+            return false;
+        }
+        if (expectedSink != null && chat.sink() != expectedSink) {
+            return false;
         }
         String owner = chat.ownerUserId();
         if (owner != null && !owner.equals(actorUserId)) {
@@ -183,5 +200,6 @@ public class ChatStreamRegistry {
         active.remove(sessionId, chat);
         sink.close();
         log.info("[ChatStream] 已停止流式 sessionId={}", sessionId);
+        return true;
     }
 }

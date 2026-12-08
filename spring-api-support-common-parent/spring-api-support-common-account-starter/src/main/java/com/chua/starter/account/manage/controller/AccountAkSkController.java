@@ -83,6 +83,17 @@ public class AccountAkSkController {
     }
 
     /**
+     * 重置已用调用次数（额度用尽后的恢复入口，不清 SK）。
+     *
+     * @param akSkId 标识
+     * @return 重置后的行
+     */
+    @PostMapping("/{akSkId}/reset-call-count")
+    public ApiResult<SysAccountAkSk> resetCallCount(@PathVariable("akSkId") String akSkId) {
+        return ApiResult.ok(akSkService.resetCallCount(akSkId));
+    }
+
+    /**
      * 删除。
      *
      * @param akSkId 标识

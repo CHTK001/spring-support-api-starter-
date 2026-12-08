@@ -1,13 +1,13 @@
 package com.chua.starter.ai.support.service;
 
 import com.chua.starter.ai.support.util.AiUserContext;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import javax.sql.DataSource;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -29,12 +29,25 @@ import java.util.List;
  * @author CH
  */
 @Service
-@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AiSessionManagementService {
 
-    /** 本模块会话与消息的查询出口。 */
+    /**
+     * 本模块会话与消息的查询出口。
+     *
+     * <p>由 {@link DataSource} 直接构造而不是注入 {@code JdbcTemplate} Bean：
+     * 多数据源/路由场景下 Spring Boot 的 {@code JdbcTemplateAutoConfiguration} 会因
+     * 「非单一候选 DataSource」而退避，注入会变成启动失败；数据源本身是 MyBatis
+     * 的硬依赖，必定存在。</p>
+     */
     private final JdbcTemplate jdbcTemplate;
+
+    /**
+     * @param dataSource 宿主数据源（与 MyBatis 共用，含路由能力）
+     */
+    public AiSessionManagementService(DataSource dataSource) {
+        this.jdbcTemplate = new JdbcTemplate(dataSource);
+    }
 
     /** 管理视图仅公开必要元信息，不返回会话设置、工作目录或凭据。 */
     private static final String SESSION_COLUMNS = "sys_ai_session_id, sys_ai_session_title, sys_user_id, "

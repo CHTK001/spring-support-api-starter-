@@ -32,10 +32,12 @@
        
   <!-- 依赖配置 -->
   <dependencies>
-    <!-- AI 只读诊断端点：配置、模型、客户端与缓存的完整管理端点运行时 -->
+    <!-- AI 只读诊断端点：@Endpoint 端点契约仅在编译期使用，
+         actuator 运行时由部署宿主提供，避免把 health 端点传染给所有公共业务库消费方 -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
+      <scope>provided</scope>
     </dependency>
     <!-- Git 操作：仅引入 JGit 本体，避免 git-starter 传递依赖拉低现有 utils 版本 -->
     <dependency>

@@ -23,7 +23,7 @@ import java.util.UUID;
  * 业务发送仍由 message-starter 统一编排：本实现不直接连前端，而是把消息投递到
  * 分发器（utils {@code DispatcherProvider} 的 {@code memory} / {@code redis-bean} /
  * {@code kafka} 等实现），再由消费端送达——内置的 {@code socket:push} 桥接会把它广播到
- * 前端会话。没有装配 {@code MessageQueueTemplate} 时返回失败，不影响其它渠道。
+ * 前端会话。没有装配 {@code MessageTemplate} 时返回失败，不影响其它渠道。
  * </p>
  *
  * <h3>载荷协议</h3>

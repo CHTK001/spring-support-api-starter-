@@ -240,4 +240,73 @@ public interface HostProfileService {
      * @return 成功时为面向操作者的说明，失败时为原因
      */
     ReturnResult<String> releaseDeletedFile(Long hostId, long pid, int fd);
+    /**
+     * System Informer 扩展查询（进程详情 / 模块 / 句柄 / GPU / 传感器）。
+     *
+     * @param hostId 主机标识
+     * @param op     op 名（process.detail / process.modules / process.handles / gpu.list / sensor.list）
+     * @param pid    进程 id，op 需要时传
+     * @return 统一响应 JSON 文本；通道不支持时返回 null
+     */
+    ReturnResult<String> sysInformerQuery(Long hostId, String op, Integer pid);
+    ReturnResult<com.chua.starter.server.support.model.HostActionVO> releaseMemory(Long hostId, Integer pid);
+
+    ReturnResult<com.chua.starter.server.support.model.ProcessDetailVO> processDetail(Long hostId, int pid);
+
+    ReturnResult<List<com.chua.starter.server.support.model.ModuleRowVO>> processModules(Long hostId, int pid);
+
+    ReturnResult<List<com.chua.starter.server.support.model.HandleRowVO>> processHandles(Long hostId, int pid);
+
+    ReturnResult<List<com.chua.starter.server.support.model.GpuRowVO>> gpus(Long hostId);
+
+    ReturnResult<List<com.chua.starter.server.support.model.SensorRowVO>> sensors(Long hostId);
+    ReturnResult<List<com.chua.starter.server.support.model.MappingRowVO>> processMappings(Long hostId, int pid);
+
+    ReturnResult<com.chua.starter.server.support.model.CredentialVO> processCredential(Long hostId, int pid);
+
+    /**
+     * 物理内存条列表（SMBIOS）。
+     *
+     * @param hostId 主机标识
+     * @return 插槽列表；通道不支持时返回失败并说明原因
+     */
+    ReturnResult<List<com.chua.starter.server.support.model.MemoryModuleRowVO>> memoryModules(Long hostId);
+
+    /**
+     * 磁盘 IO 累计计数。
+     *
+     * @param hostId 主机标识
+     * @return 设备列表；通道不支持时返回失败并说明原因
+     */
+    ReturnResult<List<com.chua.starter.server.support.model.DiskIoRowVO>> diskIo(Long hostId);
+
+    /**
+     * 电池列表。
+     *
+     * @param hostId 主机标识
+     * @return 电池列表；通道不支持时返回失败并说明原因
+     */
+    ReturnResult<List<com.chua.starter.server.support.model.BatteryRowVO>> batteries(Long hostId);
+
+    /**
+     * 进程调用栈。
+     *
+     * @param hostId 主机标识
+     * @param pid    进程 ID
+     * @param tid    线程 ID，可空
+     * @param kernel 是否要内核态栈
+     * @return 调用栈；平台不支持时返回失败并说明原因
+     */
+    ReturnResult<com.chua.starter.server.support.model.ProcessStackVO> processStack(
+            Long hostId, int pid, Long tid, boolean kernel);
+
+    /**
+     * 查找句柄 / 模块（Find Handles or DLLs）。
+     *
+     * @param hostId 主机标识
+     * @param query  查询条件（关键字 / 类别 / 条数上限）
+     * @return 命中行；通道不支持时返回失败并说明原因，不返回空表冒充「没有结果」
+     */
+    ReturnResult<List<com.chua.starter.server.support.model.FindRowVO>> findHandlesOrModules(
+            Long hostId, com.chua.starter.server.support.model.FindQuery query);
 }

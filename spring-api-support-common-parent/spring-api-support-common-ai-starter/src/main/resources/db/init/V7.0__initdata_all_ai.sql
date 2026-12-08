@@ -12,12 +12,15 @@
 -- ---------------------------------------------------------------------
 -- 内置提示词形态（原 V4.0.0.49）
 -- build 恒存、不可删除；前端切换器按 form_sort 排。
+-- buildx 是第二个默认 build 形态（2026-12-07），承载原 Codex CLI 系统提示词：
+-- 正文由 BuiltinRolePromptSeeder 写入 sys_ai_role_prompt，形态行在下面播种。
 -- ---------------------------------------------------------------------
 INSERT IGNORE INTO `sys_ai_prompt_form`
     (`user_id`, `form_key`, `form_name`, `form_icon`, `form_description`, `sys_ai_prompt_form_builtin`, `form_sort`, `sys_ai_prompt_form_status`, `sys_ai_prompt_form_delete`)
 VALUES
-    ('admin', 'build', '构建', 'flash',      '直接执行，边做边确认，适合日常任务',            1, 1, 1, 0),
-    ('admin', 'plan',  '规划', 'clipboard',  '先出方案再动手，批准后才执行',                1, 2, 1, 0);
+    ('admin', 'build',  '构建',   'flash',     '直接执行，边做边确认，适合日常任务',            1, 1, 1, 0),
+    ('admin', 'plan',   '规划',   'clipboard', '先出方案再动手，批准后才执行',                  1, 2, 1, 0),
+    ('admin', 'buildx', '构建 X', 'ep:Monitor', 'Codex CLI 系统提示词，按终端编码代理的方式执行', 1, 3, 1, 0);
 
 -- ---------------------------------------------------------------------
 -- 归属口径（user_id）
@@ -46,8 +49,13 @@ SET @owner_id = CONVERT(@owner_id USING utf8mb4) COLLATE utf8mb4_unicode_ci;
 -- 主键 1 实际是刘备，内置通用助手从来没有 INSERT 语句 —— 任何环境都不会有
 -- 这一行，复位永远空转，角色列表里也就永远选不到「通用助手」。
 -- 现在的口径：按 code 播种，幂等靠唯一键 (user_id, sys_ai_role_code)。
--- 正文与 characters-builtin/general-assistant/CHARACTER.md 一致；换行用
--- CHAR(10) 拼（本脚本禁止字符串内出现反斜杠）。
+-- 这里播种的是 V7.0 时点的历史库存正文；模块启动后由
+-- BuiltinRolePromptSeeder 把仍是该库存正文（或旧模板正文）的角色升级为
+-- characters-builtin/general-assistant/CHARACTER.md 的正文（SCNet 系统提示词）。
+-- 原 Codex CLI 系统提示词改由第二个默认 build 形态 buildx 承载
+-- （characters-builtin/general-assistant/buildx-prompt.md → sys_ai_role_prompt）。
+-- 用户改过的正文不会被覆盖。
+-- 换行用 CHAR(10) 拼（本脚本禁止字符串内出现反斜杠）。
 -- ---------------------------------------------------------------------
 INSERT IGNORE INTO `sys_ai_role`
     (`user_id`, `sys_ai_role_name`, `sys_ai_role_code`, `sys_ai_role_description`,

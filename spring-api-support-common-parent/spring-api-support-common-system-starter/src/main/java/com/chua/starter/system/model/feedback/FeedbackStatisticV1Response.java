@@ -13,6 +13,9 @@ import java.util.List;
  * @param pending         待处理数
  * @param resolved        已处理数
  * @param todayCount      今日新增数
+ * @param ratingStatistics 评分(积分)分布统计（1-5 星，用于评分概览与按星级筛选）
+ * @param ratedCount      已评分反馈数
+ * @param averageRating   平均评分（保留两位小数，无评分时为 0）
  * @since 2024/12/10
  * @author CH
  */
@@ -29,7 +32,32 @@ public record FeedbackStatisticV1Response(
         @Schema(description = "已处理数")
         Long resolved,
         @Schema(description = "今日新增数")
-        Long todayCount) {
+        Long todayCount,
+        @Schema(description = "评分(积分)分布统计")
+        List<RatingStatistic> ratingStatistics,
+        @Schema(description = "已评分反馈数")
+        Long ratedCount,
+        @Schema(description = "平均评分")
+        Double averageRating) {
+
+    /**
+     * 评分分布统计
+     *
+     * @param rating  星级: 1-5
+     * @param count   该星级数量
+     * @param percent 占比(百分比，保留两位小数)
+     * @author CH
+     * @since 4.0.0
+     */
+    @Schema(description = "评分分布统计")
+    public record RatingStatistic(
+            @Schema(description = "星级: 1-5")
+            Integer rating,
+            @Schema(description = "该星级数量")
+            Long count,
+            @Schema(description = "占比(百分比)")
+            Double percent) {
+    }
 
     /**
      * 类型统计

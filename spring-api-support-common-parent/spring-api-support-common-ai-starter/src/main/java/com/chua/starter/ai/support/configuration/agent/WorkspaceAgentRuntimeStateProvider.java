@@ -25,6 +25,9 @@ public final class WorkspaceAgentRuntimeStateProvider implements AgentRuntimeSta
     /** Authorized existing workspace; storage roots are never selected by utils. */
     private final Path workspace;
 
+    /** Optional application-owned native process retention. */
+    private final AgentRuntimeResourceRegistry resources;
+
     /**
      * Creates a provider without eagerly writing platform data.
      *
@@ -32,10 +35,22 @@ public final class WorkspaceAgentRuntimeStateProvider implements AgentRuntimeSta
      * @throws IOException workspace could not be resolved
      */
     public WorkspaceAgentRuntimeStateProvider(Path workspace) throws IOException {
+        this(workspace, null);
+    }
+
+    /**
+     * Creates a provider with application-owned live runtime retention.
+     *
+     * @param workspace authorized existing workspace
+     * @param resources optional host lifecycle registry
+     * @throws IOException workspace could not be resolved
+     */
+    public WorkspaceAgentRuntimeStateProvider(Path workspace, AgentRuntimeResourceRegistry resources) throws IOException {
         if (workspace == null || !Files.isDirectory(workspace)) {
             throw new IllegalArgumentException("Native runtime state requires an authorized workspace");
         }
         this.workspace = workspace.toRealPath();
+        this.resources = resources;
     }
 
     /** @param namespace opaque runtime identity @return borrowed state lease
@@ -80,6 +95,16 @@ public final class WorkspaceAgentRuntimeStateProvider implements AgentRuntimeSta
                 } finally {
                     Files.deleteIfExists(pending);
                 }
+            }
+
+            /** @param key configuration identity @param type resource type @param factory resource constructor
+             * @param <T> resource type @return exclusive lease @throws IOException acquisition failed */
+            @Override
+            public <T extends AutoCloseable> Resource<T> acquireResource(
+                    String key, Class<T> type, ResourceFactory<T> factory) throws IOException {
+                PathContainment.requireUnaliased(nativeRoot, directory);
+                return resources == null ? State.super.acquireResource(key, type, factory)
+                        : resources.acquire(directory, key, type, factory);
             }
         };
     }

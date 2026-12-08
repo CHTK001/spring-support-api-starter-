@@ -89,8 +89,10 @@ public class ManagedAgentRuntimeFactory {
             agent.definition(definition.build()).chatClient(AgentChatClient.borrowedClient(client))
                     .mode(AgentMode.SINGLE).sessionId(invocationSession)
                     .workspace(executionWorkspace);
-            if (agent.supportedFeatures().contains("decision-risk")) agent.riskAdjudicator(approval);
             var decisions = execution.configure(agent, profile, AgentMode.SINGLE, executionWorkspace, invocationSession);
+            if (agent.supportedFeatures().contains("decision-risk") && agent.riskAdjudicator() == null) {
+                agent.riskAdjudicator(approval);
+            }
             if (decisions != null) resources.add(decisions);
             if (!shellAllowed) agent.shellTool(false);
             if (profile.maxToolIterations() > 0) agent.maxToolIterations(profile.maxToolIterations());

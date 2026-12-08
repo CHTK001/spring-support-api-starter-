@@ -41,6 +41,18 @@ public class RuntimeApprovalGate implements AgentApprovalGate {
      */
     @Override
     public AgentRiskDecision adjudicate(AgentRiskRequest request) {
+        return adjudicate(request, false);
+    }
+
+    /**
+     * 在基础安全门内显式放行「非 Shell、非危险」的高风险等级，供已启用的
+     * AI 高风险裁决链继续判断；Shell 权限和管理员边界仍保持不变。
+     *
+     * @param request 裁决请求
+     * @param aiHighRiskAllowed 是否允许把普通高风险交给 AI 裁决
+     * @return 裁决结果
+     */
+    public AgentRiskDecision adjudicate(AgentRiskRequest request, boolean aiHighRiskAllowed) {
         try {
             if (request == null) {
                 return AgentRiskDecision.confirmRequired("裁决请求为空，转人工确认");
@@ -65,6 +77,10 @@ public class RuntimeApprovalGate implements AgentApprovalGate {
                     log.info("[AgentApprovalGate] 非管理员 shell 高危操作已拒绝 tool={} user={}", toolName, userId);
                     return AgentRiskDecision.deny("shell 类高危操作仅管理员可执行");
                 }
+            }
+            if (aiHighRiskAllowed && ToolRiskPolicy.RISK_HIGH.equalsIgnoreCase(riskLevel)
+                    && !ToolRiskPolicy.isDangerous(riskLevel)) {
+                return AgentRiskDecision.allow("高风险由决策模型继续裁决");
             }
             log.info("[AgentApprovalGate] 高危操作转人工审批 tool={} risk={}", toolName, riskLevel);
             return AgentRiskDecision.confirmRequired("高风险操作等待人工审批");

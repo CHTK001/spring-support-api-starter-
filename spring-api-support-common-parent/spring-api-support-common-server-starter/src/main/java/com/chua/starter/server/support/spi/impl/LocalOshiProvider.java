@@ -6,6 +6,7 @@ import com.chua.spring.support.configuration.SpringBeanUtils;
 import com.chua.starter.server.support.model.DiskRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
 import com.chua.starter.server.support.model.FileEntryVO;
+import com.chua.starter.server.support.model.HostActionVO;
 import com.chua.starter.server.support.model.HostInfoVO;
 import com.chua.starter.server.support.model.NetProcessRowVO;
 import com.chua.starter.server.support.model.NetworkInterfaceRowVO;
@@ -217,6 +218,19 @@ public class LocalOshiProvider implements SystemInfoProvider {
 
     @Override
     public String exec(MsServerHost host, String cmd) {
+        return exec(host, cmd, 25L);
+    }
+
+    /**
+     * 在目标主机执行命令，按给定预算等待。
+     *
+     * @param host    目标主机
+     * @param cmd     命令
+     * @param seconds 等待预算（秒）
+     * @return 标准输出内容
+     */
+    @Override
+    public String exec(MsServerHost host, String cmd, long seconds) {
         // 经 shell 执行：管控端下发的命令普遍带管道、&& 与引号。
         // 用哪个 shell 由平台能力集 SPI 决定（Windows 走 cmd.exe 并切 UTF-8 代码页，
         // POSIX 走 /bin/sh），本方法不再自己判断平台。
@@ -226,7 +240,7 @@ public class LocalOshiProvider implements SystemInfoProvider {
             builder.redirectErrorStream(true);
             // 有界读取：分离出去的子进程继承同一个管道写端，readAllBytes 会读到它退出为止
             Process process = builder.start();
-            String out = ConsoleOutput.read(process);
+            String out = ConsoleOutput.read(process, Math.max(5L, seconds) * 1000L);
             int code = process.exitValue();
             if (code != 0) {
                 String mark = ShellSupport.FAIL_MARK + ":本机退出码 " + code;
@@ -317,4 +331,321 @@ public class LocalOshiProvider implements SystemInfoProvider {
             return false;
         }
     }
+
+    @Override
+    public String sysInformerQuery(MsServerHost host, String op, Integer pid) {
+        // Linux / macOS 同样有 sysinformer 原生产物，不再限定 Windows；不可用时由调用方回退 OSHI。
+        com.chua.common.support.nativeapi.SysInformerSpi spi =
+                com.chua.common.support.nativeapi.NativeServices.get(com.chua.common.support.nativeapi.SysInformerSpi.class);
+        if (spi == null) {
+            return null;
+        }
+        String args = pid == null ? "{}" : "{\"pid\":" + pid + "}";
+        try {
+            return spi.call(op, args);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    @Override
+    public com.chua.starter.server.support.model.ProcessDetailVO processDetail(MsServerHost host, int pid) {
+        String raw = sysInformerQuery(host, "process.detail", pid);
+        if (raw == null) {
+            return null;
+        }
+        requireOk(raw);
+        return com.chua.starter.server.support.util.SysInformerMapper.processDetail(raw);
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.ModuleRowVO> processModules(MsServerHost host, int pid) {
+        List<com.chua.starter.server.support.model.ModuleRowVO> rows = listOrNull(host, "process.modules", pid,
+                com.chua.starter.server.support.util.SysInformerMapper::modules);
+        return rows != null ? rows : SystemInfoProvider.super.processModules(host, pid);
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.HandleRowVO> processHandles(MsServerHost host, int pid) {
+        List<com.chua.starter.server.support.model.HandleRowVO> rows = listOrNull(host, "process.handles", pid,
+                com.chua.starter.server.support.util.SysInformerMapper::handles);
+        return rows != null ? rows : SystemInfoProvider.super.processHandles(host, pid);
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.GpuRowVO> gpus(MsServerHost host) {
+        return listOrNull(host, "gpu.list", null,
+                com.chua.starter.server.support.util.SysInformerMapper::gpus);
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.SensorRowVO> sensors(MsServerHost host) {
+        return listOrNull(host, "sensor.list", null,
+                com.chua.starter.server.support.util.SysInformerMapper::sensors);
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.MappingRowVO> processMappings(MsServerHost host, int pid) {
+        List<com.chua.starter.server.support.model.MappingRowVO> rows = listOrNull(host, "process.mappings", pid,
+                com.chua.starter.server.support.util.SysInformerMapper::mappings);
+        return rows != null ? rows : SystemInfoProvider.super.processMappings(host, pid);
+    }
+
+    @Override
+    public com.chua.starter.server.support.model.CredentialVO processCredential(MsServerHost host, int pid) {
+        String raw = sysInformerQuery(host, "process.credential", pid);
+        if (raw == null) {
+            return SystemInfoProvider.super.processCredential(host, pid);
+        }
+        requireOk(raw);
+        return com.chua.starter.server.support.util.SysInformerMapper.credential(raw);
+    }
+
+    /**
+     * 进程调用栈：原生库优先，取不到回退平台命令层。
+     *
+     * <p>{@code process.stack} 需要 {@code pid} 与可选的 {@code tid} / {@code kernel}，
+     * 本类的 {@link #sysInformerQuery} 只带 pid，因此这里直接调 SPI 传完整参数。</p>
+     */
+    @Override
+    public com.chua.starter.server.support.model.ProcessStackVO processStack(MsServerHost host, int pid,
+                                                                            Long tid, boolean kernel) {
+        com.chua.common.support.nativeapi.SysInformerSpi spi =
+                com.chua.common.support.nativeapi.NativeServices.get(
+                        com.chua.common.support.nativeapi.SysInformerSpi.class);
+        if (spi != null) {
+            StringBuilder args = new StringBuilder("{\"pid\":").append(pid)
+                    .append(",\"kernel\":").append(kernel);
+            if (tid != null && tid > 0) {
+                args.append(",\"tid\":").append(tid);
+            }
+            args.append('}');
+            String raw;
+            try {
+                raw = spi.call("process.stack", args.toString());
+            } catch (Throwable e) {
+                raw = null;
+            }
+            if (raw != null) {
+                com.chua.starter.server.support.model.ProcessStackVO stack =
+                        com.chua.starter.server.support.util.SysInformerMapper.stackTrace(raw);
+                if (stack != null) {
+                    return stack;
+                }
+            }
+        }
+        return SystemInfoProvider.super.processStack(host, pid, tid, kernel);
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.MemoryModuleRowVO> memoryModules(MsServerHost host) {
+        List<com.chua.starter.server.support.model.MemoryModuleRowVO> rows =
+                listOrNull(host, "memory.modules", null,
+                        com.chua.starter.server.support.util.SysInformerMapper::memoryModules);
+        return rows != null ? rows : SystemInfoProvider.super.memoryModules(host);
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.DiskIoRowVO> diskIo(MsServerHost host) {
+        List<com.chua.starter.server.support.model.DiskIoRowVO> rows =
+                listOrNull(host, "disk.io", null,
+                        com.chua.starter.server.support.util.SysInformerMapper::diskIo);
+        return rows != null ? rows : SystemInfoProvider.super.diskIo(host);
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.BatteryRowVO> batteries(MsServerHost host) {
+        List<com.chua.starter.server.support.model.BatteryRowVO> rows =
+                listOrNull(host, "battery.list", null,
+                        com.chua.starter.server.support.util.SysInformerMapper::batteries);
+        return rows != null ? rows : SystemInfoProvider.super.batteries(host);
+    }
+
+    /**
+     * 深度能力列表采集：三态区分「通道不支持 / 能力不可用（带原因）/ 合法空结果」。
+     *
+     * <ul>
+     *   <li>{@code sysInformerQuery == null}：原生库缺失或调用抛异常 → 返回 {@code null}，
+     *       表示该通道没有这项能力；</li>
+     *   <li>{@code ok=false}：库在、通道也支持，但这次读不到（无管理员权限、进程已退出、
+     *       平台无该设备等）→ 抛 {@link SectionUnavailableException} 把原生侧原文交给前端；</li>
+     *   <li>{@code ok=true}：返回映射结果，空数组是合法的「查到了 0 条」。</li>
+     * </ul>
+     *
+     * @param host   目标主机
+     * @param op     op 名
+     * @param pid    进程 id，无进程维度传 null
+     * @param mapper 信封到视图列表的映射
+     * @param <T>    行类型
+     * @return 列表；通道不支持返回 null
+     */
+    private <T> List<T> listOrNull(MsServerHost host, String op, Integer pid,
+                                   java.util.function.Function<String, List<T>> mapper) {
+        String raw = sysInformerQuery(host, op, pid);
+        if (raw == null) {
+            return null;
+        }
+        requireOk(raw);
+        return mapper.apply(raw);
+    }
+
+    /**
+     * 断言信封是 {@code ok=true}；否则把原生侧原因抛给上层。
+     *
+     * @param raw 原始 JSON 信封
+     */
+    private static void requireOk(String raw) {
+        String error =
+                com.chua.starter.server.support.util.SysInformerMapper.errorOf(raw);
+        if (error != null) {
+            throw new com.chua.starter.server.support.spi.SectionUnavailableException(error);
+        }
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.FindRowVO> findHandlesOrModules(
+            MsServerHost host, String keyword, String kind, int limit) {
+        // process.list 取不到（原生库不可用）时返回 null：这是「通道不支持」，
+        // 与「扫完了但没有匹配项」的空列表必须区分
+        String listRaw = sysInformerQuery(host, "process.list", null);
+        if (listRaw == null) {
+            return null;
+        }
+        // ok=false 保留原生侧原文（如权限不足），不折回「通道不支持」
+        requireOk(listRaw);
+        com.fasterxml.jackson.databind.JsonNode data =
+                com.chua.starter.server.support.util.SysInformerMapper.data(listRaw);
+        if (data == null) {
+            return null;
+        }
+        com.fasterxml.jackson.databind.JsonNode processes = data.isArray() ? data : data.path("rows");
+        if (!processes.isArray()) {
+            return null;
+        }
+        String kw = keyword == null ? "" : keyword.trim().toLowerCase();
+        int max = limit <= 0 ? 200 : Math.min(limit, 500);
+        boolean wantHandle = kind == null || kind.isBlank() || "all".equalsIgnoreCase(kind)
+                || "handle".equalsIgnoreCase(kind);
+        boolean wantModule = kind == null || kind.isBlank() || "all".equalsIgnoreCase(kind)
+                || "module".equalsIgnoreCase(kind) || "dll".equalsIgnoreCase(kind);
+        List<com.chua.starter.server.support.model.FindRowVO> rows = new java.util.ArrayList<>();
+        int visited = 0;
+        int handleBudget = 60;
+        // 按「进程」计失败与尝试数，不是按操作：kind=all 下一个进程会跑 module + handle
+        // 两次读取，若按操作累加，失败数会是进程数的 1~2 倍，永远不满足「全部失败」判定。
+        // attempted 只统计「真的发起了读取」的进程：kind=handle 超出句柄预算的进程
+        // 一次都没试过，不能算进「全部失败」的分母。
+        int failedProcs = 0;
+        int attemptedProcs = 0;
+        String lastReason = null;
+        for (com.fasterxml.jackson.databind.JsonNode proc : processes) {
+            if (rows.size() >= max || visited >= 200) {
+                break;
+            }
+            int pid = proc.path("pid").asInt();
+            String pname = proc.path("name").asText("");
+            if (pid <= 0) {
+                continue;
+            }
+            // 本进程任一操作抛异常即整进程记为失败（权限不足 / 进程已退出）
+            boolean failedThisProc = false;
+            boolean attemptedThisProc = false;
+            if (wantModule) {
+                attemptedThisProc = true;
+                try {
+                    List<com.chua.starter.server.support.model.ModuleRowVO> modules = processModules(host, pid);
+                    if (modules != null) {
+                        for (com.chua.starter.server.support.model.ModuleRowVO m : modules) {
+                            if (match(kw, m.name(), m.path())) {
+                                rows.add(new com.chua.starter.server.support.model.FindRowVO(
+                                        pid, pname, "module", null, m.name(), m.path(), null, m.size()));
+                            }
+                            if (rows.size() >= max) {
+                                break;
+                            }
+                        }
+                    }
+                } catch (com.chua.starter.server.support.spi.SectionUnavailableException e) {
+                    // 单个进程读不到不中断全量扫描，只记原因
+                    failedThisProc = true;
+                    lastReason = e.getMessage();
+                }
+            }
+            if (wantHandle && visited < handleBudget) {
+                attemptedThisProc = true;
+                try {
+                    List<com.chua.starter.server.support.model.HandleRowVO> handles = processHandles(host, pid);
+                    if (handles != null) {
+                        for (com.chua.starter.server.support.model.HandleRowVO h : handles) {
+                            if (match(kw, h.name(), h.kind(), h.id())) {
+                                rows.add(new com.chua.starter.server.support.model.FindRowVO(
+                                        pid, pname, "handle", h.kind(), h.name(), null, h.id(), null));
+                            }
+                            if (rows.size() >= max) {
+                                break;
+                            }
+                        }
+                    }
+                } catch (com.chua.starter.server.support.spi.SectionUnavailableException e) {
+                    failedThisProc = true;
+                    lastReason = e.getMessage();
+                }
+            }
+            if (attemptedThisProc) {
+                attemptedProcs++;
+            }
+            if (failedThisProc) {
+                failedProcs++;
+            }
+            visited++;
+        }
+        // 一条都没读到、且「尝试过的每个进程」都失败：结论是「读不到」而不是「没有匹配项」。
+        // 分母用 attemptedProcs（真正发起过读取的进程），不是 visited（扫到的进程）——
+        // kind=handle 时超出句柄预算的进程一次都没试，不能算进「全部失败」。
+        if (rows.isEmpty() && failedProcs > 0 && failedProcs == attemptedProcs) {
+            throw new com.chua.starter.server.support.spi.SectionUnavailableException(
+                    lastReason == null ? "读取句柄 / 模块失败（可能需要管理员权限）" : lastReason);
+        }
+        return rows;
+    }
+
+    private static boolean match(String keyword, String... fields) {
+        if (keyword == null || keyword.isEmpty()) {
+            return true;
+        }
+        for (String field : fields) {
+            if (field != null && field.toLowerCase().contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public HostActionVO releaseMemory(MsServerHost host, Integer pid) {
+        boolean system = pid == null || pid <= 0;
+        String kind = system ? "empty_system_working_sets" : "empty_working_set";
+        String target = system ? "0" : String.valueOf(pid);
+        com.chua.common.support.nativeapi.SysInformerSpi spi =
+                com.chua.common.support.nativeapi.NativeServices.get(
+                        com.chua.common.support.nativeapi.SysInformerSpi.class);
+        if (spi == null) {
+            return HostActionVO.fail("sysinformer 原生库不可用");
+        }
+        String args = "{\"kind\":\"" + kind + "\",\"target\":\"" + target + "\",\"arg\":0}";
+        try {
+            com.fasterxml.jackson.databind.JsonNode root =
+                    new com.fasterxml.jackson.databind.ObjectMapper()
+                            .readTree(spi.call("action.exec", args));
+            boolean ok = root.path("ok").asBoolean(false)
+                    && root.path("data").path("ok").asBoolean(false);
+            String error = root.path("data").path("error").asText("");
+            return ok
+                    ? HostActionVO.ok(system ? "已请求释放全系统工作集" : "已释放进程 " + pid + " 的工作集")
+                    : HostActionVO.fail("释放内存失败: " + error);
+        } catch (Exception e) {
+            return HostActionVO.fail("释放内存失败: " + e.getMessage());
+        }
+    }
+
 }

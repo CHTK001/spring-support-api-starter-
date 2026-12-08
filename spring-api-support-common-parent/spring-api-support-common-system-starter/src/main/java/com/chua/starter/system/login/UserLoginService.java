@@ -2,7 +2,8 @@ package com.chua.starter.system.login;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.system.util.PasswordUtils;
+import com.chua.starter.account.manage.login.SysLoginAccount;
+import com.chua.starter.common.support.security.PasswordUtils;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.OpenIdGenerator;
 import com.chua.starter.oauth.client.support.user.UserResult;
@@ -42,6 +43,10 @@ public class UserLoginService extends AbstractUserLoginService {
     @Autowired
     private VerifiedLoginGrantStore verifiedLoginGrants;
 
+    /** 登录账号桥接：优先使用 account-starter 的登录账号，异常时回退旧用户字段。 */
+    @Autowired
+    private LoginAccountBridge loginAccountBridge;
+
     @Override
     /**
      * 获取login类型前缀
@@ -78,15 +83,21 @@ public class UserLoginService extends AbstractUserLoginService {
         }
 
         log.debug("[UserLoginService] 开始查询用户: {}", principal);
-        // 查询用户信息 - 支持用户名或手机号登录
-        SysUser user = sysUserMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
-                .select(SysUser::getSysUserId, SysUser::getSysUserUsername, SysUser::getSysUserPassword,
-                        SysUser::getSysUserSalt, SysUser::getSysUserStatus, SysUser::getSysDeptId,
-                        SysUser::getSysUserLastIp, SysUser::getSysUserPhone, SysUser::getSysUserNickname)
-                .eq(StringUtils.isNotEmpty(principal), SysUser::getSysUserUsername, principal)
-                .or()
-                .eq(StringUtils.isNotEmpty(principal), SysUser::getSysUserPhone, principal)
-                 ,false);
+        // 优先按登录账号查用户；没有账号（未回填/旧库）时回退到 sys_user 旧字段
+        SysLoginAccount account = loginAccountBridge.findAccount(principal);
+        SysUser user;
+        if (account != null) {
+            user = sysUserMapper.selectById(account.getSysUserId());
+        } else {
+            user = sysUserMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
+                    .select(SysUser::getSysUserId, SysUser::getSysUserUsername, SysUser::getSysUserPassword,
+                            SysUser::getSysUserSalt, SysUser::getSysUserStatus, SysUser::getSysDeptId,
+                            SysUser::getSysUserLastIp, SysUser::getSysUserPhone, SysUser::getSysUserNickname)
+                    .eq(StringUtils.isNotEmpty(principal), SysUser::getSysUserUsername, principal)
+                    .or()
+                    .eq(StringUtils.isNotEmpty(principal), SysUser::getSysUserPhone, principal)
+                    , false);
+        }
 
         log.debug("[UserLoginService] 用户查询耗时: {}ms, 结果: {}", System.currentTimeMillis() - startTime, user != null ? "找到" : "未找到");
 
@@ -95,20 +106,34 @@ public class UserLoginService extends AbstractUserLoginService {
             return handleLoginFailure(redisKey, false);
         }
 
+        // 检查登录账号状态（账号停用即拒绝，不回退旧字段，避免绕过停用）
+        if (account != null && account.getStatus() != null && account.getStatus() != 1) {
+            log.info("登录失败: 登录账号已停用 {}, IP: {}", principal, address);
+            return new UserResume("账号已被禁用");
+        }
+
         // 检查账户状态
         if (SystemConstant.USER_STATUS_ENABLED != user.getSysUserStatus()) {
             log.info("登录失败: 账户已禁用 {}, IP: {}", principal, address);
             return new UserResume("账号已被禁用");
         }
 
-        // 验证密码
-        if (!PasswordUtils.matches(credential, user.getSysUserSalt(), user.getSysUserPassword())) {
+        // 验证密码：有账号走账号摘要，没有账号走 sys_user 旧字段
+        boolean passwordMatched = account != null
+                ? loginAccountBridge.matches(account, credential)
+                : PasswordUtils.matches(credential, user.getSysUserSalt(), user.getSysUserPassword());
+        if (!passwordMatched) {
             log.info("登录失败: 密码错误 {}, IP: {}", principal, address);
             return handleLoginFailure(redisKey, true);
         }
 
         // 登录成功，清除错误计数
         clearLoginErrorCount(redisKey);
+        if (account != null) {
+            loginAccountBridge.touch(account);
+        } else {
+            loginAccountBridge.ensureAccount(user);
+        }
 
         log.info("登录成功: {} (ID:{}), IP: {}, 总耗时: {}ms",
                 user.getSysUserUsername(), user.getSysUserId(), address,

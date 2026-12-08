@@ -29,6 +29,11 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-payment-starter</artifactId>
     </dependency>
+    <!-- 系统用户查询实现：为支付发券/用户选择提供 UserQuery 契约，仅部署壳装配，支付公共模块不直连 system -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-api-support-common-system-starter</artifactId>
+    </dependency>
     <!-- OAuth 运行时：为部署宿主提供令牌认证与公共 AuthService 实现 -->
     <dependency>
       <groupId>com.chua</groupId>

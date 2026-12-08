@@ -42,9 +42,24 @@ public class WsChatFrameSink implements ChatFrameSink {
     private final ObjectMapper objectMapper;
 
     /**
+     * 本轮结束后的回调；由连接处理器负责清理连接归属和广播生命周期事件。
+     */
+    private final Runnable onClose;
+
+    /**
      * 取消标记
      */
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
+
+    /**
+     * 结束回调只执行一次。
+     */
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+
+    /**
+     * 最近一条 finish 事件的原因。
+     */
+    private volatile String finishReason = "completed";
 
     /**
      * 构造。
@@ -54,13 +69,31 @@ public class WsChatFrameSink implements ChatFrameSink {
      * @param objectMapper  JSON 工具，不允许为 null
      */
     public WsChatFrameSink(WebSocketSession session, String chatRequestId, ObjectMapper objectMapper) {
+        this(session, chatRequestId, objectMapper, null);
+    }
+
+    /**
+     * 构造带生命周期回调的 WebSocket 帧槽。
+     *
+     * @param session       WS 会话，不允许为 null
+     * @param chatRequestId 前端请求标识，不允许为 null
+     * @param objectMapper  JSON 工具，不允许为 null
+     * @param onClose       本轮结束回调，可为空
+     */
+    public WsChatFrameSink(WebSocketSession session, String chatRequestId, ObjectMapper objectMapper,
+                           Runnable onClose) {
         this.session = session;
         this.chatRequestId = chatRequestId;
         this.objectMapper = objectMapper;
+        this.onClose = onClose;
     }
 
     @Override
     public void sendEvent(Map<String, Object> event) {
+        if (event != null && "finish".equals(event.get("type"))) {
+            Object value = event.get("finishReason");
+            finishReason = value == null ? "completed" : String.valueOf(value);
+        }
         // 传输层兜底：内部异常（类名/配置文件名/调用栈）不得原样下发到浏览器
         sendFrame("event", AiChatErrorMessages.sanitizeEvent(event, chatRequestId));
     }
@@ -89,7 +122,23 @@ public class WsChatFrameSink implements ChatFrameSink {
 
     @Override
     public void close() {
-        // 共享长连接，不关闭
+        // 共享长连接，不关闭；只结束当前多路复用轮次。
+        if (closed.compareAndSet(false, true) && onClose != null) {
+            try {
+                onClose.run();
+            } catch (Exception e) {
+                log.debug("[chat-ws] 本轮结束回调失败: {}", e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * 返回本轮收尾原因，供连接处理器广播。
+     *
+     * @return finish 原因
+     */
+    public String finishReason() {
+        return finishReason;
     }
 
     /**

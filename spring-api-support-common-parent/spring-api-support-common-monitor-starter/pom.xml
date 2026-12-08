@@ -59,7 +59,6 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-mybatis-starter</artifactId>
         </dependency>
-
         <!-- 上报客户端注册服务端：接收 sync/client/register 与 monitor/app/report，
              为「节点管理 → 在线节点」与 /ms/monitor/discovery 提供在线节点数据。
              不设为 optional：部署端需要该服务端实际接收注册，否则节点列表恒为空 -->
@@ -117,22 +116,6 @@
             <artifactId>spring-support-socket-sse-starter</artifactId>
             <scope>provided</scope>
         </dependency>
-
-
-
-
-
-
-
-
-        <!-- TShark 网络抓包 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-tshark-starter</artifactId>
-        </dependency>
-
-
-
         <!-- OSHI 本地硬件/操作系统信息采集（版本由根 POM 单源托管，与 system 统一 6.8.0） -->
         <dependency>
             <groupId>com.github.oshi</groupId>

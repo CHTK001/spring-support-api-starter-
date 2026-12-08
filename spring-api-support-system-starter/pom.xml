@@ -29,6 +29,12 @@
       <artifactId>spring-api-support-common-system-starter</artifactId>
     </dependency>
 
+    <!-- 邮件 / 短信发信门面：SystemJobEmailAlarmNotifier 直接使用 MailboxService -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-api-support-common-message-starter</artifactId>
+    </dependency>
+
     <!-- 系统设置与服务契约：本壳的微信扫码登录控制器直接注入 SysSettingService 与第三方凭据 DTO -->
     <dependency>
       <groupId>com.chua</groupId>

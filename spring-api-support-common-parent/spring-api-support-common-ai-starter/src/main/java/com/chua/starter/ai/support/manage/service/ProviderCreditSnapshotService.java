@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Collection;
 import com.chua.common.support.utils.CollectionUtils;
 
 /**
@@ -59,20 +61,51 @@ public class ProviderCreditSnapshotService {
         if (CollectionUtils.isEmpty(rows)) {
             return 0;
         }
+        if (rows.get(0) == null) {
+            throw new IllegalArgumentException("余额快照不能为空行");
+        }
         String providerId = rows.get(0).getProviderId();
+        return replaceAll(providerId, rows);
+    }
+
+    /**
+     * 原子替换指定渠道的完整读数；有效的空批次清除旧快照。
+     * @param providerId 渠道标识
+     * @param rows 本轮全部读数，不能为 null
+     * @return 新快照行数
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int replaceAll(String providerId, List<SysAiProviderCredit> rows) {
+        if (providerId == null || providerId.isBlank()) {
+            throw new IllegalArgumentException("余额快照缺少渠道标识");
+        }
+        if (rows == null) {
+            throw new IllegalArgumentException("余额快照批次不能为空");
+        }
+        HashSet<String> hashes = new HashSet<>();
+        if (!rows.isEmpty() && rows.getFirst() == null) {
+            throw new IllegalArgumentException("余额快照不能为空行");
+        }
+        Long syncedAt = rows.isEmpty() ? null : rows.getFirst().getSyncedAt();
+        if (!rows.isEmpty() && syncedAt == null) {
+            throw new IllegalArgumentException("余额快照缺少同步时间");
+        }
+        for (SysAiProviderCredit row : rows) {
+            if (row == null || !providerId.equals(row.getProviderId())
+                    || row.getKeyHash() == null || row.getKeyHash().isBlank()
+                    || row.getSyncedAt() == null || !row.getSyncedAt().equals(syncedAt)
+                    || !hashes.add(row.getKeyHash())) {
+                throw new IllegalArgumentException("余额快照必须是同一渠道的完整、去重读数");
+            }
+        }
         mapper.delete(new LambdaQueryWrapper<SysAiProviderCredit>()
                 .eq(SysAiProviderCredit::getProviderId, providerId));
         int saved = 0;
         for (SysAiProviderCredit row : rows) {
-            try {
-                if (mapper.insert(row) > 0) {
-                    saved++;
-                }
-            } catch (RuntimeException e) {
-                // 单行失败不拖垮整批：余额快照是展示数据，丢一行下次刷新会补上
-                log.debug("[ProviderCredit] 快照落库失败 provider={} mask={}: {}",
-                        row.getProviderId(), row.getKeyMask(), e.getMessage());
+            if (mapper.insert(row) != 1) {
+                throw new IllegalStateException("余额快照写入不完整，整批回滚");
             }
+            saved++;
         }
         log.info("[ProviderCredit] 余额快照落库完成 provider={}：{} 行", providerId, saved);
         return saved;
@@ -152,6 +185,20 @@ public class ProviderCreditSnapshotService {
         }
         return mapper.selectList(new LambdaQueryWrapper<SysAiProviderCredit>()
                 .eq(SysAiProviderCredit::getProviderId, providerId)
+                .orderByAsc(SysAiProviderCredit::getId));
+    }
+
+    /**
+     * 批量读取已授权渠道的快照；空集合不执行全表查询。
+     * @param providerIds 已在业务层限定的渠道
+     * @return 仅数据库快照，不触发上游请求
+     */
+    public List<SysAiProviderCredit> listByProviders(Collection<String> providerIds) {
+        if (providerIds == null || providerIds.isEmpty()) {
+            return List.of();
+        }
+        return mapper.selectList(new LambdaQueryWrapper<SysAiProviderCredit>()
+                .in(SysAiProviderCredit::getProviderId, providerIds)
                 .orderByAsc(SysAiProviderCredit::getId));
     }
 

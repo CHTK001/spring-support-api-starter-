@@ -111,6 +111,17 @@ public record AgentRuntimeProfile(
     }
 
     /**
+     * 将业务层已解析的预算带入能力路由与执行装配，保留其余配置。
+     *
+     * @param tokenBudget 本轮有效 Token 预算；0 表示明确不设预算
+     * @return 独立配置快照
+     */
+    public AgentRuntimeProfile withMaxTotalTokens(long tokenBudget) {
+        return new AgentRuntimeProfile(agentName, mcp, mcpServers, subAgent, defaultSkills,
+                memory, planning, maxToolIterations, tokenBudget, execution);
+    }
+
+    /**
      * 三态能力开关。
      */
     public enum CapabilitySwitch {
@@ -203,8 +214,8 @@ public record AgentRuntimeProfile(
      * 本档案对运行时实现的必需能力。
      *
      * <p>由执行配置（模式、命令工具、重试、压缩、决策）与本档案的角色级能力
-     * （MCP、平台技能、规划、Token 预算）合并而成；记忆与子 Agent 委派属编排能力，
-     * 由主 Agent 承载，不在此处强制。</p>
+     * （MCP、平台技能、规划、Token 预算）合并而成。默认开启记忆时允许运行时自管会话，
+     * 显式关闭记忆则要求实现支持记忆控制；子 Agent 委派由主 Agent 承载。</p>
      *
      * @param effectiveMode 本轮生效模式
      * @param mcpEnabled    本轮最终生效的 MCP 开关
@@ -220,6 +231,12 @@ public record AgentRuntimeProfile(
         }
         if (planning) {
             needed.add("planning");
+        }
+        if (!memory) {
+            needed.add("memory");
+        }
+        if (maxToolIterations > 0) {
+            needed.add("tool-iterations");
         }
         if (maxTotalTokens > 0L) {
             needed.add("budget");

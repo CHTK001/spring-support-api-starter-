@@ -2394,6 +2394,7 @@ CREATE TABLE IF NOT EXISTS `sys_ai_model_price` (
     `sys_ai_model_price_manual_locked`      TEXT          NULL COMMENT '手动锁定价格字段名 JSON 数组',
     `sys_ai_model_price_manual_updated_at`  BIGINT        NULL COMMENT '价格手动更新时间（毫秒）',
     `sys_ai_model_price_manual_updated_by`  VARCHAR(64)   NULL COMMENT '价格手动更新人',
+    `sys_ai_model_price_review_required`    TINYINT       NOT NULL DEFAULT 0 COMMENT '价格待人工确认：1=上游价与本地价不一致（同步不覆盖本地价）',
     `sys_ai_model_price_source`             VARCHAR(40)   NULL COMMENT '数据源（upstream:/models / catalog 等）',
     `sys_ai_model_price_status`             TINYINT       NOT NULL DEFAULT 1 COMMENT '状态',
     `create_time`                           BIGINT        NULL COMMENT '创建时间（毫秒）',

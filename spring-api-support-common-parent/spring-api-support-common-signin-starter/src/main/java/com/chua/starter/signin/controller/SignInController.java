@@ -6,11 +6,17 @@ import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import com.chua.starter.signin.dto.SignInDayDTO;
+import com.chua.starter.signin.dto.SignInLevelConfigDTO;
+import com.chua.starter.signin.dto.SignInLevelConfigUpdateRequest;
+import com.chua.starter.signin.dto.SignInLevelDTO;
+import com.chua.starter.signin.dto.SignInPointsRuleDTO;
+import com.chua.starter.signin.dto.SignInPointsRuleUpdateRequest;
 import com.chua.starter.signin.dto.SignInResultDTO;
 import com.chua.starter.signin.dto.SignInStatsDTO;
 import com.chua.starter.signin.dto.SignInTodayDTO;
 import com.chua.starter.signin.dto.SignInUserPageDTO;
 import com.chua.starter.signin.dto.UserSignInSummaryDTO;
+import com.chua.starter.signin.service.SignInLevelService;
 import com.chua.starter.signin.service.SignInService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +27,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,7 +39,8 @@ import java.util.List;
 /**
  * 签到控制器
  *
- * <p>提供签到系统的用户端接口（签到、日历、统计）和管理员端接口（用户签到汇总）。</p>
+ * <p>提供签到系统的用户端接口（签到、日历、统计、经验等级）和管理员端接口
+ * （用户签到汇总、经验等级配置、积分规则）。</p>
  *
  * @since 4.0.0.42
  * @author CH
@@ -39,7 +48,7 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("/signin")
-@Tag(name = "Sign-In System", description = "签到系统：每日签到、月度日历、积分统计")
+@Tag(name = "Sign-In System", description = "签到系统：每日签到、月度日历、积分统计、经验等级")
 @RequiredArgsConstructor
 public class SignInController {
 
@@ -47,6 +56,11 @@ public class SignInController {
      * 签到核心服务
      */
     private final SignInService signInService;
+
+    /**
+     * 签到经验等级服务
+     */
+    private final SignInLevelService signInLevelService;
 
     /**
      * 当前身份提供者（宿主未接入认证体系时为空）
@@ -125,6 +139,22 @@ public class SignInController {
     }
 
     /**
+     * 查询用户经验等级。
+     *
+     * <p>经验取累计签到积分，等级由管理端配置的等级规则换算；经验等级体系关闭时
+     * {@code enabled} 返回 {@code false}，前端隐藏等级展示，签到积分照常发放。</p>
+     *
+     * @param userId 用户标识
+     * @return 经验等级快照
+     */
+    @Operation(summary = "查询用户经验等级")
+    @GetMapping("/level/{userId}")
+    public ReturnResult<SignInLevelDTO> getLevel(@PathVariable Long userId) {
+        requireSelfOrAdmin(userId);
+        return ReturnResult.ok(signInLevelService.getLevelState(userId));
+    }
+
+    /**
      * 分页查询用户签到汇总（管理员端）。
      *
      * <p>按用户聚合签到天数和总积分，按积分降序排列。</p>
@@ -142,6 +172,60 @@ public class SignInController {
         List<UserSignInSummaryDTO> records = signInService.getUserSummaryPage(page, pageSize);
         long total = signInService.countUserSummary();
         return ReturnResult.ok(new SignInUserPageDTO(records, total, page, pageSize));
+    }
+
+    /**
+     * 查询经验等级配置（管理员端）。
+     *
+     * @return 开关与全部等级规则
+     */
+    @Operation(summary = "管理员：查询经验等级配置")
+    @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
+    @GetMapping("/level-config")
+    public ReturnResult<SignInLevelConfigDTO> getLevelConfig() {
+        return ReturnResult.ok(signInLevelService.getLevelConfig());
+    }
+
+    /**
+     * 保存经验等级配置（管理员端）。
+     *
+     * @param request 开关与等级规则
+     * @return 保存后的配置
+     */
+    @Operation(summary = "管理员：保存经验等级配置")
+    @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
+    @PutMapping("/level-config")
+    public ReturnResult<SignInLevelConfigDTO> saveLevelConfig(
+            @RequestBody SignInLevelConfigUpdateRequest request) {
+        return ReturnResult.ok(signInLevelService.saveLevelConfig(request));
+    }
+
+    /**
+     * 查询签到积分规则（管理员端）。
+     *
+     * @return 积分规则列表
+     */
+    @Operation(summary = "管理员：查询签到积分规则")
+    @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
+    @GetMapping("/points-rules")
+    public ReturnResult<List<SignInPointsRuleDTO>> listPointsRules() {
+        return ReturnResult.ok(signInLevelService.listPointsRules());
+    }
+
+    /**
+     * 更新签到积分规则（管理员端）。
+     *
+     * @param id      规则标识
+     * @param request 更新内容
+     * @return 更新后的规则
+     */
+    @Operation(summary = "管理员：更新签到积分规则")
+    @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
+    @PutMapping("/points-rules/{id}")
+    public ReturnResult<SignInPointsRuleDTO> updatePointsRule(
+            @PathVariable Long id,
+            @RequestBody SignInPointsRuleUpdateRequest request) {
+        return ReturnResult.ok(signInLevelService.updatePointsRule(id, request));
     }
 
     /**

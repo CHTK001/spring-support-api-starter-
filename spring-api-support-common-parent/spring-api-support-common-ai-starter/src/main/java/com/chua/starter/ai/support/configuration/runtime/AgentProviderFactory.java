@@ -167,17 +167,15 @@ public class AgentProviderFactory {
      */
     public Agent createAgent(String preferred, Set<String> required, boolean allowFallback) {
         Set<String> needed = required == null ? Set.of() : Set.copyOf(required);
-        if (needed.isEmpty()) {
-            return createAgent(preferred);
-        }
         boolean automatic = preferred == null || preferred.isBlank();
-        String anchor = automatic ? resolution().effective() : effectiveRuntime(preferred);
+        String anchor = automatic ? resolution().effective()
+                : runtimeProvider(preferred.trim().toLowerCase(Locale.ROOT));
         String selected = capabilityRouter.select(anchor, needed, capabilityCandidates(),
                 automatic || allowFallback);
         if (selected == null) {
             throw new IllegalArgumentException("Agent 运行时 " + anchor + " 不满足所需能力 "
                     + String.join(",", needed.stream().sorted().toList())
-                    + (automatic ? "，且没有其它可用实现" : "，且不允许切换实现"));
+                    + (automatic || allowFallback ? "，且没有其它可用实现" : "，且不允许切换实现"));
         }
         return createAvailable(effectiveRuntime(selected));
     }

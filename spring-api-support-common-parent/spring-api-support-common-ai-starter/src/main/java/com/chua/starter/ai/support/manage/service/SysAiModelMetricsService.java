@@ -125,6 +125,7 @@ public class SysAiModelMetricsService {
         }
         long now = System.currentTimeMillis();
         int changed = 0;
+        int priceReviews = 0;
         // 归一化键去重：目录可能同时收录 provider/model 全路径与短 slug 两种 id
         // （OpenRouter / Pollinations 等），归一化后是同一个键；不去重会让同键
         // 第二条记录走 INSERT，撞唯一索引 uk_sys_ai_model_metrics_key。
@@ -134,8 +135,10 @@ public class SysAiModelMetricsService {
             if (key.isEmpty() || !processed.add(key)) {
                 continue;
             }
-            // 价格拆分：目录价格统一落价格库（锁定 / 他源让步在价格服务内判定）
-            priceService.upsertFromSnapshot(r.getId(), null, priceSnapshotOf(r), SOURCE, null);
+            // 价格拆分：目录价格统一落价格库（手动价优先，差异只挂待确认标记）
+            if ("review".equals(priceService.upsertFromSnapshot(r.getId(), null, priceSnapshotOf(r), SOURCE))) {
+                priceReviews++;
+            }
             SysAiModelMetrics cur = existing.get(key);
             if (cur == null) {
                 SysAiModelMetrics entity = toEntity(r, key, now);
@@ -153,7 +156,8 @@ public class SysAiModelMetricsService {
                 changed++;
             }
         }
-        log.info("[ModelMetrics] 全量同步完成，处理 {} 条（指标源 {} 条）", changed, records.size());
+        log.info("[ModelMetrics] 全量同步完成，处理 {} 条（指标源 {} 条，价格待人工确认 {} 条）",
+                changed, records.size(), priceReviews);
         return changed;
     }
 
@@ -675,6 +679,7 @@ public class SysAiModelMetricsService {
         }
         int updated = 0;
         int inserted = 0;
+        int priceReviews = 0;
         for (Map.Entry<String, Map<String, Object>> entry : pricing.entrySet()) {
             String modelId = entry.getKey();
             Map<String, Object> snapshot = entry.getValue();
@@ -682,8 +687,10 @@ public class SysAiModelMetricsService {
             if (key.isEmpty()) {
                 continue;
             }
-            // 价格拆分：上游价格统一落价格库（锁定 / 他源让步在价格服务内判定）
-            priceService.upsertFromSnapshot(modelId, providerId, snapshot, dataSource, null);
+            // 价格拆分：上游价格统一落价格库（本地价权威，差异只挂待确认标记）
+            if ("review".equals(priceService.upsertFromSnapshot(modelId, providerId, snapshot, dataSource))) {
+                priceReviews++;
+            }
             SysAiModelMetrics cur = existing.get(key);
             if (cur == null) {
                 SysAiModelMetrics entity = new SysAiModelMetrics();
@@ -741,9 +748,9 @@ public class SysAiModelMetricsService {
 
         int providerModels = applyToProviderModels(providerId,
                 enriched.isEmpty() ? pricing : enriched, dataSource, sourceUrl, now);
-        log.info("[ModelMetrics] 上游计费同步 provider={}：更新 {}，新增 {}，回写模型行 {}",
-                providerId, updated, inserted, providerModels);
-        return new UpstreamPricingResult(updated, inserted, providerModels);
+        log.info("[ModelMetrics] 上游计费同步 provider={}：更新 {}，新增 {}，回写模型行 {}，价格待人工确认 {}",
+                providerId, updated, inserted, providerModels, priceReviews);
+        return new UpstreamPricingResult(updated, inserted, providerModels, priceReviews);
     }
 
     /**
@@ -786,6 +793,7 @@ public class SysAiModelMetricsService {
         }
         int replaced = 0;
         int inserted = 0;
+        int priceReviews = 0;
         for (Map.Entry<String, Map<String, Object>> entry : snapshots.pricing().entrySet()) {
             String modelId = entry.getKey();
             Map<String, Object> snapshot = entry.getValue();
@@ -793,8 +801,10 @@ public class SysAiModelMetricsService {
             if (key.isEmpty()) {
                 continue;
             }
-            // 价格拆分：价格行先删后增（同源未锁定才替换，判定在价格服务内）
-            priceService.replaceFromSnapshot(modelId, providerId, snapshot, dataSource);
+            // 价格拆分：同源未锁定行按「本地价优先」并入，差异只挂待确认标记
+            if ("review".equals(priceService.replaceFromSnapshot(modelId, providerId, snapshot, dataSource))) {
+                priceReviews++;
+            }
             SysAiModelMetrics cur = existing.get(key);
             if (cur != null && !dataSource.equals(cur.getSource())) {
                 // 其它来源收录的行不动：模型键全局唯一，不能被本次同步抢走
@@ -816,9 +826,9 @@ public class SysAiModelMetricsService {
         int providerModels = applyToProviderModels(providerId,
                 snapshots.enriched().isEmpty() ? snapshots.pricing() : snapshots.enriched(),
                 dataSource, sourceUrl, now);
-        log.info("[ModelMetrics] 上游计费先删后增 provider={} source={}：替换 {}，新增 {}，回写模型行 {}",
-                providerId, dataSource, replaced, inserted, providerModels);
-        return new UpstreamPricingResult(replaced, inserted, providerModels);
+        log.info("[ModelMetrics] 上游计费先删后增 provider={} source={}：替换 {}，新增 {}，回写模型行 {}，价格待人工确认 {}",
+                providerId, dataSource, replaced, inserted, providerModels, priceReviews);
+        return new UpstreamPricingResult(replaced, inserted, providerModels, priceReviews);
     }
 
     /**
@@ -912,6 +922,18 @@ public class SysAiModelMetricsService {
         private final int updated;
         private final int inserted;
         private final int providerModels;
+        private final int reviewRequired;
+
+        /**
+         * 构造计费同步结果（无价格待确认）。
+         *
+         * @param updated        更新的指标行数
+         * @param inserted       新增的指标行数
+         * @param providerModels 回写的服务商模型行数
+         */
+        private UpstreamPricingResult(int updated, int inserted, int providerModels) {
+            this(updated, inserted, providerModels, 0);
+        }
 
         /**
          * 构造计费同步结果。
@@ -919,11 +941,13 @@ public class SysAiModelMetricsService {
          * @param updated        更新的指标行数
          * @param inserted       新增的指标行数
          * @param providerModels 回写的服务商模型行数
+         * @param reviewRequired 价格待人工确认的模型数（上游价 ≠ 本地价）
          */
-        private UpstreamPricingResult(int updated, int inserted, int providerModels) {
+        private UpstreamPricingResult(int updated, int inserted, int providerModels, int reviewRequired) {
             this.updated = updated;
             this.inserted = inserted;
             this.providerModels = providerModels;
+            this.reviewRequired = reviewRequired;
         }
 
         /**
@@ -951,6 +975,15 @@ public class SysAiModelMetricsService {
          */
         public int getProviderModels() {
             return providerModels;
+        }
+
+        /**
+         * 价格待人工确认的模型数（上游价 ≠ 本地价，本地价未被覆盖）。
+         *
+         * @return 模型数
+         */
+        public int getReviewRequired() {
+            return reviewRequired;
         }
     }
 

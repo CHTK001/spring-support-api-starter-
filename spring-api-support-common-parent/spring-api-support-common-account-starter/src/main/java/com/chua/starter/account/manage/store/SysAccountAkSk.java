@@ -91,6 +91,20 @@ public class SysAccountAkSk implements Serializable {
     private Long lastUsedAt;
 
     /**
+     * 调用上限次数（0 表示不限制）。
+     *
+     * <p>按累计成功签名调用计数，达到上限后拒绝继续使用。</p>
+     */
+    @TableField("sys_account_ak_sk_call_limit")
+    private Long callLimit;
+
+    /**
+     * 已用调用次数（只统计成功验签）
+     */
+    @TableField("sys_account_ak_sk_call_count")
+    private Long callCount;
+
+    /**
      * 逻辑删除（0 正常 / 1 已删除）
      */
     @TableField("sys_account_ak_sk_deleted")

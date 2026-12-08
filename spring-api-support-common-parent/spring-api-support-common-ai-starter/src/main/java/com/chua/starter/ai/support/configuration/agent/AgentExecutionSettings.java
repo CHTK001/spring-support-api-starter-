@@ -147,7 +147,10 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
         Map<String, String> required = new LinkedHashMap<>();
         required.put("mode:" + effectiveMode.name(), "编排模式 " + effectiveMode);
         if (!shellTool) required.put("shell-control", "关闭命令工具");
-        if (planMaxTask > 0) required.put("planning", "规划任务上限");
+        if (planMaxTask > 0) {
+            required.put("planning", "规划工具");
+            required.put("plan-task-limit", "规划任务上限");
+        }
         if (retry.maxRetries() > 0) required.put("retry", "失败重试");
         if (compression.enabled()) required.put("compression", "上下文压缩");
         if (decision.config().enabled()) {

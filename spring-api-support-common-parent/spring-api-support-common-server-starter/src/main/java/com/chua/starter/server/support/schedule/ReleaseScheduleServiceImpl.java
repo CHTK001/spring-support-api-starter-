@@ -1,9 +1,12 @@
 package com.chua.starter.server.support.schedule;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.server.support.entity.MsServerProject;
 import com.chua.starter.server.support.mapper.MsServerProjectMapper;
+import com.chua.starter.server.support.model.vo.ProjectTaskSnapshotVO;
+import com.chua.starter.server.support.push.ProjectTaskService;
 import com.chua.starter.server.support.service.ReleaseService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +17,8 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 发布定时任务的业务实现，通过排期契约登记任务。
@@ -59,6 +64,7 @@ public class ReleaseScheduleServiceImpl implements ReleaseScheduleService {
     private final ReleaseTaskScheduler scheduler;
     private final MsServerProjectMapper projectMapper;
     private final ReleaseService releaseService;
+    private final ProjectTaskService projectTaskService;
 
     /**
      * 应用就绪后把库中已启用的定时任务重新登记到调度器。
@@ -69,6 +75,23 @@ public class ReleaseScheduleServiceImpl implements ReleaseScheduleService {
         try {
             List<MsServerProject> projects = projectMapper.selectList(null);
             for (MsServerProject project : projects) {
+                if (Boolean.TRUE.equals(project.getScheduleEnabled())
+                        && "RUNNING".equals(project.getScheduleStatus())) {
+                    // 任务快照是进程内状态；重启后不能把未确认的旧任务当成完成或重新发布。
+                    int recovered = projectMapper.update(null, new LambdaUpdateWrapper<MsServerProject>()
+                            .eq(MsServerProject::getId, project.getId())
+                            .eq(MsServerProject::getScheduleEnabled, true)
+                            .eq(MsServerProject::getScheduleStatus, "RUNNING")
+                            .eq(MsServerProject::getScheduleTime, project.getScheduleTime())
+                            .set(MsServerProject::getScheduleEnabled, false)
+                            .set(MsServerProject::getScheduleStatus, "FAILED")
+                            .set(MsServerProject::getUpdateTime, LocalDateTime.now()));
+                    if (recovered == 1) {
+                        project.setScheduleEnabled(false);
+                        project.setScheduleStatus("FAILED");
+                        log.warn("[发布定时] 项目 {} 上次定时任务状态无法恢复，请核对项目发布记录", project.getId());
+                    }
+                }
                 if (Boolean.TRUE.equals(project.getScheduleEnabled())
                         || Boolean.TRUE.equals(project.getGitPollEnabled())) {
                     syncProject(project.getId());
@@ -120,7 +143,7 @@ public class ReleaseScheduleServiceImpl implements ReleaseScheduleService {
     }
 
     @Override
-    public void syncProject(Long projectId) {
+    public synchronized void syncProject(Long projectId) {
         if (projectId == null) {
             return;
         }
@@ -153,7 +176,7 @@ public class ReleaseScheduleServiceImpl implements ReleaseScheduleService {
             return;
         }
         String jobKey = PUBLISH_PREFIX + project.getId();
-        scheduler.register(new PublishJobHandler(jobKey, project.getId()));
+        scheduler.register(new PublishJobHandler(jobKey, project.getId(), time));
         ReleaseTaskScheduler.Task spec = baseSpec(jobKey, "定时发布-" + project.getProjectName(), project.getId(),
                 toCron(time), "项目「" + project.getProjectName() + "」于 " + time + " 执行一次发布");
         boolean ok = scheduler.declare(spec);
@@ -198,7 +221,7 @@ public class ReleaseScheduleServiceImpl implements ReleaseScheduleService {
     }
 
     @Override
-    public void removeProject(Long projectId) {
+    public synchronized void removeProject(Long projectId) {
         if (projectId == null) {
             return;
         }
@@ -293,16 +316,19 @@ public class ReleaseScheduleServiceImpl implements ReleaseScheduleService {
 
         private final String name;
         private final Long projectId;
+        private final LocalDateTime scheduledTime;
 
         /**
          * 构造一次性发布处理器。
          *
          * @param name      任务名
          * @param projectId 项目标识
+         * @param scheduledTime 登记时的排期，防止迟到的旧处理器执行新排期
          */
-        private PublishJobHandler(String name, Long projectId) {
+        private PublishJobHandler(String name, Long projectId, LocalDateTime scheduledTime) {
             this.name = name;
             this.projectId = projectId;
+            this.scheduledTime = scheduledTime;
         }
 
         @Override
@@ -318,43 +344,59 @@ public class ReleaseScheduleServiceImpl implements ReleaseScheduleService {
         @Override
         public void execute(String param) {
             Long id = projectId;
-            if (param != null && !param.trim().isEmpty()) {
-                try {
-                    id = Long.valueOf(param.trim());
-                } catch (NumberFormatException ignored) {
-                    // 参数异常时回落到注册时绑定的项目ID
+            synchronized (ReleaseScheduleServiceImpl.this) {
+                MsServerProject project = projectMapper.selectById(id);
+                if (project == null || !Boolean.TRUE.equals(project.getScheduleEnabled())
+                        || !"PENDING".equals(project.getScheduleStatus())
+                        || !Objects.equals(scheduledTime, project.getScheduleTime())
+                        || scheduledTime.isAfter(LocalDateTime.now())) {
+                    // 取消、重新排期或重复触发的旧处理器不能撤销新任务。
+                    return;
                 }
-            }
-            MsServerProject project = projectMapper.selectById(id);
-            if (project == null) {
-                scheduler.remove(name);
-                scheduler.deregister(name);
-                return;
-            }
-            if (!"PENDING".equals(project.getScheduleStatus())) {
-                // 已被取消/已执行：直接撤销任务
-                scheduler.remove(name);
-                scheduler.deregister(name);
-                return;
+                int claimed = projectMapper.update(null, new LambdaUpdateWrapper<MsServerProject>()
+                        .eq(MsServerProject::getId, id)
+                        .eq(MsServerProject::getScheduleEnabled, true)
+                        .eq(MsServerProject::getScheduleTime, scheduledTime)
+                        .eq(MsServerProject::getScheduleStatus, "PENDING")
+                        .set(MsServerProject::getScheduleStatus, "RUNNING")
+                        .set(MsServerProject::getUpdateTime, LocalDateTime.now()));
+                if (claimed != 1) {
+                    return;
+                }
             }
             boolean success = false;
             String message = null;
             try {
-                ReturnResult<String> result = releaseService.runUpgrade(id, new LinkedHashMap<>());
-                success = result != null && result.isOk();
-                message = result == null ? "无返回结果" : result.getMsg();
+                ReturnResult<String> result = releaseService.runUpgrade(id, publishDefaults(id));
+                if (result == null || !result.isOk() || result.getData() == null
+                        || result.getData().isBlank()) {
+                    message = result == null ? "无返回结果" : result.getMsg();
+                } else {
+                    ProjectTaskSnapshotVO snapshot = awaitPublishTask(id, result.getData());
+                    success = snapshot.success();
+                    message = snapshot.message();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                message = "等待发布任务完成时被中断";
             } catch (Exception e) {
                 message = e.getMessage();
                 log.error("[发布定时] 项目 {} 定时发布异常: {}", id, e.getMessage(), e);
             } finally {
-                MsServerProject update = new MsServerProject();
-                update.setId(id);
-                update.setScheduleEnabled(false);
-                update.setScheduleStatus(success ? "DONE" : "FAILED");
-                update.setUpdateTime(LocalDateTime.now());
-                projectMapper.updateById(update);
-                scheduler.remove(name);
-                scheduler.deregister(name);
+                synchronized (ReleaseScheduleServiceImpl.this) {
+                    int completed = projectMapper.update(null, new LambdaUpdateWrapper<MsServerProject>()
+                            .eq(MsServerProject::getId, id)
+                            .eq(MsServerProject::getScheduleEnabled, true)
+                            .eq(MsServerProject::getScheduleTime, scheduledTime)
+                            .eq(MsServerProject::getScheduleStatus, "RUNNING")
+                            .set(MsServerProject::getScheduleEnabled, false)
+                            .set(MsServerProject::getScheduleStatus, success ? "DONE" : "FAILED")
+                            .set(MsServerProject::getUpdateTime, LocalDateTime.now()));
+                    if (completed == 1) {
+                        scheduler.remove(name);
+                        scheduler.deregister(name);
+                    }
+                }
             }
             if (!success) {
                 log.warn("[发布定时] 项目 {} 定时发布失败: {}", id, message);
@@ -362,6 +404,56 @@ public class ReleaseScheduleServiceImpl implements ReleaseScheduleService {
                 log.info("[发布定时] 项目 {} 定时发布完成", id);
             }
         }
+    }
+
+    /**
+     * 读取与升级弹框相同的全局及项目默认值；具体安装包不跨次沿用。
+     *
+     * @param projectId 项目标识
+     * @return 升级开关与部署参数
+     */
+    private Map<String, Object> publishDefaults(Long projectId) {
+        ReturnResult<Map<String, Object>> result = releaseService.getUpgradeConfig(projectId);
+        if (result == null || !result.isOk() || result.getData() == null) {
+            throw new IllegalStateException("读取项目升级默认配置失败");
+        }
+        Map<String, Object> merged = new LinkedHashMap<>();
+        for (String scope : List.of("global", "project")) {
+            if (result.getData().get(scope) instanceof Map<?, ?> config) {
+                for (String key : List.of("autoBackup", "autoExtract", "autoRestart", "autoRollback",
+                        "deployType", "uploadExtract", "uploadTargetDir")) {
+                    if (config.containsKey(key)) {
+                        merged.put(key, config.get(key));
+                    }
+                }
+            }
+        }
+        return merged;
+    }
+
+    /**
+     * 等待发布业务任务的真实终态；任务受理不等于发布成功。
+     *
+     * @param projectId 项目标识
+     * @param taskId 发布任务标识
+     * @return 已结束且归属于该项目的任务快照
+     * @throws InterruptedException 关闭服务时中断等待
+     */
+    private ProjectTaskSnapshotVO awaitPublishTask(Long projectId, String taskId) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.HOURS.toNanos(1);
+        while (System.nanoTime() < deadline) {
+            ReturnResult<ProjectTaskSnapshotVO> result = projectTaskService.getSnapshot(taskId);
+            ProjectTaskSnapshotVO snapshot = result != null && result.isOk() ? result.getData() : null;
+            if (snapshot == null || !Objects.equals(projectId, snapshot.projectId())
+                    || !Objects.equals(taskId, snapshot.taskId())) {
+                throw new IllegalStateException("无法读取当前项目的发布任务状态");
+            }
+            if (snapshot.finished()) {
+                return snapshot;
+            }
+            TimeUnit.MILLISECONDS.sleep(500);
+        }
+        throw new IllegalStateException("等待发布任务完成超时，请检查项目任务记录");
     }
 
     /**

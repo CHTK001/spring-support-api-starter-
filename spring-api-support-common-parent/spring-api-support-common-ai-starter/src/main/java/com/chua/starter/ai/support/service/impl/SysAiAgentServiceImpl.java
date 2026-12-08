@@ -960,7 +960,8 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
             if (decisionClient != null) resources.add(decisionClient);
             // 切片四：挂上无状态风险裁决门——低风险放行、高危转人工确认、
             // 非管理员 shell 类工具拒绝；裁决异常 fail-close 转确认。
-            if (agentInstance.supportedFeatures().contains("decision-risk")) {
+            if (agentInstance.supportedFeatures().contains("decision-risk")
+                    && agentInstance.riskAdjudicator() == null) {
                 agentInstance.riskAdjudicator(agentApprovalGate);
             }
             // 当前记录的 Token 总量上限；各引擎分别消费 AgentBudget，0/未配不限。

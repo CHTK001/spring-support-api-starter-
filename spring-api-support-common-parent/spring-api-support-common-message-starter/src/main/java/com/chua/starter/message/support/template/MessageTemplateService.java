@@ -2,10 +2,11 @@ package com.chua.starter.message.support.template;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chua.starter.account.common.ApiErrorCode;
 import com.chua.starter.account.common.ApiException;
-import com.chua.starter.message.support.template.mapper.SysAiChannelMessageTemplateMapper;
-import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.message.support.entity.SysMessageTemplate;
+import com.chua.starter.message.support.mapper.SysMessageTemplateMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,7 +29,7 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.common.support.utils.CollectionUtils;
 
 /**
- * 短信 / 邮件消息模板服务 —— 模板的增删改查、默认模板选择与变量渲染。
+ * 消息模板的唯一业务入口：持久化、判重、默认模板选择与变量渲染。
  *
  * <p>职责边界：</p>
  * <ul>
@@ -59,9 +61,9 @@ public class MessageTemplateService {
     public static final String KIND_EMAIL = "EMAIL";
 
     /**
-     * 变量占位正则（支持 {{ name }} 形式的前后空格）
+     * 同时支持 ${name} 与 {{name}}，以及占位符内的空格。
      */
-    private static final Pattern VARIABLE_PATTERN = Pattern.compile("\\{\\{\\s*([a-zA-Z0-9_]+)\\s*}}");
+    private static final Pattern VARIABLE_PATTERN = Pattern.compile("\\$\\{\\s*([a-zA-Z0-9_]+)\\s*}|\\{\\{\\s*([a-zA-Z0-9_]+)\\s*}}");
 
     /**
      * 验证码抽取正则（4-8 位连续数字）
@@ -87,7 +89,7 @@ public class MessageTemplateService {
     /**
      * 模板映射器
      */
-    private final SysAiChannelMessageTemplateMapper mapper;
+    private final SysMessageTemplateMapper mapper;
 
     /**
      * 默认模板快照（volatile：模板变更时置空，下次读取重建）
@@ -100,16 +102,32 @@ public class MessageTemplateService {
      * @param kind 种类（{@code SMS}/{@code EMAIL}，可空表示全部）
      * @return 模板列表：种类升序、默认优先、排序号升序
      */
-    public List<SysAiChannelMessageTemplate> list(String kind) {
-        LambdaQueryWrapper<SysAiChannelMessageTemplate> wrapper = Wrappers.lambdaQuery();
+    public List<SysMessageTemplate> list(String kind) {
+        LambdaQueryWrapper<SysMessageTemplate> wrapper = Wrappers.lambdaQuery();
+        wrapper.eq(SysMessageTemplate::getSysMessageTemplateDelete, 0);
         if (kind != null && !kind.isBlank()) {
-            wrapper.eq(SysAiChannelMessageTemplate::getTemplateKind, normalizeKind(kind));
+            wrapper.eq(SysMessageTemplate::getSysMessageChannel, normalizeKind(kind));
         }
-        wrapper.orderByAsc(SysAiChannelMessageTemplate::getTemplateKind)
-                .orderByDesc(SysAiChannelMessageTemplate::getTemplateDefault)
-                .orderByAsc(SysAiChannelMessageTemplate::getTemplateSortOrder)
-                .orderByDesc(SysAiChannelMessageTemplate::getTemplateUpdatedAt);
+        wrapper.orderByAsc(SysMessageTemplate::getSysMessageChannel)
+                .orderByDesc(SysMessageTemplate::getSysMessageTemplateDefault)
+                .orderByAsc(SysMessageTemplate::getSysMessageTemplateSort)
+                .orderByDesc(SysMessageTemplate::getUpdateTime);
         return mapper.selectList(wrapper);
+    }
+
+    /** 按模板管理页条件在数据库分页，避免先全量读取再切片。 */
+    public IPage<SysMessageTemplate> page(IPage<SysMessageTemplate> page, String name, String code,
+            String channel, String contentType, Integer status) {
+        return mapper.selectPage(page, Wrappers.<SysMessageTemplate>lambdaQuery()
+                .eq(SysMessageTemplate::getSysMessageTemplateDelete, 0)
+                .like(StringUtils.isNotBlank(name), SysMessageTemplate::getSysMessageTemplateName, name)
+                .like(StringUtils.isNotBlank(code), SysMessageTemplate::getSysMessageTemplateCode, code)
+                .eq(StringUtils.isNotBlank(channel), SysMessageTemplate::getSysMessageChannel,
+                        StringUtils.isBlank(channel) ? null : normalizeKind(channel))
+                .eq(StringUtils.isNotBlank(contentType), SysMessageTemplate::getSysMessageTemplateType, contentType)
+                .eq(status != null, SysMessageTemplate::getSysMessageTemplateStatus, status)
+                .orderByAsc(SysMessageTemplate::getSysMessageTemplateSort)
+                .orderByDesc(SysMessageTemplate::getSysMessageTemplateId));
     }
 
     /**
@@ -122,73 +140,128 @@ public class MessageTemplateService {
      * @return 落库后的模板
      */
     @Transactional(rollbackFor = Exception.class)
-    public SysAiChannelMessageTemplate save(SysAiChannelMessageTemplate input) {
+    public SysMessageTemplate save(SysMessageTemplate input) {
         if (input == null) {
             throw new ApiException(ApiErrorCode.INVALID_PARAM, "模板内容不能为空");
         }
-        String kind = normalizeKind(input.getTemplateKind());
-        String name = requireText(input.getTemplateName(), "模板名称");
-        String code = requireText(input.getTemplateCode(), "模板编码");
-        String content = requireText(input.getTemplateContent(), "模板正文");
+        String kind = normalizeKind(input.getSysMessageChannel());
+        String name = requireText(input.getSysMessageTemplateName(), "模板名称");
+        String code = requireText(input.getSysMessageTemplateCode(), "模板编码");
+        String content = requireText(input.getSysMessageTemplateContent(), "模板正文");
         LocalDateTime now = LocalDateTime.now();
 
-        SysAiChannelMessageTemplate target;
-        if (input.getTemplateId() == null) {
-            target = new SysAiChannelMessageTemplate();
-            target.setTemplateCreatedAt(now);
-            target.setTemplateKind(kind);
+        SysMessageTemplate target;
+        String oldKind = null;
+        boolean wasDefault = false;
+        if (input.getSysMessageTemplateId() == null) {
+            target = new SysMessageTemplate();
+            target.setCreateTime(now);
+            target.setSysMessageChannel(kind);
         } else {
-            target = mapper.selectById(input.getTemplateId());
+            target = getById(String.valueOf(input.getSysMessageTemplateId()));
             if (target == null) {
-                throw new ApiException(ApiErrorCode.NOT_FOUND, "模板不存在: " + input.getTemplateId());
+                throw new ApiException(ApiErrorCode.NOT_FOUND, "模板不存在: " + input.getSysMessageTemplateId());
             }
-            target.setTemplateKind(kind);
+            oldKind = target.getSysMessageChannel();
+            wasDefault = Integer.valueOf(1).equals(target.getSysMessageTemplateDefault());
+            target.setSysMessageChannel(kind);
         }
 
         // 同种类编码唯一性校验（排除自身），DB 唯一索引作为兜底
-        long duplicated = mapper.selectCount(Wrappers.<SysAiChannelMessageTemplate>lambdaQuery()
-                .eq(SysAiChannelMessageTemplate::getTemplateKind, kind)
-                .eq(SysAiChannelMessageTemplate::getTemplateCode, code)
-                .ne(target.getTemplateId() != null,
-                        SysAiChannelMessageTemplate::getTemplateId, target.getTemplateId()));
+        long duplicated = mapper.selectCount(Wrappers.<SysMessageTemplate>lambdaQuery()
+                .eq(SysMessageTemplate::getSysMessageTemplateDelete, 0)
+                .eq(SysMessageTemplate::getSysMessageChannel, kind)
+                .eq(SysMessageTemplate::getSysMessageTemplateCode, code)
+                .ne(target.getSysMessageTemplateId() != null,
+                        SysMessageTemplate::getSysMessageTemplateId, target.getSysMessageTemplateId()));
         if (duplicated > 0) {
             throw new ApiException(ApiErrorCode.CONFLICT, "同种类下模板编码已存在: " + code);
         }
 
-        target.setTemplateName(name);
-        target.setTemplateCode(code);
-        target.setTemplateSubject(input.getTemplateSubject());
-        target.setTemplateContent(content);
+        target.setSysMessageTemplateName(name);
+        target.setSysMessageTemplateCode(code);
+        if (input.getSysMessageTemplateTitle() != null) {
+            target.setSysMessageTemplateTitle(input.getSysMessageTemplateTitle());
+        }
+        target.setSysMessageTemplateContent(content);
+        mergeOptions(target, input);
         // 变量清单以正文 / 主题中实际出现的占位为准，避免前端缓存导致的过期清单；
         // 调用方额外声明的变量（如脚本用变量）一并保留。
-        List<String> declared = new ArrayList<>(extractVariables(content, input.getTemplateSubject()));
-        if (input.getTemplateVariables() != null) {
-            for (String variable : input.getTemplateVariables().split(",")) {
+        List<String> declared = new ArrayList<>(extractVariables(content, target.getSysMessageTemplateTitle()));
+        String explicitVariables = input.getSysMessageTemplateVariables() == null
+                ? target.getSysMessageTemplateVariables() : input.getSysMessageTemplateVariables();
+        if (explicitVariables != null) {
+            for (String variable : explicitVariables.split(",")) {
                 String variableName = variable == null ? "" : variable.trim();
                 if (!variableName.isEmpty() && !declared.contains(variableName)) {
                     declared.add(variableName);
                 }
             }
         }
-        target.setTemplateVariables(String.join(",", declared));
-        target.setTemplateEnabled(input.getTemplateEnabled() == null || input.getTemplateEnabled());
-        target.setTemplateDefault(input.getTemplateDefault() != null && input.getTemplateDefault());
-        target.setTemplateSortOrder(input.getTemplateSortOrder() == null ? 0 : input.getTemplateSortOrder());
-        target.setTemplateUpdatedAt(now);
+        target.setSysMessageTemplateVariables(String.join(",", declared));
+        target.setSysMessageTemplateStatus(input.getSysMessageTemplateStatus() == null
+                ? target.getSysMessageTemplateStatus() == null ? 1 : target.getSysMessageTemplateStatus()
+                : input.getSysMessageTemplateStatus());
+        target.setSysMessageTemplateDefault(input.getSysMessageTemplateDefault() == null
+                ? target.getSysMessageTemplateDefault() == null ? 0 : target.getSysMessageTemplateDefault()
+                : input.getSysMessageTemplateDefault());
+        target.setSysMessageTemplateSort(input.getSysMessageTemplateSort() == null
+                ? target.getSysMessageTemplateSort() == null ? 0 : target.getSysMessageTemplateSort()
+                : input.getSysMessageTemplateSort());
+        requireFlag(target.getSysMessageTemplateStatus(), "启用状态");
+        requireFlag(target.getSysMessageTemplateDefault(), "默认状态");
+        if (!Integer.valueOf(1).equals(target.getSysMessageTemplateStatus())) {
+            target.setSysMessageTemplateDefault(0);
+        }
+        target.setUpdateTime(now);
 
-        if (target.getTemplateCreatedAt() == null) {
-            target.setTemplateCreatedAt(now);
+        if (target.getCreateTime() == null) {
+            target.setCreateTime(now);
         }
-        if (target.getTemplateDefault()) {
-            clearDefault(kind, target.getTemplateId());
+        if (Integer.valueOf(1).equals(target.getSysMessageTemplateDefault())) {
+            clearDefault(kind, target.getSysMessageTemplateId());
         }
-        if (input.getTemplateId() == null) {
+        if (input.getSysMessageTemplateId() == null) {
             mapper.insert(target);
         } else {
             mapper.updateById(target);
         }
+        if (wasDefault && (!kind.equals(oldKind)
+                || !Integer.valueOf(1).equals(target.getSysMessageTemplateDefault()))) {
+            promoteNextDefault(oldKind, target.getSysMessageTemplateId());
+        }
         invalidateCache();
         return target;
+    }
+
+    /** 两套 API 共享扩展字段；省略字段时保留现值，显式空串可清空文本。 */
+    private static void mergeOptions(SysMessageTemplate target, SysMessageTemplate input) {
+        if (input.getSysMessageTemplateType() != null) {
+            target.setSysMessageTemplateType(input.getSysMessageTemplateType());
+        } else if (target.getSysMessageTemplateType() == null) {
+            target.setSysMessageTemplateType("text");
+        }
+        if (input.getSysMessageTemplateCallbackUrl() != null) {
+            target.setSysMessageTemplateCallbackUrl(input.getSysMessageTemplateCallbackUrl());
+        }
+        if (input.getSysMessageTemplateRemark() != null) {
+            target.setSysMessageTemplateRemark(input.getSysMessageTemplateRemark());
+        }
+        if (input.getSysMessageExternalCode() != null) {
+            target.setSysMessageExternalCode(input.getSysMessageExternalCode());
+        }
+        if (input.getSysMessageParamSchema() != null) {
+            target.setSysMessageParamSchema(input.getSysMessageParamSchema());
+        }
+        if (input.getSysMessageProviderId() != null) {
+            target.setSysMessageProviderId(input.getSysMessageProviderId());
+        }
+        if (input.getSysMessageTemplateCategory() != null) {
+            target.setSysMessageTemplateCategory(input.getSysMessageTemplateCategory());
+        }
+        if (target.getSysMessageTemplateDelete() == null) {
+            target.setSysMessageTemplateDelete(0);
+        }
     }
 
     /**
@@ -206,10 +279,13 @@ public class MessageTemplateService {
         if (id == null) {
             return false;
         }
-        SysAiChannelMessageTemplate target = mapper.selectById(id);
+        SysMessageTemplate target = getById(templateId);
+        if (target == null) {
+            return false;
+        }
         int removed = mapper.deleteById(id);
-        if (removed > 0 && target != null && Boolean.TRUE.equals(target.getTemplateDefault())) {
-            promoteNextDefault(target.getTemplateKind());
+        if (removed > 0 && target != null && Integer.valueOf(1).equals(target.getSysMessageTemplateDefault())) {
+            promoteNextDefault(target.getSysMessageChannel(), id);
         }
         invalidateCache();
         return removed > 0;
@@ -220,21 +296,27 @@ public class MessageTemplateService {
      *
      * @param kind 种类
      */
-    private void promoteNextDefault(String kind) {
-        List<SysAiChannelMessageTemplate> candidates = mapper.selectList(
-                Wrappers.<SysAiChannelMessageTemplate>lambdaQuery()
-                        .eq(SysAiChannelMessageTemplate::getTemplateKind, kind)
-                        .eq(SysAiChannelMessageTemplate::getTemplateEnabled, true)
-                        .orderByAsc(SysAiChannelMessageTemplate::getTemplateSortOrder)
-                        .orderByDesc(SysAiChannelMessageTemplate::getTemplateUpdatedAt));
+    private void promoteNextDefault(String kind, Integer excludedId) {
+        List<SysMessageTemplate> candidates = mapper.selectList(
+                Wrappers.<SysMessageTemplate>lambdaQuery()
+                        .eq(SysMessageTemplate::getSysMessageTemplateDelete, 0)
+                        .eq(SysMessageTemplate::getSysMessageChannel, kind)
+                        .eq(SysMessageTemplate::getSysMessageTemplateStatus, 1)
+                        .ne(excludedId != null, SysMessageTemplate::getSysMessageTemplateId, excludedId)
+                        .orderByDesc(SysMessageTemplate::getSysMessageTemplateDefault)
+                        .orderByAsc(SysMessageTemplate::getSysMessageTemplateSort)
+                        .orderByDesc(SysMessageTemplate::getUpdateTime)
+                        .last("limit 1"));
         if (CollectionUtils.isEmpty(candidates)) {
             return;
         }
-        SysAiChannelMessageTemplate promoted = candidates.get(0);
-        promoted.setTemplateDefault(true);
-        promoted.setTemplateUpdatedAt(LocalDateTime.now());
+        SysMessageTemplate promoted = candidates.get(0);
+        clearDefault(kind, promoted.getSysMessageTemplateId());
+        promoted.setSysMessageTemplateDefault(1);
+        promoted.setUpdateTime(LocalDateTime.now());
         mapper.updateById(promoted);
-        log.info("[channel-template] 默认模板已删除, 自动补位 kind={} templateCode={}", kind, promoted.getTemplateCode());
+        log.info("[message-template] 默认模板已撤销, 自动补位 kind={} templateCode={}", kind,
+                promoted.getSysMessageTemplateCode());
     }
 
     /**
@@ -244,16 +326,15 @@ public class MessageTemplateService {
      * @return 设置后的模板
      */
     @Transactional(rollbackFor = Exception.class)
-    public SysAiChannelMessageTemplate setDefault(String templateId) {
-        Integer id = parseId(templateId);
-        SysAiChannelMessageTemplate target = id == null ? null : mapper.selectById(id);
+    public SysMessageTemplate setDefault(String templateId) {
+        SysMessageTemplate target = getById(templateId);
         if (target == null) {
             throw new ApiException(ApiErrorCode.NOT_FOUND, "模板不存在: " + templateId);
         }
-        clearDefault(target.getTemplateKind(), target.getTemplateId());
-        target.setTemplateDefault(true);
-        target.setTemplateEnabled(true);
-        target.setTemplateUpdatedAt(LocalDateTime.now());
+        clearDefault(target.getSysMessageChannel(), target.getSysMessageTemplateId());
+        target.setSysMessageTemplateDefault(1);
+        target.setSysMessageTemplateStatus(1);
+        target.setUpdateTime(LocalDateTime.now());
         mapper.updateById(target);
         invalidateCache();
         return target;
@@ -307,7 +388,7 @@ public class MessageTemplateService {
         if (CollectionUtils.isEmpty(messages)) {
             return;
         }
-        SysAiChannelMessageTemplate template;
+        SysMessageTemplate template;
         try {
             template = defaultTemplate(kind);
         } catch (Exception e) {
@@ -329,17 +410,17 @@ public class MessageTemplateService {
                 }
                 variables.putAll(extractVariables(kind, message));
                 Map<String, Object> rendered = render(kind,
-                        template.getTemplateSubject(), template.getTemplateContent(), variables);
+                        template.getSysMessageTemplateTitle(), template.getSysMessageTemplateContent(), variables);
                 Map<String, Object> display = new LinkedHashMap<>(4);
-                display.put("templateId", String.valueOf(template.getTemplateId()));
-                display.put("templateName", template.getTemplateName());
+                display.put("templateId", String.valueOf(template.getSysMessageTemplateId()));
+                display.put("templateName", template.getSysMessageTemplateName());
                 display.put("subject", rendered.get("subject"));
                 display.put("content", rendered.get("content"));
                 message.put("display", display);
             } catch (Exception e) {
                 // 单条渲染失败不影响收信主流程
                 log.debug("[channel-template] 消息渲染失败, kind={}, template={}", kind,
-                        template.getTemplateCode(), e);
+                        template.getSysMessageTemplateCode(), e);
             }
         }
     }
@@ -363,7 +444,7 @@ public class MessageTemplateService {
      * @param kind 种类
      * @return 默认模板；没有可用模板时返回 {@code null}
      */
-    public SysAiChannelMessageTemplate defaultTemplate(String kind) {
+    public SysMessageTemplate defaultTemplate(String kind) {
         String normalized = normalizeKind(kind);
         long now = System.currentTimeMillis();
         DefaultSnapshot current = snapshot;
@@ -379,9 +460,11 @@ public class MessageTemplateService {
      * @param templateId 模板标识
      * @return 模板；不存在或标识为空返回 {@code null}
      */
-    public SysAiChannelMessageTemplate getById(String templateId) {
+    public SysMessageTemplate getById(String templateId) {
         Integer id = parseId(templateId);
-        return id == null ? null : mapper.selectById(id);
+        return id == null ? null : mapper.selectOne(Wrappers.<SysMessageTemplate>lambdaQuery()
+                .eq(SysMessageTemplate::getSysMessageTemplateId, id)
+                .eq(SysMessageTemplate::getSysMessageTemplateDelete, 0));
     }
 
     /**
@@ -390,14 +473,15 @@ public class MessageTemplateService {
      * @param code 模板编码
      * @return 模板；不存在返回 {@code null}
      */
-    public SysAiChannelMessageTemplate findByCode(String code) {
+    public SysMessageTemplate findByCode(String code) {
         if (code == null || code.isBlank()) {
             return null;
         }
-        return mapper.selectOne(Wrappers.<SysAiChannelMessageTemplate>lambdaQuery()
-                .eq(SysAiChannelMessageTemplate::getTemplateCode, code)
-                .eq(SysAiChannelMessageTemplate::getTemplateEnabled, true)
-                .orderByDesc(SysAiChannelMessageTemplate::getTemplateDefault)
+        return mapper.selectOne(Wrappers.<SysMessageTemplate>lambdaQuery()
+                .eq(SysMessageTemplate::getSysMessageTemplateDelete, 0)
+                .eq(SysMessageTemplate::getSysMessageTemplateCode, code)
+                .eq(SysMessageTemplate::getSysMessageTemplateStatus, 1)
+                .orderByDesc(SysMessageTemplate::getSysMessageTemplateDefault)
                 .last("limit 1"));
     }
 
@@ -414,18 +498,19 @@ public class MessageTemplateService {
      * @return 新快照
      */
     private DefaultSnapshot refreshSnapshot() {
-        List<SysAiChannelMessageTemplate> enabled = mapper.selectList(
-                Wrappers.<SysAiChannelMessageTemplate>lambdaQuery()
-                        .eq(SysAiChannelMessageTemplate::getTemplateEnabled, true)
-                        .orderByDesc(SysAiChannelMessageTemplate::getTemplateDefault)
-                        .orderByAsc(SysAiChannelMessageTemplate::getTemplateSortOrder)
-                        .orderByDesc(SysAiChannelMessageTemplate::getTemplateUpdatedAt));
-        Map<String, SysAiChannelMessageTemplate> byKind = new LinkedHashMap<>(4);
-        for (SysAiChannelMessageTemplate item : enabled) {
-            if (item == null || item.getTemplateKind() == null) {
+        List<SysMessageTemplate> enabled = mapper.selectList(
+                Wrappers.<SysMessageTemplate>lambdaQuery()
+                        .eq(SysMessageTemplate::getSysMessageTemplateStatus, 1)
+                        .eq(SysMessageTemplate::getSysMessageTemplateDelete, 0)
+                        .orderByDesc(SysMessageTemplate::getSysMessageTemplateDefault)
+                        .orderByAsc(SysMessageTemplate::getSysMessageTemplateSort)
+                        .orderByDesc(SysMessageTemplate::getUpdateTime));
+        Map<String, SysMessageTemplate> byKind = new LinkedHashMap<>(4);
+        for (SysMessageTemplate item : enabled) {
+            if (item == null || item.getSysMessageChannel() == null) {
                 continue;
             }
-            byKind.putIfAbsent(item.getTemplateKind(), item);
+            byKind.putIfAbsent(item.getSysMessageChannel(), item);
         }
         DefaultSnapshot fresh = new DefaultSnapshot(System.currentTimeMillis(), byKind);
         snapshot = fresh;
@@ -439,29 +524,41 @@ public class MessageTemplateService {
      * @param keepId     保留的模板标识（可为空）
      */
     private void clearDefault(String kind, Integer keepId) {
-        var update = Wrappers.<SysAiChannelMessageTemplate>lambdaUpdate()
-                .eq(SysAiChannelMessageTemplate::getTemplateKind, kind)
-                .set(SysAiChannelMessageTemplate::getTemplateDefault, false);
+        var update = Wrappers.<SysMessageTemplate>lambdaUpdate()
+                .eq(SysMessageTemplate::getSysMessageTemplateDelete, 0)
+                .eq(SysMessageTemplate::getSysMessageChannel, kind)
+                .set(SysMessageTemplate::getSysMessageTemplateDefault, 0);
         if (keepId != null) {
-            update.ne(SysAiChannelMessageTemplate::getTemplateId, keepId);
+            update.ne(SysMessageTemplate::getSysMessageTemplateId, keepId);
         }
         mapper.update(null, update);
     }
 
     /**
-     * 解析字符串模板标识（历史 UUID / 现在的自增主键均兼容）。
+     * 解析统一表的正整数主键；非法标识不能降级为新增。
      *
      * @param templateId 模板标识
-     * @return 自增主键；非法或为空返回 {@code null}
+     * @return 自增主键；未提供时返回 {@code null}
      */
-    private static Integer parseId(String templateId) {
+    public static Integer parseId(String templateId) {
         if (templateId == null || templateId.isBlank()) {
             return null;
         }
         try {
-            return Integer.valueOf(templateId.trim());
+            int id = Integer.parseInt(templateId.trim());
+            if (id > 0) {
+                return id;
+            }
         } catch (NumberFormatException e) {
-            return null;
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "模板ID必须是正整数");
+        }
+        throw new ApiException(ApiErrorCode.INVALID_PARAM, "模板ID必须是正整数");
+    }
+
+    /** 管理状态只接受接口约定的二态值。 */
+    private static void requireFlag(Integer flag, String label) {
+        if (flag == null || (flag != 0 && flag != 1)) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, label + "必须为0或1");
         }
     }
 
@@ -508,17 +605,21 @@ public class MessageTemplateService {
         Matcher matcher = VARIABLE_PATTERN.matcher(template);
         StringBuilder builder = new StringBuilder(template.length());
         while (matcher.find()) {
-            String name = matcher.group(1);
+            String name = variableName(matcher);
             Object value = values.get(name);
             if (value == null || value.toString().isBlank()) {
                 missing.add(name);
-                matcher.appendReplacement(builder, matcher.group());
+                matcher.appendReplacement(builder, Matcher.quoteReplacement(matcher.group()));
             } else {
                 matcher.appendReplacement(builder, Matcher.quoteReplacement(value.toString()));
             }
         }
         matcher.appendTail(builder);
         return builder.toString();
+    }
+
+    private static String variableName(Matcher matcher) {
+        return matcher.group(1) == null ? matcher.group(2) : matcher.group(1);
     }
 
     /**
@@ -547,7 +648,7 @@ public class MessageTemplateService {
         }
         Matcher matcher = VARIABLE_PATTERN.matcher(text);
         while (matcher.find()) {
-            names.add(matcher.group(1));
+            names.add(variableName(matcher));
         }
     }
 
@@ -625,8 +726,8 @@ public class MessageTemplateService {
      * @return {@code SMS} / {@code EMAIL}
      */
     private static String normalizeKind(String kind) {
-        String normalized = kind == null ? "" : kind.trim().toUpperCase();
-        if (KIND_SMS.equals(normalized) || KIND_EMAIL.equals(normalized)) {
+        String normalized = kind == null ? "" : kind.trim().toUpperCase(Locale.ROOT);
+        if (normalized.matches("[A-Z][A-Z0-9_-]{0,63}")) {
             return normalized;
         }
         throw new ApiException(ApiErrorCode.INVALID_PARAM, "不支持的模板种类: " + kind);
@@ -648,6 +749,6 @@ public class MessageTemplateService {
      * @param at     生成时间（毫秒）
      * @param byKind 种类 → 默认模板
      */
-    private record DefaultSnapshot(long at, Map<String, SysAiChannelMessageTemplate> byKind) {
+    private record DefaultSnapshot(long at, Map<String, SysMessageTemplate> byKind) {
     }
 }

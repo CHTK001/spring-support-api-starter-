@@ -1,6 +1,7 @@
 package com.chua.starter.ai.support.service;
 
 import com.chua.starter.ai.support.stream.ChatStreamRegistry;
+import com.chua.starter.ai.support.stream.ChatFrameSink;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -43,6 +44,22 @@ public class ChatStopService {
     public int stop(String sessionId, String actorUserId) {
         registry.requestStop(sessionId, actorUserId);
         if (actorUserId == null || actorUserId.isBlank()) {
+            return 0;
+        }
+        return agentApprovalService.cancelPendingForSession(sessionId, actorUserId, "会话已停止");
+    }
+
+    /**
+     * 按具体传输槽停止，防止旧 WebSocket 连接误停新轮次。
+     *
+     * @param sessionId 会话标识
+     * @param actorUserId 操作人
+     * @param expectedSink 当前连接实际持有的槽
+     * @return 关闭的审批单数
+     */
+    public int stop(String sessionId, String actorUserId, ChatFrameSink expectedSink) {
+        boolean stopped = registry.requestStop(sessionId, actorUserId, expectedSink);
+        if (!stopped || actorUserId == null || actorUserId.isBlank()) {
             return 0;
         }
         return agentApprovalService.cancelPendingForSession(sessionId, actorUserId, "会话已停止");

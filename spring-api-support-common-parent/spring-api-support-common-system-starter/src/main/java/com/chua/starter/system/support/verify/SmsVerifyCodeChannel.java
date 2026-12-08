@@ -26,7 +26,7 @@ public class SmsVerifyCodeChannel implements VerifyCodeChannel {
             throw new IllegalStateException("短信验证码消息模板未配置或不可用");
         }
         var result = messages.sendVerification(new MessageSendRequest(
-                new String[]{message.target()}, templateId, "验证码通知",
+                java.util.List.of(message.target()), String.valueOf(templateId), "验证码通知",
                 Map.of("code", message.code(), "validity", message.validityText())));
         var deliveries = result == null ? null : result.getData();
         if (result == null || !result.isSuccess() || deliveries == null || deliveries.size() != 1

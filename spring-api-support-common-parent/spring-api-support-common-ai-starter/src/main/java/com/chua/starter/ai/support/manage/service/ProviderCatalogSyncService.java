@@ -83,10 +83,11 @@ public class ProviderCatalogSyncService {
         }
         SysAiModelMetricsService.UpstreamPricingResult pricing =
                 metricsService.syncUpstreamPricing(provider.getProviderId(), rows, catalog.getDoc(), SOURCE);
-        Map<String, Object> pricingOut = new LinkedHashMap<>(6);
+        Map<String, Object> pricingOut = new LinkedHashMap<>(7);
         pricingOut.put("updated", pricing.getUpdated());
         pricingOut.put("inserted", pricing.getInserted());
         pricingOut.put("provider_models", pricing.getProviderModels());
+        pricingOut.put("review_required", pricing.getReviewRequired());
         pricingOut.put("source", SOURCE);
         pricingOut.put("rules_count", catalog.getPricingRules() == null ? 0 : catalog.getPricingRules().size());
         return pricingOut;

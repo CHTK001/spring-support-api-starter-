@@ -9,6 +9,9 @@ import com.chua.metrics.support.MetricsSnapshot;
 import com.chua.metrics.support.NetworkInterface;
 import com.chua.metrics.support.SystemLoad;
 import com.chua.common.support.spi.annotations.Spi;
+import com.chua.starter.server.support.model.DiskRowVO;
+import com.chua.starter.server.support.model.HostInfoVO;
+import com.chua.starter.server.support.service.LocalSystemInfoService;
 import com.chua.starter.monitor.support.enums.ProviderType;
 import com.chua.starter.monitor.support.enums.ServiceType;
 import com.chua.starter.monitor.support.service.MonitorConfigService;
@@ -52,6 +55,14 @@ public class ServerLocalProvider implements MetricProvider {
      */
     @Autowired
     private ObjectProvider<MetricsService> metricsServiceProvider;
+
+    /**
+     * 本机指标门面（server-starter 的 LocalMetricFacade，@Primary）：
+     * Windows 走 sysinformer、Linux/macOS 走 metrics native，不可用回退 OSHI。
+     * 未引入 server-starter 时为 null，本 Provider 退回 metrics 单路径。
+     */
+    @Autowired(required = false)
+    private LocalSystemInfoService localSystemInfoService;
 
     /**
      * 全局配置 服务
@@ -100,11 +111,6 @@ public class ServerLocalProvider implements MetricProvider {
         result.setTask(context.getTask());
         result.setMonitor(context.getMonitor());
 
-        MetricsService metricsService = metricsServiceProvider.getIfAvailable();
-        if (metricsService == null) {
-            return result.fail("utils-support-metrics-starter 未启用");
-        }
-
         if (isMacOs()) {
             boolean skip = configService.getBoolean(CONFIG_KEY_SKIP_MACOS, true);
             if (skip) {
@@ -113,8 +119,15 @@ public class ServerLocalProvider implements MetricProvider {
             }
         }
 
+        MetricsService metricsService = metricsServiceProvider.getIfAvailable();
+        MetricsSnapshot snapshot = metricsService == null ? null : metricsService.getCurrentSnapshot();
+        if (snapshot == null) {
+            // metrics 不可用（Windows 已移除 Windows 制品）或尚未采到：走统一门面，
+            // 由 sysinformer / metrics / OSHI 的自动回退链给出本机指标。
+            return collectLocalFallback(context, result);
+        }
+
         try {
-            MetricsSnapshot snapshot = metricsService.getCurrentSnapshot();
             if (snapshot == null) {
                 return result.fail("无指标数据");
             }
@@ -384,6 +397,92 @@ public class ServerLocalProvider implements MetricProvider {
                 .tags(tag15)
                 .targetTable("ms_monitor_metric")
                 .build());
+    }
+
+    /**
+     * 指标源不可用时的本机回退采集。
+     *
+     * <p>只产出 CPU / 内存 / 磁盘三类：磁盘速率与网络吞吐在 metrics 快照里是累计字节，
+     * 口径与图像指标不同，不在回退路径里用 OSHI 的瞬时速率冒充，避免同名指标混入两种量纲。</p>
+     *
+     * @param context 采集上下文
+     * @param result  采集结果
+     * @return 采集结果
+     */
+    private CollectResult collectLocalFallback(CollectContext context, CollectResult result) {
+        LocalSystemInfoService local = localSystemInfoService;
+        if (local == null) {
+            return result.fail("本机指标来源不可用（metrics/sysinformer/OSHI 均未就绪）");
+        }
+        try {
+            Map<String, String> cpuTags = new HashMap<>();
+            cpuTags.put("cores", String.valueOf(Runtime.getRuntime().availableProcessors()));
+            cpuTags.put("model", isWindows() ? "sysinformer" : "metrics_or_oshi");
+            result.addPoint(MetricPoint.builder()
+                    .metricName("cpu_usage")
+                    .value(local.getCpuPercent())
+                    .unit("%")
+                    .tags(cpuTags)
+                    .targetTable("ms_monitor_metric_cpu")
+                    .build());
+
+            HostInfoVO info = local.getHostInfo(false);
+            long totalMb = info.getMemoryTotalMb() == null ? 0L : info.getMemoryTotalMb();
+            long usedMb = info.getMemoryUsedMb() == null ? 0L : info.getMemoryUsedMb();
+            double usage = info.getMemoryUsage() == null
+                    ? (totalMb > 0 ? usedMb * 100.0 / totalMb : 0.0)
+                    : info.getMemoryUsage();
+            Map<String, String> memTags = new HashMap<>();
+            memTags.put("total_bytes", String.valueOf(totalMb * 1024L * 1024L));
+            memTags.put("used_bytes", String.valueOf(usedMb * 1024L * 1024L));
+            memTags.put("free_bytes", String.valueOf((totalMb - usedMb) * 1024L * 1024L));
+            result.addPoint(MetricPoint.builder()
+                    .metricName("usage_percent")
+                    .value(usage)
+                    .unit("%")
+                    .tags(memTags)
+                    .targetTable("ms_monitor_metric_memory")
+                    .build());
+
+            List<DiskRowVO> disks = local.getDisks();
+            if (disks != null) {
+                for (DiskRowVO disk : disks) {
+                    if (disk == null || disk.mount() == null) {
+                        continue;
+                    }
+                    long total = (long) (disk.totalGb() * 1024L * 1024L * 1024L);
+                    long used = (long) (disk.usedGb() * 1024L * 1024L * 1024L);
+                    Map<String, String> tags = new HashMap<>();
+                    tags.put("mount", disk.mount());
+                    tags.put("fs", disk.fsType());
+                    tags.put("total_bytes", String.valueOf(total));
+                    tags.put("used_bytes", String.valueOf(used));
+                    tags.put("free_bytes", String.valueOf(Math.max(0L, total - used)));
+                    result.addPoint(MetricPoint.builder()
+                            .metricName("usage_percent")
+                            .value(disk.usage())
+                            .unit("%")
+                            .tags(tags)
+                            .targetTable("ms_monitor_metric_disk")
+                            .build());
+                }
+            }
+            result.setSuccess(true);
+        } catch (Throwable e) {
+            log.error("[ServerLocalProvider] 本机回退采集异常", e);
+            result.fail(e.getMessage());
+        }
+        return result;
+    }
+
+    /**
+     * 是否 Windows。
+     *
+     * @return Windows 返回 true
+     */
+    private static boolean isWindows() {
+        String os = System.getProperty("os.name");
+        return os != null && os.toLowerCase().contains("win");
     }
 
     /**

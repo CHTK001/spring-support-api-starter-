@@ -99,7 +99,7 @@ public interface IEduQuestionService extends IService<EduQuestion> {
     /**
      * AI 选题：按学科/学段/题型/知识点向 AI 要一批题目，用于往**已存在的试卷**里补题.
      *
-     * <p>AI 不可用（未引入 spring-support-ai-starter、总开关关闭或无可用模型）时
+     * <p>AI 不可用（未引入 spring-api-support-common-ai-starter、总开关关闭或无可用模型）时
      * 自动回退到规则选题（按学科+学段取候选题），不抛异常。</p>
      *
      * @param dto 选题条件

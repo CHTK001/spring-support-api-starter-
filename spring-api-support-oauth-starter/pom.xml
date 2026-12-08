@@ -15,21 +15,6 @@
     <protoc.version>3.24.4</protoc.version>
   </properties>
     <dependencies>
-      <!-- Netty native 组件版本由父 BOM 统一管理 -->
-      <dependency>
-        <groupId>io.netty</groupId>
-        <artifactId>netty-transport-native-epoll</artifactId>
-      </dependency>
-      <!-- Netty macOS 原生传输（kqueue） -->
-      <dependency>
-        <groupId>io.netty</groupId>
-        <artifactId>netty-transport-native-kqueue</artifactId>
-      </dependency>
-      <!-- Netty Unix 域套接字公共层 -->
-      <dependency>
-        <groupId>io.netty</groupId>
-        <artifactId>netty-transport-native-unix-common</artifactId>
-      </dependency>
     <!-- 系统业务聚合：用户 / 菜单 / 角色 / 参数 -->
     <dependency>
       <groupId>com.chua</groupId>

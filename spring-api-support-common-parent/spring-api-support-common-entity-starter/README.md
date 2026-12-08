@@ -96,7 +96,7 @@ Maven 坐标（版本由父 POM `spring-api-support-common-parent` 管理，当�
 
 1. 宿主应用加入上述依赖（`spring-api-support-common-system-starter`、`spring-api-support-common-service-starter` 已传递引入，无需重复声明）。
 2. 提供关系型数据库：MySQL 8 或 H2 MySQL 模式；建表脚本方言为两者通用子集。本模块不依赖 Redis、MQ 等任何中间件。
-3. 由宿主的数据库初始化机制执行 `db/init/V1.1__init_all_api_common_entity.sql` 建表（全部为 `CREATE TABLE IF NOT EXISTS`，可重复执行）；该脚本覆盖本模块 22 张表，其余实体表（如 `sys_user`、`sys_role`、`sys_dict`）的 DDL 由兄弟模块脚本提供（`common-system-starter` 的 `V1.4__init_all_api_common_system.sql`、`common-service-starter` 的 `V1.2__init_all_api_common_service.sql`）。
+3. 由宿主的数据库初始化机制执行 `db/init/V1.1__init_all_api_common_entity.sql` 建表（全部为 `CREATE TABLE IF NOT EXISTS`，可重复执行）；该脚本覆盖本模块 22 张表，其余实体表（如 `sys_user`、`sys_role`、`sys_dict`）的 DDL 由兄弟模块脚本提供（`common-system-starter` 的 `V1.5__init_all_api_common_system.sql`、`common-service-starter` 的 `V1.2__init_all_api_common_service.sql`）。
 4. 宿主启用 MyBatis-Plus 的 Mapper 扫描后，业务代码即可直接使用本模块实体进行 CRUD。
 
 实体约定示例（均来自真实代码 `SysUser`）：

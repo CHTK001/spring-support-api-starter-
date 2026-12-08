@@ -23,6 +23,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -89,6 +91,8 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
     static {
         SORT_COLUMN_WHITELIST.put("sysFeedbackPriority", "sys_feedback_priority");
         SORT_COLUMN_WHITELIST.put("sysFeedbackRecoverTime", "sys_feedback_recover_time");
+        SORT_COLUMN_WHITELIST.put("sysFeedbackRating", "sys_feedback_rating");
+        SORT_COLUMN_WHITELIST.put("sysFeedbackHelpful", "sys_feedback_helpful");
         SORT_COLUMN_WHITELIST.put("createTime", "create_time");
         SORT_COLUMN_WHITELIST.put("sysFeedbackId", "sys_feedback_id");
     }
@@ -161,6 +165,19 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
                                         request.getSysFeedbackPriority()
                                 )
                                 .eq(
+                                        null != request.getSysFeedbackRating(),
+                                        SysFeedback::getSysFeedbackRating,
+                                        request.getSysFeedbackRating()
+                                )
+                                .isNull(
+                                        Boolean.FALSE.equals(request.getSysFeedbackRated()),
+                                        SysFeedback::getSysFeedbackRating
+                                )
+                                .isNotNull(
+                                        Boolean.TRUE.equals(request.getSysFeedbackRated()),
+                                        SysFeedback::getSysFeedbackRating
+                                )
+                                .eq(
                                         StringUtils.isNotBlank(request.getSysFeedbackPlatform()),
                                         SysFeedback::getSysFeedbackPlatform,
                                         request.getSysFeedbackPlatform()
@@ -218,6 +235,18 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
         return LocalDate.parse(day.trim()).atTime(23, 59, 59);
     }
 
+    /**
+     * 保留两位小数（四舍五入）。
+     *
+     * @param value 原始数值
+     * @return 两位小数的数值
+     */
+    private static double roundPercent(double value) {
+        return BigDecimal.valueOf(value)
+                .setScale(2, RoundingMode.HALF_UP)
+                .doubleValue();
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     /**
@@ -241,10 +270,25 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
             return ReturnResult.illegal("回复内容不能为空");
         }
 
+        if (request.sysFeedbackRating() != null
+                && (request.sysFeedbackRating() < 1 || request.sysFeedbackRating() > 5)) {
+            return ReturnResult.illegal("评分只能是 1-5 星");
+        }
+
+        if (request.sysFeedbackHelpful() != null && request.sysFeedbackHelpful() < 0) {
+            return ReturnResult.illegal("有帮助数不能为负数");
+        }
+
         sysFeedback.setSysFeedbackStatus(1);
         sysFeedback.setSysFeedbackRecoverContent(request.sysFeedbackRecoverContent());
         sysFeedback.setSysFeedbackRecoverImages(request.sysFeedbackRecoverImages());
         sysFeedback.setSysFeedbackRecoverTime(LocalDateTime.now());
+        if (request.sysFeedbackRating() != null) {
+            sysFeedback.setSysFeedbackRating(request.sysFeedbackRating());
+        }
+        if (request.sysFeedbackHelpful() != null) {
+            sysFeedback.setSysFeedbackHelpful(request.sysFeedbackHelpful());
+        }
 
         if (userResume != null) {
             sysFeedback.setSysFeedbackDealName(userResume.getUsername());
@@ -326,8 +370,28 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
                         dateStr, count, pendingCount, resolvedCount));
             }
 
+            // 评分(积分)分布统计：1-5 星，未评分(空值)不计入分布
+            List<SysFeedback> ratedFeedbacks = allFeedbacks.stream()
+                    .filter(f -> f.getSysFeedbackRating() != null)
+                    .collect(Collectors.toList());
+            long ratedCount = ratedFeedbacks.size();
+            Map<Integer, Long> ratingCountMap = ratedFeedbacks.stream()
+                    .collect(Collectors.groupingBy(SysFeedback::getSysFeedbackRating, Collectors.counting()));
+            List<FeedbackStatisticV1Response.RatingStatistic> ratingStatistics = new ArrayList<>();
+            for (int rating = 5; rating >= 1; rating--) {
+                long ratingCount = ratingCountMap.getOrDefault(rating, 0L);
+                double percent = ratedCount == 0 ? 0D : roundPercent(ratingCount * 100D / ratedCount);
+                ratingStatistics.add(new FeedbackStatisticV1Response.RatingStatistic(
+                        rating, ratingCount, percent));
+            }
+            double averageRating = ratedCount == 0 ? 0D
+                    : roundPercent(ratedFeedbacks.stream()
+                    .mapToInt(SysFeedback::getSysFeedbackRating)
+                    .sum() / (double) ratedCount);
+
             FeedbackStatisticV1Response response = new FeedbackStatisticV1Response(
-                    typeStatistics, trendStatistics, total, pending, resolved, todayCount);
+                    typeStatistics, trendStatistics, total, pending, resolved, todayCount,
+                    ratingStatistics, ratedCount, averageRating);
 
             log.debug("反馈统计数据获取成功: 总数={}, 待处理={}, 已处理={}",
                     total, pending, resolved);

@@ -38,6 +38,12 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
     </dependency>
+    <!-- OSGi 插件框架：application.yml 显式开启 /osgi/** 端点、storage 与 deploy 目录；
+         本模块是部署壳，按 R6 显式声明部署级实现，不依赖 common 的传递关系 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-osgi-starter</artifactId>
+    </dependency>
     <!-- 生产库驱动：部署壳自带，外部库启动开箱可用（R7：H2/SQLite 等嵌入式库不进生产部署壳） -->
     <dependency>
       <groupId>com.mysql</groupId>

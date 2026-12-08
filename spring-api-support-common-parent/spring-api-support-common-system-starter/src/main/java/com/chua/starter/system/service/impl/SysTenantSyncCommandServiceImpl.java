@@ -3,7 +3,7 @@ package com.chua.starter.system.service.impl;
 import com.chua.common.support.utils.IdUtils;
 import com.chua.starter.entity.system.SysMenu;
 import com.chua.starter.system.service.SysTenantSyncCommandService;
-import com.chua.starter.system.util.PasswordUtils;
+import com.chua.starter.common.support.security.PasswordUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;

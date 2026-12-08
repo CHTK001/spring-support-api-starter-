@@ -20,7 +20,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 import com.chua.common.support.utils.CollectionUtils;
 import com.chua.common.support.utils.ObjectUtils;
 
@@ -99,26 +98,27 @@ public class SysAiModelPriceService {
     /**
      * 上游 / 目录计费快照 → 价格库（upsert，逐行调用）。
      *
-     * <p>语义与指标侧 {@code syncUpstreamPricing} 的价格部分一致：
-     * 新模型直接插入；已有行按「手动锁定 &gt; 他源已有值 &gt; 本源覆盖」的顺序让步，
-     * 定价规则按 {@code provider_id} 合并（保留其它厂商规则）。</p>
+     * <p>新模型直接按快照建行；已有行<b>不覆盖价格</b>——本地价（含人工手改）是权威值，
+     * 同步只做三件事：</p>
+     * <ol>
+     *   <li>本地价为空、该行由本源持有且字段未锁定 → 用快照价补空（不是覆盖）；</li>
+     *   <li>本地价非空且与快照价不一致 → 置 {@code sys_ai_model_price_review_required=1}
+     *       提示人工确认，价格本身不动；差异消失或人工保存后自动清标记；</li>
+     *   <li>定价规则按 {@code provider_id} 合并（保留其它厂商规则）。</li>
+     * </ol>
      *
-     * <p>本源覆盖不覆盖价格：{@code input/output/cache_price} 恒用库中现值（手动价优先）；
-     * 本同步只更新来源/审核字段，并确认「上游价 ≠ 本地价」时置
-     * {@code price_review_required=1}（由 {@link #applyPriceReviewFlags} 落），
-     * 提示人工确认，不静默改价。</p>
+     * <p>人工锁定（{@code manual_locked}）的字段是人工确认过的值，上游价变化不再打扰。</p>
      *
      * @param modelId    上游模型 id（未归一化）
      * @param providerId 服务商标识
      * @param snapshot   价格快照（{@code UPSTREAM_PRICE_KEYS} + {@code pricing_rules}）
      * @param dataSource 数据源标识
-     * @param upstreamPriceOf 上游价查询（按归一化 id 返回 input/output/cache_hit，供差异确认）
-     * @return {@code inserted} / {@code updated}；无变化返回 {@code null}
+     * @return {@code inserted} / {@code updated}（补空或规则变更）/ {@code review}（上游价与本地价不一致，
+     *         保持待确认标记）；无变化返回 {@code null}
      */
     @Transactional(rollbackFor = Exception.class)
     public String upsertFromSnapshot(String modelId, String providerId,
-                                     Map<String, Object> snapshot, String dataSource,
-                                     Supplier<Map<String, Double>> upstreamPriceOf) {
+                                     Map<String, Object> snapshot, String dataSource) {
         String key = truncate(AiModelMetricKeys.normalizeKey(modelId), 160);
         if (key.isEmpty() || CollectionUtils.isEmpty(snapshot)) {
             return null;
@@ -144,19 +144,34 @@ public class SysAiModelPriceService {
         LambdaUpdateWrapper<SysAiModelPrice> uw = new LambdaUpdateWrapper<>();
         uw.eq(SysAiModelPrice::getId, cur.getId());
         boolean changed = false;
+        Set<String> reviews = new LinkedHashSet<>();
         for (String priceKey : PRICE_FIELDS) {
-            if (!snapshot.containsKey(priceKey) || locked.contains(priceKey)) {
+            BigDecimal upstream = bd(snapshot, priceKey);
+            if (upstream == null || locked.contains(priceKey)) {
                 continue;
             }
-            if (priceValue(cur, priceKey) != null && !owned) {
+            BigDecimal local = priceValue(cur, priceKey);
+            if (local == null) {
+                if (owned) {
+                    // 本地无价时才按源补空，已有值一律不动
+                    uw.set(priceColumn(priceKey), upstream);
+                    changed = true;
+                }
                 continue;
             }
-            BigDecimal value = bd(snapshot, priceKey);
-            if (value == null) {
-                continue;
+            if (local.compareTo(upstream) != 0) {
+                reviews.add(priceKey);
             }
-            uw.set(priceColumn(priceKey), value);
+        }
+        boolean requireReview = !reviews.isEmpty();
+        boolean wasReview = cur.getReviewRequired() != null && cur.getReviewRequired() == 1;
+        if (requireReview != wasReview) {
+            uw.set(SysAiModelPrice::getReviewRequired, requireReview ? 1 : 0);
             changed = true;
+        }
+        if (requireReview) {
+            log.info("[ModelPrice] 上游价与本地价不一致，已标记待人工确认 key={} provider={} source={} fields={}",
+                    key, providerId, dataSource, reviews);
         }
         List<Map<String, Object>> rules = rulesOf(snapshot.get("pricing_rules"));
         if (rules != null && !locked.contains("pricing_rules")) {
@@ -173,26 +188,29 @@ public class SysAiModelPriceService {
                 changed = true;
             }
         }
-        if (!changed) {
-            return null;
+        if (changed) {
+            uw.set(SysAiModelPrice::getUpdateTime, now);
+            priceMapper.update(null, uw);
         }
-        uw.set(SysAiModelPrice::getUpdateTime, now);
-        priceMapper.update(null, uw);
-        return "updated";
+        if (requireReview) {
+            return "review";
+        }
+        return changed ? "updated" : null;
     }
 
     /**
-     * 目录计费快照 → 价格库（<b>先删后增</b>，按数据源整体替换，逐行调用）。
+     * 目录计费快照 → 价格库（同源未锁定行按 upsert 口径并入，逐行调用）。
      *
-     * <p>语义与指标侧 {@code replaceUpstreamPricing} 的价格部分一致：
-     * 来源就是本次 {@code dataSource} 且价格字段未被手动锁定的行先删后增；
+     * <p>价格以本地值为准：来源就是本次 {@code dataSource} 且价格字段未被手动锁定的行
+     * <b>不再先删后增改价</b>，只补本地空价并置「待确认」标记（与
+     * {@link #upsertFromSnapshot(String, String, Map, String)} 同口径）；
      * 其它来源或已锁定的行不动。</p>
      *
      * @param modelId    上游模型 id（未归一化）
      * @param providerId 服务商标识
      * @param snapshot   价格快照
      * @param dataSource 数据源标识
-     * @return {@code replaced} / {@code skipped}
+     * @return {@code inserted} / {@code updated} / {@code review} / {@code skipped}
      */
     @Transactional(rollbackFor = Exception.class)
     public String replaceFromSnapshot(String modelId, String providerId,
@@ -207,7 +225,9 @@ public class SysAiModelPriceService {
             if (!sameSource || !lockedPriceFields(cur).isEmpty()) {
                 return "skipped";
             }
-            priceMapper.deleteById(cur.getId());
+            // 同源未锁定：价格按本地值保留，差异只挂待确认标记，不删行不改价
+            String result = upsertFromSnapshot(modelId, providerId, snapshot, dataSource);
+            return result == null ? "skipped" : result;
         }
         long now = System.currentTimeMillis();
         SysAiModelPrice entity = new SysAiModelPrice();
@@ -221,7 +241,7 @@ public class SysAiModelPriceService {
         entity.setCreateTime(now);
         entity.setUpdateTime(now);
         priceMapper.insert(entity);
-        return "replaced";
+        return "inserted";
     }
 
     /**
@@ -300,6 +320,8 @@ public class SysAiModelPriceService {
             uw.set(priceColumn(field), sourcePriceValue(sourceMetrics, field));
         }
         List<String> lockedList = new ArrayList<>(normLocked);
+        // 人工保存即视为确认：同步留下的「待确认」标记一并清掉
+        uw.set(SysAiModelPrice::getReviewRequired, 0);
         uw.set(SysAiModelPrice::getManualLocked, writeLocked(lockedList));
         if (lockedList.isEmpty()) {
             uw.set(SysAiModelPrice::getManualUpdatedAt, null);

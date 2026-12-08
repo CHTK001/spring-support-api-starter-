@@ -1,6 +1,6 @@
 # spring-api-support-common-monitor-starter
 
-监控公共业务模块：监控目标、采集任务、指标时序、小时聚合、告警、布局、网络抓包、AI 诊断与 Agent 心跳。它产出供宿主引入的普通业务 jar；可执行监控台由 `spring-api-support-monitor-starter` 装配。Java 包名保持 `com.chua.starter.monitor.**`。
+监控公共业务模块：监控目标、采集任务、指标时序、小时聚合、告警、布局、AI 诊断与 Agent 心跳。它产出供宿主引入的普通业务 jar；可执行监控台由 `spring-api-support-monitor-starter` 装配。Java 包名保持 `com.chua.starter.monitor.**`。网络抓包整体由 `spring-support-tshark-starter` 独立提供，本模块不传递抓包依赖。
 
 > 版本 `4.0.0.51` ｜ 父模块 `spring-api-support-common-parent` ｜ Java 25
 
@@ -16,7 +16,7 @@ flowchart TB
         B2["datapool / sync / cache / mybatis<br/>socket-queue（广播桥）/ socket-sse（provided）<br/>Web 容器、驱动与 Socket 协议由宿主提供"]
     end
     subgraph UTILS["底层 utils 支撑"]
-        U["metrics / ssh / prometheus / tshark<br/>时序实现通过 SeriesEngine 发现"]
+        U["metrics / ssh / prometheus<br/>时序实现通过 SeriesEngine 发现"]
     end
     subgraph INNER["模块内部分层"]
         L1["装配层：AutoConfiguration.imports<br/>@ComponentScan + @EnableScheduling + @EnableTransactionManagement"]
@@ -63,7 +63,7 @@ flowchart LR
 | 告警 | `AlarmController`、`AlarmEngineServiceImpl`、`NotifySender` SPI | `/ms/monitor/alarm` |
 | Redis 运维（由 datapool-starter 提供） | `RedisManageService` | `/ms/monitor/redis-manage`；monitor 只保留 Redis 指标采集与历史 |
 | 主机运维（由 server-starter 提供） | `HostOperations` + `HostOperationsProvider` SPI（Posix/Windows/Mac） | `/ms/server/host/**`、`/ms/system` |
-| 网络抓包 | `TsharkCaptureController`、`TsharkCaptureService`、`TsharkRuntime` | `/ms/monitor/tshark` |
+| 网络抓包（部署壳另行装配） | `spring-support-tshark-starter` 独占会话、报文、安装与保留清理 | 保持 `/ms/monitor/tshark`；本模块不实现或传递 |
 | 数据同步（由 datapool-starter 提供） | `SyncTaskService`、`JdbcCsvLoader` SPI（mysql/postgresql） | `ms_sync_task`，`/ms/monitor/datasync` |
 | Agent 接入 | `AgentEndpointController`、`AgentTcpServerConfiguration`、`AgentOfflineChecker`；HTTP 客户端由 server-starter 提供 | agent 侧上报端点 `/ms/monitor/agent`；TCP 上报端口 `plugin.monitor.agent.tcp-port`（默认 `19390`） |
 | Agent 客户端模式 | `MetricPushClient`、`MonitorCapabilityDetector`、`OshiMetricCollector`（协议 record 与 `MetricPoint` 也在本模块） | `plugin.monitor.mode=client` 时向服务端周期推送心跳与 cpu/memory/disk 指标；探测不支持或 OSHI 缺失时静默降级 |
@@ -74,11 +74,11 @@ flowchart LR
 | 文件资产/网关（由 filesystem-starter 提供） | `FileAssetServiceImpl` / `FileSystemAutoConfiguration` | `/ms/monitor/file-assets`、`/fs/default` |
 | 实时推送 | `MonitorPushService` → socket-queue 的 `SocketQueueBridge`；本模块声明 `PASSTHROUGH` 载荷协议 | 宿主选择 Socket 协议，前端 `subscribe("monitor", ...)` |
 
-核心数据表 14 张：`ms_monitor` / `_config` / `_task` / `_metric_config` / `_gateway` / `_metric` / `_metric_statistics` / `_metric_cpu|memory|disk|network|jvm` / `_redis_metric` / `_redis_metric_statistics`；DDL 见 `src/main/resources/db/init/V5.3__init_all_monitor.sql`，另含告警与抓包；维护计划、服务节点和节点操作日志统一归 server-starter 的 `V3.4__init_all_server.sql`。备份历史表 `ms_backup_history` 与同步任务表 `ms_sync_task*` 的唯一建表入口在 datapool-starter 的 `V3.2__init_all_datapool.sql`；monitor 不重复定义。
+核心数据表 14 张：`ms_monitor` / `_config` / `_task` / `_metric_config` / `_gateway` / `_metric` / `_metric_statistics` / `_metric_cpu|memory|disk|network|jvm` / `_redis_metric` / `_redis_metric_statistics`；DDL 见 `src/main/resources/db/init/V5.4__init_all_monitor.sql`，另含告警；维护计划、服务节点和节点操作日志统一归 server-starter 的 `V3.4__init_all_server.sql`。抓包两表唯一建表入口为 tshark-starter 的 `V1.0__init_all_tshark.sql`；备份历史表 `ms_backup_history` 与同步任务表 `ms_sync_task*` 的唯一建表入口在 datapool-starter 的 `V3.2__init_all_datapool.sql`；monitor 不重复定义。
 
 主机文件、网卡、画像、系统运维、维护计划、服务节点与发现由 server 提供；文件桶资产和网关由 filesystem 提供；Redis 数据源管理由 datapool 提供；APM 操作日志与系统指标由 apm 提供。本模块通过服务契约使用这些能力，不重复实现其业务。
 
-依赖边界的现存例外：AI 诊断仍直接消费 `AiChatFacadeService`，因此声明 ai-starter 并承接其宿主型传递依赖；抓包报文库由 `TsharkSqliteSourceRegistry` 创建 SQLite 数据源，属于真实消费点。这里不能表述为完全无 AI 实现或 SQLite 的模块；若要进一步精简，需先迁移消费契约与抓包存储实现。
+依赖边界的现存例外：AI 诊断仍直接消费 `AiChatFacadeService`，因此声明 ai-starter 并承接其传递依赖。抓包报文库登记和 SQLite 存储已整体归 tshark-starter；本模块不再保留抓包的实体、Mapper、服务、定时任务或事件发布方法。
 
 ## 4. Bean 能力矩阵
 
@@ -164,7 +164,9 @@ plugin:
       tcp-port: 19390              # Agent TCP 上报端口（@Value 注入）
 ```
 
-### 5.4 `plugin.monitor.tshark`（`TsharkInstallProperties`，`@Component` 注册）
+### 5.4 `plugin.monitor.tshark`（外置抓包模块的兼容配置参考）
+
+以下安装与保留配置属于 `spring-support-tshark-starter`，仅供部署宿主组合时参考。本模块不消费这些键，也不注册对应 Bean；权威配置见[抓包模块说明](../../../spring-support-parent-starter/spring-support-tshark-starter/README.md#安装与保留配置)。
 
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -197,7 +199,7 @@ plugin:
       json-restore: true             # 解析 pcap 时回填 rawData / restoredText（协议还原）
 ```
 
-### 5.5 `plugin.monitor.tshark.retention`（`TsharkRetentionProperties`，`@Component` 注册）
+### 5.5 `plugin.monitor.tshark.retention`（外置抓包模块的兼容配置参考）
 
 | 配置路径 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -285,7 +287,7 @@ plugin:
       token: change-me             # 留空则不启用令牌校验
       request-timeout-seconds: 8
       tcp-port: 19390              # Agent TCP 上报端口
-    tshark:                        # 网络抓包：tshark 自动补齐与解析
+    tshark:                        # 仅宿主另行引入 tshark-starter 后生效，本模块不提供抓包
       auto-install: true
       install-dir: ""              # 空回退 ~/spring-support/tshark
       package-url: ""              # 内网文件服务地址；离线用 package-path
@@ -316,7 +318,7 @@ monitor:                           # 模块内 @Value / 运行时键
 1. **数据库与缓存先就位**：MySQL（`ms_*` 表由 `plugin.datasource.script` 启动建表）必备；Redis 用于缓存 / 告警静默期 / 可选时序引擎。`@Cacheable` 缓存名（`monitorTask` 等）依赖 cache-starter 多级缓存管理器，保持 `plugin.cache.enabled=true` 且 `levels` 含 `caffeine`。
 2. **时序引擎选型**：默认 `influxdb` 需要对应 SPI 实现及可达的 InfluxDB，连接参数取 `plugin.monitor.timeseries.url/database`；只装了 MySQL 用 `datasource`；小规模可用 `redis`；只要明细表不要时序用 `none`。`none`/引擎类缺失时回落 `NoopSeriesEngine`；`plugin.monitor.influx.enabled` 不控制这条读写链。
 3. **Agent 通道**：`token` 生产环境务必配置为长随机串并同步到 agent 侧；`tcp-port`（默认 19390）需在防火墙放行 agent → 平台方向的上报连接。
-4. **抓包能力边界**：tshark 自动补齐只装本体、不装 Npcap 驱动，实时抓包需目标机自行装驱动；`tls-keylog-file` 是解密钥匙，仅限自有环境短期排障，勿长期开启、勿与抓包文件同放。
+4. **抓包装配边界**：需要抓包的宿主单独引入 `spring-support-tshark-starter` 并选择 SQLite 驱动；本模块不提供抓包。安装、保留与 TLS 密钥日志安全说明见抓包模块 README。
 5. **备份目录**：`database-backup.backup-dir` 指到有足够磁盘空间的盘，并配合 `retention-days` / `max-backup-count` 防止写满；`write-manifest` 生成的 `manifest.json` 在恢复前先校验 SHA-256。
 6. **覆盖模块 Bean 需开开关**：`seriesEngine`、`agentTcpSyncServer` 等没有 `@ConditionalOnMissingBean`，Boot 4 默认禁止覆盖，替换需 `spring.main.allow-bean-definition-overriding=true`。
 7. **监控部署壳**：使用 `spring-api-support-monitor-starter`。其构建配置产出应用薄 jar、`lib/` 和 `config/`；启动类为 `com.chua.starter.monitor.MonitorServerApplication`。本模块只有业务库，不提供启动入口。
@@ -350,6 +352,7 @@ plugin:
 宿主组合与依赖说明：
 
 - `spring-support-control-starter`：由需要远控的宿主另行声明，控制器和 WebRTC 运行时由 control 自行装配。
+- `spring-support-tshark-starter`：由需要抓包的宿主另行声明；本模块不会把抓包接口、安装任务、SQLite 报文库或清理任务带给普通监控消费方。
 - `spring-support-filesystem-starter`：由 server-starter 直接依赖并传递到 monitor；文件存储只保留 `FileSystemAutoConfiguration` 一个装配入口，`plugin.filesystem.enable=true` 时提供文件资产与 `/fs` 网关。
 - 短信通道（`utils-support-alibaba/tencentcloud/baidu-starter`）：不引则发送时明确报「未安装短信通道」。
 - 打包：本模块设置 `spring-boot.repackage.skip=true`，只产出普通业务 jar。Web 容器、数据库驱动、Actuator 与 Socket.IO 等部署选择由宿主声明。
@@ -360,7 +363,7 @@ plugin:
 
 - 要「资产台账 + 定时采集 + 时序存储 + 告警 + 运维操作」一体化监控台，且希望只靠 MySQL 跑通（InfluxDB/Redis 可选）。
 - 要采集异构目标：本机（OSHI）、SSH 终端、HTTP exporter、Prometheus，以及 Redis / MySQL / PostgreSQL / Oracle / SQL Server / MQ 七类服务。
-- 需要网络抓包与 AI 诊断；WebRTC 远控、端口映射等由宿主组合对应业务模块。
+- 需要 AI 诊断；网络抓包、WebRTC 远控、端口映射等由宿主组合对应完整模块。
 
 不适用 / 慎用：
 
@@ -370,8 +373,8 @@ plugin:
 与相邻模块的取舍：
 
 - vs `spring-support-apm-*`：APM 面向「接入该体系的应用」的调用链/指标（`/api/apm/v1`）；monitor 面向「主机与中间件」的资产化运维。
-- vs `spring-support-server-starter`：server 管主机台账与探活调度；monitor 消费其 `HostOnlineScheduler` 钩子做实时推送与告警评估（`HostPushBridgeConfiguration` / `HostRealtimePushConfiguration`），并只保留 `HostAgentHistoryWriter` 的 monitor 适配；主机运行时与采集/探测 SPI 已归 server-starter。
-- vs `spring-support-ai-starter`：monitor 是 AI 能力的消费方（智能分析），不是提供方。
+- vs `spring-api-support-common-server-starter`：server 管主机台账与探活调度；monitor 消费其 `HostOnlineScheduler` 钩子做实时推送与告警评估（`HostPushBridgeConfiguration` / `HostRealtimePushConfiguration`），并只保留 `HostAgentHistoryWriter` 的 monitor 适配；主机运行时与采集/探测 SPI 已归 server-starter。
+- vs `spring-api-support-common-ai-starter`：monitor 是 AI 能力的消费方（智能分析），不是提供方。
 - vs `spring-support-datasearch-starter`：公共数据查询由 datasearch 提供，端点去重由各业务所有者处理；monitor 不移除其它模块的 Bean。
 
 ## 8. 扩展点

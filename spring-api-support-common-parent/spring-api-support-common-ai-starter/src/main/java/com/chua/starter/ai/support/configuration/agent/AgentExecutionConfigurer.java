@@ -1,11 +1,18 @@
 package com.chua.starter.ai.support.configuration.agent;
 
 import com.chua.common.support.ai.agent.Agent;
+import com.chua.common.support.ai.agent.AgentDecisionConfig;
 import com.chua.common.support.ai.agent.AgentMode;
+import com.chua.common.support.ai.agent.AgentRiskDecision;
+import com.chua.common.support.ai.agent.AgentRiskAdjudicator;
+import com.chua.common.support.ai.agent.AgentRiskRequest;
+import com.chua.common.support.ai.agent.DecisionsAgentRiskAdjudicator;
+import com.chua.common.support.ai.agent.ToolRiskPolicy;
 import com.chua.common.support.ai.chat.DecisionsClient;
 import com.chua.starter.ai.support.chat.DecisionClientRegistry;
+import com.chua.starter.ai.support.service.RuntimeApprovalGate;
 import com.chua.starter.ai.support.util.AiUserContext;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -13,10 +20,24 @@ import org.springframework.stereotype.Service;
  * @author CH
  */
 @Service
-@RequiredArgsConstructor
 public class AgentExecutionConfigurer {
     /** 决策客户端由渠道契约创建。 */
     private final DecisionClientRegistry decisions;
+
+    /** Application-owned native process retention; absent in standalone assembly. */
+    private final AgentRuntimeResourceRegistry runtimeResources;
+
+    /** @param decisions decision client registry for standalone configuration */
+    public AgentExecutionConfigurer(DecisionClientRegistry decisions) {
+        this(decisions, null);
+    }
+
+    /** @param decisions decision client registry @param runtimeResources application-owned native runtimes */
+    @Autowired
+    public AgentExecutionConfigurer(DecisionClientRegistry decisions, AgentRuntimeResourceRegistry runtimeResources) {
+        this.decisions = decisions;
+        this.runtimeResources = runtimeResources;
+    }
 
     /**
      * 校验实际运行时并应用完整配置；客户端归调用方资源生命周期管理。
@@ -78,8 +99,8 @@ public class AgentExecutionConfigurer {
         if (!profile.memory() && !agent.supportedFeatures().contains("memory")) {
             throw new IllegalArgumentException("所选 Agent 运行时不支持关闭原生会话记忆");
         }
-        if (agent.supportedFeatures().contains("native-read-only") && profile.maxToolIterations() > 0) {
-            throw new IllegalArgumentException("所选只读 CLI 运行时不支持平台工具轮数配置");
+        if (profile.maxToolIterations() > 0 && !agent.supportedFeatures().contains("tool-iterations")) {
+            throw new IllegalArgumentException("所选 Agent 运行时不支持平台工具轮数配置");
         }
         if (profile.planning() && !agent.supportedFeatures().contains("planning")) {
             throw new IllegalArgumentException("所选 Agent 运行时不支持平台规划工具");
@@ -90,7 +111,7 @@ public class AgentExecutionConfigurer {
         DecisionsClient client = null;
         try {
             if (workspace != null && !workspace.isBlank()) {
-                AgentRuntimeStateConfigurer.configure(agent, workspace);
+                AgentRuntimeStateConfigurer.configure(agent, workspace, runtimeResources);
                 AgentMemoryConfigurer.configure(agent, profile, workspace, sessionScope);
             }
             if (settings.decision().config().enabled()) {
@@ -99,6 +120,7 @@ public class AgentExecutionConfigurer {
                 agent.decisionsClient(client);
             }
             settings.apply(agent);
+            attachRiskAdjudicator(agent, settings.decision().config(), client);
             return client;
         } catch (RuntimeException | Error failure) {
             if (client != null) {
@@ -107,5 +129,57 @@ public class AgentExecutionConfigurer {
             }
             throw failure;
         }
+    }
+
+    /**
+     * 把 AI 风险裁决与既有基础审批门组合，保留硬性人工约束。
+     *
+     * <p>基础门先执行：低/中风险与管理员 Shell 规则立即生效；AI 只在允许时继续判断。
+     * 高风险只有在显式开启自动批准、非危险且非 Shell 工具时才跳过基础门的确认，
+     * 危险操作和 Shell 高危仍由基础门收口。</p>
+     *
+     * @param agent 已创建引擎
+     * @param config 决策配置
+     */
+    private static void attachRiskAdjudicator(Agent agent, AgentDecisionConfig config, DecisionsClient client) {
+        if (!config.enabled() || !config.riskAssessment() || !agent.supportedFeatures().contains("decision-risk")) {
+            return;
+        }
+        AgentRiskAdjudicator base = agent.riskAdjudicator();
+        DecisionsAgentRiskAdjudicator decisions = new DecisionsAgentRiskAdjudicator(
+                client, config.autoApproveHighRisk(), config.minimumConfidence());
+        agent.riskAdjudicator(request -> {
+            if (base != null && canAutoApproveHighRisk(request, config)) {
+                AgentRiskDecision decision = decisions.adjudicate(request);
+                if (decision.verdict() != AgentRiskDecision.Verdict.ALLOW) {
+                    return decision;
+                }
+                AgentRiskDecision baseDecision = base instanceof RuntimeApprovalGate runtimeGate
+                        ? runtimeGate.adjudicate(request, true) : base.adjudicate(request);
+                return baseDecision.verdict() == AgentRiskDecision.Verdict.ALLOW ? decision : baseDecision;
+            }
+            if (base != null) {
+                AgentRiskDecision baseDecision = base.adjudicate(request);
+                if (baseDecision.verdict() != AgentRiskDecision.Verdict.ALLOW) {
+                    return baseDecision;
+                }
+            }
+            return decisions.adjudicate(request);
+        });
+    }
+
+    /**
+     * 判断基础门是否只是高风险确认，而本次配置允许 AI 自动批准。
+     *
+     * @param baseDecision 基础门结论
+     * @param request 裁决请求
+     * @param config 决策配置
+     * @return true 表示 AI 可以接管高风险自动批准
+     */
+    private static boolean canAutoApproveHighRisk(AgentRiskRequest request, AgentDecisionConfig config) {
+        return config.autoApproveHighRisk()
+                && ToolRiskPolicy.RISK_HIGH.equalsIgnoreCase(request.effectiveRiskLevel())
+                && !ToolRiskPolicy.isDangerous(request.effectiveRiskLevel())
+                && !ToolRiskPolicy.isShellAction(request.toolName());
     }
 }

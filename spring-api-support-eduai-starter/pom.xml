@@ -26,11 +26,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <!-- Swagger/Knife4j 运行时：教育业务模块的注解依赖为 provided，文档端点由部署壳提供 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-swagger-starter</artifactId>
-        </dependency>
         <!-- 部署健康检查 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

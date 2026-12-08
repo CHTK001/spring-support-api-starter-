@@ -12,20 +12,18 @@
 | `MonitorScheduler#aggregateHourly` | 指标小时聚合 | `@Scheduled(cron="0 0 * * * ?")` | 每小时整点 | —（代码常量） |
 | `MonitorScheduler#cleanupOldData` | 指标数据保留期清理（滚动窗口；默认每小时跑，避免「保留期 + 最多 24h」的超存） | `@Scheduled(cron="${monitor.cleanup.cron:0 0 * * * ?}")` | 默认每小时，可整体改 cron | `monitor.cleanup.cron`（默认 `0 0 * * * ?`）；保留天数 `monitor.data.retention.days`（默认 30） |
 | `AgentOfflineChecker#check` | 探针离线扫描：心跳超时的目标翻转离线并记 WARN（状态可查 `GET /ms/monitor/agent/status`） | `@Scheduled(fixedDelay=60000, initialDelay=90000)` | 60s（首延 90s） | —（代码常量） |
-| `TsharkRetentionCleanupScheduler#cleanup` | 抓包保留清理：过期会话连同报文 / pcap / SQLite / 日志一起删，会话目录超限也清 | `@Scheduled(fixedDelay=1800000, initialDelay=60000)`；`SchedulingConfigurer` 换单线程池，不占公共调度器 | 30min（首延 60s） | —（代码常量） |
 
 ## 内联 @Scheduled（留在业务类，未搬移）
 
 | 位置 | 业务 | 触发参数 | 说明 |
 |---|---|---|---|
 | `alarm.AlarmEventStreamRegistry#heartbeat` | 告警 SSE 心跳保活（推注释帧，清死连接） | `@Scheduled(fixedRate=20000, initialDelay=20000)`（`HEARTBEAT_MS`） | 依赖实例内 `subscribers` 连接集，故留在原类 |
-| `tshark.TsharkPacketStreamRegistry#heartbeat` | 抓包数据包 SSE 心跳保活（按会话分组） | `@Scheduled(fixedRate=20000, initialDelay=20000)` | 依赖实例内按会话分组的 `subscribers` |
-| `tshark.TsharkInstallStreamRegistry#heartbeat` | tshark 安装进度 SSE 心跳保活 | `@Scheduled(fixedRate=20000, initialDelay=20000)` | 依赖实例内 `subscribers` |
 | `service.impl.HostMetricHistoryServiceImpl#scheduledCleanup` | 主机指标历史时序数据保留清理 | `@Scheduled(cron="0 17 3 * * ?")` | 每天 03:17；保留天数 `monitor.history.retention-days`（默认 7）；失败上抛交 Spring 错误处理器，不吞成 debug |
 
 ## 其他调度入口（程序化，非 `@Scheduled`）
 
 - 数据同步的 `SyncTaskServiceImpl` 已整体归 datapool-starter，不属于本模块任务。它自持 `ThreadPoolTaskScheduler`，在 `@PostConstruct` 恢复启用任务，并在同一调度器注册每日 03:30 的执行日志清理（保留 30 天）；monitor 仅作宿主装配。
+- 抓包保留清理与抓包 SSE 心跳整体归 `spring-support-tshark-starter`；本模块不声明其依赖或装配其任务，由需要抓包的部署宿主单独引入。
 
 ## @EnableScheduling 入口
 

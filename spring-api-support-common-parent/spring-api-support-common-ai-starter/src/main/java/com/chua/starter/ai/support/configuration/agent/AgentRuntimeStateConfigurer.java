@@ -20,12 +20,24 @@ public final class AgentRuntimeStateConfigurer {
      * @param workspace authorized existing workspace
      */
     public static void configure(Agent agent, String workspace) {
-        if (!agent.supportedFeatures().contains("native-session")) return;
+        configure(agent, workspace, null);
+    }
+
+    /**
+     * Attaches file retention and optional live native runtime ownership.
+     *
+     * @param agent selected runtime
+     * @param workspace authorized existing workspace
+     * @param resources application lifecycle registry; null uses invocation ownership
+     */
+    public static void configure(Agent agent, String workspace, AgentRuntimeResourceRegistry resources) {
+        if (!agent.supportedFeatures().contains("native-session")
+                && !agent.supportedFeatures().contains("runtime-state")) return;
         if (workspace == null || workspace.isBlank()) {
             throw new IllegalArgumentException("Native Agent persistence requires an authorized workspace");
         }
         try {
-            agent.runtimeStateProvider(new WorkspaceAgentRuntimeStateProvider(Path.of(workspace)));
+            agent.runtimeStateProvider(new WorkspaceAgentRuntimeStateProvider(Path.of(workspace), resources));
         } catch (IOException failure) {
             throw new IllegalStateException("Native Agent workspace state is unavailable");
         }

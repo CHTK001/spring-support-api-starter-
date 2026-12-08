@@ -50,6 +50,23 @@
 
 渠道类型枚举见 `PaymentChannelType`（微信支付/支付宝/易支付/运营网关/钱包）。
 
+### 通用支付渠道 SPI（自 utils 层并入）
+
+`com.chua.payment.spi.PaymentChannel` 及其请求/响应/场景/异常契约与两个渠道实现已并入本模块，包名与 SPI 名保持稳定，外部扩展仍可按原 SPI 名自注册：
+
+| 契约 / 实现 | 说明 |
+|:-----|:-----|
+| `com.chua.payment.spi.PaymentChannel` | `@Spi` 契约；`pay` 为必需方法，`query` / `close` / `refund` 默认抛 `UnsupportedOperationException`；`getChannel(name)` 经 `ServiceProvider` 取扩展 |
+| `com.chua.payment.support.PaymentRequest` / `PaymentResponse` | 统一支付请求与响应（Builder） |
+| `com.chua.payment.support.Scene` | `APP` / `MINI_APP` / `H5` / `BAR_CODE` / `NATIVE` / `JSAPI` |
+| `com.chua.payment.support.PayException` | 支付异常，携带渠道错误码 |
+| `com.chua.payment.spi.alipay.AlipayProvider`（SPI 名 `alipay`） | 基于 `DefaultAlipayClient`，覆盖 `APP` / `MINI_APP` / `H5` / `BAR_CODE` / `NATIVE`；配置类 `AlipayConfig` |
+| `com.chua.payment.spi.tenpay.TenpayProvider`（SPI 名 `tenpay`） | 基于 WxJava `WxPayService`，覆盖 `JSAPI` / `MINI_APP` / `APP` / `H5` / `NATIVE` / `BAR_CODE`；配置类 `TenpayConfig` |
+
+两个实现只覆写 `pay()`，查单、关单、退款仍落到契约默认的 `UnsupportedOperationException`；SPI 无参实例不携带商户配置，需要真实下单时用 `AlipayProvider(AlipayConfig)` / `TenpayProvider(TenpayConfig)` 构造。索引在 `META-INF/extensions/com.chua.payment.spi.PaymentChannel`，扩展方按同一文件追加实现类 FQN。
+
+业务下单主链路仍走上面的 `PaymentChannelRegistry` + `channel.impl` 渠道实现 + 提供方网关 SPI（订单、退款、回调、状态机都在那条链上）；通用 SPI 是面向外部扩展的独立渠道入口，两者按 `channelType + channelSubType` 与 SPI 名区分，不互相路由。
+
 ## 二、依赖与引入
 
 ```xml
@@ -66,11 +83,12 @@
 |:-----|:-----|
 | `spring-webmvc`（`provided`） | REST 控制器编译契约；Web 容器由部署壳声明 |
 | `spring-support-common-starter` | `ServiceInfoContributor`、统一返回/异常、`AuthService` / `CurrentUser` / `Permission` 共享契约 |
-| `spring-support-mybatis-datasource-starter` | MyBatis 与数据源适配；模块自动配置扫描自己的 Mapper |
+| `spring-support-mybatis-starter` | MyBatis 与数据源适配；模块自动配置扫描自己的 Mapper |
 | `spring-support-redis-starter` | Redis（模块内仅声明 `RedisTemplate` 序列化方案，业务代码未使用） |
 | `spring-support-swagger-starter`（`provided`） | OpenAPI 文档标注（`@Tag`/`@Operation`）；文档运行时由部署壳声明 |
 | `spring-support-tencent-starter` | 微信支付网关 SPI（`TencentWechatPayGateway`） |
 | `spring-support-aliyun-starter` | 支付宝网关 SPI（`AliyunAlipayGateway`） |
+| `weixin-java-pay` | 通用支付 SPI 的 `tenpay` 实现（WxJava `WxPayService`）；版本在 API 根 POM 单源管理 |
 | `spring-support-job-starter` | `@Job` 注解与调度派发（内置任务统一接入任务平台） |
 | `spring-statemachine-starter` | 订单状态机 |
 
@@ -268,7 +286,7 @@ plugin:
 
 **第二步：执行建表与种子数据脚本**（`spring-boot-sql` 初始化或手动执行）：
 
-- `src/main/resources/db/init/V2.0__init_all_payment.sql`（全部表结构，如 `pay_merchant`、`pay_merchant_channel`、`pay_order`、`pay_transaction_record`、`pay_wallet_account`、`pay_global_config` 等）
+- `src/main/resources/db/init/V2.1__init_all_payment.sql`（全部表结构，如 `pay_merchant`、`pay_merchant_channel`、`pay_order`、`pay_transaction_record`、`pay_wallet_account`、`pay_global_config` 等；`pay_user_identity` 由外部账号系统写入、支付模块只读）
 - `src/main/resources/db/init/V2.0__initdata_payment.sql`（种子数据）
 
 **第三步：配置 yaml**
@@ -371,8 +389,11 @@ curl -X POST http://127.0.0.1:8080/ops/notify/error/{id}/retry
 
 ### 5.2 SPI 扩展示例
 
-**1) `UserOpenIdResolver`（Spring Bean 覆盖）**：将内部 `userId` 映射为渠道 openId，未提供实现时默认恒返
-`null`（回退使用请求 DTO 的 `payerOpenId`）。
+**1) `UserOpenIdResolver`（Spring Bean 覆盖）**：将内部 `userId` 映射为渠道 openId。
+默认实现读取外部账号系统写入的 `pay_user_identity` 关联表，按
+「商户 + 账号 + 平台 + 平台 AppID」精确匹配；未登记时返回 `null`，
+回退使用请求 DTO 的 `payerOpenId`。四参数方法带默认实现委托三参数方法，
+只实现三参数方法的旧 SPI 无需改动。
 
 ```java
 @Component
@@ -402,14 +423,14 @@ plugin:
 | 模块 | 方向 | 说明 |
 |:-----|:-----|:-----|
 | `spring-support-common-starter` | 本模块依赖 | 统一返回协议、`ServiceInfoContributor`、`Permission` 注解 |
-| `spring-support-mybatis-datasource-starter` | 本模块依赖 | Mapper/数据源/分页适配 |
+| `spring-support-mybatis-starter` | 本模块依赖 | Mapper/数据源/分页适配 |
 | `spring-support-redis-starter` | 本模块依赖 | 提供 Redis 能力；模块内仅声明 `RedisTemplate` 序列化 Bean，业务未使用 |
 | `spring-support-oauth-starter` | 由宿主选择 | 本模块经 common 鉴权契约取身份；存在 OAuth 客户端类时条件合并通知白名单 |
 | `spring-support-tencent-starter` | 本模块依赖 | 微信支付网关 SPI（`TencentWechatPayGateway`），含 `epay` 扩展 |
 | `spring-support-aliyun-starter` | 本模块依赖 | 支付宝网关 SPI（`AliyunAlipayGateway`），含沙箱开关 |
 | `spring-support-job-starter` | 本模块依赖 | `@Job` 注解；`scheduler.engine=job` 时 `PaymentPlatformSchedulerTaskOpsService` 代理到调度平台 |
 | `spring-support-swagger-starter` | 本模块 `provided` | OpenAPI 注解编译契约；部署壳提供文档运行时 |
-| `spring-support-sync-starter` / `spring-support-queue-starter` | 无直接依赖 | 支付事件经 Spring 事件转队列由宿主桥接（`PaymentEventListener` 注释说明） |
+| `spring-support-sync-starter` / `spring-support-dispatcher-starter` | 无直接依赖 | 支付事件经 Spring 事件转队列由宿主桥接（`PaymentEventListener` 注释说明） |
 
 注意区分：`spring-api-support-common-payment-starter` 是**服务端支付业务模块**（商户/订单/渠道/回调落库为 `pay_*` 表）；
 `spring-support-tencent-starter` / `spring-support-aliyun-starter` 仅提供网关 SPI 与调用方凭据封装，不承载支付业务状态。
@@ -440,6 +461,13 @@ plugin:
   （手动触发端点不受闸门限制）；渠道对账已落地（B1）：`PaymentReconciliationTask` 每日对昨日账单执行对账，
   `ReconciliationController` 提供触发与查询入口（见 8.2）。
 - **Redis 未参与业务**：`RedisConfig` 声明的 `RedisTemplate` 序列化方案在模块业务代码中无引用，幂等/锁未使用 Redis。
+- **优惠券冻结金额与提现口径**：`pay_wallet_account.pay_wallet_account_coupon_frozen_amount` 与提现冻结
+  `pay_wallet_account_frozen_balance` 相互独立。券核销时按订单抵扣额计入，退券时按订单号释放；同一订单号幂等，
+  没有冻结记录的订单不会释放其它订单的额度。提现与转出按「可用余额 - 优惠券冻结金额」校验。钱包消费不自动释放
+  该额度（避免消费后退款把优惠券金额洗成可提现现金）；如业务需要按消费释放，须先补按订单追踪的消费/退款台账。
+- **乐观锁字段**：`pay_wallet_account`、`pay_coupon`、`pay_coupon_template` 已增加 `version` 列与 `@Version`；
+  钱包券冻结/释放、模板编辑、券状态流转均带版本或条件校验。模块内没有「首次充值/首次重置」业务，未接该流程；
+  存量库由 `V2.1__init_all_payment.sql` 末尾的 `information_schema` 守卫补列。
 - **回调重退机制**：失败重试退避固定为 1/5/15/30/60 分钟，`maxRetryCount=5`，超过后标 `ABANDONED`；
   清理任务仅删除 `RESOLVED` 且超过 30 天的记录。
 - **金额校验双端**：微信/支付宝通知处理均校验回调金额与订单金额一致，不一致直接抛异常进入重试。
@@ -523,3 +551,108 @@ plugin:
 1. 核对部署壳实际依赖和配置，再验证管理端页面、鉴权、订单状态与支付网关的真实链路。
 2. 对账、退款、回调与钱包写入均需专用测试数据和还原步骤；源码存在不等于业务验收通过。
 3. 订单号算法、Redis 锁等增强应以明确业务需求和并发证据决定。
+
+### 8.6 三方集成接口（HTTP / RPC）
+
+| 能力 | HTTP 端点 | RPC 方法 | 说明 |
+|---|---|---|---|
+| 创建订单 | `POST /order` | `PaymentOrderRpcService#createOrder(OrderCreateDTO)` | 返回 `OrderVO`，支持渠道/金额/业务单号 |
+| 查询订单 | `GET /order/{id}`、`GET /order/list` | `getOrder(Long)`、`listOrders(PaymentOrderPageRequest)` | 分页 DTO 已对象化 |
+| 发起支付 | `POST /order/{id}/pay` | `payOrder(Long, OrderPayDTO)` | 返回 `PaymentResult` |
+| 支付成功回调 | `PUT /order/{id}/pay-success` | `paySuccess(Long, BigDecimal, String, String)` | 供渠道回调/人工补偿 |
+| 支付失败回调 | `PUT /order/{id}/pay-fail` | `payFail(Long, String, String)` | 同上 |
+| 取消订单 | `PUT /order/{id}/cancel` | `cancelOrder(Long, String, String)` | 主动关闭（`CancelType=USER/SERVICE`） |
+| 关闭订单 | `PUT /order/{id}/close` | `closeOrder(Long, CloseOrderCommand)` | 履约关闭 `CLOSED` / 人工关闭 `MANUALLY_CLOSED` |
+| 继续支付（重新预下单） | `POST /order/{id}/prepay` | `payOrder(Long, OrderPayDTO)` | 与创建订单分离；渠道单单次用尽需重预下单 |
+| 退款申请 | `POST /order/{id}/refund` | `refundOrder(Long, RefundApplyDTO)` | 支持部分金额（`refundAmount`）与退款模式（`ORIGINAL/WALLET`） |
+| 退款结果 | `PUT /refund/{id}/success`、`/fail` | `refundSuccess`、`refundFail` | 渠道/人工结算退款单 |
+| 状态日志 | `GET /order/{id}/logs` | `listOrderLogs(Long)` | 订单状态流转审计 |
+| 单号生成 | — | `generateOrderNo()` | 三方可复用统一单号规则 |
+| 钱包账户 | `GET /wallet/account` | `WalletRpcService#getAccount/ensureAccount` | 按 `merchantId + userId` 定位 |
+| 钱包充值 | `POST /wallet/account/recharge` | `WalletRpcService#recharge` | 入账 |
+| 钱包支付 | 渠道 `WALLET/BALANCE` 走下单 | `WalletRpcService#pay` | 余额扣减、余额不足报错 |
+| 钱包退款 | 由退款流程触发 | `WalletRpcService#refund` | 回补余额 |
+| 钱包转账 | `POST /wallet/order/transfer` | `WalletRpcService#transfer` | 同商户内用户间转账 |
+| 钱包订单查询 | `GET /wallet/order/page`、`/wallet/order/{orderNo}` | `WalletRpcService#pageWalletOrders/getWalletOrder` | 充值/提现/转账单 |
+
+- RPC 均为 `@RpcService(interfaceClass = ..., version = "1.0.0")`，客户端用 `@RpcResource(version = "1.0.0", degrade = "springbean")` 注入；DTO/VO 全量 `Serializable`。
+- **已知缺口**：三方按退款单独立分页查询尚无专用 RPC（可通过 `PaymentOrderRpcService#getOrder` + 订单状态日志间接获取）。以上均为源码实现，未部署/未验收。
+
+### 8.7 订单状态与退款口径（已实现，统计/钱包真实链路已验收）
+
+| 状态 | 含义 | 说明 |
+|---|---|---|
+| `PENDING` | 待支付 | 已创建未收款 |
+| `PAYING` | 支付中 | 已向渠道发起，等回调 |
+| `PAID` | 支付成功 | 渠道确认收款 |
+| `COMPLETED` | 已完成 | 履约结束 |
+| `TIMEOUT` | 已超时 | 超过有效期未支付（已有枚举与超时任务） |
+| `PARTIALLY_REFUNDED` | 部分退款 | 按累计退款金额判断 |
+| `REFUNDING` / `REFUNDED` | 退款中 / 已退款 | 全额退款终态 |
+| `CLOSED` | 已关闭 | 履约完成后的业务关闭 |
+| `MANUALLY_CLOSED` | 人工关闭 | 管理员手动关单，需记录操作人/原因 |
+
+退款口径（源码已实现）：`RefundMode = ORIGINAL | WALLET`（原路退回 / 退回钱包余额）。`RefundApplyDTO` / `CreateRefundOrderDTO` 带 `refundMode`，`pay_refund_order` 增 `pay_refund_order_refund_mode` 列（V2.1 DDL，information_schema 守卫幂等）；`RefundChannelRegistry` 按模式选择 `OriginalRefundChannel` / `WalletRefundChannel`（钱包退回到 `WalletAccountService.refund`）。部分退款按累计退款金额与订单金额比较，未达全额转 `PARTIALLY_REFUNDED`、达到转 `REFUNDED`，申请金额受「订单金额 − 已退金额」约束。取消来源 `CancelType = USER | SERVICE` 与 `CANCELLED` 并存（`CancelOrderCommand`）；人工关闭 `PUT /order/{id}/close` 转 `MANUALLY_CLOSED`，履约完成关闭转 `CLOSED`。所有迁移经 `OrderStateMachineService`（Spring StateMachine），业务代码不手写状态判断。继续支付 `POST /order/{id}/prepay` 与创建订单分离（渠道预下单单次可用，重付重新预下单并保留日志）。
+
+**资金安全口径（2026-12-04 实测修复）**：订单进入 `REFUNDED`（已全额退款）后，再次申请退款会明确拒绝「订单已全额退款，无可退金额」，不会再按幂等返回 success=true 造成假成功；并发状态机 DUPLICATED+REFUNDED 同样拒绝。部分退款仍按「订单金额 − 已退金额」校验，钱包退款逐笔写流水并核对余额。
+
+**状态说明**：以上能力源码已实现且 `mvn -o -q compile` 通过；统计中文描述、钱包充值→支付→部分/全额退款、余额不足与超额退款边界均已部署 19127 并完成真实链路验收（2026-12-04）。RPC 跨模块调用、SDK parent 等未完成项不得对三方声称已上线可用。
+
+### 8.8 本模块提供的 HTTP 接口清单
+
+| 控制器 | 基础路径 | 职责 |
+|---|---|---|
+| `OrderController` | `/order` | 创建/查询/分页、发起支付、支付成功/失败、取消、退款申请、状态日志 |
+| `RefundOrderController` | `/refund` | 退款单分页/详情、退款成功/失败、退款重试 |
+| `TransactionController` | `/transaction` | 交易流水分页/详情、按订单/商户查询 |
+| `ReconciliationController` | `/reconciliation` | 对账单分页/详情、差异分页、触发对账 |
+| `MerchantController` | `/merchant` | 商户台账、状态启停、分页查询 |
+| `MerchantChannelController` | `/channel` | 商户支付渠道配置、凭据、启停 |
+| `MerchantSettingController` | `/merchant` | 商户默认回调/返回地址等设置 |
+| `CouponTemplateController` | `/coupon-template` | 优惠券模板 CRUD、启停、分页 |
+| `CouponController` | `/coupon` | 发券、用户优惠券分页/详情 |
+| `WalletAccountController` | `/wallet` | 钱包账户查询、充值、流水分页 |
+| `WalletOrderController` | `/wallet/order` | 钱包订单（充值/转账/提现）分页/详情/创建 |
+| `WalletWithdrawApprovalController` | `/wallet/withdraw-approval` | 提现审批（通过/拒绝/到账确认/失败） |
+| `WalletNotifyController` | `/notify/wallet` | 钱包渠道回调 |
+| `PaymentNotifyController` | `/notify` | 微信支付/退款回调、按商户回调 |
+| `PaymentGlobalConfigController` | `/payment-global-config` | 全局支付配置 |
+| `OrderConfigController` | `/order-config` | 订单分表配置与预览 |
+| `ProfitSharingController` | `/profit-sharing` | 分账订单、回退、接收方分页 |
+| `ProfitSharingReceiverController` | `/profit-sharing/receiver` | 分账接收方 CRUD、启停 |
+| `PaymentOpsController` | `/ops` | 运维看板（回调审计、订单号策略、日志） |
+| `PaymentUserController` | `/user` | 用户侧支付入口 |
+| `CurrentAccountOrderController` | `/account` | 当前账号订单 |
+| `CurrentAccountWalletController` | `/account/wallet` | 当前账号钱包 |
+| `MpWalletController` | `/mp/wallet` | 小程序钱包 |
+| `WechatPayScoreOrderController` | `/wechat/payscore/order` | 微信支付分订单（后端能力保留，前端页面已删除） |
+
+### 8.9 本模块提供的 RPC 接口
+
+| RPC 接口 | 版本 | 方法 |
+|---|---|---|
+| `PaymentOrderRpcService` | 1.0.0 | `createOrder`、`getOrder`、`listOrders`、`payOrder`、`paySuccess`、`payFail`、`cancelOrder`、`refundOrder`、`refundSuccess`、`refundFail`、`listOrderLogs`、`generateOrderNo` |
+| `WalletRpcService` | 1.0.0 | `getAccount`、`ensureAccount`、`recharge`、`pay`、`refund`、`transfer` |
+
+- 注册方式：实现类标 `@RpcService(interfaceClass = Xxx.class, version = "1.0.0")`；调用方用 `@RpcResource(version = "1.0.0", degrade = "springbean")`。
+- 契约约束：RPC DTO/VO 必须 `Serializable`，不得暴露实体或 Mapper；新增能力先扩接口再实现。
+
+### 8.10 SDK 规划（未实现）
+
+当前三方集成只能依赖本模块 jar（含实现、Mapper、Spring 装配），或自行复制 DTO/接口。规划新增内部 `sdk-parent`，**一个业务一个 SDK**，只放该业务的契约与客户端，不含实现：
+
+```text
+spring-api-support-sdk-parent
+  ├── spring-api-support-payment-sdk      # 支付：订单/退款/钱包的 RPC 接口 + DTO/VO/枚举
+  ├── spring-api-support-account-sdk      # 账号与凭据
+  ├── spring-api-support-message-sdk      # 消息与模板
+  ├── spring-api-support-server-sdk       # 服务器资产与运维
+  └── ...                                 # 每个业务域各一个，禁止跨域合并
+```
+
+- **粒度铁律**：一个业务一个 SDK，SDK 名 = 业务域名；不得出现“大而全”的 common-sdk 或把多个业务塞进一个 SDK。
+- 每个 SDK 只含该业务的 RPC 接口、DTO/VO、枚举与常量；实现模块 `implements` SDK 接口，RPC 注解与序列化契约留在 SDK。
+- SDK 之间不互相依赖业务契约；共享基础类型（分页、货币、通用枚举）下沉到公共契约（如 `spring-support-common-starter` / 通用 DTO），不在 SDK 之间横向引用。
+- SDK 不依赖 Spring Boot Web、数据库驱动、任何业务实现；版本跟随根 POM 单源管理。
+- 迁移步骤（按业务逐个做）：抽接口/DTO 到该业务 SDK（包名不变，仅换坐标）→ 实现模块依赖 SDK → 消费方切换依赖 → 文档同步。
+- **未实现**：该结构目前只是规划，仓库中尚无 `sdk-parent` 与任何 `*-sdk` 模块，不得据此声称可用的 SDK 已发布。

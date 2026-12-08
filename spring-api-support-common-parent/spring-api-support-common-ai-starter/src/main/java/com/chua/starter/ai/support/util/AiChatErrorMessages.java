@@ -80,10 +80,19 @@ public final class AiChatErrorMessages {
         }
         String lower = text.toLowerCase();
         // 上游账单/余额类错误：保留可操作结论，不再把上游 JSON（含 param/code）整段摊给用户。
-        if (lower.contains("insufficient_credits") || lower.contains("insufficient credits")
+        // 注意各家的错误类型命名不统一：OpenAI 系用 insufficient_quota（限流口径另算），
+        // StepFun / 部分中转站用单数的 insufficient_credit，因此这里按词干匹配。
+        if (lower.contains("insufficient_credit") || lower.contains("insufficient credits")
                 || lower.contains("billing error") || lower.contains("balance is too low")
-                || lower.contains("insufficient balance") || text.contains("余额不足")) {
+                || lower.contains("insufficient balance") || text.contains("余额不足")
+                || text.contains("额度不足")) {
             return "模型服务账户余额不足，请联系管理员充值后重试。";
+        }
+        // Agent 运行时（opencode）按 <platform>/<model> 解析模型，渠道平台未登记或引擎配置
+        // 还没刷新时会抛 ModelUnavailableError，原文只有英文与内部模型名，用户无法据此操作。
+        if (lower.contains("model unavailable") || lower.contains("modelunavailable")) {
+            return "所选模型在当前会话的 Agent 运行时中不可用（渠道平台未登记或刚变更尚未生效），"
+                    + "请重试一次；仍失败请改用其它模型或联系管理员。";
         }
         return text;
     }

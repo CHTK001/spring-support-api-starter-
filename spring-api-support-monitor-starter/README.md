@@ -35,11 +35,13 @@ flowchart TB
         B6["spring-api-support-common-server-starter（含 ACME 完整业务）"]
         B7["spring-api-support-common-service-starter"]
         B8["spring-api-support-oauth-starter"]
+        B9["spring-support-collect-starter（含 sys_job 排期与告警）"]
     end
     M1 --> B2
     M1 --> B3
     app --> B1
-    app --> B4
+    app --> B9
+    B9 --> B4
     app --> B5
     app --> B6
     app --> B7

@@ -51,7 +51,7 @@
     <!-- sys_* Mapper 持久层、租户数据源上下文及物化路由：由完整适配扩展统一带入 -->
     <dependency>
       <groupId>com.chua</groupId>
-      <artifactId>spring-support-mybatis-datasource-starter</artifactId>
+      <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
     <!-- 请求追踪 / 设置持久化 / 元对象填充等基础配置（com.chua.starter.service.configuration） -->
     <dependency>

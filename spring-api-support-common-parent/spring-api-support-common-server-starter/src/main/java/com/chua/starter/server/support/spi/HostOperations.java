@@ -1,6 +1,7 @@
 package com.chua.starter.server.support.spi;
 
 import com.chua.starter.server.support.util.HostPlatforms;
+import com.chua.starter.server.support.enums.ProcessAction;
 import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.enums.ShellDialect;
 import com.chua.starter.server.support.model.DeletedFilesVO;
@@ -34,6 +35,11 @@ import java.util.List;
  * @since 4.0.0.42
  */
 public abstract class HostOperations {
+
+    /**
+     * 命令默认预算（秒）
+     */
+    protected static final long DEFAULT_TIMEOUT_SECONDS = 25L;
 
     /**
      * 目标主机所在通道
@@ -124,6 +130,93 @@ public abstract class HostOperations {
      * @return 动作结果，Windows 成功时带新进程号
      */
     public abstract HostActionVO restartProcess(int pid);
+
+    /**
+     * 挂起 / 恢复进程（改运行态，不终止进程）。
+     *
+     * <p>成功与否由「线程挂起状态」回查判定，不能凭命令返回码推断：
+     * 权限不足时下发动作可能返回 0 但什么也没做。实现见各平台子类的
+     * {@link #suspendCommand(int)} / {@link #resumeCommand(int)} 与
+     * {@link #suspendedThreadCount(int)}。</p>
+     *
+     * @param pid    进程 ID
+     * @param action 挂起或恢复
+     * @return 动作结果
+     */
+    public final HostActionVO controlProcess(int pid, ProcessAction action) {
+        if (pid <= 0) {
+            return HostActionVO.fail("非法进程号: " + pid);
+        }
+        if (!processAlive(pid)) {
+            return HostActionVO.fail("进程 " + pid + " 不存在");
+        }
+        boolean expectSuspended = action == ProcessAction.SUSPEND;
+        ShellSupport.ProbeResult result = run(expectSuspended ? suspendCommand(pid) : resumeCommand(pid));
+        long last = -1L;
+        for (int i = 0; i < 4; i++) {
+            last = suspendedThreadCount(pid);
+            if (last >= 0 && (last > 0) == expectSuspended) {
+                return HostActionVO.ok("进程 " + pid + " 已" + action.getDesc()
+                        + "（挂起线程数 " + last + "）" + detail(result));
+            }
+            sleepQuietly(400L);
+        }
+        return HostActionVO.fail("进程 " + pid + " " + action.getDesc() + "未生效（挂起线程数 "
+                + (last < 0 ? "无法判定" : String.valueOf(last)) + "）" + detail(result));
+    }
+
+    /**
+     * 设置进程优先级类。
+     *
+     * @param pid     进程 ID
+     * @param priority 优先级类（idle / below_normal / normal / above_normal / high / realtime）
+     * @return 动作结果
+     */
+    public HostActionVO setProcessPriority(int pid, String priority) {
+        return HostActionVO.fail("当前平台不支持在系统内调整进程优先级");
+    }
+
+    /**
+     * 设置进程 CPU 亲和（可用处理器集合）。
+     *
+     * @param pid    进程 ID
+     * @param cpus   处理器序号，如 {@code 0,1,2}
+     * @return 动作结果
+     */
+    public HostActionVO setProcessAffinity(int pid, String cpus) {
+        return HostActionVO.fail("当前平台不支持在系统内调整进程 CPU 亲和");
+    }
+
+    /**
+     * 挂起命令。
+     *
+     * @param pid 进程 ID
+     * @return 命令行
+     */
+    protected String suspendCommand(int pid) {
+        return "";
+    }
+
+    /**
+     * 恢复命令。
+     *
+     * @param pid 进程 ID
+     * @return 命令行
+     */
+    protected String resumeCommand(int pid) {
+        return "";
+    }
+
+    /**
+     * 回查进程当前处于挂起态的线程数。
+     *
+     * @param pid 进程 ID
+     * @return 挂起线程数；无法判定返回 -1
+     */
+    protected long suspendedThreadCount(int pid) {
+        return -1L;
+    }
+
 
     /**
      * 设置系统级（持久化）环境变量，下发后回读值确认。
@@ -421,6 +514,94 @@ public abstract class HostOperations {
     public abstract List<DiskPartitionRowVO> diskPartitions();
 
     /**
+     * 物理内存条（SMBIOS）。
+     *
+     * @return 插槽列表；平台不支持返回 null
+     */
+    public List<com.chua.starter.server.support.model.MemoryModuleRowVO> memoryModules() {
+        return null;
+    }
+
+    /**
+     * 磁盘 IO 累计计数。
+     *
+     * @return 设备列表；平台不支持返回 null
+     */
+    public List<com.chua.starter.server.support.model.DiskIoRowVO> diskIo() {
+        return null;
+    }
+
+    /**
+     * 电池列表。
+     *
+     * @return 电池列表；平台不支持返回 null
+     */
+    public List<com.chua.starter.server.support.model.BatteryRowVO> batteries() {
+        return null;
+    }
+
+    /* ---------- 进程深度内省（平台原生命令，通道无关） ---------- */
+
+    /**
+     * 进程已加载模块。
+     *
+     * <p>返回 {@code null} 表示该平台方法集没有实现这项能力，调用方据此回答「通道不支持」；
+     * 空列表是<b>查到了但没有模块</b>（内核线程等），两者不能混为一谈。</p>
+     *
+     * @param pid 进程 ID
+     * @return 模块列表；平台不支持返回 null
+     */
+    public List<com.chua.starter.server.support.model.ModuleRowVO> processModules(int pid) {
+        return null;
+    }
+
+    /**
+     * 进程持有的句柄 / 文件描述符。
+     *
+     * @param pid 进程 ID
+     * @return 句柄列表；平台不支持返回 null
+     */
+    public List<com.chua.starter.server.support.model.HandleRowVO> processHandles(int pid) {
+        return null;
+    }
+
+    /**
+     * 进程的虚拟内存映射。
+     *
+     * @param pid 进程 ID
+     * @return 映射列表；平台不支持返回 null
+     */
+    public List<com.chua.starter.server.support.model.MappingRowVO> processMappings(int pid) {
+        return null;
+    }
+
+    /**
+     * 进程调用栈。
+     *
+     * <p>返回 {@code null} 表示该平台没有实现这项能力；有实现但取不到时返回带
+     * {@code error} 的对象，让前端能显示真实原因（权限不足、内核态不支持、只支持本进程等）。</p>
+     *
+     * @param pid    进程 ID
+     * @param tid    线程 ID，可空
+     * @param kernel 是否要内核态栈
+     * @return 调用栈；平台不支持返回 null
+     */
+    public com.chua.starter.server.support.model.ProcessStackVO processStack(int pid, Long tid, boolean kernel) {
+        return null;
+    }
+
+    /**
+     * 进程的令牌 / 凭据上下文。
+     *
+     * @param pid 进程 ID
+     * @return 凭据；平台不支持返回 null
+     */
+    public com.chua.starter.server.support.model.CredentialVO processCredential(int pid) {
+        return null;
+    }
+
+
+    /**
      * 进程是否存在。
      *
      * <p>用一条存在性探测命令而不是拉全量进程表：动作前后要多次回查，全表在 Agent 通道上一次就要几秒。</p>
@@ -462,9 +643,38 @@ public abstract class HostOperations {
      * @return 探针还原结果，永不为 null
      */
     protected ShellSupport.ProbeResult run(String cmd) {
+        return run(cmd, DEFAULT_TIMEOUT_SECONDS);
+    }
+
+    /**
+     * 以指定预算下发命令。
+     *
+     * <p>不同采集的耗时差两个量级：读 {@code /proc} 是毫秒级，而首次 WMI 查询（{@code Win32_PerfRawData}、
+     * {@code Win32_PhysicalMemory}）要起 WMI 服务并预热，实测可达 25 秒以上——沿用统一预算会
+     * 让「第一次点磁盘 IO」必定失败，第二次又正常，看起来像随机故障。</p>
+     *
+     * <p>预算由平台子类按命令声明（{@link #commandTimeoutSeconds(String)}），
+     * 通道只负责在超时内把命令送进目标机。</p>
+     *
+     * @param cmd      目标方言原生命令
+     * @param seconds  期望的等待预算（秒），会被平台子类按命令再上调
+     * @return 探针还原结果，永不为 null
+     */
+    protected ShellSupport.ProbeResult run(String cmd, long seconds) {
         ShellDialect dialect = channel.shellDialect(host);
         ShellSupport.Probe probe = ShellSupport.compose(null, cmd, dialect);
-        return ShellSupport.interpret(channel.exec(host, probe.line()), probe);
+        long budget = Math.max(seconds, commandTimeoutSeconds(cmd));
+        return ShellSupport.interpret(channel.exec(host, probe.line(), budget), probe);
+    }
+
+    /**
+     * 命令预算：默认沿用通道默认值，平台子类可对慢命令上调。
+     *
+     * @param cmd 目标方言原生命令
+     * @return 期望等待秒数
+     */
+    protected long commandTimeoutSeconds(String cmd) {
+        return DEFAULT_TIMEOUT_SECONDS;
     }
 
     /**

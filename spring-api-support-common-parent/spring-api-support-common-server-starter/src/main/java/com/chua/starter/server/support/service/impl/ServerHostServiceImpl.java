@@ -955,6 +955,56 @@ public class ServerHostServiceImpl implements ServerHostService {
                 .last("LIMIT 1"));
     }
 
+    /**
+     * 登记 Agent 在线状态，主机匹配与状态字段由台账统一处理。
+     *
+     * @param boundHostId 已绑定的主机标识，可为空
+     * @param agentKey 探针标识，可为空或空白
+     * @return 状态回写结果，无匹配主机时返回成功
+     */
+    @Override
+    public ReturnResult<Void> markAgentOnline(Long boundHostId, String agentKey) {
+        return updateAgentPresence(boundHostId, agentKey, true);
+    }
+
+    /**
+     * 登记 Agent 离线状态，主机匹配与状态字段由台账统一处理。
+     *
+     * @param boundHostId 已绑定的主机标识，可为空
+     * @param agentKey 探针标识，可为空或空白
+     * @return 状态回写结果，无匹配主机时返回成功
+     */
+    @Override
+    public ReturnResult<Void> markAgentOffline(Long boundHostId, String agentKey) {
+        return updateAgentPresence(boundHostId, agentKey, false);
+    }
+
+    /**
+     * 优先定位绑定主机，缺失时按探针标识回查并仅回写在线状态列。
+     *
+     * @param boundHostId 已绑定的主机标识，可为空
+     * @param agentKey 探针标识，可为空或空白
+     * @param online 是否在线
+     * @return 状态回写结果，无匹配主机时返回成功
+     */
+    private ReturnResult<Void> updateAgentPresence(Long boundHostId, String agentKey, boolean online) {
+        if (boundHostId == null && StringUtils.isBlank(agentKey)) {
+            return ReturnResult.ok();
+        }
+        var host = findById(boundHostId);
+        if (host == null && StringUtils.isNotBlank(agentKey)) {
+            host = findByAgentKey(agentKey.trim());
+        }
+        if (host == null) {
+            return ReturnResult.ok();
+        }
+        var state = new MsServerHost();
+        state.setId(host.getId());
+        state.setServerHostOnline(online ? ONLINE_YES : 0);
+        state.setServerHostOnlineTime(LocalDateTime.now());
+        return saveCollectState(state);
+    }
+
     @Override
     public ReturnResult<Void> saveCollectState(MsServerHost host) {
         if (host == null || host.getId() == null) {
@@ -2198,29 +2248,8 @@ public class ServerHostServiceImpl implements ServerHostService {
     }
 
     private boolean isLocalAddress(String address) {
-        if (address.isEmpty()) {
-            return false;
-        }
-        try {
-            InetAddress target = InetAddress.getByName(address);
-            if (target.isLoopbackAddress() || target.isAnyLocalAddress()) {
-                return true;
-            }
-            for (Enumeration<NetworkInterface> nics = NetworkInterface.getNetworkInterfaces(); nics.hasMoreElements(); ) {
-                NetworkInterface nic = nics.nextElement();
-                if (!nic.isUp()) {
-                    continue;
-                }
-                for (InterfaceAddress assigned : nic.getInterfaceAddresses()) {
-                    if (assigned.getAddress().equals(target)) {
-                        return true;
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.debug("[server] 本机地址判定失败 {}: {}", address, e.getMessage());
-        }
-        return false;
+        // 本机判定下沉在 utils 的 NetUtils，主机台账与 Docker 主机上下文共用同一份实现
+        return NetUtils.isLocalAddress(address);
     }
 
       /**

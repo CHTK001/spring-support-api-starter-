@@ -1,6 +1,8 @@
 package com.chua.starter.ai.support.manage.websocket;
 
 import com.chua.starter.ai.support.service.ChatStopService;
+import com.chua.starter.ai.support.service.AiSessionEventBroadcaster;
+import com.chua.starter.ai.support.manage.service.PlatformAccessKeyService;
 import com.chua.starter.ai.support.stream.ChatStreamOrchestrator;
 import com.chua.starter.ai.support.stream.ChatStreamRegistry;
 import com.chua.starter.ai.support.stream.PreparedChat;
@@ -16,11 +18,10 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 聊天 WebSocket 处理器（端点 {@code /ws/chat}）。
@@ -58,6 +59,12 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
      */
     private final ChatStopService chatStopService;
 
+    /** 会话生命周期广播器。 */
+    private final AiSessionEventBroadcaster sessionEventBroadcaster;
+
+    /** WS 消息级平台模型密钥门禁。 */
+    private final PlatformAccessKeyService platformAccessKeyService;
+
     /**
      * JSON 工具
      */
@@ -66,7 +73,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     /**
      * WS 会话 id -> 其下聊天 sessionId 集合
      */
-    private final Map<String, Set<String>> wsToChats = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, WsChatFrameSink>> wsToChats = new ConcurrentHashMap<>();
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -105,12 +112,18 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             String chatRequestId = body.get("chatRequestId") != null
                     ? String.valueOf(body.get("chatRequestId")) : null;
             try {
+                assertPlatformModelAllowed(body);
                 synchronized (registry.lockFor(body.get("sessionId"))) {
                 PreparedChat p = orchestrator.prepare(body);
-                WsChatFrameSink sink = new WsChatFrameSink(session, p.chatRequestId(), objectMapper);
+                AtomicReference<WsChatFrameSink> sinkRef = new AtomicReference<>();
+                WsChatFrameSink sink = new WsChatFrameSink(session, p.chatRequestId(), objectMapper,
+                        () -> onSinkClosed(session.getId(), p.sessionId(), p.memoryUser(), sinkRef.get()));
+                sinkRef.set(sink);
                 registry.register(p.sessionId(), p.memoryUser(), sink);
-                wsToChats.computeIfAbsent(session.getId(), k -> ConcurrentHashMap.newKeySet())
-                        .add(p.sessionId());
+                wsToChats.computeIfAbsent(session.getId(), k -> new ConcurrentHashMap<>())
+                        .put(p.sessionId(), sink);
+                sessionEventBroadcaster.publish(AiSessionEventBroadcaster.TYPE_STREAM_STARTED,
+                        p.memoryUser(), p.sessionId(), null);
                 orchestrator.execute(p, sink);
                 log.info("[chat-ws] chat.start 已受理 sessionId={} chatRequestId={}",
                         p.sessionId(), p.chatRequestId());
@@ -135,24 +148,68 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         String chatSessionId = data.path("sessionId").asText("");
         UserResume resume = (UserResume) session.getAttributes().get(AiUserContext.RESUME_ATTRIBUTE);
         String actor = resume == null ? null : resume.getUserId();
-        chatStopService.stop(chatSessionId, actor);
+        Map<String, WsChatFrameSink> owned = wsToChats.get(session.getId());
+        WsChatFrameSink expected = owned == null ? null : owned.get(chatSessionId);
+        if (expected != null) {
+            chatStopService.stop(chatSessionId, actor, expected);
+        }
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        Set<String> chats = wsToChats.remove(session.getId());
+        Map<String, WsChatFrameSink> chats = wsToChats.remove(session.getId());
         if (chats != null) {
             UserResume resume = (UserResume) session.getAttributes().get(AiUserContext.RESUME_ATTRIBUTE);
             String actor = resume == null ? null : resume.getUserId();
-            for (String chatSessionId : chats) {
+            for (Map.Entry<String, WsChatFrameSink> entry : chats.entrySet()) {
                 try {
-                    chatStopService.stop(chatSessionId, actor);
+                    chatStopService.stop(entry.getKey(), actor, entry.getValue());
                 } catch (Exception e) {
                     log.debug("[ai-ws] 请求停止失败，已忽略: {}", e.getMessage());
                 }
             }
         }
         log.info("[chat-ws] 连接关闭: id={}, status={}", session.getId(), status);
+    }
+
+    /**
+     * 帧槽结束时按实例清理连接映射，并广播流完成事件。
+     *
+     * @param wsId WS 连接标识
+     * @param sessionId 业务会话
+     * @param userId 归属用户
+     * @param sink 已结束的帧槽
+     */
+    private void onSinkClosed(String wsId, String sessionId, String userId, WsChatFrameSink sink) {
+        if (sink == null) {
+            return;
+        }
+        Map<String, WsChatFrameSink> chats = wsToChats.get(wsId);
+        if (chats != null) {
+            chats.remove(sessionId, sink);
+            if (chats.isEmpty()) {
+                wsToChats.remove(wsId, chats);
+            }
+        }
+        sessionEventBroadcaster.publish(AiSessionEventBroadcaster.TYPE_STREAM_FINISHED,
+                userId, sessionId, Map.of("reason", sink.finishReason()));
+    }
+
+    /**
+     * WS 消息级平台密钥门禁。浏览器 WebSocket 不能可靠设置自定义请求头，
+     * 因此前端把已验证过的密钥放在 chat.start 数据中；其它传输仍使用请求头。
+     *
+     * @param body chat.start 请求体
+     */
+    private void assertPlatformModelAllowed(Map<String, Object> body) {
+        Object model = body.get("modelId");
+        if (model == null || String.valueOf(model).isBlank()) {
+            model = body.get("model");
+        }
+        Object onnx = body.get("onnxAppKey");
+        Object web = body.get("webAppKey");
+        platformAccessKeyService.assertChatModelAllowed(model == null ? null : String.valueOf(model),
+                onnx == null ? null : String.valueOf(onnx), web == null ? null : String.valueOf(web));
     }
 
     /**

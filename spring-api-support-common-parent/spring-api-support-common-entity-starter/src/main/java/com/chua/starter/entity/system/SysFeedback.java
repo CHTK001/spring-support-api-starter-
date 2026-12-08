@@ -152,4 +152,24 @@ public class SysFeedback extends SysBase {
      * sysfeedback优先级
     */
     private Integer sysFeedbackPriority = 1;
+
+    /**
+     * 评分(积分): 1-5 星，为空表示未评分
+     */
+    @TableField(value = "sys_feedback_rating")
+    @Schema(description = "评分(积分): 1-5 星，为空表示未评分")
+    /**
+     * sysfeedback评分
+    */
+    private Integer sysFeedbackRating;
+
+    /**
+     * 有帮助数(其他用户认为该反馈有帮助的次数)
+     */
+    @TableField(value = "sys_feedback_helpful")
+    @Schema(description = "有帮助数")
+    /**
+     * sysfeedback有帮助数
+    */
+    private Integer sysFeedbackHelpful;
 }

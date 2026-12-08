@@ -28,16 +28,10 @@
 
     <!-- 依赖配置 -->
     <dependencies>
-        <!-- Spring Support MyBatis(PageResult / 分页拦截器) -->
+        <!-- MyBatis：PageResult / 分页拦截器，并以 compile 传递 common 契约 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-mybatis-starter</artifactId>
-        </dependency>
-
-        <!-- Spring Support Common -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-common-starter</artifactId>
         </dependency>
 
         <!-- Redis 时序引擎（plugin.device.timeseries.engine=redis）：设备模块完整能力的一部分 -->

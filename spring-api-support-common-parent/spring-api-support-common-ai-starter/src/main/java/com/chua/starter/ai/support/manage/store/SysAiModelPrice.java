@@ -108,6 +108,12 @@ public class SysAiModelPrice implements Serializable {
     private String manualUpdatedBy; // 手动更新人
 
     /**
+     * 价格待人工确认（1 = 上游价与本地价不一致；同步只置标记，不覆盖本地价）
+     */
+    @TableField("sys_ai_model_price_review_required")
+    private Integer reviewRequired; // 价格待确认
+
+    /**
      * 数据源标识（upstream:/models / catalog 等）
      */
     @TableField("sys_ai_model_price_source")

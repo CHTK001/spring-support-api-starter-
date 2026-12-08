@@ -1,6 +1,8 @@
 package com.chua.starter.server.support.controller;
 
+import java.util.List;
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.server.support.model.DeletedFileReleaseVO;
 import com.chua.starter.server.support.model.HostProfileVO;
 import com.chua.starter.server.support.model.HostResourceSummaryVO;
@@ -8,12 +10,14 @@ import com.chua.starter.server.support.model.MountRequestVO;
 import com.chua.starter.server.support.model.SystemConfigApplyVO;
 import com.chua.starter.server.support.service.HostProfileService;
 import com.chua.starter.server.support.service.HostSummarySseService;
+import com.chua.starter.server.support.service.NativeCapabilityService;
 import com.chua.starter.server.support.constants.ServerConstants;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,6 +47,26 @@ public class HostProfileController {
      * 画像服务
     */
     private final HostProfileService profileService;
+
+    /**
+     * 本机原生能力探测（System Informer 是否可用）
+     */
+    private final NativeCapabilityService nativeCapabilityService;
+
+    /**
+     * 本机原生采集能力（System Informer 可用性）。
+     *
+     * <p>主机资产页与 Find handles/DLLs 的入口门禁据此判断：拿不到原生库就明确回答
+     * 「不支持」并给出原因，而不是让用户点进去看到空列表。</p>
+     *
+     * @return 能力快照
+     */
+    @Operation(summary = "本机原生采集能力", description = "System Informer 原生库是否可用、平台与快照字节数")
+    @Permission("admin")
+    @GetMapping("/native-capability")
+    public ReturnResult<NativeCapabilityService.SysInformerCapability> nativeCapability() {
+        return ReturnResult.ok(nativeCapabilityService.sysInformer());
+    }
 
     /**
      * 资源摘要推送服务（状态条的句柄 / inode 走 SSE，不再由页面轮询）
@@ -206,4 +230,129 @@ public class HostProfileController {
         }
         return profileService.releaseDeletedFile(hostId, request.pid(), request.fd());
     }
+
+    /**
+     * System Informer 扩展查询（进程详情 / 模块 / 句柄 / GPU / 传感器）。
+     *
+     * <p>只放行只读 op；动作类 op 不在此入口暴露。</p>
+     *
+     * @param hostId 主机标识
+     * @param op     op 名
+     * @param pid    进程 id，可为空
+     * @return 统一响应 JSON
+     */
+    @Operation(summary = "System Informer 扩展查询",
+            description = "process.detail / process.modules / process.handles / gpu.list / sensor.list")
+    @GetMapping("/{hostId}/sysinformer/{op}")
+    public ReturnResult<String> sysInformer(@PathVariable Long hostId,
+                                            @PathVariable String op,
+                                            @RequestParam(required = false) Integer pid) {
+        if (!java.util.Set.of("process.detail", "process.modules", "process.handles",
+                "gpu.list", "sensor.list").contains(op)) {
+            throw new IllegalArgumentException("不支持的 op: " + op);
+        }
+        return profileService.sysInformerQuery(hostId, op, pid);
+    }
+
+    @Operation(summary = "进程详情（System Informer）")
+    @GetMapping("/{hostId}/processes/{pid}/detail")
+    public ReturnResult<com.chua.starter.server.support.model.ProcessDetailVO> processDetail(
+            @PathVariable Long hostId, @PathVariable int pid) {
+        return profileService.processDetail(hostId, pid);
+    }
+
+    @Operation(summary = "进程模块（System Informer）")
+    @GetMapping("/{hostId}/processes/{pid}/modules")
+    public ReturnResult<List<com.chua.starter.server.support.model.ModuleRowVO>> processModules(
+            @PathVariable Long hostId, @PathVariable int pid) {
+        return profileService.processModules(hostId, pid);
+    }
+
+    @Operation(summary = "进程句柄（System Informer）",
+            description = "句柄列表；目标进程无权限时返回明确的权限原因，不返回空表")
+    @GetMapping("/{hostId}/processes/{pid}/handles")
+    public ReturnResult<List<com.chua.starter.server.support.model.HandleRowVO>> processHandles(
+            @PathVariable Long hostId, @PathVariable int pid) {
+        return profileService.processHandles(hostId, pid);
+    }
+
+    @Operation(summary = "GPU 列表（System Informer）")
+    @GetMapping("/{hostId}/gpus")
+    public ReturnResult<List<com.chua.starter.server.support.model.GpuRowVO>> gpus(@PathVariable Long hostId) {
+        return profileService.gpus(hostId);
+    }
+
+    @Operation(summary = "传感器列表（System Informer）")
+    @GetMapping("/{hostId}/sensors")
+    public ReturnResult<List<com.chua.starter.server.support.model.SensorRowVO>> sensors(@PathVariable Long hostId) {
+        return profileService.sensors(hostId);
+    }
+
+    @Operation(summary = "内存条列表（System Informer）",
+            description = "SMBIOS 物理内存插槽：容量 / 类型 / 频率 / 厂商 / 序列号")
+    @GetMapping("/{hostId}/memory-modules")
+    public ReturnResult<List<com.chua.starter.server.support.model.MemoryModuleRowVO>> memoryModules(
+            @PathVariable Long hostId) {
+        return profileService.memoryModules(hostId);
+    }
+
+    @Operation(summary = "磁盘 IO 计数（System Informer）",
+            description = "设备级累计读写字节与次数；速率需调用方按两次采样求差")
+    @GetMapping("/{hostId}/disk-io")
+    public ReturnResult<List<com.chua.starter.server.support.model.DiskIoRowVO>> diskIo(@PathVariable Long hostId) {
+        return profileService.diskIo(hostId);
+    }
+
+    @Operation(summary = "电池列表（System Informer）",
+            description = "笔记本 / UPS 才有；台式机与服务器返回空列表属正常结果")
+    @GetMapping("/{hostId}/batteries")
+    public ReturnResult<List<com.chua.starter.server.support.model.BatteryRowVO>> batteries(
+            @PathVariable Long hostId) {
+        return profileService.batteries(hostId);
+    }
+
+    @Operation(summary = "进程调用栈",
+            description = "排查卡死 / 死锁：Linux 给内核态栈（需 root），Windows 原生库只支持本进程；取不到时返回真实原因")
+    @GetMapping("/{hostId}/processes/{pid}/stack")
+    public ReturnResult<com.chua.starter.server.support.model.ProcessStackVO> processStack(
+            @PathVariable Long hostId,
+            @PathVariable int pid,
+            @RequestParam(required = false) Long tid,
+            @RequestParam(required = false, defaultValue = "false") boolean kernel) {
+        return profileService.processStack(hostId, pid, tid, kernel);
+    }
+
+    @Operation(summary = "进程内存映射（System Informer）")
+    @GetMapping("/{hostId}/processes/{pid}/memory")
+    public ReturnResult<List<com.chua.starter.server.support.model.MappingRowVO>> processMappings(
+            @PathVariable Long hostId, @PathVariable int pid) {
+        return profileService.processMappings(hostId, pid);
+    }
+
+    @Operation(summary = "进程令牌（System Informer）",
+            description = "暴露目标进程的令牌 / 完整性级别 / 特权，属敏感上下文，仅管理员可读")
+    @Permission("admin")
+    @GetMapping("/{hostId}/processes/{pid}/token")
+    public ReturnResult<com.chua.starter.server.support.model.CredentialVO> processCredential(
+            @PathVariable Long hostId, @PathVariable int pid) {
+        return profileService.processCredential(hostId, pid);
+    }
+
+    @Operation(summary = "查找句柄或 DLL",
+            description = "全量聚合 process.handles 与 process.modules，按名称/路径过滤；可能暴露宿主进程的敏感句柄，仅管理员可读")
+    @Permission("admin")
+    @GetMapping("/{hostId}/find")
+    public ReturnResult<List<com.chua.starter.server.support.model.FindRowVO>> find(
+            @PathVariable Long hostId,
+            @ModelAttribute com.chua.starter.server.support.model.FindQuery query) {
+        return profileService.findHandlesOrModules(hostId, query);
+    }
+
+    @Operation(summary = "释放内存", description = "pid 为空或 0 时释放全系统工作集；否则释放指定进程工作集")
+    @PostMapping("/{hostId}/release-memory")
+    public ReturnResult<com.chua.starter.server.support.model.HostActionVO> releaseMemory(
+            @PathVariable Long hostId, @RequestParam(required = false) Integer pid) {
+        return profileService.releaseMemory(hostId, pid);
+    }
+
 }

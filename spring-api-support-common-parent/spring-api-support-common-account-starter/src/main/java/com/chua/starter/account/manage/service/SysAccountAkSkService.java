@@ -68,4 +68,14 @@ public interface SysAccountAkSkService {
      */
     AkSkVerifyResult verify(String ak, String method, String path, String query, String body,
                             String time, String nonce, String signature, String remoteIp);
+
+    /**
+     * 重置已用调用次数（额度用尽后的恢复入口）。
+     *
+     * <p>只清计数，不动上限与 SK；返回重置后的行。</p>
+     *
+     * @param akSkId 标识
+     * @return 重置后的行
+     */
+    SysAccountAkSk resetCallCount(String akSkId);
 }

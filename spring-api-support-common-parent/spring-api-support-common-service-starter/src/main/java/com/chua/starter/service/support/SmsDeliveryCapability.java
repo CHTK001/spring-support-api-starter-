@@ -4,7 +4,7 @@ package com.chua.starter.service.support;
  * 服务器短信发信能力探测点。
  *
  * <p>与 {@link MailDeliveryCapability} 完全对称：短信的配置与发送同样收口在账号管理
- * （{@code spring-support-account-starter}），而本模块不能反向依赖账号模块。
+ * （{@code spring-api-support-common-account-starter}），而本模块不能反向依赖账号模块。
  * 因此这里只留一个结论型接口：</p>
  *
  * <ul>

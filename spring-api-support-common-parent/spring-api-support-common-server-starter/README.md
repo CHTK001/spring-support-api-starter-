@@ -1,13 +1,13 @@
 # spring-api-support-common-server-starter
 
-服务器资产与远程运维 starter：主机台账、分组、登录身份与密钥库等资产管理，基于 Guacamole（guacd）的 SSH/RDP/VNC 远程控制 WebSocket 网关与 SSH/VNC/Telnet/RDP 直连桥、SFTP 文件管理、批量命令执行与 cron 计划任务、Git+Maven 发布管理、Docker/Kubernetes 主机工作台、代理池与主机隧道、邮箱、远控令牌、SSE 推送、Arthas/Agent 构件投放、维护计划台账、服务节点管理，以及主机文件/网络/画像/系统管理运行时。在 spring-support 体系中属业务 starter 层：向下依赖 common/datasource/mybatis/filesystem/socket 等 starter 与 utils-* 工具包，向上被 spring-support-monitor-starter、spring-api-support-common-docker-starter 依赖；以内部库形式由宿主应用引入，经 `ServerAutoConfiguration` 自动装配。
+服务器资产与远程运维 starter：主机台账、分组、登录身份与密钥库等资产管理，基于 Guacamole（guacd）的 SSH/RDP/VNC 远程控制 WebSocket 网关与 SSH/VNC/Telnet/RDP 直连桥、SFTP 文件管理、批量命令执行与 cron 计划任务、Git+Maven 发布管理、Docker/Kubernetes 主机工作台、代理池与主机隧道、邮箱、远控令牌、SSE 推送、Arthas/Agent 构件投放、维护计划台账、服务节点管理，以及主机文件/网络/画像/系统管理运行时。在 spring-support 体系中属业务 starter 层：向下依赖 common/datasource/mybatis/filesystem/socket 等 starter 与 utils-* 工具包，向上被 spring-api-support-common-monitor-starter、spring-support-docker-starter 依赖；以内部库形式由宿主应用引入，经 `ServerAutoConfiguration` 自动装配。
 
 ## 1. 架构图
 
 ```mermaid
 flowchart LR
-    MON["spring-support-monitor-starter"] --> SERVER
-    DOC["spring-api-support-common-docker-starter"] --> SERVER
+    MON["spring-api-support-common-monitor-starter"] --> SERVER
+    SERVER -.->|"provided 引用（工作台 Docker / 上下文签发）"| DOC["spring-support-docker-starter"]
 
     subgraph SERVER["spring-api-support-common-server-starter"]
         direction TB
@@ -346,8 +346,8 @@ public class ServerOpsDemo {
 
 | 相邻模块 | 分工 | 建议 |
 |---|---|---|
-| `spring-support-monitor-starter` | 依赖本模块台账与 SSH 通道做指标 / 日志采集与告警 | 资产底座在本模块，展示与告警在 monitor |
-| `spring-api-support-common-docker-starter` | 依赖本模块主机台账做容器编排扩展 | 单机 Docker 用本模块工作台；跨主机编排走 docker-starter |
+| `spring-api-support-common-monitor-starter` | 依赖本模块台账与 SSH 通道做指标 / 日志采集与告警 | 资产底座在本模块，展示与告警在 monitor |
+| `spring-support-docker-starter` | 本模块以 **provided** 引用它：工作台 Docker 页签使用其 `DockerChannel`/`DockerEngineClient`，主机上下文签发使用其 `DockerHostContextCodec` | 反向不成立（docker 不依赖 API）；签发器与命令面按 `@ConditionalOnClass` 注册，未装 Docker 时跳过 |
 | `ChatClientCatalog`（common 契约） | 提供只读客户端、供应商和模型目录 | 本模块没有 AI 实现依赖；标准实现由 AI 模块的 `ChatClientRegistry` 提供 |
 | `spring-support-job-starter` | 分布式任务调度 | 内建时间轮够用；需分布式调度 / 分片再引入 |
 | `spring-support-swagger-starter` | 接口文档 | 随宿主装配，无需单独配置 |

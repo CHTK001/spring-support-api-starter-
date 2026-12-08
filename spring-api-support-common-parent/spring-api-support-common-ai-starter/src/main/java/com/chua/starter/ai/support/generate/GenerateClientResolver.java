@@ -66,7 +66,7 @@ public class GenerateClientResolver {
     private static final long CLIENT_CACHE_TTL_MILLIS = 5 * 60 * 1000L;
 
     private record ImageConnectionConfig(String spi, String model, String appKey, String secretKey,
-                                         String baseUrl) {
+                                         String baseUrl, String authScheme, String authHeader, String authPrefix) {
         private ImageClientSetting toSetting() {
             return ImageClientSetting.builder()
                     .provider(spi)
@@ -74,6 +74,9 @@ public class GenerateClientResolver {
                     .appKey(appKey)
                     .secretKey(secretKey)
                     .baseUrl(baseUrl)
+                    .authScheme(authScheme)
+                    .authHeader(authHeader)
+                    .authPrefix(authPrefix)
                     .build();
         }
     }
@@ -186,6 +189,21 @@ public class GenerateClientResolver {
     }
 
     /**
+     * 取渠道 {@code extra} 里的字符串值。
+     *
+     * <p>认证头/前缀与其它扩展字段共用同一份 {@code extra} 映射，空值统一返回 null，
+     * 交由 {@code AuthHeaders} 回落到标准 Bearer。</p>
+     *
+     * @param values 渠道 extra 映射
+     * @param key    字段名
+     * @return 字段值；未配置或非字符串时返回 null
+     */
+    private static String extraString(Map<String, Object> values, String key) {
+        Object value = values == null ? null : values.get(key);
+        return value == null ? null : String.valueOf(value);
+    }
+
+    /**
      * 解析视频生成客户端。
      *
      * @param model 模型名，可为空
@@ -239,6 +257,9 @@ public class GenerateClientResolver {
                     .provider(spi)
                     .appKey(keyAt(provider, keyIndex))
                     .baseUrl(provider.getBaseUrl())
+                    .authScheme(provider.getAuthScheme())
+                    .authHeader(extraString(provider.getExtra(), "auth_header"))
+                    .authPrefix(extraString(provider.getExtra(), "auth_prefix"))
                     .build();
             VideoClient client = VideoClient.create(setting);
             if (client == null) {
@@ -290,7 +311,10 @@ public class GenerateClientResolver {
                 current == null || now - current.builtAt() >= CLIENT_CACHE_TTL_MILLIS
                         ? new CachedImageConnection(new ImageConnectionConfig(spi, model,
                                 keyAt(provider, effectiveKeyIndex),
-                                ProviderCredentials.secretKey(provider.getCredentials()), baseUrl), now)
+                                ProviderCredentials.secretKey(provider.getCredentials()), baseUrl,
+                                provider.getAuthScheme(),
+                                extraString(provider.getExtra(), "auth_header"),
+                                extraString(provider.getExtra(), "auth_prefix")), now)
                         : current);
         return cached.config();
     }

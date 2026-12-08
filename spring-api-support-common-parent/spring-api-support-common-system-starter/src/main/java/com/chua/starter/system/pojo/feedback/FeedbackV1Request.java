@@ -82,4 +82,16 @@ public class FeedbackV1Request extends Query<SysFeedback> {
      */
     @Schema(description = "处理时间范围-结束(yyyy-MM-dd)")
     private String recoverTimeEnd;
+
+    /**
+     * 评分(积分)精确过滤: 1-5 星
+     */
+    @Schema(description = "评分(积分)过滤: 1-5 星")
+    private Integer sysFeedbackRating;
+
+    /**
+     * 是否已评分: true-仅已评分, false-仅未评分, null-不限
+     */
+    @Schema(description = "是否已评分: true-仅已评分, false-仅未评分, null-不限")
+    private Boolean sysFeedbackRated;
 }

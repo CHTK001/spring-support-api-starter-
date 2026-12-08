@@ -28,6 +28,7 @@ import com.chua.starter.server.support.spi.SystemInfoProviderRouter;
 import com.chua.starter.server.support.support.ShellSupport;
 import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.enums.HostCollectType;
+import com.chua.starter.server.support.enums.ProcessAction;
 import com.chua.starter.server.support.service.ServerHostService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -351,6 +352,73 @@ public class HostRuntimeService {
             return toResult(ch.provider().killProcess(ch.host(), pid, null));
         }).subscribeOn(Schedulers.boundedElastic())
           .onErrorResume(e -> Mono.just(ReturnResult.<String>error("关闭进程失败: " + e.getMessage())));
+    }
+
+    /**
+     * 挂起 / 恢复进程（改运行态，不终止进程）。
+     *
+     * @param pid    进程 ID
+     * @param action suspend / resume
+     * @param hostId 主机 ID，为空表示管控机本机
+     * @return 操作结果
+     */
+    @Operation(summary = "挂起或恢复进程", description = "只改运行态，不终止进程；成功以线程挂起状态回查确认")
+    @PostMapping("/process/{pid}/suspend-or-resume")
+    public Mono<ReturnResult<String>> controlProcess(@PathVariable int pid,
+                                                     @RequestParam String action,
+                                                     @RequestParam(required = false) Long hostId) {
+        ProcessAction parsed;
+        try {
+            parsed = ProcessAction.valueOf(action == null ? "" : action.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return Mono.just(ReturnResult.<String>error("不支持的动作: " + action + "（可用 suspend / resume）"));
+        }
+        return Mono.fromCallable(() -> {
+            HostChannel ch = channelOf(hostId);
+            return toResult(ch.provider().controlProcess(ch.host(), pid, parsed));
+        }).subscribeOn(Schedulers.boundedElastic())
+          .onErrorResume(e -> Mono.just(ReturnResult.<String>error(parsed.getDesc() + "进程失败: " + e.getMessage())));
+    }
+
+    /**
+     * 设置进程优先级。
+     *
+     * @param pid      进程 ID
+     * @param priority 优先级类名：Idle / BelowNormal / Normal / AboveNormal / High / RealTime
+     * @param hostId   主机 ID，为空表示管控机本机
+     * @return 操作结果
+     */
+    @Operation(summary = "设置进程优先级",
+            description = "Idle / BelowNormal / Normal / AboveNormal / High / RealTime；Windows 改优先级类，Linux 映射为 nice")
+    @PostMapping("/process/{pid}/priority")
+    public Mono<ReturnResult<String>> setProcessPriority(@PathVariable int pid,
+                                                         @RequestParam String priority,
+                                                         @RequestParam(required = false) Long hostId) {
+        return Mono.fromCallable(() -> {
+            HostChannel ch = channelOf(hostId);
+            return toResult(ch.provider().setProcessPriority(ch.host(), pid, priority));
+        }).subscribeOn(Schedulers.boundedElastic())
+          .onErrorResume(e -> Mono.just(ReturnResult.<String>error("设置进程优先级失败: " + e.getMessage())));
+    }
+
+    /**
+     * 设置进程 CPU 亲和。
+     *
+     * @param pid    进程 ID
+     * @param cpus   处理器序号列表，如 {@code 0,1,2}
+     * @param hostId 主机 ID，为空表示管控机本机
+     * @return 操作结果
+     */
+    @Operation(summary = "设置进程 CPU 亲和", description = "处理器序号列表，如 0,1,2；Windows 单组上限 0~63")
+    @PostMapping("/process/{pid}/affinity")
+    public Mono<ReturnResult<String>> setProcessAffinity(@PathVariable int pid,
+                                                         @RequestParam String cpus,
+                                                         @RequestParam(required = false) Long hostId) {
+        return Mono.fromCallable(() -> {
+            HostChannel ch = channelOf(hostId);
+            return toResult(ch.provider().setProcessAffinity(ch.host(), pid, cpus));
+        }).subscribeOn(Schedulers.boundedElastic())
+          .onErrorResume(e -> Mono.just(ReturnResult.<String>error("设置进程 CPU 亲和失败: " + e.getMessage())));
     }
 
     /**

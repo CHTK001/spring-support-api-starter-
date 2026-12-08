@@ -38,12 +38,6 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-datasearch-starter</artifactId>
     </dependency>
-    <!-- 账号及凭据接口的文档注解：统一由 swagger-starter 以 provided 提供 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-swagger-starter</artifactId>
-      <scope>provided</scope>
-    </dependency>
     <!-- 单元测试：账号归属隔离 / 加密 / 掩码回归，走 H2 真库 + MyBatis-Plus 真实 Mapper。
          刻意不用 spring-boot-starter-test：它会传递引入 mockito-core，
          而 AGENTS.md §3 与 example-p3c-review 规约四十禁止 mockito / @MockBean / 打桩 Mapper。

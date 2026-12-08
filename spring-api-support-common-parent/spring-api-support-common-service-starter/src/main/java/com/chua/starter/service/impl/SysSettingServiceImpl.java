@@ -1071,7 +1071,7 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         globalSettingFactory.register("config", new ApiRequestDecodeSetting());
         globalSettingFactory.register("config", new VersionSetting());
         globalSettingFactory.register("default", new GuestDefaultSetting());
-        // 邮件 / 短信配置已收口到账号管理（spring-support-account-starter），
+        // 邮件 / 短信配置已收口到账号管理（spring-api-support-common-account-starter），
         // 不再把 smtp / sms 分组注册成强类型配置对象，避免出现第二套配置来源。
     }
 

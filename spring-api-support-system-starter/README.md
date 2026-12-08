@@ -29,7 +29,7 @@ flowchart TB
     end
 
     subgraph BASE["spring-support-* / utils-support-*（底座）"]
-        JOBST["job-mybatis-starter → job-starter<br/>持久化台账 / 日志 / 选主与调度 /v2/job/**"]
+        JOBST["spring-support-job-starter<br/>持久化台账 / 日志 / 选主与调度 /v2/job/**"]
         FSY["filesystem-starter（文件存储 + 文件服务器 :18080）"]
         DSS["datasource-starter（FlywayLike 脚本）"]
         RDS["redis-starter · socket-io-starter（:18171）"]

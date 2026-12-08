@@ -1,5 +1,6 @@
 package com.chua.starter.signin.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.signin.dto.SignInPointDTO;
 import com.chua.starter.signin.mapper.SignInPointsRecordMapper;
 import com.chua.starter.signin.mapper.SignInPointsRuleMapper;
@@ -144,6 +145,20 @@ public class SignInPointsService {
         record.setRuleId(ruleId);
         record.setPoints(points);
         pointsRecordMapper.insert(record);
+    }
+
+    /**
+     * 查询每日签到基础积分（即单次签到可获得的基础经验）。
+     *
+     * <p>规则缺失或被禁用时返回 0；连续签到里程碑奖励不计入该方法。</p>
+     *
+     * @return 每日签到基础积分
+     */
+    public int getDailySignPoints() {
+        SignInPointsRule rule = ruleMapper.selectOne(Wrappers.<SignInPointsRule>lambdaQuery()
+                .eq(SignInPointsRule::getType, RULE_DAILY_SIGN)
+                .eq(SignInPointsRule::getStatus, 1));
+        return rule == null || rule.getPoints() == null ? 0 : rule.getPoints();
     }
 
     /**

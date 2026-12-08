@@ -4,6 +4,7 @@ import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.DigestUtils;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserThirdParty;
+import com.chua.starter.account.manage.login.SysLoginAccount;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
@@ -59,6 +60,10 @@ public class WeixinMiniLoginService extends AbstractUserLoginService {
     */
     private SysWechatUserService sysWechatUserService;
 
+    /** 登录账号第三方绑定桥接。 */
+    @Autowired
+    private LoginAccountThirdPartyBridge loginAccountThirdPartyBridge;
+
     @Override
     /**
      * 获取login类型前缀
@@ -89,27 +94,35 @@ public class WeixinMiniLoginService extends AbstractUserLoginService {
         String cacheKey = OPENID_CACHE_PREFIX + openId;
         ValueOperations<String, String> ops = stringRedisTemplate.opsForValue();
 
- // 尝试从缓存获取用户标识
-        String cachedUserId = ops.get(cacheKey);
+        // 优先按登录账号的第三方绑定查用户；没有账号绑定时回退缓存/旧 sys_user_third_party
         Integer sysUserId = null;
-
-        if (cachedUserId != null) {
-            log.debug("OpenID缓存命中: {}", openId);
-            sysUserId = Integer.valueOf(cachedUserId);
-        } else {
-            long startTime = System.currentTimeMillis();
-            SysUserThirdParty thirdPartyUser = sysUserThirdPartyService.getByThirdPartyUid(
-                    SysUserThirdParty.Type.WX_MINI_APP.name(), openId);
-            log.debug("小程序用户查询耗时: {}ms", System.currentTimeMillis() - startTime);
-
-            if (thirdPartyUser == null) {
-                log.warn("微信小程序登录失败: 未找到关联用户 OpenID={}", openId);
-                return new UserResume("账号不存在");
-            }
-
-            sysUserId = thirdPartyUser.getSysUserId();
+        SysLoginAccount account = loginAccountThirdPartyBridge.findAccount("WX_MINI_APP", openId);
+        if (account != null) {
+            sysUserId = account.getSysUserId();
             if (sysUserId != null) {
                 ops.set(cacheKey, sysUserId.toString(), OPENID_CACHE_EXPIRE, TimeUnit.MINUTES);
+            }
+        } else {
+            // 尝试从缓存获取用户标识
+            String cachedUserId = ops.get(cacheKey);
+            if (cachedUserId != null) {
+                log.debug("OpenID缓存命中: {}", openId);
+                sysUserId = Integer.valueOf(cachedUserId);
+            } else {
+                long startTime = System.currentTimeMillis();
+                SysUserThirdParty thirdPartyUser = sysUserThirdPartyService.getByThirdPartyUid(
+                        SysUserThirdParty.Type.WX_MINI_APP.name(), openId);
+                log.debug("小程序用户查询耗时: {}ms", System.currentTimeMillis() - startTime);
+
+                if (thirdPartyUser == null) {
+                    log.warn("微信小程序登录失败: 未找到关联用户 OpenID={}", openId);
+                    return new UserResume("账号不存在");
+                }
+
+                sysUserId = thirdPartyUser.getSysUserId();
+                if (sysUserId != null) {
+                    ops.set(cacheKey, sysUserId.toString(), OPENID_CACHE_EXPIRE, TimeUnit.MINUTES);
+                }
             }
         }
 
@@ -133,6 +146,7 @@ public class WeixinMiniLoginService extends AbstractUserLoginService {
         sysWechatUserService.saveOrUpdateForUser(sysUserId, openId);
 
         log.info("微信小程序登录成功: {} (ID:{}), OpenID={}", user.getSysUserUsername(), user.getSysUserId(), openId);
+        loginAccountThirdPartyBridge.ensureBinding("WX_MINI_APP", user, openId);
         return loginInfo(user.getSysUserUsername(), user, address);
     }
 

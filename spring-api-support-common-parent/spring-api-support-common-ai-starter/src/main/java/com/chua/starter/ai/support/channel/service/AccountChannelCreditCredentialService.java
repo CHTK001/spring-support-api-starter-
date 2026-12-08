@@ -63,6 +63,20 @@ public class AccountChannelCreditCredentialService {
      * @return 参与查询的 Key；未配置时为空列表
      */
     public List<String> resolveCreditKeys(SysAccountChannel entity, Map<String, Object> extra) {
+        List<String> inherited = resolveCreditKeysReadOnly(entity, extra);
+        if (extra.get("credit_key") == null && !inherited.isEmpty()) {
+            promoteCreditKey(entity, extra, inherited);
+        }
+        return inherited;
+    }
+
+    /**
+     * 只读解析余额密钥，不回源、不提升或修改渠道配置。
+     * @param entity 渠道
+     * @param extra 渠道扩展配置
+     * @return 显式密钥或历史继承候选，显式空串不继承
+     */
+    public List<String> resolveCreditKeysReadOnly(SysAccountChannel entity, Map<String, Object> extra) {
         Object configured = extra.get("credit_key");
         if (configured != null) {
             // 显式配置（含清空成空串）：空串表示「不查询余额」，不再回落、不再回填
@@ -77,8 +91,18 @@ public class AccountChannelCreditCredentialService {
         if (inherited.isEmpty()) {
             return List.of();
         }
-        promoteCreditKey(entity, extra, inherited);
         return inherited;
+    }
+
+    /**
+     * 只读解析余额候选；AK/SK 使用同一占位键以匹配已存快照。
+     * @param entity 渠道
+     * @param extra 扩展配置
+     * @return 不包含配置写入副作用的有效候选
+     */
+    public List<String> effectiveCreditKeysReadOnly(SysAccountChannel entity, Map<String, Object> extra) {
+        List<String> keys = resolveCreditKeysReadOnly(entity, extra);
+        return keys.isEmpty() && hasCreditAkSk(extra) ? List.of(CREDIT_AKSK_KEY) : keys;
     }
 
     /**

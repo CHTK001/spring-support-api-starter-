@@ -1,6 +1,7 @@
 package com.chua.starter.system.login;
 
 import com.chua.common.support.utils.DigestUtils;
+import com.chua.starter.account.manage.login.SysLoginAccount;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
@@ -34,6 +35,10 @@ public class GiteeLoginService extends AbstractUserLoginService {
     */
     private SysUserTripartiteBindMapper sysUserTripartiteBindMapper;
 
+    /** 登录账号第三方绑定桥接。 */
+    @Autowired
+    private LoginAccountThirdPartyBridge loginAccountThirdPartyBridge;
+
     @Override
     /**
      * 获取login类型前缀
@@ -61,7 +66,13 @@ public class GiteeLoginService extends AbstractUserLoginService {
     public UserResume checkLogin(String username, String password, String address, Object ext) {
         log.debug("Gitee登录请求: username={}, IP={}", username, address);
 
-        SysUser sysUser = sysUserTripartiteBindMapper.getSysUser(username, "gitee");
+        SysUser sysUser = null;
+        SysLoginAccount account = loginAccountThirdPartyBridge.findAccount("GITEE", username);
+        if (account != null) {
+            sysUser = sysUserMapper.selectById(account.getSysUserId());
+        } else {
+            sysUser = sysUserTripartiteBindMapper.getSysUser(username, "gitee");
+        }
         if (null == sysUser) {
             log.warn("Gitee登录失败: 未找到关联用户 username={}", username);
             return new UserResume("账号不存在");
@@ -73,6 +84,7 @@ public class GiteeLoginService extends AbstractUserLoginService {
         }
 
         log.info("Gitee登录成功: {} (ID:{})", sysUser.getSysUserUsername(), sysUser.getSysUserId());
+        loginAccountThirdPartyBridge.ensureBinding("GITEE", sysUser, username);
         return loginInfo(sysUser.getSysUserUsername(), sysUser, address);
     }
 

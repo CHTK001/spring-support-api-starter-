@@ -1,6 +1,7 @@
 package com.chua.starter.system.login;
 
 import com.chua.common.support.utils.DigestUtils;
+import com.chua.starter.account.manage.login.SysLoginAccount;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
@@ -37,6 +38,10 @@ public class GithubLoginService extends AbstractUserLoginService {
     */
     private SysUserThirdPartyService sysUserThirdPartyService;
 
+    /** 登录账号第三方绑定桥接。 */
+    @Autowired
+    private LoginAccountThirdPartyBridge loginAccountThirdPartyBridge;
+
     @Override
     /**
      * 获取login类型前缀
@@ -70,28 +75,32 @@ public class GithubLoginService extends AbstractUserLoginService {
     public UserResume checkLogin(String githubId, String password, String address, Object ext) {
         log.debug("Github登录请求: githubId={}, IP={}", githubId, address);
 
-        // 查询第三方绑定关系
-        SysUserThirdParty thirdParty = sysUserThirdPartyService.getByThirdPartyUid(
+        // 优先按登录账号的第三方绑定查用户；没有账号绑定时回退旧 sys_user_third_party
+        SysUser user = null;
+        SysLoginAccount account = loginAccountThirdPartyBridge.findAccount(
                 SysUserThirdParty.Type.GITHUB.name(), githubId);
+        if (account != null) {
+            user = sysUserMapper.selectById(account.getSysUserId());
+        } else {
+            SysUserThirdParty thirdParty = sysUserThirdPartyService.getByThirdPartyUid(
+                    SysUserThirdParty.Type.GITHUB.name(), githubId);
+            if (thirdParty != null && thirdParty.getSysUserId() != null) {
+                user = sysUserMapper.selectById(thirdParty.getSysUserId());
+            }
+        }
 
-        if (thirdParty == null || thirdParty.getSysUserId() == null) {
+        if (null == user) {
             log.warn("Github登录失败: 未找到关联用户 githubId={}", githubId);
             return new UserResume("账号未绑定，请先绑定Github账号");
         }
 
-        // 查询系统用户
-        SysUser user = sysUserMapper.selectById(thirdParty.getSysUserId());
-        if (null == user) {
-            log.warn("Github登录失败: 关联的系统用户不存在 userId={}", thirdParty.getSysUserId());
-            return new UserResume("账号不存在");
-        }
-
         if (SystemConstant.USER_STATUS_ENABLED != user.getSysUserStatus()) {
-            log.warn("Github登录失败: 账户已禁用 userId={}", thirdParty.getSysUserId());
+            log.warn("Github登录失败: 账户已禁用 userId={}", user.getSysUserId());
             return new UserResume("账号已被禁用");
         }
 
         log.info("Github登录成功: {} (ID:{}), githubId={}", user.getSysUserUsername(), user.getSysUserId(), githubId);
+        loginAccountThirdPartyBridge.ensureBinding(SysUserThirdParty.Type.GITHUB.name(), user, githubId);
         return loginInfo(user.getSysUserUsername(), user, address);
     }
 

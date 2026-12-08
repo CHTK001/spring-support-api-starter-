@@ -54,31 +54,6 @@ public class SysFileSystemController {
     private final SysFileSystemGroupService sysFileSystemGroupService; // sys文件系统群体服务
 
     /**
-    * 上传文件
-    * @param request 请求
-    * @param file 文件
-    * @param bindingResult 校验结果
-    * @return 结果
-     */
-    @Operation(summary = "上传文件")
-    @PutMapping("/upload")
-    @SysLog
-    public ReturnResult<PutObjectResult> upload(@ParameterObject @Validated(UploadGroup.class) SysFileUploadRequest request,
-                                                @RequestPart @RequestParam("file") MultipartFile file,
-                                                BindingResult bindingResult
-                                          ) {
-        if(bindingResult.hasErrors()) {
-            return ReturnResult.illegal(bindingResult.getAllErrors().getFirst().getDefaultMessage());
-        }
-
-        if(null == file) {
-            return ReturnResult.illegal("文件不能为空");
-        }
-        return sysFileSystemService.uploadForFileSystem(request, file);
-    }
-
-
-    /**
     * 秒传检查
     * 上传前检查文件是否已存在，如果存在则直接返回文件URL
     *

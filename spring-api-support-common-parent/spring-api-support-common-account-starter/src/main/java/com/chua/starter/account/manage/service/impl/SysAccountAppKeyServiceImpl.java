@@ -125,6 +125,14 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         key.setExpireAt(input.getExpireAt());
         key.setIpWhitelist(requireMaxLength(trimToNull(input.getIpWhitelist()), 512, "IP 白名单"));
         key.setRemark(requireMaxLength(trimToNull(input.getRemark()), 512, "备注"));
+        // OAuth 客户端三字段：AppKey 作为 OAuth 客户端时使用，创建时必须落库，
+        // 否则前端表单填了也会被静默丢弃（与 update 同口径）。
+        key.setScope(requireMaxLength(trimToNull(input.getScope()), 512, "OAuth 授权范围"));
+        key.setGrantTypes(requireMaxLength(trimToNull(input.getGrantTypes()), 512, "OAuth 授权类型"));
+        key.setRedirectUris(requireMaxLength(trimToNull(input.getRedirectUris()), 512, "OAuth 回调地址"));
+        // 调用上限：0 或未填表示不限制；已用次数从 0 开始
+        key.setCallLimit(normalizeCallLimit(input.getCallLimit()));
+        key.setCallCount(0L);
         key.setDeleted(0);
         key.setCreatedAt(now);
         key.setUpdatedAt(now);
@@ -153,6 +161,20 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         existing.setExpireAt(input.getExpireAt());
         existing.setIpWhitelist(requireMaxLength(trimToNull(input.getIpWhitelist()), 512, "IP 白名单"));
         existing.setRemark(requireMaxLength(trimToNull(input.getRemark()), 512, "备注"));
+        // OAuth 客户端三字段与 create 同口径：显式传值才覆盖（null 表示本次不改）
+        if (input.getScope() != null) {
+            existing.setScope(requireMaxLength(trimToNull(input.getScope()), 512, "OAuth 授权范围"));
+        }
+        if (input.getGrantTypes() != null) {
+            existing.setGrantTypes(requireMaxLength(trimToNull(input.getGrantTypes()), 512, "OAuth 授权类型"));
+        }
+        if (input.getRedirectUris() != null) {
+            existing.setRedirectUris(requireMaxLength(trimToNull(input.getRedirectUris()), 512, "OAuth 回调地址"));
+        }
+        // 调用上限：null 表示本次不改；显式传值才覆盖
+        if (input.getCallLimit() != null) {
+            existing.setCallLimit(normalizeCallLimit(input.getCallLimit()));
+        }
         existing.setUpdatedAt(System.currentTimeMillis());
         appKeyMapper.updateById(existing);
         appKeyCache.clear();
@@ -211,7 +233,26 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
                 expected.getBytes(StandardCharsets.UTF_8), secret.getBytes(StandardCharsets.UTF_8))) {
             return false;
         }
-        touch(appKey);
+        // 调用上限：计数以库内真实值为准（缓存里的 callCount 可能是旧的），
+        // 判定通过后再原子累加；上限 0 表示不限制。
+        long now = System.currentTimeMillis();
+        SysAccountAppKey fresh = appKeyMapper.selectById(key.getAppKeyId());
+        long used = fresh == null || fresh.getCallCount() == null ? 0L : fresh.getCallCount();
+        long limit = (fresh != null && fresh.getCallLimit() != null)
+                ? fresh.getCallLimit()
+                : (key.getCallLimit() == null ? 0L : key.getCallLimit());
+        if (limit > 0L && used >= limit) {
+            log.warn("[account] 访问密钥已达调用上限: appKey={}, used={}, limit={}",
+                    key.getAppKey(), used, limit);
+            return false;
+        }
+        long after = bumpCallCount(key.getAppKeyId(), now);
+        if (limit > 0L && after > limit) {
+            // 并发下可能多个请求同时通过上面的判定，这里用累加后的真实值兜底
+            log.warn("[account] 访问密钥超出调用上限: appKey={}, used={}, limit={}",
+                    key.getAppKey(), after, limit);
+            return false;
+        }
         return true;
     }
 
@@ -266,6 +307,58 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         touch.setLastUsedAt(System.currentTimeMillis());
         appKeyMapper.update(touch, Wrappers.<SysAccountAppKey>lambdaUpdate()
                 .eq(SysAccountAppKey::getAppKey, appKey.trim()));
+    }
+
+    /**
+     * 原子累加已用调用次数。
+     *
+     * <p>用 {@code call_count = call_count + 1} 的条件更新，避免「先读后写」在并发下丢计；
+     * 同时回写最近使用时间（合并成一条 UPDATE，少一次往返）。</p>
+     *
+     * @param appKeyId 密钥标识
+     * @param now      当前时间（毫秒）
+     * @return 累加后的已用次数（按库内真实值重读）
+     */
+    private long bumpCallCount(String appKeyId, long now) {
+        appKeyMapper.update(null, Wrappers.<SysAccountAppKey>lambdaUpdate()
+                .setSql("sys_account_app_key_call_count = sys_account_app_key_call_count + 1")
+                .set(SysAccountAppKey::getLastUsedAt, now)
+                .eq(SysAccountAppKey::getAppKeyId, appKeyId));
+        SysAccountAppKey fresh = appKeyMapper.selectById(appKeyId);
+        long used = fresh == null || fresh.getCallCount() == null ? 0L : fresh.getCallCount();
+        appKeyCache.clear();
+        return used;
+    }
+
+    /**
+     * 调用上限归一：null / 负数一律按 0（不限制）处理。
+     *
+     * @param value 入参上限
+     * @return 归一后的上限
+     */
+    private static Long normalizeCallLimit(Long value) {
+        if (value == null || value < 0L) {
+            return 0L;
+        }
+        return value;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public SysAccountAppKey resetCallCount(String appKeyId) {
+        SysAccountAppKey existing = requireKey(appKeyId);
+        assertWritable(existing);
+        SysAccountAppKey patch = new SysAccountAppKey();
+        patch.setAppKeyId(appKeyId);
+        patch.setCallCount(0L);
+        patch.setUpdatedAt(System.currentTimeMillis());
+        appKeyMapper.updateById(patch);
+        appKeyCache.clear();
+        log.info("[account] 重置访问密钥调用次数: id={}, 原已用={}", appKeyId, existing.getCallCount());
+        return mask(requireKey(appKeyId));
     }
 
     /**

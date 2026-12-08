@@ -3,7 +3,8 @@ package com.chua.starter.message.support.template;
 import com.chua.starter.account.common.ApiErrorCode;
 import com.chua.starter.account.common.ApiException;
 import com.chua.starter.account.common.ApiResult;
-import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.api.annotations.ApiReturnFormatIgnore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,6 +45,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/channels/templates")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class MessageTemplateController {
 
     /**
@@ -58,9 +60,9 @@ public class MessageTemplateController {
      * @return 模板列表
      */
     @GetMapping
-    public ApiResult<List<SysAiChannelMessageTemplate>> list(
+    public ApiResult<List<ChannelMessageTemplate>> list(
             @RequestParam(value = "kind", required = false) String kind) {
-        return ApiResult.ok(templateService.list(kind));
+        return ApiResult.ok(templateService.list(kind).stream().map(ChannelMessageTemplate::from).toList());
     }
 
     /**
@@ -70,9 +72,9 @@ public class MessageTemplateController {
      * @return 落库后的模板
      */
     @PostMapping
-    public ApiResult<SysAiChannelMessageTemplate> save(
-            @RequestBody SysAiChannelMessageTemplate template) {
-        return ApiResult.ok(templateService.save(template));
+    public ApiResult<ChannelMessageTemplate> save(
+            @RequestBody ChannelMessageTemplate template) {
+        return ApiResult.ok(ChannelMessageTemplate.from(templateService.save(template.toTemplate())));
     }
 
     /**
@@ -93,9 +95,9 @@ public class MessageTemplateController {
      * @return 设置后的模板
      */
     @PostMapping("/{templateId}/default")
-    public ApiResult<SysAiChannelMessageTemplate> setDefault(
+    public ApiResult<ChannelMessageTemplate> setDefault(
             @PathVariable("templateId") String templateId) {
-        return ApiResult.ok(templateService.setDefault(templateId));
+        return ApiResult.ok(ChannelMessageTemplate.from(templateService.setDefault(templateId)));
     }
 
     /**

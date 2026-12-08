@@ -66,6 +66,7 @@ public class ProviderSyncSections implements AccountChannelSyncService.Sections 
             upstreamRow.put("updated", upstreamPricing.getUpdated());
             upstreamRow.put("inserted", upstreamPricing.getInserted());
             upstreamRow.put("provider_models", upstreamPricing.getProviderModels());
+            upstreamRow.put("review_required", upstreamPricing.getReviewRequired());
             out.put("upstream", upstreamRow);
         } else {
             out.put("upstream_error", fetchError);

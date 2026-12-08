@@ -17,7 +17,6 @@ import com.chua.starter.monitor.support.service.MetricService;
 import com.chua.starter.monitor.support.service.MonitorConfigService;
 import com.chua.starter.monitor.support.service.MonitorTaskService;
 import com.chua.starter.monitor.support.spi.CollectResult;
-import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.service.ServerHostService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -234,41 +233,25 @@ public class AgentEndpointController {
     }
 
     /**
-     * 按探针标识加载启用的监控目标
-     *
-     * @param agentKey 探针标识
-     * @return 目标实体，未命中返回 空
-     */
-    /**
-     * 心跳联动主机台账：探针活跃即回写主机在线（推送模式主机的在线来源）。
-     * <p>归属优先取监控资产已绑定的主机标识，未绑定时按探针标识回查主机台账；
-     * 查不到主机时静默跳过（监控资产允许不挂主机）。</p>
+     * 将心跳事实交给主机台账契约，失败不影响监控心跳响应。
      *
      * @param monitor  监控目标
      * @param agentKey 探针标识
      */
     private void markHostOnline(MsMonitor monitor, String agentKey) {
         try {
-            MsServerHost host = null;
-            if (monitor.getMsServerHostId() != null) {
-                host = serverHostService.findById(monitor.getMsServerHostId());
-            }
-            if (host == null) {
-                host = serverHostService.findByAgentKey(agentKey.trim());
-            }
-            if (host == null) {
-                return;
-            }
-            MsServerHost state = new MsServerHost();
-            state.setId(host.getId());
-            state.setServerHostOnline(1);
-            state.setServerHostOnlineTime(java.time.LocalDateTime.now());
-            serverHostService.saveCollectState(state);
+            serverHostService.markAgentOnline(monitor.getMsServerHostId(), agentKey);
         } catch (Exception e) {
             log.warn("[agent] 心跳回写主机在线状态失败 monitorId={}: {}", monitor.getId(), e.getMessage());
         }
     }
 
+    /**
+     * 按探针标识加载启用的监控目标。
+     *
+     * @param agentKey 探针标识
+     * @return 目标实体，未命中时返回空
+     */
     private MsMonitor requireByAgentKey(String agentKey) {
         if (agentKey == null || agentKey.isBlank()) {
             return null;

@@ -318,8 +318,25 @@ public class AgentProvider implements SystemInfoProvider {
 
     @Override
     public String exec(MsServerHost h, String cmd) {
-        String url = agentUrl(h) + "/exec?cmd=" + urlEncode(cmd) + "&timeout=" + AGENT_EXEC_TIMEOUT_SECONDS;
-        return unwrapExec(body(url, AGENT_EXEC_READ_TIMEOUT));
+        return exec(h, cmd, AGENT_EXEC_TIMEOUT_SECONDS);
+    }
+
+    /**
+     * 在 Agent 主机执行命令，按给定预算等待。
+     *
+     * <p>Agent 侧的超时与本地 HTTP 读超时是两个：本地必须比 Agent 侧长，
+     * 否则拿到的是本地读超时，看不到 Agent 自己给出的失败原因。</p>
+     *
+     * @param h       目标主机
+     * @param cmd     命令
+     * @param seconds 等待预算（秒）
+     * @return 标准输出内容
+     */
+    @Override
+    public String exec(MsServerHost h, String cmd, long seconds) {
+        long budget = Math.max(AGENT_EXEC_TIMEOUT_SECONDS, seconds);
+        String url = agentUrl(h) + "/exec?cmd=" + urlEncode(cmd) + "&timeout=" + budget;
+        return unwrapExec(body(url, Duration.ofSeconds(budget + 5L)));
     }
 
     @Override

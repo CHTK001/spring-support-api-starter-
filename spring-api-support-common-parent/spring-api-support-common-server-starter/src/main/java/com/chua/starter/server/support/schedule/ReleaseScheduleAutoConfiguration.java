@@ -2,6 +2,7 @@ package com.chua.starter.server.support.schedule;
 
 import com.chua.starter.server.support.config.ServerAutoConfiguration;
 import com.chua.starter.server.support.mapper.MsServerProjectMapper;
+import com.chua.starter.server.support.push.ProjectTaskService;
 import com.chua.starter.server.support.service.ReleaseService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -24,13 +25,15 @@ public class ReleaseScheduleAutoConfiguration {
      * @param scheduler 排期适配
      * @param projectMapper 项目台账
      * @param releaseService 发布服务
+     * @param projectTaskService 发布任务与运行快照
      * @return 发布排期服务
      */
     @Bean
     @ConditionalOnMissingBean(ReleaseScheduleService.class)
     public ReleaseScheduleService releaseScheduleService(ReleaseTaskScheduler scheduler,
                                                          MsServerProjectMapper projectMapper,
-                                                         ReleaseService releaseService) {
-        return new ReleaseScheduleServiceImpl(scheduler, projectMapper, releaseService);
+                                                         ReleaseService releaseService,
+                                                         ProjectTaskService projectTaskService) {
+        return new ReleaseScheduleServiceImpl(scheduler, projectMapper, releaseService, projectTaskService);
     }
 }

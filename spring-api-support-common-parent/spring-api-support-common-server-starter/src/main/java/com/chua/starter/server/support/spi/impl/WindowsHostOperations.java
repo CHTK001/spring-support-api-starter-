@@ -99,6 +99,127 @@ public class WindowsHostOperations extends HostOperations {
         return HostActionVO.fail("网络配置仅支持 NetworkManager 主机（Linux），目标主机不适用");
     }
 
+    /**
+     * 挂起命令：ntdll!NtSuspendProcess。
+     *
+     * @param pid 进程 ID
+     * @return PowerShell 脚本
+     */
+    @Override
+    protected String suspendCommand(int pid) {
+        return ps(WindowsProfileScripts.suspend(pid));
+    }
+
+    /**
+     * 恢复命令：ntdll!NtResumeProcess。
+     *
+     * @param pid 进程 ID
+     * @return PowerShell 脚本
+     */
+    @Override
+    protected String resumeCommand(int pid) {
+        return ps(WindowsProfileScripts.resume(pid));
+    }
+
+    /**
+     * 回查挂起线程数：{@code WaitReason=Suspended} 的线程个数。
+     *
+     * @param pid 进程 ID
+     * @return 挂起线程数；进程不存在返回 -1
+     */
+    @Override
+    protected long suspendedThreadCount(int pid) {
+        String out = run(ps(WindowsProfileScripts.suspendedThreads(pid))).output();
+        return out == null ? -1L : firstInt(out);
+    }
+
+    /**
+     * 设置进程优先级类。
+     *
+     * <p>只接受 .NET 的优先级类名：直接透传 {@code ProcessPriorityClass} 能识别的六个值，
+     * 其余一律拒绝，避免把任意字符串拼进脚本。</p>
+     */
+    @Override
+    public HostActionVO setProcessPriority(int pid, String priority) {
+        java.util.Set<String> allowed = java.util.Set.of("Idle", "BelowNormal", "Normal", "AboveNormal", "High",
+                "RealTime");
+        String normalized = priority == null ? "" : priority.trim();
+        String matched = null;
+        for (String candidate : allowed) {
+            if (candidate.equalsIgnoreCase(normalized)) {
+                matched = candidate;
+                break;
+            }
+        }
+        if (matched == null) {
+            return HostActionVO.fail("不支持的优先级: " + priority
+                    + "（可用 Idle / BelowNormal / Normal / AboveNormal / High / RealTime）");
+        }
+        ShellSupport.ProbeResult result = run(ps(WindowsProfileScripts.setPriority(pid, matched)));
+        if (result.failed()) {
+            return HostActionVO.fail("进程 " + pid + " 优先级设置失败" + detail(result));
+        }
+        String out = result.output() == null ? "" : result.output().trim();
+        if (out.contains("priority=" + matched)) {
+            return HostActionVO.ok("进程 " + pid + " 优先级已设为 " + matched
+                    + "（可能需重启进程才影响已有线程）");
+        }
+        return HostActionVO.fail("进程 " + pid + " 优先级回读不一致（期望 " + matched + "，实际 " + out + "）");
+    }
+
+    /**
+     * 设置进程 CPU 亲和（单处理器组，最多 64 核）。
+     */
+    @Override
+    public HostActionVO setProcessAffinity(int pid, String cpus) {
+        long mask = affinityMask(cpus);
+        if (mask <= 0) {
+            return HostActionVO.fail("非法的处理器列表: " + cpus + "（形如 0,1,2，取值 0 起）");
+        }
+        if (mask >>> 63 != 0) {
+            return HostActionVO.fail("处理器序号超出 Windows 单组亲和上限（0~63）");
+        }
+        ShellSupport.ProbeResult result = run(ps(WindowsProfileScripts.setAffinity(pid, mask)));
+        if (result.failed()) {
+            return HostActionVO.fail("进程 " + pid + " CPU 亲和设置失败" + detail(result));
+        }
+        String out = result.output() == null ? "" : result.output().trim();
+        long actual = firstInt(out);
+        if (actual == mask) {
+            return HostActionVO.ok("进程 " + pid + " CPU 亲和已设为 " + cpus);
+        }
+        return HostActionVO.fail("进程 " + pid + " CPU 亲和回读不一致（期望 " + mask + "，实际 " + actual + "）");
+    }
+
+    /**
+     * 把 {@code 0,1,2} 形式的处理器列表折成位掩码。
+     *
+     * @param cpus 逗号 / 空格分隔的处理器序号
+     * @return 位掩码，非法输入返回 -1
+     */
+    private static long affinityMask(String cpus) {
+        if (cpus == null || cpus.isBlank()) {
+            return -1L;
+        }
+        long mask = 0L;
+        for (String token : cpus.split("[,\\s]+")) {
+            if (token.isBlank()) {
+                continue;
+            }
+            int index;
+            try {
+                index = Integer.parseInt(token.trim());
+            } catch (NumberFormatException e) {
+                return -1L;
+            }
+            if (index < 0 || index > 63) {
+                return -1L;
+            }
+            mask |= (1L << index);
+        }
+        return mask == 0 ? -1L : mask;
+    }
+
     @Override
     public List<FirewallRuleRowVO> firewallRules() {
         // 先确认防火墙服务在跑：MpsSvc 停止时 Get-NetFirewallRule 只报模糊的 RPC(endpoint mapper) 错误，
@@ -123,6 +244,66 @@ public class WindowsHostOperations extends HostOperations {
     @Override
     public List<ProcessThreadRowVO> processThreads(int pid) {
         return WindowsProfileRows.threads(powershell(WindowsProfileScripts.threads(pid)));
+    }
+
+    /**
+     * 慢命令预算：WMI / CIM 首次查询要起服务并预热。
+     *
+     * <p>实测本机 {@code Win32_PerfRawData} 首次 3 秒、在 194 这类高压主机上可到 25 秒以上，
+     * 而 {@code Get-Process} 只要几十毫秒。给这些命令放宽到 60 秒，避免「第一次点必定超时、
+     * 第二次又正常」的随机失败；失败时本条命令自己的 catch 会把原因回给上层。</p>
+     *
+     * @param cmd 命令文本
+     * @return 等待秒数
+     */
+    @Override
+    protected long commandTimeoutSeconds(String cmd) {
+        if (cmd == null) {
+            return DEFAULT_TIMEOUT_SECONDS;
+        }
+        boolean slow = cmd.contains("Win32_PerfRawData")
+                || cmd.contains("Win32_PhysicalMemory")
+                || cmd.contains("Win32_Process ")
+                || cmd.contains("Get-WindowsDriver")
+                || cmd.contains("Get-NetFirewallRule")
+                || cmd.contains("Invoke-CimMethod")
+                || cmd.contains("Win32_Battery");
+        return slow ? 60L : DEFAULT_TIMEOUT_SECONDS;
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.ModuleRowVO> processModules(int pid) {
+        return WindowsProfileRows.modules(powershell(WindowsProfileScripts.modules(pid)));
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.HandleRowVO> processHandles(int pid) {
+        return WindowsProfileRows.handles(powershell(WindowsProfileScripts.handles(pid)));
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.MappingRowVO> processMappings(int pid) {
+        return WindowsProfileRows.mappings(powershell(WindowsProfileScripts.mappings(pid)));
+    }
+
+    @Override
+    public com.chua.starter.server.support.model.CredentialVO processCredential(int pid) {
+        return WindowsProfileRows.credential(powershell(WindowsProfileScripts.credential(pid)));
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.MemoryModuleRowVO> memoryModules() {
+        return WindowsProfileRows.memoryModules(powershell(WindowsProfileScripts.memoryModules()));
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.DiskIoRowVO> diskIo() {
+        return WindowsProfileRows.diskIo(powershell(WindowsProfileScripts.diskIo()));
+    }
+
+    @Override
+    public List<com.chua.starter.server.support.model.BatteryRowVO> batteries() {
+        return WindowsProfileRows.batteries(powershell(WindowsProfileScripts.batteries()));
     }
 
     /**

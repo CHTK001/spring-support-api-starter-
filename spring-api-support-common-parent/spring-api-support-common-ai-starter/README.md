@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TB
     subgraph host["宿主应用（以 jar 依赖引入本 starter）"]
-        MON["spring-support-monitor-starter"]
+        MON["spring-api-support-common-monitor-starter"]
         SYS["system / oauth 等业务服务"]
     end
     subgraph ai["spring-api-support-common-ai-starter（本模块）"]
@@ -73,6 +73,28 @@ sequenceDiagram
 | 设置中心 | `GlobalSettingReader`、`SysAiGlobalSettingService`、`DefaultModelResolver` | `sys_ai_global_setting` + YAML 覆盖层 `plugin.ai.settings.*`，事件热更新 |
 | 运维观测 | `AiActuatorAutoConfiguration`（4 个端点 Bean） | `/actuator/ai-config`、`ai-models`、`ai-beans`、`ai-cache`，只读 |
 | 渠道接入 | `AccountChannelAuthManager` SPI 16 个实现、`ModelClientResolver` | 渠道登录 / 凭据鉴权；渠道数据经 account-starter 契约读取 |
+
+### 3.1 Agent 独立配置与 AI 决策
+
+`/api/agents/managed` 保存每个 Agent 的完整定义；`pages/ai` 的 Agent 配置页编辑同一份记录。执行引擎、对话模型和决策模型分别选择，不按模型品牌绑定。可用引擎及其能力读取 `/api/agents/runtime/providers`，可选决策渠道读取 `/v2/decision-providers`；渠道启用、模型启用、协议和凭据均由 account 模块判定。
+
+| 字段 | 作用与约束 |
+| --- | --- |
+| `provider_id` + `model` | 对话渠道与模型的完整身份，不以裸模型名跨渠道猜测 |
+| `strategy.runtime_provider` | 独立 Agent SPI；未填时按平台设置和所需能力选择。显式选择不满足能力时拒绝，不偷偷换引擎 |
+| `strategy.decision` | `enabled`、`provider_id`、可选 `model`、`risk_assessment`、`decision_tool`、`auto_approve_high_risk`、`minimum_confidence` |
+| `strategy.mcp_mode` / `sub_agent_mode` | `on` / `off` / `inherit`；MCP 服务器与技能分别使用 `mcp_ids`、`skill_ids`，`null` 继承与空数组禁用是不同语义 |
+| `strategy.memory` / `planning` / `shell_tool` | 记忆、规划和命令工具控制；仍受账号权限总闸及实现能力约束 |
+| `strategy.mode` | `SINGLE`、`ROUTER`、`AUTO`、`PIPELINE`、`FAN_OUT`、`PLAN_AND_EXECUTE`；需要子 Agent 的模式须开启委派并提供可执行子 Agent |
+| `strategy.max_tool_iterations` / `plan_max_task` | 工具轮数与规划任务上限；正数要求实现声明对应控制能力，0 沿用运行时默认 |
+| `strategy.max_total_tokens` | Token 预算，API 以十进制文本输出以保留 Java Long 精度；0 不限。会话目标的显式预算在路由前覆盖基线，装配失败不降级为无限预算 |
+| `strategy.retry` / `compression` | 重试次数、等待与退避，以及压缩开关、触发阈值、偏差轮数和保留消息数；参数由后端严格校验 |
+
+`AgentDecisionConfig` 和 `DecisionsClient` 是底层通用契约，Spring 的 `AgentExecutionConfigurer` 在会话、托管实例和独立子 Agent 中统一装配。默认不启用 AI 决策；启用时必须选择决策渠道，并至少开启风险裁决或决策工具。最低置信度范围为 `[0, 1]`、缺省 `0.8`；高风险自动批准默认关闭。AI 裁决不会覆盖已有硬拒绝或人工确认要求，决策缺失、失败或证据不足时转人工确认。决策客户端按调用独立创建，由业务层持有并关闭。
+
+Claude Code CLI、Codex CLI、OpenCode、AgentScope、LangChain4j 都是可选择的实现，具体能力以运行时目录为准。Codex CLI 当前需要 Responses 兼容端点，Claude Code CLI 需要 Anthropic Messages 兼容端点；仅提供 Chat Completions 的渠道需要相应协议网关。引擎与品牌独立不等于任意上游协议均可直接调用，参数透传也不构成真实推理验收。平台决策、MCP、预算、重试、压缩等不能由某个原生 CLI 桥接时，显式配置会被拒绝，自动选择只从声明兼容能力的实现中挑选。
+
+业务配置、会话、审批、挂起、运行记录、评测和长期记忆的持久化由 AI 后端装配；utils 默认只保留实例内状态。原生 CLI 所需临时文件与宿主显式提供的长期目录分别管理，不把 CLI transcript 当成平台会话数据库。
 
 ## 4. Bean 能力矩阵
 

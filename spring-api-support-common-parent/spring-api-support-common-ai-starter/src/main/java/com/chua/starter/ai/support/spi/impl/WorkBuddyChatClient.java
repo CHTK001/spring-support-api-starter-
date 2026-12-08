@@ -1,5 +1,7 @@
 package com.chua.starter.ai.support.spi.impl;
 
+import com.chua.starter.common.support.http.ChannelHttp;
+
 import com.chua.common.support.ai.AiUsage;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.ai.chat.ChatClientSetting;

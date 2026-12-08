@@ -154,14 +154,26 @@ public final class IdleTimeoutChatFrameSink implements ChatFrameSink {
             long minutes = timeoutMillis / 60_000L;
             log.warn("[ChatStream] 会话超时收口 sessionId={} 无输出 {}s（阈值 {} 分钟）",
                     sessionId, idle / 1000L, minutes);
+            String message = "本次回复超过 " + minutes + " 分钟没有任何输出，已判定为超时，请重试";
             Map<String, Object> event = new LinkedHashMap<>(4);
             event.put("type", EVENT_STREAM_TIMEOUT);
             event.put("timeoutMinutes", minutes);
-            event.put("message", "本次回复超过 " + minutes + " 分钟没有任何输出，已判定为超时，请重试");
+            event.put("message", message);
             try {
                 delegate.sendEvent(event);
             } catch (Exception e) {
                 log.warn("[ChatStream] 发送超时事件失败 sessionId={}: {}", sessionId, e.getMessage());
+            }
+            // 仅发 stream_timeout 时前端不认识该事件类型，回合会停在「生成中」没有任何提示。
+            // 这里再补一个标准 finish 帧（finishReason=timeout），让界面按超时收口并提示。
+            Map<String, Object> finish = new LinkedHashMap<>(4);
+            finish.put("type", "finish");
+            finish.put("finishReason", "timeout");
+            finish.put("error", message);
+            try {
+                delegate.sendEvent(finish);
+            } catch (Exception e) {
+                log.warn("[ChatStream] 发送超时收尾帧失败 sessionId={}: {}", sessionId, e.getMessage());
             }
             // 让 facade 停止产出，再收尾传输
             delegate.markCancelled();

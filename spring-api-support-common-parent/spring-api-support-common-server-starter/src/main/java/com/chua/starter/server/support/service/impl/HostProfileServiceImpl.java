@@ -26,6 +26,7 @@ import com.chua.starter.server.support.spi.SystemInfoProvider;
 import com.chua.starter.server.support.spi.SystemInfoProviderRouter;
 import com.chua.starter.server.support.spi.impl.AgentProvider;
 import com.chua.starter.server.support.entity.MsServerHost;
+import com.chua.starter.server.support.service.PushConfigService;
 import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.server.support.util.HostPlatforms;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +54,11 @@ public class HostProfileServiceImpl implements HostProfileService {
      * Agent 接入的主机台账值：仅该通道回写 Agent 安装状态与端口
      */
     private static final String CHANNEL_AGENT = "AGENT";
+
+    /**
+     * 推送配置
+     */
+    private final PushConfigService pushConfigService;
 
     /**
      * 进程/服务分区的默认抓取条数
@@ -349,11 +355,55 @@ public class HostProfileServiceImpl implements HostProfileService {
 
     @Override
     public ReturnResult<List<SystemConfigItemVO>> systemConfigs(Long hostId) {
-        return collect(hostId, (provider, host) -> provider.systemConfigs(host));
+        ReturnResult<List<SystemConfigItemVO>> result = collect(hostId, (provider, host) -> provider.systemConfigs(host));
+        if (!result.isOk()) {
+            return result;
+        }
+        List<SystemConfigItemVO> rows = new java.util.ArrayList<>(
+                result.getData() == null ? List.of() : result.getData());
+        for (String section : PushConfigService.SECTIONS) {
+            boolean enabled = pushConfigService.enabled(hostId, section);
+            long intervalMs = pushConfigService.intervalMs(hostId, section);
+            String label = pushConfigService.labelOf(section);
+            rows.add(new SystemConfigItemVO("push." + section + ".enabled", label + "实时推送",
+                    enabled ? "1" : "0", "", "本机", "ms_server_push_config",
+                    true, true, false, "关闭后该分区不再推送；开启后按间隔采集",
+                    "实时推送", "bool", "0=关闭;1=开启"));
+            rows.add(new SystemConfigItemVO("push." + section + ".interval", label + "推送间隔",
+                    PushConfigService.formatIntervalSeconds(intervalMs), "秒", "本机", "ms_server_push_config",
+                    true, true, false, "最小 3 秒；改动下一轮生效",
+                    "实时推送", "int", ""));
+        }
+        return ReturnResult.ok(rows);
     }
 
     @Override
     public ReturnResult<String> applySystemConfig(Long hostId, String key, String value) {
+        if (key != null && key.startsWith("push.")) {
+            String[] parts = key.split("\\.");
+            if (parts.length == 3 && pushConfigService.isSupportedSection(parts[1])) {
+                String section = parts[1];
+                // 基线必须取「本分区」现行的开关与间隔：此前固定读 summary 再写回目标分区，
+                // 改进程推送间隔时会拿资源摘要的值覆盖进程那一行（开关与间隔一起被串改）。
+                boolean enabled = pushConfigService.enabled(hostId, section);
+                long interval = pushConfigService.intervalMs(hostId, section);
+                if ("enabled".equals(parts[2])) {
+                    enabled = "1".equals(value) || "true".equalsIgnoreCase(value);
+                } else if ("interval".equals(parts[2])) {
+                    try {
+                        interval = Math.max(PushConfigService.MIN_INTERVAL_MS,
+                                Math.round(Double.parseDouble(value.trim()) * 1000D));
+                    } catch (NumberFormatException e) {
+                        return ReturnResult.error("间隔必须是数字（秒）: " + value);
+                    }
+                } else {
+                    return ReturnResult.error("未知推送配置项: " + key);
+                }
+                pushConfigService.save(hostId, section, enabled, interval);
+                return ReturnResult.ok("已保存，下一轮生效");
+            }
+            return ReturnResult.error("未知推送配置项: " + key);
+        }
         return act(hostId, (provider, host) -> provider.applySystemConfig(host, key, value));
     }
 
@@ -418,6 +468,56 @@ public class HostProfileServiceImpl implements HostProfileService {
             markError(hostId, reason);
             return ReturnResult.error("通道不可达: " + reason);
         }
+    }
+
+    /**
+     * 深度能力（System Informer 口径）专用采集：只有「通道不支持」才报错。
+     *
+     * <p><b>判定口径</b>：{@link SystemInfoProvider} 的深度方法默认返回 {@code null}，
+     * 表示「本通道没有实现这项能力」（SSH / WinRM / HTTP / Prometheus 就是这样）；
+     * 返回空集合表示「实现了，这次查到了 0 条」—— 例如服务器没有独立显卡、
+     * 没有 WMI 热区，或用户输入的关键字匹配不到任何句柄。这两件事必须分开：
+     * 前者要前端提示「该主机客户端未提供深度能力」，后者要正常显示「没有匹配结果」。</p>
+     *
+     * @param hostId     主机标识
+     * @param capability 能力名（用于错误文案，如「进程句柄」）
+     * @param reader     采集动作；返回 {@code null} 表示通道不支持该能力
+     * @param <R>        返回类型
+     * @return 有数据或合法空结果时成功；通道不支持时失败并说明原因
+     */
+    private <R> ReturnResult<R> collectDeep(Long hostId, String capability,
+                                           BiFunction<SystemInfoProvider, MsServerHost, R> reader) {
+        MsServerHost host = serverHostService.findById(hostId);
+        if (host == null) {
+            return ReturnResult.error("主机不存在: " + hostId);
+        }
+        SystemInfoProvider provider;
+        try {
+            provider = providerRouter.route(host);
+        } catch (Exception e) {
+            return ReturnResult.error("通道不可达: " + cut(e.getMessage()));
+        }
+        R rows;
+        try {
+            rows = reader.apply(provider, host);
+        } catch (SectionUnavailableException e) {
+            String reason = cut(e.getMessage());
+            markError(hostId, reason);
+            return ReturnResult.error(reason);
+        } catch (Exception e) {
+            String reason = cut(e.getMessage());
+            markError(hostId, reason);
+            return ReturnResult.error("通道不可达: " + reason);
+        }
+        // 只有 null 代表「通道未实现该能力」；空集合是合法的空结果，照常返回
+        if (rows == null) {
+            String channel = provider.getClass().getSimpleName();
+            String reason = capability + "需要目标主机具备命令执行能力（本机 / SSH / WinRM / 监控客户端），"
+                    + "且该平台方法集已实现；当前通道（" + channel + "）未提供该能力";
+            return ReturnResult.error(reason);
+        }
+        clearError(hostId);
+        return ReturnResult.ok(rows);
     }
 
     /**
@@ -871,4 +971,104 @@ public class HostProfileServiceImpl implements HostProfileService {
         String one = text.replaceAll("\\s+", " ").trim();
         return one.length() > 480 ? one.substring(0, 480) : one;
     }
+
+    @Override
+    public ReturnResult<String> sysInformerQuery(Long hostId, String op, Integer pid) {
+        return collectDeep(hostId, "System Informer 查询（" + op + "）",
+                (provider, host) -> provider.sysInformerQuery(host, op, pid));
+    }
+
+    @Override
+    public ReturnResult<com.chua.starter.server.support.model.ProcessDetailVO> processDetail(Long hostId, int pid) {
+        return collectDeep(hostId, "进程详情",
+                (provider, host) -> provider.processDetail(host, pid));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.ModuleRowVO>> processModules(Long hostId, int pid) {
+        return collectDeep(hostId, "进程模块",
+                (provider, host) -> provider.processModules(host, pid));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.HandleRowVO>> processHandles(Long hostId, int pid) {
+        return collectDeep(hostId, "进程句柄",
+                (provider, host) -> provider.processHandles(host, pid));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.GpuRowVO>> gpus(Long hostId) {
+        return collectDeep(hostId, "GPU 列表",
+                (provider, host) -> provider.gpus(host));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.SensorRowVO>> sensors(Long hostId) {
+        return collectDeep(hostId, "传感器列表",
+                (provider, host) -> provider.sensors(host));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.MappingRowVO>> processMappings(Long hostId, int pid) {
+        return collectDeep(hostId, "进程内存映射",
+                (provider, host) -> provider.processMappings(host, pid));
+    }
+
+    @Override
+    public ReturnResult<com.chua.starter.server.support.model.CredentialVO> processCredential(Long hostId, int pid) {
+        return collectDeep(hostId, "进程令牌",
+                (provider, host) -> provider.processCredential(host, pid));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.MemoryModuleRowVO>> memoryModules(Long hostId) {
+        return collectDeep(hostId, "内存条列表",
+                (provider, host) -> provider.memoryModules(host));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.DiskIoRowVO>> diskIo(Long hostId) {
+        return collectDeep(hostId, "磁盘 IO 计数",
+                (provider, host) -> provider.diskIo(host));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.BatteryRowVO>> batteries(Long hostId) {
+        return collectDeep(hostId, "电池列表",
+                (provider, host) -> provider.batteries(host));
+    }
+
+    /**
+     * 进程调用栈。
+     *
+     * <p>调用栈是排查卡死 / 死锁的主要手段，因此这里不做空集合兜底：
+     * 平台取不到时由 provider 返回带原因的对象，前端据此显示真实原因。</p>
+     *
+     * @param hostId 主机标识
+     * @param pid    进程 ID
+     * @param tid    线程 ID，可空
+     * @param kernel 是否要内核态栈
+     * @return 调用栈
+     */
+    public ReturnResult<com.chua.starter.server.support.model.ProcessStackVO> processStack(
+            Long hostId, int pid, Long tid, boolean kernel) {
+        return collectDeep(hostId, "进程调用栈",
+                (provider, host) -> provider.processStack(host, pid, tid, kernel));
+    }
+
+    @Override
+    public ReturnResult<List<com.chua.starter.server.support.model.FindRowVO>> findHandlesOrModules(
+            Long hostId, com.chua.starter.server.support.model.FindQuery query) {
+        com.chua.starter.server.support.model.FindQuery q = query == null
+                ? new com.chua.starter.server.support.model.FindQuery(null, null, null)
+                : query;
+        return collectDeep(hostId, "句柄 / DLL 反查",
+                (provider, host) -> provider.findHandlesOrModules(host, q.keyword(), q.kind(), q.limit()));
+    }
+
+    @Override
+    public ReturnResult<com.chua.starter.server.support.model.HostActionVO> releaseMemory(Long hostId, Integer pid) {
+        return collect(hostId, (provider, host) -> provider.releaseMemory(host, pid));
+    }
+
 }

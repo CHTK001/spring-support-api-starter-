@@ -23,6 +23,7 @@ import com.chua.starter.server.support.entity.MsServerHost;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Linux / macOS 平台的动作与采集命令。
@@ -56,6 +57,107 @@ public class PosixHostOperations extends HostOperations {
     @Override
     protected String killCommand(int pid) {
         return "kill -9 " + pid;
+    }
+
+    @Override
+    protected String suspendCommand(int pid) {
+        return "kill -STOP " + pid;
+    }
+
+    @Override
+    protected String resumeCommand(int pid) {
+        return "kill -CONT " + pid;
+    }
+
+    /**
+     * 回查挂起态：进程整体被 {@code kill -STOP} 后，{@code ps -o stat=} 会带 {@code T}。
+     *
+     * <p>返回线程总数或 0 而不是布尔：沿用与 Windows 相同的「挂起线程数」口径，
+     * 上层不必分平台判断。-1 表示进程不存在。</p>
+     *
+     * @param pid 进程 ID
+     * @return 挂起态线程数（0 或全部）、-1 表示进程不存在
+     */
+    @Override
+    protected long suspendedThreadCount(int pid) {
+        String out = run("ps -o stat= -p " + pid + " 2>/dev/null").output();
+        if (out == null || out.isBlank()) {
+            return -1L;
+        }
+        String stat = out.trim();
+        if (stat.isEmpty()) {
+            return -1L;
+        }
+        // T = 停止（作业控制），t = 被调试器停止
+        boolean stopped = stat.charAt(0) == 'T' || stat.charAt(0) == 't'
+                || stat.contains(" T") || stat.contains(" t");
+        return stopped ? 1L : 0L;
+    }
+
+    /**
+     * 设置进程优先级：{@code renice} 修改 nice 值（-20 最高，19 最低）。
+     *
+     * <p>提高优先级（更小的 nice）通常需要 root，失败时把目标机原文交回上层。</p>
+     */
+    @Override
+    public com.chua.starter.server.support.model.HostActionVO setProcessPriority(int pid, String priority) {
+        int nice = niceOf(priority);
+        if (nice == Integer.MIN_VALUE) {
+            return com.chua.starter.server.support.model.HostActionVO.fail("不支持的优先级: " + priority
+                    + "（可用 Idle / BelowNormal / Normal / AboveNormal / High / RealTime）");
+        }
+        ShellSupport.ProbeResult result = run("renice -n " + nice + " -p " + pid);
+        if (result.failed()) {
+            return com.chua.starter.server.support.model.HostActionVO.fail(
+                    "进程 " + pid + " 优先级设置失败" + detail(result));
+        }
+        String actual = run("ps -o nice= -p " + pid + " 2>/dev/null").output();
+        long got = actual == null ? Long.MIN_VALUE : firstInt(actual);
+        if (got == nice) {
+            return com.chua.starter.server.support.model.HostActionVO.ok(
+                    "进程 " + pid + " nice 已设为 " + nice);
+        }
+        return com.chua.starter.server.support.model.HostActionVO.fail(
+                "进程 " + pid + " 优先级回读不一致（期望 " + nice + "，实际 " + actual + "）"
+                        + detail(result));
+    }
+
+    /**
+     * 设置进程 CPU 亲和：{@code taskset}。
+     */
+    @Override
+    public com.chua.starter.server.support.model.HostActionVO setProcessAffinity(int pid, String cpus) {
+        String list = cpus == null ? "" : cpus.trim();
+        if (list.isEmpty() || !list.matches("[0-9,\\s]+")) {
+            return com.chua.starter.server.support.model.HostActionVO.fail(
+                    "非法的处理器列表: " + cpus + "（形如 0,1,2，取值 0 起）");
+        }
+        ShellSupport.ProbeResult result = run("taskset -pc " + list.replaceAll("\\s+", "") + " " + pid);
+        if (result.failed()) {
+            return com.chua.starter.server.support.model.HostActionVO.fail(
+                    "进程 " + pid + " CPU 亲和设置失败" + detail(result));
+        }
+        return com.chua.starter.server.support.model.HostActionVO.ok(
+                "进程 " + pid + " CPU 亲和已设为 " + list + detail(result));
+    }
+
+    /**
+     * 优先级类名映射到 POSIX nice 值。
+     *
+     * @param priority 优先级类名
+     * @return nice 值；不支持返回 {@link Integer#MIN_VALUE}
+     */
+    private static int niceOf(String priority) {
+        String key = priority == null ? "" : priority.trim().toLowerCase(Locale.ROOT);
+        return switch (key) {
+            case "idle" -> 19;
+            case "belownormal" -> 10;
+            case "normal" -> 0;
+            case "abovenormal" -> -5;
+            case "high" -> -10;
+            case "realtime" -> -20;
+            default -> Integer.MIN_VALUE;
+        };
     }
 
     @Override
@@ -146,6 +248,206 @@ public class PosixHostOperations extends HostOperations {
     public List<ProcessThreadRowVO> processThreads(int pid) {
         return parseThreadRows(output("ps -L -p " + pid + " -o tid,pcpu,rss,stat,comm,time"));
     }
+
+    /**
+     * 进程已加载模块：Linux 取 {@code /proc/<pid>/maps} 里的已映射文件，
+     * macOS 没有该文件，退回 {@code vmmap -summary} 不可解析，故给「不支持」。
+     *
+     * <p>maps 的每一行形如 {@code 7f..00-7f..00 r-xp 00000000 08:01 131072 /usr/lib/xxx.so}，
+     * 同一模块会被拆成多段（r-xp / r--p / rw-p），这里按路径去重并把首段基址与
+     * 覆盖到的最高地址差作为大小。</p>
+     */
+    @Override
+    public List<com.chua.starter.server.support.model.ModuleRowVO> processModules(int pid) {
+        if (pid <= 0) {
+            return null;
+        }
+        ShellSupport.ProbeResult probe = run("cat /proc/" + pid + "/maps 2>/dev/null");
+        if (probe.failed()) {
+            throw new SectionUnavailableException("读取 /proc/" + pid + "/maps 失败: " + reason(probe));
+        }
+        return parseMapsModules(probe.output());
+    }
+
+    /**
+     * 进程句柄：Linux 的 {@code /proc/<pid>/fd} 就是打开的句柄表，
+     * 每个符号链接指向「文件 / 套接字 / 管道」。
+     */
+    @Override
+    public List<com.chua.starter.server.support.model.HandleRowVO> processHandles(int pid) {
+        if (pid <= 0) {
+            return null;
+        }
+        ShellSupport.ProbeResult probe = run("ls -l /proc/" + pid + "/fd 2>/dev/null");
+        if (probe.failed()) {
+            throw new SectionUnavailableException("读取 /proc/" + pid + "/fd 失败（需要同用户或 root）: " + reason(probe));
+        }
+        return parseFdHandles(probe.output());
+    }
+
+    /**
+     * 进程虚拟内存映射：直接来自 {@code /proc/<pid>/maps}。
+     */
+    @Override
+    public List<com.chua.starter.server.support.model.MappingRowVO> processMappings(int pid) {
+        if (pid <= 0) {
+            return null;
+        }
+        ShellSupport.ProbeResult probe = run("cat /proc/" + pid + "/maps 2>/dev/null");
+        if (probe.failed()) {
+            throw new SectionUnavailableException("读取 /proc/" + pid + "/maps 失败: " + reason(probe));
+        }
+        return parseMapsMappings(probe.output());
+    }
+
+    /**
+     * 进程凭据：Linux 从 {@code /proc/<pid>/status} 取 Uid / Gid / Groups / CapEff / Seccomp / NoNewPrivs，
+     * 正好对应 {@code CredentialVO} 的 POSIX 字段。
+     */
+    @Override
+    public com.chua.starter.server.support.model.CredentialVO processCredential(int pid) {
+        if (pid <= 0) {
+            return null;
+        }
+        ShellSupport.ProbeResult probe = run("cat /proc/" + pid + "/status 2>/dev/null");
+        if (probe.failed()) {
+            throw new SectionUnavailableException("读取 /proc/" + pid + "/status 失败（需要同用户或 root）: " + reason(probe));
+        }
+        return parseStatusCredential(probe.output());
+    }
+
+    /**
+     * 进程调用栈：Linux 读 {@code /proc/<pid>/task/<tid>/stack}。
+     *
+     * <p>该文件给出的是<b>内核态</b>栈（进程阻塞在哪个系统调用），且需要 root / CAP_SYS_ADMIN；
+     * 用户态栈需要 libunwind 附加，当前不实现。取不到时返回带原因的空栈，
+     * 让前端说「需要 root」而不是「没有栈」。</p>
+     */
+    @Override
+    public com.chua.starter.server.support.model.ProcessStackVO processStack(int pid, Long tid, boolean kernel) {
+        if (pid <= 0) {
+            return null;
+        }
+        long thread = tid == null || tid <= 0 ? pid : tid;
+        String path = "/proc/" + pid + "/task/" + thread + "/stack";
+        ShellSupport.ProbeResult probe = run("cat " + path + " 2>/dev/null");
+        if (probe.failed()) {
+            // 命令失败与文件不可读同样处理：给原因而不是抛异常
+            return new com.chua.starter.server.support.model.ProcessStackVO(
+                    pid, tid, true, java.util.List.of(),
+                    "读取 " + path + " 失败" + reason(probe));
+        }
+        java.util.List<com.chua.starter.server.support.model.ProcessStackVO.StackFrameVO> frames =
+                parseKernelStack(probe.output());
+        String error = frames.isEmpty()
+                ? path + " 为空：内核态栈通常需要 root / CAP_SYS_ADMIN"
+                : null;
+        return new com.chua.starter.server.support.model.ProcessStackVO(pid, tid, true, frames, error);
+    }
+
+    /**
+     * 解析 {@code /proc/<pid>/task/<tid>/stack} 的文本。
+     *
+     * <p>每行形如 {@code [<0>] ep_poll+0x4a/0x2a0}：方括号里是帧序号，
+     * 其后是符号与模块内偏移。取不到的字段留 null，不臆造。</p>
+     *
+     * @param output 文件内容
+     * @return 栈帧列表（最内层在前）
+     */
+    private static java.util.List<com.chua.starter.server.support.model.ProcessStackVO.StackFrameVO>
+            parseKernelStack(String output) {
+        java.util.List<com.chua.starter.server.support.model.ProcessStackVO.StackFrameVO> frames =
+                new java.util.ArrayList<>();
+        if (output == null) {
+            return frames;
+        }
+        for (String raw : output.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+            String symbol = line;
+            int close = line.indexOf(']');
+            if (line.startsWith("[") && close > 0) {
+                symbol = line.substring(close + 1).trim();
+            }
+            if (symbol.isEmpty()) {
+                continue;
+            }
+            String module = null;
+            String offset = null;
+            int plus = symbol.indexOf('+');
+            if (plus > 0) {
+                String tail = symbol.substring(plus + 1);
+                symbol = symbol.substring(0, plus);
+                int slash = tail.indexOf('/');
+                offset = slash > 0 ? tail.substring(0, slash) : tail;
+            }
+            frames.add(new com.chua.starter.server.support.model.ProcessStackVO.StackFrameVO(
+                    null, module, offset, symbol));
+        }
+        return frames;
+    }
+
+    /**
+     * 物理内存条：Linux 用 {@code dmidecode -t memory}（需要 root），
+     * macOS 用 {@code system_profiler SPMemoryDataType}；两者都拿不到时抛带原因的异常。
+     */
+    @Override
+    public List<com.chua.starter.server.support.model.MemoryModuleRowVO> memoryModules() {
+        ShellSupport.ProbeResult dmi = run("dmidecode -t memory 2>/dev/null");
+        if (!dmi.failed() && dmi.output() != null && !dmi.output().isBlank()) {
+            List<com.chua.starter.server.support.model.MemoryModuleRowVO> rows = parseDmidecodeMemory(dmi.output());
+            if (!rows.isEmpty()) {
+                return rows;
+            }
+        }
+        ShellSupport.ProbeResult mac = run("system_profiler SPMemoryDataType 2>/dev/null");
+        if (!mac.failed() && mac.output() != null && !mac.output().isBlank()) {
+            return parseMacMemory(mac.output());
+        }
+        throw new SectionUnavailableException(
+                "读取内存插槽需要 root 执行 dmidecode（Linux）或 system_profiler（macOS），当前采集账户权限不足");
+    }
+
+    /**
+     * 磁盘 IO：Linux 读 {@code /proc/diskstats}，字段顺序固定。
+     *
+     * <p>字段口径（内核文档）：第 3 段设备名，第 6 段读完成次数，第 10 段写完成次数，
+     * 第 6 段之后的扇区数是 512 字节单位，换算成字节需乘 512。</p>
+     */
+    @Override
+    public List<com.chua.starter.server.support.model.DiskIoRowVO> diskIo() {
+        ShellSupport.ProbeResult probe = run("cat /proc/diskstats 2>/dev/null");
+        if (probe.failed() || probe.output() == null || probe.output().isBlank()) {
+            throw new SectionUnavailableException("读取 /proc/diskstats 失败: "
+                    + (probe.failed() ? reason(probe) : "输出为空"));
+        }
+        return parseDiskstats(probe.output());
+    }
+
+    /**
+     * 电池：Linux 读 {@code /sys/class/power_supply/BAT*}/，macOS 用 {@code pmset -g batt}。
+     *
+     * <p>没有电池（台式机 / 服务器）时返回空列表——这是「确实没有」，
+     * 与「读不到」不同，前者不该报错。</p>
+     */
+    @Override
+    public List<com.chua.starter.server.support.model.BatteryRowVO> batteries() {
+        ShellSupport.ProbeResult probe = run("for d in /sys/class/power_supply/BAT*; do "
+                + "[ -d \"$d\" ] || continue; "
+                + "n=$(basename $d); c=$(cat $d/capacity 2>/dev/null); s=$(cat $d/status 2>/dev/null); "
+                + "echo \"$n|$c|$s\"; done");
+        if (!probe.failed() && probe.output() != null && !probe.output().isBlank()) {
+            return parseSysfsBatteries(probe.output());
+        }
+        ShellSupport.ProbeResult mac = run("pmset -g batt 2>/dev/null");
+        if (!mac.failed() && mac.output() != null && mac.output().contains("%")) {
+            return parsePmsetBatteries(mac.output());
+        }
+        return List.of();
+    }
+
 
     /**
      * 进程环境变量：{@code /proc/<pid>/environ} 是 NUL 分隔的 {@code KEY=VALUE} 串。
@@ -1369,6 +1671,484 @@ public class PosixHostOperations extends HostOperations {
             return value == null ? 0.0 : Double.parseDouble(value.trim());
         } catch (Exception e) {
             return 0.0;
+        }
+    }
+
+    /* ---------- 进程深度内省的 POSIX 解析 ---------- */
+
+    /**
+     * {@code /proc/<pid>/maps} → 模块列表（按路径去重）。
+     *
+     * <p>同一共享库会出现多段（r-xp / r--p / rw-p），路径相同即同一模块；
+     * 基址取首段的起始地址，大小取该路径覆盖到的最高结束地址与首段起始地址之差，
+     * 与 {@code smaps} 的 VmSize 口径接近，足以用于「这个进程加载了哪些 DLL」的判断。</p>
+     *
+     * @param output maps 文本
+     * @return 模块列表
+     */
+    private static List<com.chua.starter.server.support.model.ModuleRowVO> parseMapsModules(String output) {
+        java.util.LinkedHashMap<String, long[]> ranges = new java.util.LinkedHashMap<>();
+        if (output != null) {
+            for (String line : output.split("\\r?\\n")) {
+                String[] parts = line.trim().split("\\s+", 6);
+                if (parts.length < 6 || !parts[5].startsWith("/")) {
+                    continue;
+                }
+                String[] range = parts[0].split("-");
+                if (range.length != 2) {
+                    continue;
+                }
+                long start = parseHex(range[0]);
+                long end = parseHex(range[1]);
+                if (start <= 0 || end <= start) {
+                    continue;
+                }
+                long[] span = ranges.get(parts[5]);
+                if (span == null) {
+                    ranges.put(parts[5], new long[]{start, end});
+                } else {
+                    span[0] = Math.min(span[0], start);
+                    span[1] = Math.max(span[1], end);
+                }
+            }
+        }
+        List<com.chua.starter.server.support.model.ModuleRowVO> rows = new ArrayList<>(ranges.size());
+        for (Map.Entry<String, long[]> entry : ranges.entrySet()) {
+            String path = entry.getKey();
+            long size = entry.getValue()[1] - entry.getValue()[0];
+            rows.add(new com.chua.starter.server.support.model.ModuleRowVO(
+                    path.substring(path.lastIndexOf('/') + 1),
+                    path,
+                    "0x" + Long.toHexString(entry.getValue()[0]),
+                    size,
+                    null,
+                    null,
+                    null));
+        }
+        return rows;
+    }
+
+    /**
+     * {@code /proc/<pid>/maps} → 内存映射（逐段，保留权限位）。
+     *
+     * @param output maps 文本
+     * @return 映射列表
+     */
+    private static List<com.chua.starter.server.support.model.MappingRowVO> parseMapsMappings(String output) {
+        List<com.chua.starter.server.support.model.MappingRowVO> rows = new ArrayList<>();
+        if (output == null) {
+            return rows;
+        }
+        for (String line : output.split("\\r?\\n")) {
+            String[] parts = line.trim().split("\\s+", 6);
+            if (parts.length < 5) {
+                continue;
+            }
+            String[] range = parts[0].split("-");
+            if (range.length != 2) {
+                continue;
+            }
+            long start = parseHex(range[0]);
+            long end = parseHex(range[1]);
+            if (end <= start) {
+                continue;
+            }
+            String path = parts.length >= 6 ? parts[5] : "";
+            rows.add(new com.chua.starter.server.support.model.MappingRowVO(
+                    "0x" + Long.toHexString(start),
+                    end - start,
+                    parts[1],
+                    path.startsWith("/") ? "file" : "anon",
+                    path));
+        }
+        return rows;
+    }
+
+    /**
+     * {@code ls -l /proc/<pid>/fd} → 句柄列表。
+     *
+     * <p>输出形如 {@code lrwx------ 1 root root 64 Jan 1 00:00 0 -> /dev/null}：
+     * 段数是 11 左右，用最后两段拿「fd 号」与「目标」比按空白切更稳。</p>
+     *
+     * @param output ls 输出
+     * @return 句柄列表
+     */
+    private static List<com.chua.starter.server.support.model.HandleRowVO> parseFdHandles(String output) {
+        List<com.chua.starter.server.support.model.HandleRowVO> rows = new ArrayList<>();
+        if (output == null) {
+            return rows;
+        }
+        for (String line : output.split("\\r?\\n")) {
+            int arrow = line.indexOf("-> ");
+            if (arrow < 0) {
+                continue;
+            }
+            String target = line.substring(arrow + 3).trim();
+            String head = line.substring(0, arrow).trim();
+            String[] parts = head.split("\\s+");
+            String fd = parts.length == 0 ? "" : parts[parts.length - 1];
+            String kind = target.startsWith("socket:") ? "socket"
+                    : target.startsWith("pipe:") ? "pipe"
+                    : target.startsWith("anon_inode:") ? "anon_inode"
+                    : target.startsWith("/dev/") ? "device"
+                    : "file";
+            rows.add(new com.chua.starter.server.support.model.HandleRowVO(fd, kind, target, "", null));
+        }
+        return rows;
+    }
+
+    /**
+     * {@code /proc/<pid>/status} → 进程凭据。
+     *
+     * <p>只映射 POSIX 侧真实存在的字段：Uid/Gid/Groups/CapEff/Seccomp/NoNewPrivs。
+     * Windows 的令牌类型、完整性级别在 Linux 上本来就没有，留 null 而不是编造。</p>
+     *
+     * @param output status 文本
+     * @return 凭据；输入为空返回 null
+     */
+    private static com.chua.starter.server.support.model.CredentialVO parseStatusCredential(String output) {
+        if (output == null || output.isBlank()) {
+            return null;
+        }
+        Long uid = null;
+        Long gid = null;
+        List<String> groups = new ArrayList<>();
+        List<String> capabilities = new ArrayList<>();
+        String seccomp = null;
+        Boolean noNewPrivs = null;
+        for (String line : output.split("\\r?\\n")) {
+            int colon = line.indexOf(':');
+            if (colon < 0) {
+                continue;
+            }
+            String key = line.substring(0, colon).trim();
+            String value = line.substring(colon + 1).trim();
+            if (value.isEmpty()) {
+                continue;
+            }
+            switch (key) {
+                case "Uid" -> uid = parseLong(value.split("\\s+")[0]);
+                case "Gid" -> gid = parseLong(value.split("\\s+")[0]);
+                case "Groups" -> {
+                    for (String g : value.split("\\s+")) {
+                        if (!g.isBlank()) {
+                            groups.add(g.trim());
+                        }
+                    }
+                }
+                case "CapEff" -> {
+                    // CapEff 是十六进制位掩码，逐位置位解析成可读能力列表
+                    Long mask = parseHex(value);
+                    if (mask != null && mask > 0) {
+                        for (int bit = 0; bit < 64; bit++) {
+                            if ((mask & (1L << bit)) != 0) {
+                                capabilities.add("cap_" + bit);
+                            }
+                        }
+                    }
+                }
+                case "Seccomp" -> seccomp = "0".equals(value) ? "disabled" : value;
+                case "NoNewPrivs" -> noNewPrivs = "1".equals(value);
+                default -> { }
+            }
+        }
+        return new com.chua.starter.server.support.model.CredentialVO(
+                null, null, null, null, null,
+                groups,
+                List.of(),
+                capabilities,
+                seccomp,
+                noNewPrivs,
+                null,
+                List.of());
+    }
+
+    /**
+     * {@code dmidecode -t memory} → 内存条。
+     *
+     * <p>每个 {@code Memory Device} 块里取 Size / Type / Speed / Manufacturer / Serial Number，
+     * {@code Size: No Module Installed} 的空插槽跳过（不是「0 容量内存条」）。</p>
+     *
+     * @param output dmidecode 文本
+     * @return 插槽列表
+     */
+    private static List<com.chua.starter.server.support.model.MemoryModuleRowVO> parseDmidecodeMemory(String output) {
+        List<com.chua.starter.server.support.model.MemoryModuleRowVO> rows = new ArrayList<>();
+        String locator = null;
+        String type = null;
+        String manufacturer = null;
+        String serial = null;
+        Integer speed = null;
+        Long capacity = null;
+        boolean inDevice = false;
+        for (String raw : output.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.startsWith("Memory Device")) {
+                if (inDevice) {
+                    addMemoryRow(rows, locator, capacity, type, speed, manufacturer, serial);
+                }
+                locator = null;
+                type = null;
+                manufacturer = null;
+                serial = null;
+                speed = null;
+                capacity = null;
+                inDevice = true;
+                continue;
+            }
+            if (!inDevice || !line.contains(":")) {
+                continue;
+            }
+            String key = line.substring(0, line.indexOf(':')).trim();
+            String value = line.substring(line.indexOf(':') + 1).trim();
+            switch (key) {
+                case "Size" -> capacity = parseSizeToBytes(value);
+                case "Locator" -> locator = value;
+                case "Type" -> type = value.startsWith("Unknown") || value.startsWith("<") ? null : value;
+                case "Speed" -> speed = (int) parseLong(value.replaceAll("[^0-9].*$", ""));
+                case "Manufacturer" -> manufacturer = value.startsWith("Unknown") ? null : value;
+                case "Serial Number" -> serial = value.startsWith("Unknown") ? null : value;
+                default -> { }
+            }
+        }
+        if (inDevice) {
+            addMemoryRow(rows, locator, capacity, type, speed, manufacturer, serial);
+        }
+        return rows;
+    }
+
+    /**
+     * 追加一条内存条；容量为 0 / 空插槽时跳过。
+     */
+    private static void addMemoryRow(List<com.chua.starter.server.support.model.MemoryModuleRowVO> rows,
+                                     String locator, Long capacity, String type, Integer speed,
+                                     String manufacturer, String serial) {
+        if (capacity == null || capacity <= 0) {
+            return;
+        }
+        rows.add(new com.chua.starter.server.support.model.MemoryModuleRowVO(
+                locator, capacity, type, speed, manufacturer, serial));
+    }
+
+    /**
+     * DMI 的容量文本转字节。
+     *
+     * @param value 形如 {@code 32 GB} / {@code 16384 MB} / {@code No Module Installed}
+     * @return 字节数，无法解析返回 0
+     */
+    private static Long parseSizeToBytes(String value) {
+        if (value == null) {
+            return 0L;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^\\s*(\\d+)\\s*(TB|GB|MB|KB)\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(value);
+        if (!m.find()) {
+            return 0L;
+        }
+        long n = parseLong(m.group(1));
+        return switch (m.group(2).toUpperCase(Locale.ROOT)) {
+            case "TB" -> n * 1024L * 1024L * 1024L * 1024L;
+            case "GB" -> n * 1024L * 1024L * 1024L;
+            case "MB" -> n * 1024L * 1024L;
+            default -> n * 1024L;
+        };
+    }
+
+    /**
+     * {@code system_profiler SPMemoryDataType} → 内存条（macOS）。
+     *
+     * @param output 命令输出
+     * @return 插槽列表
+     */
+    private static List<com.chua.starter.server.support.model.MemoryModuleRowVO> parseMacMemory(String output) {
+        List<com.chua.starter.server.support.model.MemoryModuleRowVO> rows = new ArrayList<>();
+        String slot = null;
+        String type = null;
+        String manufacturer = null;
+        Integer speed = null;
+        Long capacity = null;
+        for (String raw : output.split("\\r?\\n")) {
+            String line = raw.trim();
+            int colon = line.indexOf(':');
+            if (colon < 0) {
+                continue;
+            }
+            String key = line.substring(0, colon).trim();
+            String value = line.substring(colon + 1).trim();
+            if ("BANK".equalsIgnoreCase(key) || "BANK /DEVICE".equalsIgnoreCase(key)) {
+                addMacMemoryRow(rows, slot, capacity, type, speed, manufacturer);
+                slot = value;
+                type = null;
+                manufacturer = null;
+                speed = null;
+                capacity = null;
+            } else if ("Size".equalsIgnoreCase(key)) {
+                capacity = parseSizeToBytes(value);
+            } else if ("Type".equalsIgnoreCase(key)) {
+                type = value;
+            } else if ("Speed".equalsIgnoreCase(key)) {
+                speed = (int) parseLong(value.replaceAll("[^0-9].*$", ""));
+            } else if ("Manufacturer".equalsIgnoreCase(key)) {
+                manufacturer = value;
+            }
+        }
+        addMacMemoryRow(rows, slot, capacity, type, speed, manufacturer);
+        return rows;
+    }
+
+    /**
+     * 追加一条 macOS 内存条；容量无效时跳过。
+     */
+    private static void addMacMemoryRow(List<com.chua.starter.server.support.model.MemoryModuleRowVO> rows,
+                                        String slot, Long capacity, String type, Integer speed,
+                                        String manufacturer) {
+        if (capacity == null || capacity <= 0) {
+            return;
+        }
+        rows.add(new com.chua.starter.server.support.model.MemoryModuleRowVO(
+                slot, capacity, type, speed, manufacturer, null));
+    }
+
+    /**
+     * {@code /proc/diskstats} → 磁盘 IO 累计计数。
+     *
+     * <p>只取整盘（sda / nvme0n1 / vda），跳过分区（sda1 / nvme0n1p1），
+     * 否则同一份 IO 会被分区与整盘各算一次。判断依据是设备名末尾是否跟随数字：
+     * nvme0n1 本身以数字结尾，需单独处理——含 {@code p} 前缀的数字结尾视为分区。</p>
+     *
+     * @param output diskstats 文本
+     * @return 设备列表
+     */
+    private static List<com.chua.starter.server.support.model.DiskIoRowVO> parseDiskstats(String output) {
+        List<com.chua.starter.server.support.model.DiskIoRowVO> rows = new ArrayList<>();
+        if (output == null) {
+            return rows;
+        }
+        for (String line : output.split("\\r?\\n")) {
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length < 14) {
+                continue;
+            }
+            String name = parts[2];
+            if (!isWholeDisk(name)) {
+                continue;
+            }
+            // 第 6 段（下标 5）读完成次数、第 7 段（6）读扇区、第 10 段（9）写完成次数、第 11 段（10）写扇区
+            long readCount = parseLong(parts[3]);
+            long readSectors = parseLong(parts[5]);
+            long writeCount = parseLong(parts[7]);
+            long writeSectors = parseLong(parts[9]);
+            rows.add(new com.chua.starter.server.support.model.DiskIoRowVO(
+                    name,
+                    readSectors * 512L,
+                    writeSectors * 512L,
+                    readCount,
+                    writeCount,
+                    null));
+        }
+        return rows;
+    }
+
+    /**
+     * 判断 {@code /proc/diskstats} 里的设备名是不是整盘。
+     *
+     * @param name 设备名
+     * @return 整盘返回 true
+     */
+    private static boolean isWholeDisk(String name) {
+        if (name == null || name.isEmpty()) {
+            return false;
+        }
+        if (name.startsWith("nvme")) {
+            // nvme0n1 是整盘，nvme0n1p1 是分区
+            return !name.matches(".*p\\d+$");
+        }
+        if (name.startsWith("mmcblk")) {
+            return !name.matches(".*p\\d+$");
+        }
+        // sda / vda / xvda / hda 是整盘，sda1 是分区
+        return !Character.isDigit(name.charAt(name.length() - 1));
+    }
+
+    /**
+     * {@code /sys/class/power_supply/BAT*} → 电池列表。
+     *
+     * @param output 形如 {@code BAT0|95|Charging} 的行
+     * @return 电池列表
+     */
+    private static List<com.chua.starter.server.support.model.BatteryRowVO> parseSysfsBatteries(String output) {
+        List<com.chua.starter.server.support.model.BatteryRowVO> rows = new ArrayList<>();
+        if (output == null) {
+            return rows;
+        }
+        for (String line : output.split("\\r?\\n")) {
+            String[] parts = line.trim().split("\\|");
+            if (parts.length < 2 || parts[0].isBlank()) {
+                continue;
+            }
+            String state = parts.length >= 3 ? parts[2].trim().toLowerCase(Locale.ROOT) : "unknown";
+            rows.add(new com.chua.starter.server.support.model.BatteryRowVO(
+                    parts[0].trim(),
+                    parseLong(parts[1]) > 0 ? (double) parseLong(parts[1]) : null,
+                    switch (state) {
+                        case "charging" -> "charging";
+                        case "discharging" -> "discharging";
+                        case "full" -> "full";
+                        default -> "unknown";
+                    },
+                    null,
+                    null));
+        }
+        return rows;
+    }
+
+    /**
+     * {@code pmset -g batt} → 电池列表（macOS）。
+     *
+     * @param output 命令输出
+     * @return 电池列表
+     */
+    private static List<com.chua.starter.server.support.model.BatteryRowVO> parsePmsetBatteries(String output) {
+        List<com.chua.starter.server.support.model.BatteryRowVO> rows = new ArrayList<>();
+        if (output == null) {
+            return rows;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(\\d{1,3})%;\\s*([a-zA-Z ]+);")
+                .matcher(output);
+        if (m.find()) {
+            String state = m.group(2).trim().toLowerCase(Locale.ROOT);
+            rows.add(new com.chua.starter.server.support.model.BatteryRowVO(
+                    "InternalBattery",
+                    (double) parseLong(m.group(1)),
+                    state.contains("charging") ? "charging"
+                            : state.contains("discharging") ? "discharging"
+                            : state.contains("charged") ? "full" : "unknown",
+                    null,
+                    null));
+        }
+        return rows;
+    }
+
+    /**
+     * 十六进制解析，容错。
+     *
+     * @param value 十六进制文本（可带 0x 前缀）
+     * @return 数值，非法返回 0
+     */
+    private static long parseHex(String value) {
+        if (value == null) {
+            return 0L;
+        }
+        String text = value.trim();
+        if (text.startsWith("0x") || text.startsWith("0X")) {
+            text = text.substring(2);
+        }
+        try {
+            return Long.parseUnsignedLong(text, 16);
+        } catch (Exception e) {
+            return 0L;
         }
     }
 }

@@ -6,7 +6,7 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.account.common.ApiErrorCode;
 import com.chua.starter.account.common.ApiException;
 import com.chua.starter.message.support.template.MessageTemplateService;
-import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.message.support.entity.SysMessageTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -92,9 +92,9 @@ public class SmsTemplateSyncService {
         if (remote == null) {
             remote = new ArrayList<>();
         }
-        Map<String, SysAiChannelMessageTemplate> existing = new LinkedHashMap<>();
-        for (SysAiChannelMessageTemplate template : messageTemplateService.list(normalizedKind)) {
-            existing.put(template.getTemplateCode(), template);
+        Map<String, SysMessageTemplate> existing = new LinkedHashMap<>();
+        for (SysMessageTemplate template : messageTemplateService.list(normalizedKind)) {
+            existing.put(template.getSysMessageTemplateCode(), template);
         }
 
         int created = 0;
@@ -105,20 +105,18 @@ public class SmsTemplateSyncService {
                 skipped++;
                 continue;
             }
-            SysAiChannelMessageTemplate target = existing.get(info.id());
+            SysMessageTemplate target = existing.get(info.id());
             boolean isNew = target == null;
             if (isNew) {
-                target = new SysAiChannelMessageTemplate();
-                target.setTemplateKind(normalizedKind);
-                target.setTemplateCode(info.id());
-                target.setTemplateEnabled(true);
-                target.setTemplateDefault(false);
-                target.setTemplateSortOrder(0);
+                target = new SysMessageTemplate();
+                target.setSysMessageChannel(normalizedKind);
+                target.setSysMessageTemplateCode(info.id());
             }
-            target.setTemplateName(StringUtils.defaultString(info.name(), info.id()));
-            target.setTemplateContent(info.content());
+            target.setSysMessageExternalCode(info.id());
+            target.setSysMessageTemplateName(StringUtils.defaultString(info.name(), info.id()));
+            target.setSysMessageTemplateContent(info.content());
             try {
-                messageTemplateService.save(target);
+                existing.put(info.id(), messageTemplateService.save(target));
             } catch (ApiException e) {
                 log.warn("[sms-template] 同步模板失败: code={}, msg={}", info.id(), e.getMessage());
                 skipped++;

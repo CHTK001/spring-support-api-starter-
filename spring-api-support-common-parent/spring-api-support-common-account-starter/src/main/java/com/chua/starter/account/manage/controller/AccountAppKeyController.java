@@ -92,6 +92,17 @@ public class AccountAppKeyController {
     }
 
     /**
+     * 重置已用调用次数（额度用尽后的恢复入口，不清 Secret）。
+     *
+     * @param appKeyId 密钥标识
+     * @return 重置后的密钥
+     */
+    @PostMapping("/{appKeyId}/reset-call-count")
+    public ApiResult<SysAccountAppKey> resetCallCount(@PathVariable("appKeyId") String appKeyId) {
+        return ApiResult.ok(appKeyService.resetCallCount(appKeyId));
+    }
+
+    /**
      * 删除密钥。
      *
      * @param appKeyId 密钥标识

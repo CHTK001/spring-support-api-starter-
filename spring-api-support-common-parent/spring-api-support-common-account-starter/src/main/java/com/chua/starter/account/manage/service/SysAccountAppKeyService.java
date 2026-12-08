@@ -98,4 +98,14 @@ public interface SysAccountAppKeyService {
      * @param appKey 访问 Key
      */
     void touch(String appKey);
+
+    /**
+     * 重置已用调用次数（额度用尽后的恢复入口）。
+     *
+     * <p>只清计数，不动上限与 Secret；返回重置后的密钥。</p>
+     *
+     * @param appKeyId 密钥标识
+     * @return 重置后的密钥
+     */
+    SysAccountAppKey resetCallCount(String appKeyId);
 }

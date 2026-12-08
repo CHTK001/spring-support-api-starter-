@@ -20,7 +20,8 @@ import java.util.Map;
  *
  * <p>⚠️ 去重键取实现自己的 {@link AccountKindProvider#kind()}，不能用注册表的键：
  * SPI 框架会给每个实现额外登记一条「类简名」definition，与 {@code @Spi} 别名
- * 指向同一实例，用注册表键去重会重复（与 {@link ChannelRegistry} 同一口径）。</p>
+ * 指向同一实例，用注册表键去重会重复（渠道注册表已随渠道业务迁入 AI 模块，
+ * 遵循的是同一口径）。</p>
  *
  * <p><b>兜底口径</b>：{@link #supported(String)} 在 SPI 未初始化（如单测不加载
  * {@code META-INF/extensions}）时回落到 {@link AccountKind} 的三个内置常量，

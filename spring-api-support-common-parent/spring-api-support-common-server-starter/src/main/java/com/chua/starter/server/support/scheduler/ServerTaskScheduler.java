@@ -1,9 +1,9 @@
 package com.chua.starter.server.support.scheduler;
 
-import com.chua.common.support.task.timer.Timer;
 import com.chua.common.support.task.timer.TimerTask;
 import com.chua.starter.server.support.connection.ConnectionManager;
 import com.chua.starter.server.support.event.ServerConfigChangedEvent;
+import com.chua.starter.server.support.service.HostPushWheelService;
 import com.chua.starter.server.support.service.ServerConfigService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -18,13 +18,16 @@ import java.util.concurrent.TimeUnit;
 /**
  * 服务器周期任务时间轮调度器
  * <p>
- * 统一使用 common-starter 的哈希时间轮（{@link Timer}）调度全部周期任务：
+ * 统一使用 common-starter 的哈希时间轮调度全部周期任务：
  * <ul>
  *   <li>在离线检测 / 硬件定时采集——主机级配置（各主机开关/间隔存于 server_host 字段）</li>
  *   <li>计划任务扫描（server_exec_job）</li>
  *   <li>终端会话空闲清理</li>
  *   <li>连接缓存健康检查（connection.*）</li>
  * </ul>
+ * <b>时间轮实例由 {@link HostPushWheelService} 提供（全进程唯一）</b>：本类不再自建 Timer，
+ * 与 SSE 推送共用同一条 tick 线程与执行器；此前两套轮子（512×1s 与 512×500ms）并存，
+ * 改一个间隔要同时确认两处相位。
  * 系统设置保存后通过 {@link ServerConfigChangedEvent} 触发动态重排，
  * 间隔/开关调整即时生效，无需重启。
  * </p>
@@ -38,18 +41,8 @@ import java.util.concurrent.TimeUnit;
 public class ServerTaskScheduler {
 
     /**
-     * 时间轮槽位数
-    */
-    private static final int WHEEL_SLOTS = 512;
-
-    /**
-     * 时间轮 tick 间隔
-    */
-    private static final long TICK_MILLIS = 500L;
-
-    /**
      * 最小调度间隔（秒）
-    */
+     */
     private static final int MIN_INTERVAL_SECONDS = 5;
 
     /**
@@ -107,9 +100,9 @@ public class ServerTaskScheduler {
     private final ActuatorMonitorScheduler actuatorMonitorScheduler;
 
     /**
-     * 时间轮实例
+     * 统一时间轮（{@link HostPushWheelService} 提供的全进程唯一实例，与 SSE 推送共用）
      */
-    private Timer timer;
+    private final HostPushWheelService wheel;
 
     /**
      * 在离线检测定时任务
@@ -142,38 +135,31 @@ public class ServerTaskScheduler {
     private volatile TimerTask actuatorMonitorTask;
 
     /**
-     * 启动：初始化时间轮并注册全部周期任务
+     * 启动：注册全部周期任务到统一时间轮
      */
     @PostConstruct
     public void start() {
-        timer = Timer.newTimer(WHEEL_SLOTS, TICK_MILLIS, TimeUnit.MILLISECONDS);
-        /**
-         * rescheduleonline。
-         */
         rescheduleOnline();
-        /**
-         * reschedulecollect。
-         */
         rescheduleCollect();
-        /**
-         * reschedule延迟。
-         */
         rescheduleDelay();
         rescheduleActuatorMonitor();
         rescheduleSession();
         rescheduleConnection();
-        log.info("[task-scheduler] 时间轮调度器已启动: 在离线/采集/延迟检测/会话清理/连接健康检查(计划任务由 exec-cron 逐任务 CronTrigger 调度)");
+        log.info("[task-scheduler] 统一时间轮已注册周期任务: 在离线/采集/延迟检测/会话清理/连接健康检查"
+                + "（计划任务由 exec-cron 逐任务 CronTrigger 调度）");
     }
 
     /**
-     * 关闭：停止时间轮
+     * 关闭：只取消本类注册的任务；时间轮本身的生命周期由 {@link HostPushWheelService} 管理。
      */
     @PreDestroy
     public void stop() {
-        if (timer != null) {
-            timer.shutdown();
-            timer = null;
-        }
+        cancelTask(onlineTask);
+        cancelTask(collectTask);
+        cancelTask(delayTask);
+        cancelTask(actuatorMonitorTask);
+        cancelTask(sessionTask);
+        cancelTask(connectionTask);
     }
 
     /**
@@ -189,7 +175,7 @@ public class ServerTaskScheduler {
      */
     @EventListener
     public void onConfigChanged(ServerConfigChangedEvent event) {
-        if (timer == null || !timer.isRunning()) {
+        if (wheel == null || !wheel.isRunning()) {
             return;
         }
         Set<String> keys = event == null ? null : event.keys();
@@ -209,7 +195,7 @@ public class ServerTaskScheduler {
          * @param onlineTask online任务
          */
         cancelTask(onlineTask);
-        onlineTask = timer.scheduleAtFixedRate(onlineScheduler::tick,
+        onlineTask = wheel.scheduleAtFixedRate(onlineScheduler::tick,
                 HOST_SCAN_INTERVAL_SECONDS, HOST_SCAN_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -222,7 +208,7 @@ public class ServerTaskScheduler {
          * @param collectTask collect任务
          */
         cancelTask(collectTask);
-        collectTask = timer.scheduleAtFixedRate(onlineScheduler::collectTick,
+        collectTask = wheel.scheduleAtFixedRate(onlineScheduler::collectTick,
                 COLLECT_SCAN_INTERVAL_SECONDS, COLLECT_SCAN_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -235,7 +221,7 @@ public class ServerTaskScheduler {
          * @param delayTask 延迟任务
          */
         cancelTask(delayTask);
-        delayTask = timer.scheduleAtFixedRate(onlineScheduler::delayTick,
+        delayTask = wheel.scheduleAtFixedRate(onlineScheduler::delayTick,
                 HOST_SCAN_INTERVAL_SECONDS, HOST_SCAN_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -244,7 +230,7 @@ public class ServerTaskScheduler {
      */
     private void rescheduleActuatorMonitor() {
         cancelTask(actuatorMonitorTask);
-        actuatorMonitorTask = timer.scheduleAtFixedRate(actuatorMonitorScheduler::tick,
+        actuatorMonitorTask = wheel.scheduleAtFixedRate(actuatorMonitorScheduler::tick,
                 ACTUATOR_SCAN_INTERVAL_SECONDS, ACTUATOR_SCAN_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -257,7 +243,7 @@ public class ServerTaskScheduler {
          * @param sessionTask 会话任务
          */
         cancelTask(sessionTask);
-        sessionTask = timer.scheduleAtFixedRate(sessionIdleSweeper::sweep,
+        sessionTask = wheel.scheduleAtFixedRate(sessionIdleSweeper::sweep,
                 120, 60, TimeUnit.SECONDS);
     }
 
@@ -271,7 +257,7 @@ public class ServerTaskScheduler {
          */
         cancelTask(connectionTask);
         int interval = normalizeInterval(configService.getInt("connection.sweep.interval", 60));
-        connectionTask = timer.scheduleAtFixedRate(() -> {
+        connectionTask = wheel.scheduleAtFixedRate(() -> {
             long idle = configService.getInt("connection.idle.timeout", 300);
             try {
                 connectionManager.sweep(idle);
@@ -288,7 +274,7 @@ public class ServerTaskScheduler {
      */
     private void cancelTask(TimerTask task) {
         if (task != null) {
-            timer.cancel(task);
+            wheel.cancel(task);
         }
     }
 

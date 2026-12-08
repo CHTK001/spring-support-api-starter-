@@ -35,11 +35,11 @@
         <module>spring-api-support-common-device-starter</module>
         <module>spring-api-support-common-message-starter</module>
         <module>spring-api-support-common-payment-starter</module>
-        <module>spring-api-support-common-docker-starter</module>
         <module>spring-api-support-common-monitor-starter</module>
         <module>spring-api-support-common-account-starter</module>
         <module>spring-api-support-common-server-starter</module>
         <module>spring-api-support-common-ai-starter</module>
-        <module>spring-api-support-common-server-mcp-starter</module>
+    <module>spring-api-support-common-software-starter</module>
+    <module>spring-api-support-common-colabbook-starter</module>
     </modules>
 </project>

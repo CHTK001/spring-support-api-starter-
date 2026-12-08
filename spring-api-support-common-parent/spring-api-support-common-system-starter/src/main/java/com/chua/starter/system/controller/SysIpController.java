@@ -24,14 +24,15 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * IP 黑白名单管理接口。
  *
- * <p>只负责 IP 黑白名单管理；公共归属地查询由 datasearch 模块提供。</p>
+ * <p>只负责 IP 黑白名单管理，挂在访问策略前缀下（与账号名单 {@code /v2/policy/account-bw}
+ * 对齐）；公共归属地查询由 datasearch 模块的 {@code /v2/ip/lookup} 提供。</p>
  *
  * @since 4.0.0.42
  * @author CH
  */
-@Tag(name = "IP 地址查询接口")
+@Tag(name = "IP 黑白名单接口")
 @RestController
-@RequestMapping("/v2/ip")
+@RequestMapping("/v2/policy/ip-bw")
 @RequiredArgsConstructor
 public class SysIpController {
 

@@ -10,11 +10,6 @@
   <artifactId>spring-api-support-common-signin-starter</artifactId>
   <description>通用签到模块 - 每日签到 + 连续天数 + 积分 + 签到成功事件（推送协议可配）</description>
   <dependencies>
-    <!-- 基础工具：ReturnResult 统一返回、Json 序列化 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-common-starter</artifactId>
-    </dependency>
     <!-- 鉴权与权限契约：@Permission、AuthService、CurrentUser、PermissionRules -->
     <dependency>
       <groupId>com.chua</groupId>
