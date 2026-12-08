@@ -6,6 +6,7 @@ import com.chua.payment.support.dto.UserOrderQueryRequest;
 import com.chua.payment.support.dto.UserTransactionQueryRequest;
 import com.chua.payment.support.entity.Merchant;
 import com.chua.payment.support.entity.MerchantChannel;
+import com.chua.payment.support.entity.OrderItem;
 import com.chua.payment.support.entity.OrderStateLog;
 import com.chua.payment.support.entity.PaymentOrder;
 import com.chua.payment.support.entity.TransactionRecord;
@@ -13,10 +14,12 @@ import com.chua.payment.support.enums.OrderState;
 import com.chua.payment.support.exception.PaymentException;
 import com.chua.payment.support.mapper.MerchantChannelMapper;
 import com.chua.payment.support.mapper.MerchantMapper;
+import com.chua.payment.support.mapper.OrderItemMapper;
 import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.mapper.TransactionRecordMapper;
 import com.chua.payment.support.service.AccountPaymentQueryService;
 import com.chua.payment.support.service.OrderStateLogService;
+import com.chua.payment.support.vo.OrderItemVO;
 import com.chua.payment.support.vo.OrderStateLogVO;
 import com.chua.payment.support.vo.OrderVO;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +59,10 @@ public class AccountPaymentQueryServiceImpl implements AccountPaymentQueryServic
        * 商户渠道映射器
        */
     private final MerchantChannelMapper merchantChannelMapper;
+      /**
+        * 订单商品明细映射器
+        */
+    private final OrderItemMapper orderItemMapper;
 
     @Override
     public Page<OrderVO> listOrdersByUser(UserOrderQueryRequest request) {
@@ -169,6 +176,9 @@ public class AccountPaymentQueryServiceImpl implements AccountPaymentQueryServic
     private OrderVO toOrderVO(PaymentOrder order) {
         Merchant merchant = merchantMapper.selectById(order.getMerchantId());
         MerchantChannel channel = order.getChannelId() != null ? merchantChannelMapper.selectById(order.getChannelId()) : null;
+        List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+                .eq(OrderItem::getOrderId, order.getId())
+                .orderByAsc(OrderItem::getId));
         return new OrderVO(
                 order.getId(),
                 order.getOrderNo(),
@@ -199,7 +209,28 @@ public class AccountPaymentQueryServiceImpl implements AccountPaymentQueryServic
                 order.getRemark(),
                 order.getDeleted(),
                 order.getCreatedAt(),
-                order.getUpdatedAt());
+                order.getUpdatedAt(),
+                items.stream().map(this::toItemVO).toList());
+    }
+
+      /**
+        * 订单明细实体转视图对象
+        *
+        * @param item 明细实体
+        * @return 明细视图对象
+        */
+    private OrderItemVO toItemVO(OrderItem item) {
+        return new OrderItemVO(
+                item.getId(),
+                item.getProductId(),
+                item.getProductName(),
+                item.getUnitPrice(),
+                item.getQuantity(),
+                null, // 计量单位取自商品扩展表，product 域恢复后按 productId 批量补，缺失前端回落「件」
+                item.getLineAmount(),
+                item.getDiscountAmount(),
+                item.getSource(),
+                item.getCreatedAt());
     }
 
       /**

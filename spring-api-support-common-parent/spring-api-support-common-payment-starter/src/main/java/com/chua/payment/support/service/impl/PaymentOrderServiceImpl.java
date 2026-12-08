@@ -19,6 +19,7 @@ import com.chua.payment.support.dto.PaymentOrderPageRequest;
 import com.chua.payment.support.dto.RefundApplyDTO;
 import com.chua.payment.support.entity.Merchant;
 import com.chua.payment.support.entity.MerchantChannel;
+import com.chua.payment.support.entity.OrderItem;
 import com.chua.payment.support.entity.OrderStateLog;
 import com.chua.payment.support.entity.PaymentOrder;
 import com.chua.payment.support.entity.PaymentRefundOrder;
@@ -36,6 +37,7 @@ import com.chua.payment.support.dto.RefundSuccessDTO;
 import com.chua.payment.support.exception.PaymentException;
 import com.chua.payment.support.mapper.MerchantChannelMapper;
 import com.chua.payment.support.mapper.MerchantMapper;
+import com.chua.payment.support.mapper.OrderItemMapper;
 import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.service.CouponService;
 import com.chua.payment.support.service.OrderStateLogService;
@@ -46,6 +48,7 @@ import com.chua.payment.support.service.PaymentOrderService;
 import com.chua.payment.support.service.PaymentRefundOrderService;
 import com.chua.payment.support.service.TransactionRecordService;
 import com.chua.payment.support.spi.UserOpenIdResolver;
+import com.chua.payment.support.vo.OrderItemVO;
 import com.chua.payment.support.vo.OrderStateLogVO;
 import com.chua.payment.support.vo.OrderVO;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,7 +64,10 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import com.chua.common.support.utils.IdUtils;
 import com.chua.common.support.utils.ObjectUtils;
 
@@ -80,6 +86,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        * 订单映射器
        */
     private final PaymentOrderMapper orderMapper;
+      /**
+        * 订单商品明细映射器
+        */
+    private final OrderItemMapper orderItemMapper;
       /**
        * 商户映射器
        */
@@ -164,7 +174,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                * @param channel 渠道
                */
             assertSameBusinessOrder(existing, dto, channel);
-            return convertToVO(existing);
+            return convertToVO(existing, null);
         }
 
         BigDecimal payableAmount = dto.orderAmount();
@@ -231,7 +241,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                    * @param channel 渠道
                    */
                 assertSameBusinessOrder(duplicated, dto, channel);
-                return convertToVO(duplicated);
+                return convertToVO(duplicated, null);
             }
             throw new PaymentException("业务订单号已存在，订单创建失败", e);
         }
@@ -256,7 +266,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 order.getSubject()
         ));
 
-        return convertToVO(order);
+        return convertToVO(order, null);
     }
 
     @Override
@@ -266,7 +276,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        * @return 返回值
       */
     public OrderVO getOrder(Long id) {
-        return convertToVO(requireOrder(id));
+        return convertToVO(requireOrder(id), null);
     }
 
     @Override
@@ -286,8 +296,11 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             wrapper.eq(PaymentOrder::getStatus, request.status());
         }
         Page<PaymentOrder> orderPage = orderMapper.selectPage(new Page<>(request.page(), request.size()), wrapper);
+        Map<Long, List<OrderItem>> itemsByOrder = loadItemsByOrderIds(
+                orderPage.getRecords().stream().map(PaymentOrder::getId).toList());
         Page<OrderVO> voPage = new Page<>(request.page(), request.size(), orderPage.getTotal());
-        voPage.setRecords(orderPage.getRecords().stream().map(this::convertToVO).toList());
+        voPage.setRecords(orderPage.getRecords().stream()
+                .map(order -> convertToVO(order, itemsByOrder.get(order.getId()))).toList());
         return voPage;
     }
 
@@ -458,7 +471,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                */
             cancelOrder(id, "channel-sync", firstNonBlank(result.message(), "渠道返回订单关闭"));
         }
-        return convertToVO(requireOrder(id));
+        return convertToVO(requireOrder(id), null);
     }
 
     @Override
@@ -1995,7 +2008,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        * @param order 订单
        * @return 转换后的订单视图对象
        */
-    private OrderVO convertToVO(PaymentOrder order) {
+    private OrderVO convertToVO(PaymentOrder order, List<OrderItem> items) {
         Merchant merchant = merchantMapper.selectById(order.getMerchantId());
         MerchantChannel channel = order.getChannelId() != null ? merchantChannelMapper.selectById(order.getChannelId()) : null;
         return new OrderVO(
@@ -2028,7 +2041,63 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 order.getRemark(),
                 order.getDeleted(),
                 order.getCreatedAt(),
-                order.getUpdatedAt());
+                order.getUpdatedAt(),
+                toItemVOs(order.getId(), items));
+    }
+
+      /**
+        * 订单明细列表转视图对象（items 为空时按订单单查，避免列表页 N+1）
+        *
+        * @param orderId 订单标识
+        * @param items   预加载明细（可为 null）
+        * @return 明细视图对象列表
+        */
+    private List<OrderItemVO> toItemVOs(Long orderId, List<OrderItem> items) {
+        List<OrderItem> rows = items != null ? items : orderItemMapper.selectList(
+                new LambdaQueryWrapper<OrderItem>()
+                        .eq(OrderItem::getOrderId, orderId)
+                        .orderByAsc(OrderItem::getId));
+        return rows.stream().map(this::toItemVO).toList();
+    }
+
+      /**
+        * 订单明细实体转视图对象
+        *
+        * @param item 明细实体
+        * @return 明细视图对象
+        */
+    private OrderItemVO toItemVO(OrderItem item) {
+        return new OrderItemVO(
+                item.getId(),
+                item.getProductId(),
+                item.getProductName(),
+                item.getUnitPrice(),
+                item.getQuantity(),
+                null, // 计量单位取自商品扩展表，product 域恢复后按 productId 批量补，缺失前端回落「件」
+                item.getLineAmount(),
+                item.getDiscountAmount(),
+                item.getSource(),
+                item.getCreatedAt());
+    }
+
+      /**
+        * 批量预加载订单明细（按订单分组，单页一次查询）
+        *
+        * @param orderIds 订单标识列表
+        * @return 订单标识 → 明细列表
+        */
+    private Map<Long, List<OrderItem>> loadItemsByOrderIds(List<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty()) {
+            return Map.of();
+        }
+        List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+                .in(OrderItem::getOrderId, orderIds)
+                .orderByAsc(OrderItem::getId));
+        Map<Long, List<OrderItem>> grouped = new HashMap<>(orderIds.size());
+        for (OrderItem item : items) {
+            grouped.computeIfAbsent(item.getOrderId(), key -> new ArrayList<OrderItem>()).add(item);
+        }
+        return grouped;
     }
 
       /**

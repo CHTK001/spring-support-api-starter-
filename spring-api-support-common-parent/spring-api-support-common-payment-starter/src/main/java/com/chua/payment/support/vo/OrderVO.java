@@ -3,6 +3,7 @@ package com.chua.payment.support.vo;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 订单视图对象
@@ -37,6 +38,7 @@ import java.time.LocalDateTime;
  * @param deleted            删除标记
  * @param createdAt          创建时间
  * @param updatedAt          更新时间
+ * @param items              订单商品明细（无明细为空列表）
  * @since 2026-03-18
  * @author CH
  */
@@ -70,7 +72,8 @@ public record OrderVO(
         String remark,
         Integer deleted,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt) implements Serializable {
+        LocalDateTime updatedAt,
+        List<OrderItemVO> items) implements Serializable {
 
     private static final long serialVersionUID = 1L; // 序列化版本uid
 }
