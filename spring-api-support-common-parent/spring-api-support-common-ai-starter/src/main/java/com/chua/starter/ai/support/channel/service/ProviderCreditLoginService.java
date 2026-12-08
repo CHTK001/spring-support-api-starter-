@@ -1193,8 +1193,11 @@ public class ProviderCreditLoginService {
      */
     private LiveLoginHandle openProxyLiveLogin(SysAccountChannel entity, LiveProxyServer proxy,
                                                LoginHooks hooks, String loginUrl) throws IOException {
+        // 会话令牌与代理会话令牌必须是同一个值：页面注入脚本上报捕获数据时走
+        // /live/p/{token}/__chua_capture，回调按该令牌在 liveSessions 里找会话；
+        // 两边各生成一个令牌会导致捕获永远落不到会话上（代理模式截获 100% 丢失）
         String sessionToken = UUID.randomUUID().toString().replace("-", "");
-        String publicPath = proxy.open(loginUrl, proxyCaptureScript(hooks));
+        String publicPath = proxy.open(loginUrl, sessionToken, proxyCaptureScript(hooks));
         LiveSession session = new LiveSession(sessionToken, entity.getProviderId(), null, null,
                 hooks, hooks.capturePattern());
         session.proxy = proxy;
