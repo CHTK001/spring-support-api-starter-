@@ -2,9 +2,9 @@ package com.chua.payment.support.lock;
 
 import com.chua.common.support.concurrent.lock.LockFlow;
 import com.chua.common.support.concurrent.lock.LockProvider;
+import com.chua.payment.support.configuration.PaymentStockProperties;
 import com.chua.payment.support.exception.PaymentException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -28,16 +28,18 @@ import java.util.function.Supplier;
 public class PaymentLockSupport {
 
     /**
-     * 锁类型，对应 LockProvider SPI 名称；默认单机 object 锁
+     * 库存业务配置（锁类型/等待时间）
      */
-    @Value("${plugin.payment.lock.type:object}")
-    private String lockType;
+    private final PaymentStockProperties properties;
 
     /**
-     * 获取锁的最长等待时间（毫秒）
+     * 构造业务锁门面。
+     *
+     * @param properties 库存业务配置
      */
-    @Value("${plugin.payment.lock.wait-millis:3000}")
-    private int waitMillis;
+    public PaymentLockSupport(PaymentStockProperties properties) {
+        this.properties = properties;
+    }
 
     /**
      * 返回当前生效的锁类型，供启动日志/诊断使用。
@@ -45,7 +47,7 @@ public class PaymentLockSupport {
      * @return 锁类型
      */
     public String getLockType() {
-        return lockType;
+        return properties.getLock().getType();
     }
 
     /**
@@ -57,6 +59,8 @@ public class PaymentLockSupport {
      * @return 任务结果
      */
     public <T> T execute(String key, Supplier<T> action) {
+        String lockType = properties.getLock().getType();
+        int waitMillis = properties.getLock().getWaitMillis();
         LockProvider provider = LockFlow.of(key)
                 .lockType(lockType)
                 .waitTime(waitMillis)

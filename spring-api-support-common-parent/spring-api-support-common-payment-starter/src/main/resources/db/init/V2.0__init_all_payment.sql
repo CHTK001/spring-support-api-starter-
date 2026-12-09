@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS `pay_wallet_account` (
   `pay_wallet_account_user_id` BIGINT NOT NULL COMMENT '用户ID',
   `pay_wallet_account_available_balance` DECIMAL(18,2) NOT NULL DEFAULT 0 COMMENT '可用余额',
   `pay_wallet_account_frozen_balance` DECIMAL(18,2) NOT NULL DEFAULT 0 COMMENT '冻结余额',
+  `pay_wallet_account_coupon_frozen_amount` DECIMAL(18,2) NOT NULL DEFAULT 0 COMMENT '优惠券冻结金额（不可提现）',
+  `pay_wallet_account_version` INT NOT NULL DEFAULT 0 COMMENT '版本号',
   `pay_wallet_account_status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态:1启用 0禁用',
   `pay_wallet_account_created_at` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `pay_wallet_account_updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',

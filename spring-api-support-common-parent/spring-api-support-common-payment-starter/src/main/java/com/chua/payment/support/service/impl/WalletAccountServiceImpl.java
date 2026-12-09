@@ -22,6 +22,7 @@ import com.chua.payment.support.mapper.WalletAccountLogMapper;
 import com.chua.payment.support.mapper.WalletAccountMapper;
 import com.chua.payment.support.service.WalletAccountService;
 import com.chua.payment.support.service.WalletLimitService;
+import com.chua.payment.support.vo.WalletAccountPageVO;
 import com.chua.payment.support.vo.WalletAccountVO;
 import com.chua.starter.common.support.strategy.template.IdempotentTemplate;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +35,13 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import com.chua.common.support.utils.IdUtils;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
   * 钱包账户服务实现，负责钱包充值、转账、提现、退款等资金操作。
@@ -524,6 +531,47 @@ public class WalletAccountServiceImpl implements WalletAccountService {
             wrapper.eq(WalletAccount::getMerchantId, merchantId);
         }
         return walletAccountMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+    }
+
+    @Override
+    /**
+     * 分页查询钱包账户视图（带商户名称、券冻结与可提现余额）。
+     *
+     * @param pageNum 页码
+     * @param pageSize 每页大小
+     * @param merchantId 商户标识
+     * @return 账户视图分页
+     */
+    public Page<WalletAccountPageVO> pageAccountViews(int pageNum, int pageSize, Long merchantId) {
+        Page<WalletAccount> source = pageAccounts(pageNum, pageSize, merchantId);
+        List<WalletAccount> records = source.getRecords();
+        Map<Long, String> merchantNames = Collections.emptyMap();
+        List<Long> merchantIds = records.stream()
+                .map(WalletAccount::getMerchantId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (!merchantIds.isEmpty()) {
+            merchantNames = merchantMapper.selectBatchIds(merchantIds).stream()
+                    .filter(item -> item.getId() != null)
+                    .collect(Collectors.toMap(Merchant::getId,
+                            item -> StringUtils.hasText(item.getMerchantName()) ? item.getMerchantName() : "",
+                            (left, right) -> left));
+        }
+        List<WalletAccountPageVO> rows = new ArrayList<>(records.size());
+        for (WalletAccount account : records) {
+            BigDecimal available = account.getAvailableBalance() == null ? BigDecimal.ZERO : account.getAvailableBalance();
+            BigDecimal frozen = account.getFrozenBalance() == null ? BigDecimal.ZERO : account.getFrozenBalance();
+            BigDecimal coupon = account.getCouponFrozenAmount() == null ? BigDecimal.ZERO : account.getCouponFrozenAmount();
+            BigDecimal withdrawable = available.subtract(coupon).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+            rows.add(new WalletAccountPageVO(account.getId(), account.getMerchantId(),
+                    merchantNames.get(account.getMerchantId()), account.getUserId(), null,
+                    available, frozen, coupon, withdrawable, account.getStatus(),
+                    null, account.getCreatedAt(), account.getUpdatedAt()));
+        }
+        Page<WalletAccountPageVO> result = new Page<>(source.getCurrent(), source.getSize(), source.getTotal());
+        result.setRecords(rows);
+        return result;
     }
 
     @Override

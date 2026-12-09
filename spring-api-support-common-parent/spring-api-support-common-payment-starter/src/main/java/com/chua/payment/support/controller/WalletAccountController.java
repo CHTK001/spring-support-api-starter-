@@ -6,6 +6,7 @@ import com.chua.payment.support.dto.WalletLogQueryRequest;
 import com.chua.payment.support.dto.WalletRechargeDTO;
 import com.chua.payment.support.entity.WalletAccountLog;
 import com.chua.payment.support.service.WalletAccountService;
+import com.chua.payment.support.vo.WalletAccountPageVO;
 import com.chua.payment.support.vo.WalletAccountVO;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
@@ -42,6 +43,21 @@ public class WalletAccountController {
     public ReturnResult<WalletAccountVO> getAccount(@RequestParam Long merchantId,
                                               @RequestParam Long userId) {
         return ReturnResult.ok(walletAccountService.getAccount(merchantId, userId));
+    }
+
+    @GetMapping("/account/page")
+    /**
+     * 分页查询钱包账户（带商户名称、券冻结与可提现余额）。
+     *
+     * @param pageNum    页码
+     * @param pageSize   每页条数
+     * @param merchantId 商户标识（可选）
+     * @return 钱包账户分页结果
+     */
+    public ReturnPageResult<WalletAccountPageVO> pageAccounts(@RequestParam(defaultValue = "1") int pageNum,
+                                                              @RequestParam(defaultValue = "10") int pageSize,
+                                                              @RequestParam(required = false) Long merchantId) {
+        return PageResultUtils.ok(walletAccountService.pageAccountViews(pageNum, pageSize, merchantId));
     }
 
     @PostMapping("/account/recharge")

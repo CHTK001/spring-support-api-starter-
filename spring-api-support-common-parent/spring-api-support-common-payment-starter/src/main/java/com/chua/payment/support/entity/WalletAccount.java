@@ -50,6 +50,18 @@ public class WalletAccount {
      */
     private BigDecimal frozenBalance;
 
+    @TableField("pay_wallet_account_coupon_frozen_amount")
+    /**
+     * 优惠券冻结金额（不可提现）
+     */
+    private BigDecimal couponFrozenAmount;
+
+    @TableField("pay_wallet_account_version")
+    /**
+     * 版本号（存量库已有列，仅映射不做乐观锁判定）
+     */
+    private Integer version;
+
     @TableField("pay_wallet_account_status")
     /**
      * 账户状态

@@ -13,6 +13,7 @@ import com.chua.payment.support.dto.WalletWithdrawDTO;
 import com.chua.payment.support.dto.WalletWithdrawRequest;
 import com.chua.payment.support.entity.WalletAccountLog;
 import com.chua.payment.support.entity.WalletAccount;
+import com.chua.payment.support.vo.WalletAccountPageVO;
 import com.chua.payment.support.vo.WalletAccountVO;
 
 import java.math.BigDecimal;
@@ -118,6 +119,16 @@ public interface WalletAccountService {
      * @return 钱包账户分页结果
      */
     Page<WalletAccount> pageAccounts(int pageNum, int pageSize, Long merchantId);
+
+    /**
+     * 分页查询钱包账户视图（带商户名称、券冻结与可提现余额）。
+     *
+     * @param pageNum    页码
+     * @param pageSize   每页大小
+     * @param merchantId 商户标识（可选）
+     * @return 钱包账户视图分页结果
+     */
+    Page<WalletAccountPageVO> pageAccountViews(int pageNum, int pageSize, Long merchantId);
 
     /**
      * 冻结账户。

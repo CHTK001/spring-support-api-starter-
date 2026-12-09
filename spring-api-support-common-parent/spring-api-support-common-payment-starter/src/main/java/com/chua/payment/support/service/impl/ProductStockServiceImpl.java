@@ -10,6 +10,7 @@ import com.chua.payment.support.entity.Product;
 import com.chua.payment.support.entity.ProductStock;
 import com.chua.payment.support.entity.ProductStockLog;
 import com.chua.payment.support.exception.PaymentException;
+import com.chua.payment.support.lock.PaymentIdempotentSupport;
 import com.chua.payment.support.lock.PaymentLockSupport;
 import com.chua.payment.support.mapper.ProductMapper;
 import com.chua.payment.support.mapper.ProductStockMapper;
@@ -55,6 +56,7 @@ public class ProductStockServiceImpl implements ProductStockService {
     private final ProductMapper productMapper;
     private final ObjectProvider<AuthService> authServiceProvider;
     private final PaymentLockSupport lockSupport;
+    private final PaymentIdempotentSupport idempotentSupport;
 
     @Override
     public Page<ProductStockVO> page(StockQueryDTO query) {
@@ -164,7 +166,19 @@ public class ProductStockServiceImpl implements ProductStockService {
         if (safety.signum() < 0) {
             throw new PaymentException("安全库存不能为负数");
         }
-        return lockSupport.execute(stockLockKey(productId), () -> doSet(productId, command, safety));
+        return lockSupport.execute(stockLockKey(productId), () -> {
+            if (StringUtils.hasText(command.requestId())) {
+                ProductStockVO applied = idempotentSupport.execute(
+                        "set:" + productId + ":" + command.requestId(),
+                        () -> doSet(productId, command, safety));
+                if (applied != null) {
+                    return applied;
+                }
+                // 重复请求：返回当前库存作为幂等响应，不重复改库
+                return toVO(productMapper.selectById(productId), findByProductId(productId));
+            }
+            return doSet(productId, command, safety);
+        });
     }
 
     private ProductStockVO doSet(Long productId, StockSetCommand command, BigDecimal safety) {
@@ -191,7 +205,19 @@ public class ProductStockServiceImpl implements ProductStockService {
         if (command == null || command.delta() == null || command.delta().signum() == 0) {
             throw new PaymentException("增减数量不能为空或零");
         }
-        return lockSupport.execute(stockLockKey(productId), () -> doAdjust(productId, command));
+        return lockSupport.execute(stockLockKey(productId), () -> {
+            if (StringUtils.hasText(command.requestId())) {
+                ProductStockVO applied = idempotentSupport.execute(
+                        "adjust:" + productId + ":" + command.requestId(),
+                        () -> doAdjust(productId, command));
+                if (applied != null) {
+                    return applied;
+                }
+                // 重复请求：返回当前库存作为幂等响应，不重复扣减/入库
+                return toVO(productMapper.selectById(productId), findByProductId(productId));
+            }
+            return doAdjust(productId, command);
+        });
     }
 
     private ProductStockVO doAdjust(Long productId, StockAdjustCommand command) {
