@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *         wait-millis: 3000
  *       idempotent:
  *         enabled: true
- *         type: kv            # kv（KvEngine）/ memory
+ *         type: kv            # kv（KvEngine CAS + TTL）/ lock（LockProvider + KV 状态）/ memory
  *         ttl-seconds: 600
  *         key-prefix: payment:stock:idempotent
  * }</pre>
