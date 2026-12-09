@@ -59,11 +59,26 @@ public class PaymentIdempotentSupport {
      */
     public <T> T execute(String key, Supplier<T> action) {
         PaymentStockProperties.Idempotent config = properties.getIdempotent();
+        return execute(config.getKeyPrefix(), key, action);
+    }
+
+    /**
+     * 按显式键前缀执行幂等任务（钱包等业务域与库存共用同一门户，但键空间必须分开）。
+     *
+     * @param keyPrefix 键前缀
+     * @param key       业务幂等键
+     * @param action    待执行任务
+     * @param <T>       返回值类型
+     * @return 任务结果；重复/处理中返回 null
+     */
+    public <T> T execute(String keyPrefix, String key, Supplier<T> action) {
+        PaymentStockProperties.Idempotent config = properties.getIdempotent();
         if (!config.isEnabled() || !StringUtils.hasText(key)) {
             return action.get();
         }
         long ttlSeconds = Math.max(1, config.getTtlSeconds());
-        IdempotentFlow flow = IdempotentFlow.of(config.getKeyPrefix() + ":" + key)
+        String prefix = StringUtils.hasText(keyPrefix) ? keyPrefix : config.getKeyPrefix();
+        IdempotentFlow flow = IdempotentFlow.of(prefix + ":" + key)
                 .ttl(Duration.ofSeconds(ttlSeconds))
                 .provider(resolveProvider());
         return flow.execute(action);

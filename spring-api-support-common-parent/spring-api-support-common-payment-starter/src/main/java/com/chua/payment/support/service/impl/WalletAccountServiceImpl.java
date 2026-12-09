@@ -17,6 +17,8 @@ import com.chua.payment.support.entity.WalletAccount;
 import com.chua.payment.support.entity.WalletAccountLog;
 import com.chua.payment.support.enums.MerchantStatus;
 import com.chua.payment.support.exception.PaymentException;
+import com.chua.payment.support.lock.PaymentIdempotentSupport;
+import com.chua.payment.support.lock.PaymentLockSupport;
 import com.chua.payment.support.mapper.MerchantMapper;
 import com.chua.payment.support.mapper.WalletAccountLogMapper;
 import com.chua.payment.support.mapper.WalletAccountMapper;
@@ -75,9 +77,17 @@ public class WalletAccountServiceImpl implements WalletAccountService {
       */
     private final WalletLimitService walletLimitService;
      /**
-      * 幂等模板
+      * 幂等模板（提现冻结等独立键仍在使用）
       */
     private final IdempotentTemplate idempotentTemplate;
+    /**
+     * 幂等门户：复用 utils-common 的 IdempotentFlow，替代旧的 Redis 抢占
+     */
+    private final PaymentIdempotentSupport paymentIdempotentSupport;
+    /**
+     * 账户级业务锁：同一账户的资金变动串行，避免余额 CAS 高并发互相打架
+     */
+    private final PaymentLockSupport paymentLockSupport;
 
     @Override
      /**
@@ -701,68 +711,76 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           */
         requireWalletEnabledMerchant(merchantId);
 
-         // Redis 分布式幂等检查
-        String idempotentKey = "payment:idempotent:wallet:" + bizType + ":" + merchantId + ":" + userId + ":" + bizNo;
-        if (!idempotentTemplate.tryAcquire(idempotentKey, 10, TimeUnit.MINUTES)) {
-            WalletAccount account = requireAccount(merchantId, userId, createIfAbsent);
-            return account;
+        // 幂等 + 账户级串行：同一业务单号只生效一次；不同业务单号在同一账户上顺序执行，
+        // 避免余额 CAS 在高并发下互相抢占，把合法请求误判成失败。
+        String idempotentKey = bizType + ":" + merchantId + ":" + userId + ":" + bizNo;
+        WalletAccount applied = paymentIdempotentSupport.execute(
+                "payment:wallet:idempotent",
+                idempotentKey,
+                () -> paymentLockSupport.execute(
+                        "payment:wallet:account:" + merchantId + ":" + userId,
+                        () -> doApplyChange(bizType, bizNo, merchantId, userId, amount, increase, createIfAbsent, operator, remark)));
+        if (applied != null) {
+            return applied;
         }
+        // 同一业务单号已处理：返回当前余额，不重复记账
+        return requireAccount(merchantId, userId, createIfAbsent);
+    }
 
-         // DB 级幂等兜底（防止 Redis 不可用或过期导致重复处理）
+    /**
+     * 真正执行余额变更；DB 日志作为跨实例幂等兜底，余额仍保留 CAS 防止跨实例并发。
+     */
+    private WalletAccount doApplyChange(String bizType,
+                                        String bizNo,
+                                        Long merchantId,
+                                        Long userId,
+                                        BigDecimal amount,
+                                        boolean increase,
+                                        boolean createIfAbsent,
+                                        String operator,
+                                        String remark) {
         WalletAccountLog existing = getLog(bizType, merchantId, userId, bizNo);
         if (existing != null) {
-            idempotentTemplate.release(idempotentKey);
-            WalletAccount account = requireAccount(merchantId, userId, createIfAbsent);
-            return account;
+            return requireAccount(merchantId, userId, createIfAbsent);
         }
-
-        try {
-            for (int i = 0; i < 5; i++) {
-                WalletAccount account = requireAccount(merchantId, userId, createIfAbsent);
-                 /**
-                  * 校验账户已启用
-                  * @param account 账户
-                  */
-                ensureAccountEnabled(account);
-                BigDecimal before = scale(account.getAvailableBalance());
-                BigDecimal delta = scale(amount);
-                BigDecimal after = increase ? before.add(delta) : before.subtract(delta);
-                if (!increase && before.compareTo(delta) < 0) {
-                    throw new PaymentException("钱包余额不足");
-                }
-
-                int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
-                        .eq(WalletAccount::getId, account.getId())
-                        .eq(WalletAccount::getAvailableBalance, before)
-                        .set(WalletAccount::getAvailableBalance, after));
-                if (updated <= 0) {
-                    continue;
-                }
-
-                WalletAccountLog log = new WalletAccountLog();
-                log.setMerchantId(merchantId);
-                log.setUserId(userId);
-                log.setBizType(bizType);
-                log.setBizNo(bizNo);
-                log.setChangeType(increase ? "IN" : "OUT");
-                log.setChangeAmount(delta);
-                log.setBalanceBefore(before);
-                log.setBalanceAfter(after);
-                log.setOperator(StringUtils.hasText(operator) ? operator : "system");
-                log.setRemark(remark);
-                walletAccountLogMapper.insert(log);
-
-                idempotentTemplate.complete(idempotentKey, true);
-
-                WalletAccount refreshed = walletAccountMapper.selectById(account.getId());
-                return refreshed;
+        for (int i = 0; i < 5; i++) {
+            WalletAccount account = requireAccount(merchantId, userId, createIfAbsent);
+             /**
+              * 校验账户已启用
+              * @param account 账户
+              */
+            ensureAccountEnabled(account);
+            BigDecimal before = scale(account.getAvailableBalance());
+            BigDecimal delta = scale(amount);
+            BigDecimal after = increase ? before.add(delta) : before.subtract(delta);
+            if (!increase && before.compareTo(delta) < 0) {
+                throw new PaymentException("钱包余额不足");
             }
 
-            throw new PaymentException("钱包余额更新失败，请稍后重试");
-        } catch (RuntimeException e) {
-            idempotentTemplate.release(idempotentKey);
-            throw e;
+            int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
+                    .eq(WalletAccount::getId, account.getId())
+                    .eq(WalletAccount::getAvailableBalance, before)
+                    .set(WalletAccount::getAvailableBalance, after));
+            if (updated <= 0) {
+                continue;
+            }
+
+            WalletAccountLog log = new WalletAccountLog();
+            log.setMerchantId(merchantId);
+            log.setUserId(userId);
+            log.setBizType(bizType);
+            log.setBizNo(bizNo);
+            log.setChangeType(increase ? "IN" : "OUT");
+            log.setChangeAmount(delta);
+            log.setBalanceBefore(before);
+            log.setBalanceAfter(after);
+            log.setOperator(StringUtils.hasText(operator) ? operator : "system");
+            log.setRemark(remark);
+            walletAccountLogMapper.insert(log);
+
+            return walletAccountMapper.selectById(account.getId());
         }
+        throw new PaymentException("钱包余额更新失败，请稍后重试");
     }
 
      /**
