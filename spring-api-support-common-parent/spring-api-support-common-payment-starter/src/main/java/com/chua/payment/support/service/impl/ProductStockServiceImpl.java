@@ -10,6 +10,7 @@ import com.chua.payment.support.entity.Product;
 import com.chua.payment.support.entity.ProductStock;
 import com.chua.payment.support.entity.ProductStockLog;
 import com.chua.payment.support.exception.PaymentException;
+import com.chua.payment.support.lock.PaymentLockSupport;
 import com.chua.payment.support.mapper.ProductMapper;
 import com.chua.payment.support.mapper.ProductStockMapper;
 import com.chua.payment.support.mapper.ProductStockLogMapper;
@@ -53,6 +54,7 @@ public class ProductStockServiceImpl implements ProductStockService {
     private final ProductStockLogMapper productStockLogMapper;
     private final ProductMapper productMapper;
     private final ObjectProvider<AuthService> authServiceProvider;
+    private final PaymentLockSupport lockSupport;
 
     @Override
     public Page<ProductStockVO> page(StockQueryDTO query) {
@@ -132,6 +134,10 @@ public class ProductStockServiceImpl implements ProductStockService {
         if (productId == null) {
             throw new PaymentException("商品标识不能为空");
         }
+        return lockSupport.execute(stockLockKey(productId), () -> doEnsure(productId));
+    }
+
+    private ProductStockVO doEnsure(Long productId) {
         ProductStock stock = findByProductId(productId);
         if (stock != null) {
             return toVO(productMapper.selectById(productId), stock);
@@ -158,6 +164,10 @@ public class ProductStockServiceImpl implements ProductStockService {
         if (safety.signum() < 0) {
             throw new PaymentException("安全库存不能为负数");
         }
+        return lockSupport.execute(stockLockKey(productId), () -> doSet(productId, command, safety));
+    }
+
+    private ProductStockVO doSet(Long productId, StockSetCommand command, BigDecimal safety) {
         ProductStock stock = findByProductId(productId);
         if (stock == null) {
             throw new PaymentException("商品库存记录不存在: " + productId);
@@ -181,6 +191,10 @@ public class ProductStockServiceImpl implements ProductStockService {
         if (command == null || command.delta() == null || command.delta().signum() == 0) {
             throw new PaymentException("增减数量不能为空或零");
         }
+        return lockSupport.execute(stockLockKey(productId), () -> doAdjust(productId, command));
+    }
+
+    private ProductStockVO doAdjust(Long productId, StockAdjustCommand command) {
         ProductStock before = findByProductId(productId);
         int updated = productStockMapper.adjust(productId, command.delta());
         if (updated == 0) {
@@ -209,6 +223,10 @@ public class ProductStockServiceImpl implements ProductStockService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int initMissing() {
+        return lockSupport.execute("payment:stock:init-missing", this::doInitMissing);
+    }
+
+    private int doInitMissing() {
         List<Product> products = productMapper.selectList(new LambdaQueryWrapper<Product>()
                 .eq(Product::getDeleted, 0));
         if (products.isEmpty()) {
@@ -237,8 +255,21 @@ public class ProductStockServiceImpl implements ProductStockService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void removeForProduct(Long productId) {
-        productStockMapper.delete(new LambdaQueryWrapper<ProductStock>()
-                .eq(ProductStock::getProductId, productId));
+        if (productId == null) {
+            return;
+        }
+        lockSupport.execute(stockLockKey(productId), () -> productStockMapper.delete(new LambdaQueryWrapper<ProductStock>()
+                .eq(ProductStock::getProductId, productId)));
+    }
+
+    /**
+     * 库存业务锁名称：同一商品的全部库存变更串行执行。
+     *
+     * @param productId 商品标识
+     * @return 锁名称
+     */
+    private static String stockLockKey(Long productId) {
+        return "payment:stock:" + (productId == null ? "unknown" : productId);
     }
 
     private ProductStock findByProductId(Long productId) {
