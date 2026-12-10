@@ -3,6 +3,7 @@ package com.chua.payment.support.channel.impl;
 import com.chua.payment.support.channel.PaymentChannel;
 import com.chua.payment.support.channel.PaymentRequest;
 import com.chua.payment.support.channel.PaymentResult;
+import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.entity.MerchantChannel;
 import com.chua.payment.support.provider.PaymentProviderGatewayRegistry;
 import com.chua.payment.support.service.MerchantChannelService;
@@ -23,11 +24,13 @@ public class AlipayWapPaymentChannel extends AlipayWebPaymentChannel implements 
      * @param merchantChannelService merchant 通道服务
      * @param objectMapper 对象映射器
      * @param providerGatewayRegistry 提供方 gateway 注册表
+     * @param alipayPlatformSettings 支付宝接入参数平台默认值解析器
      */
     public AlipayWapPaymentChannel(MerchantChannelService merchantChannelService,
                                    ObjectMapper objectMapper,
-                                   PaymentProviderGatewayRegistry providerGatewayRegistry) {
-        super(merchantChannelService, objectMapper, providerGatewayRegistry);
+                                   PaymentProviderGatewayRegistry providerGatewayRegistry,
+                                   AlipayPlatformSettings alipayPlatformSettings) {
+        super(merchantChannelService, objectMapper, providerGatewayRegistry, alipayPlatformSettings);
     }
 
     @Override

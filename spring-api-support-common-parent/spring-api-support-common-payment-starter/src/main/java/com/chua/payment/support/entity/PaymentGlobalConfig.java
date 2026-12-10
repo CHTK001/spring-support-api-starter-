@@ -87,4 +87,70 @@ public class PaymentGlobalConfig {
      * 金额是否始终明文展示：true-明文 false-脱敏（默认）
      */
     private Boolean paymentAmountAlwaysVisible;
+
+    @TableField("pay_global_config_alipay_app_id")
+    /**
+     * 支付宝应用 APPID（平台默认，渠道未填时回落）
+     */
+    private String alipayAppId;
+
+    @TableField("pay_global_config_alipay_private_key")
+    /**
+     * 支付宝应用私钥（密文，平台默认）
+     */
+    private String alipayPrivateKey;
+
+    @TableField("pay_global_config_alipay_public_key")
+    /**
+     * 支付宝公钥（平台默认）
+     */
+    private String alipayPublicKey;
+
+    @TableField("pay_global_config_alipay_sandbox")
+    /**
+     * 平台默认是否走沙箱网关：true-沙箱 false-生产
+     */
+    private Boolean alipaySandbox;
+
+    @TableField("pay_global_config_alipay_server_url")
+    /**
+     * 支付宝网关地址（留空按沙箱开关解析）
+     */
+    private String alipayServerUrl;
+
+    @TableField("pay_global_config_alipay_sign_type")
+    /**
+     * 签名类型
+     */
+    private String alipaySignType;
+
+    @TableField("pay_global_config_alipay_charset")
+    /**
+     * 报文字符集
+     */
+    private String alipayCharset;
+
+    @TableField("pay_global_config_alipay_format")
+    /**
+     * 报文格式
+     */
+    private String alipayFormat;
+
+    @TableField("pay_global_config_alipay_connect_timeout")
+    /**
+     * 连接超时（毫秒）
+     */
+    private Integer alipayConnectTimeout;
+
+    @TableField("pay_global_config_alipay_read_timeout")
+    /**
+     * 读取超时（毫秒）
+     */
+    private Integer alipayReadTimeout;
+
+    @TableField("pay_global_config_alipay_keep_alive_duration")
+    /**
+     * 连接保活时长（毫秒，支付宝 SDK 上限 60000）
+     */
+    private Long alipayKeepAliveDuration;
 }

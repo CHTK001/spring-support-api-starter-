@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.utils.IdUtils;
 import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.dto.ReconciliationDiffQueryDTO;
 import com.chua.payment.support.dto.ReconciliationStatementQueryDTO;
 import com.chua.payment.support.dto.ReconciliationTriggerDTO;
@@ -129,6 +130,10 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
      */
     private final PaymentProviderGatewayRegistry providerGatewayRegistry;
     /**
+     * 支付宝接入参数平台默认值解析器
+     */
+    private final AlipayPlatformSettings alipayPlatformSettings;
+    /**
      * HTTP 客户端（账单文件下载，线程安全可复用）
      */
     private final HttpClient httpClient;
@@ -143,6 +148,7 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
      * @param statementMapper         对账单映射器
      * @param diffMapper              对账差异映射器
      * @param providerGatewayRegistry 支付渠道网关注册表
+     * @param alipayPlatformSettings  支付宝接入参数平台默认值解析器
      */
     public ReconciliationServiceImpl(MerchantChannelService merchantChannelService,
                                      ObjectMapper objectMapper,
@@ -150,13 +156,15 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
                                      TransactionRecordMapper transactionRecordMapper,
                                      ReconciliationStatementMapper statementMapper,
                                      ReconciliationDiffMapper diffMapper,
-                                     PaymentProviderGatewayRegistry providerGatewayRegistry) {
+                                     PaymentProviderGatewayRegistry providerGatewayRegistry,
+                                     AlipayPlatformSettings alipayPlatformSettings) {
         super(merchantChannelService, objectMapper);
         this.merchantChannelMapper = merchantChannelMapper;
         this.transactionRecordMapper = transactionRecordMapper;
         this.statementMapper = statementMapper;
         this.diffMapper = diffMapper;
         this.providerGatewayRegistry = providerGatewayRegistry;
+        this.alipayPlatformSettings = alipayPlatformSettings;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(30))
                 .followRedirects(HttpClient.Redirect.NORMAL)
@@ -949,14 +957,18 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
      */
     private AliyunAlipayProperties buildAlipayProperties(MerchantChannel channel) {
         AliyunAlipayProperties properties = new AliyunAlipayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "支付宝应用ID不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "支付宝私钥不能为空"));
-        properties.setAlipayPublicKey(requiredText(channel.getPublicKey(), "支付宝公钥不能为空"));
+        properties.setAppId(channel.getAppId());
+        properties.setPrivateKey(decryptValue(channel.getPrivateKey()));
+        properties.setAlipayPublicKey(channel.getPublicKey());
         properties.setSandbox(channel.getSandboxMode() != null && channel.getSandboxMode() == 1);
         properties.setServerUrl(extText(channel, "serverUrl"));
         properties.setCharset(firstNonBlank(extText(channel, "charset"), "UTF-8"));
         properties.setFormat(firstNonBlank(extText(channel, "format"), "json"));
         properties.setSignType(firstNonBlank(extText(channel, "signType"), "RSA2"));
+        alipayPlatformSettings.applyDefaults(properties, channel);
+        requiredText(properties.getAppId(), "支付宝应用ID不能为空");
+        requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
+        requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
         return properties;
     }
 

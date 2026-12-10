@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.utils.IdUtils;
 import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.dto.ProfitSharingOrderQueryDTO;
 import com.chua.payment.support.dto.ProfitSharingReturnDTO;
 import com.chua.payment.support.entity.Merchant;
@@ -117,6 +118,11 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
     private final PaymentProviderGatewayRegistry providerGatewayRegistry;
 
     /**
+     * 支付宝接入参数平台默认值解析器
+     */
+    private final AlipayPlatformSettings alipayPlatformSettings;
+
+    /**
      * 构造分账服务实现。
      *
      * @param merchantChannelService   商户渠道服务
@@ -128,6 +134,7 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
      * @param profitSharingReceiverMapper 分账接收方映射器
      * @param profitSharingReturnMapper   分账回退映射器
      * @param providerGatewayRegistry  支付渠道网关注册表
+     * @param alipayPlatformSettings   支付宝接入参数平台默认值解析器
      */
     public ProfitSharingServiceImpl(MerchantChannelService merchantChannelService,
                                     ObjectMapper objectMapper,
@@ -137,12 +144,14 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
                                     ProfitSharingOrderMapper profitSharingOrderMapper,
                                     ProfitSharingReceiverMapper profitSharingReceiverMapper,
                                     ProfitSharingReturnMapper profitSharingReturnMapper,
-                                    PaymentProviderGatewayRegistry providerGatewayRegistry) {
+                                    PaymentProviderGatewayRegistry providerGatewayRegistry,
+                                    AlipayPlatformSettings alipayPlatformSettings) {
         super(merchantChannelService, objectMapper);
         this.merchantMapper = merchantMapper;
         this.merchantChannelMapper = merchantChannelMapper;
         this.paymentOrderMapper = paymentOrderMapper;
         this.profitSharingOrderMapper = profitSharingOrderMapper;
+        this.alipayPlatformSettings = alipayPlatformSettings;
         this.profitSharingReceiverMapper = profitSharingReceiverMapper;
         this.profitSharingReturnMapper = profitSharingReturnMapper;
         this.providerGatewayRegistry = providerGatewayRegistry;
@@ -482,14 +491,18 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
      */
     private AliyunAlipayProperties buildAlipayProperties(MerchantChannel channel) {
         AliyunAlipayProperties properties = new AliyunAlipayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "支付宝应用ID不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "支付宝私钥不能为空"));
-        properties.setAlipayPublicKey(requiredText(channel.getPublicKey(), "支付宝公钥不能为空"));
+        properties.setAppId(channel.getAppId());
+        properties.setPrivateKey(decryptValue(channel.getPrivateKey()));
+        properties.setAlipayPublicKey(channel.getPublicKey());
         properties.setSandbox(channel.getSandboxMode() != null && channel.getSandboxMode() == 1);
         properties.setServerUrl(extText(channel, "serverUrl"));
         properties.setCharset(firstNonBlank(extText(channel, "charset"), "UTF-8"));
         properties.setFormat(firstNonBlank(extText(channel, "format"), "json"));
         properties.setSignType(firstNonBlank(extText(channel, "signType"), "RSA2"));
+        alipayPlatformSettings.applyDefaults(properties, channel);
+        requiredText(properties.getAppId(), "支付宝应用ID不能为空");
+        requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
+        requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
         return properties;
     }
 

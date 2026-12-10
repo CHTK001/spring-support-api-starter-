@@ -9,6 +9,7 @@ package com.chua.payment.support.dto;
  * @param paymentAutoRefreshSeconds    支付自动刷新秒数
  * @param couponDeductWithdrawable     优惠券抵扣是否可提现
  * @param paymentAmountAlwaysVisible   金额是否始终明文展示：true-明文 false-脱敏
+ * @param alipay                       支付宝接入参数（平台默认值，null 表示不改动）
  * @param remark                       备注
  * @author CH
  * @since 4.0.0
@@ -20,5 +21,6 @@ public record PaymentGlobalConfigDTO(
         Integer paymentAutoRefreshSeconds,
         Boolean couponDeductWithdrawable,
         Boolean paymentAmountAlwaysVisible,
+        AlipaySettingsDTO alipay,
         String remark) {
 }

@@ -4,6 +4,7 @@ import com.chua.payment.support.channel.PaymentChannelRegistry;
 import com.chua.payment.support.cache.PaymentMerchantCache;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.payment.support.configuration.PaymentCipherService;
+import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.dto.ChannelConfigDTO;
 import com.chua.payment.support.entity.Merchant;
 import com.chua.payment.support.entity.MerchantChannel;
@@ -74,6 +75,8 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     private final PaymentMerchantCache merchantCache;
     /** 解析商户默认通知地址。 */
     private final PaymentCallbackUrlResolver paymentCallbackUrlResolver;
+    /** 支付宝接入参数平台默认值解析器（启用校验与客户端属性回落共用）。 */
+    private final AlipayPlatformSettings alipayPlatformSettings;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -483,21 +486,23 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
             return;
         }
         if ("ALIPAY".equals(channelType)) {
+            AlipayPlatformSettings.PlatformDefaults defaults = alipayPlatformSettings.defaultsSnapshot();
             /**
              * 必填文本校验
              * @param channel.getAppId() 获取 AppID
              */
-            requireText(channel.getAppId(), "支付宝应用ID不能为空");
+            requireText(firstText(channel.getAppId(), defaults.appId()), "支付宝应用ID不能为空");
             /**
-             * 必填文本校验
+             * 必填文本校验：渠道未配置时认平台默认（平台默认私钥不回传明文，只按是否已配置判定）
              * @param channel.getPrivateKey() 获取私钥
              */
-            requireText(channel.getPrivateKey(), "支付宝私钥不能为空");
+            requireText(firstText(channel.getPrivateKey(), defaults.privateKeyConfigured() ? "platform" : null),
+                    "支付宝私钥不能为空");
             /**
              * 必填文本校验
              * @param channel.getPublicKey() 获取公钥
              */
-            requireText(channel.getPublicKey(), "支付宝公钥不能为空");
+            requireText(firstText(channel.getPublicKey(), defaults.alipayPublicKey()), "支付宝公钥不能为空");
             return;
         }
         if ("EPAY".equals(channelType)) {

@@ -5,6 +5,7 @@ import com.chua.payment.support.dto.WechatPayNotifyDTO;
 import com.chua.payment.support.dto.WechatRefundNotifyDTO;
 import com.chua.payment.support.dto.RefundSuccessDTO;
 import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.entity.MerchantChannel;
 import com.chua.payment.support.entity.PaymentOrder;
 import com.chua.payment.support.entity.PaymentRefundOrder;
@@ -64,6 +65,10 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
       * 支付渠道网关注册表
       */
     private final PaymentProviderGatewayRegistry providerGatewayRegistry;
+     /**
+      * 支付宝接入参数平台默认值解析器
+      */
+    private final AlipayPlatformSettings alipayPlatformSettings;
 
      /**
       * 构造支付异步通知处理服务。
@@ -74,6 +79,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
       * @param paymentOrderService 支付订单服务
       * @param paymentRefundOrderService 支付退款单服务
       * @param providerGatewayRegistry 支付渠道网关注册表
+      * @param alipayPlatformSettings 支付宝接入参数平台默认值解析器
       */
     public PaymentNotifyServiceImpl(MerchantChannelService merchantChannelService,
                                     ObjectMapper objectMapper,
@@ -81,13 +87,15 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
                                     PaymentOrderMapper paymentOrderMapper,
                                     PaymentOrderService paymentOrderService,
                                     PaymentRefundOrderService paymentRefundOrderService,
-                                    PaymentProviderGatewayRegistry providerGatewayRegistry) {
+                                    PaymentProviderGatewayRegistry providerGatewayRegistry,
+                                    AlipayPlatformSettings alipayPlatformSettings) {
         super(merchantChannelService, objectMapper);
         this.merchantChannelMapper = merchantChannelMapper;
         this.paymentOrderMapper = paymentOrderMapper;
         this.paymentOrderService = paymentOrderService;
         this.paymentRefundOrderService = paymentRefundOrderService;
         this.providerGatewayRegistry = providerGatewayRegistry;
+        this.alipayPlatformSettings = alipayPlatformSettings;
     }
 
     @Override
@@ -591,14 +599,18 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
       */
     private AliyunAlipayProperties buildAlipayProperties(MerchantChannel channel) {
         AliyunAlipayProperties properties = new AliyunAlipayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "支付宝应用ID不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "支付宝私钥不能为空"));
-        properties.setAlipayPublicKey(requiredText(channel.getPublicKey(), "支付宝公钥不能为空"));
+        properties.setAppId(channel.getAppId());
+        properties.setPrivateKey(decryptValue(channel.getPrivateKey()));
+        properties.setAlipayPublicKey(channel.getPublicKey());
         properties.setSandbox(channel.getSandboxMode() != null && channel.getSandboxMode() == 1);
         properties.setServerUrl(extText(channel, "serverUrl"));
         properties.setCharset(firstNonBlank(extText(channel, "charset"), "UTF-8"));
         properties.setFormat(firstNonBlank(extText(channel, "format"), "json"));
         properties.setSignType(firstNonBlank(extText(channel, "signType"), "RSA2"));
+        alipayPlatformSettings.applyDefaults(properties, channel);
+        requiredText(properties.getAppId(), "支付宝应用ID不能为空");
+        requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
+        requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
         return properties;
     }
 }

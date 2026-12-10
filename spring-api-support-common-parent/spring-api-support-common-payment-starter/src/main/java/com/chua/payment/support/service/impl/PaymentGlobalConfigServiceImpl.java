@@ -2,10 +2,13 @@ package com.chua.payment.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.payment.support.configuration.PaymentCallbackProperties;
+import com.chua.payment.support.configuration.PaymentCipherService;
+import com.chua.payment.support.dto.AlipaySettingsDTO;
 import com.chua.payment.support.dto.PaymentGlobalConfigDTO;
 import com.chua.payment.support.entity.PaymentGlobalConfig;
 import com.chua.payment.support.mapper.PaymentGlobalConfigMapper;
 import com.chua.payment.support.service.PaymentGlobalConfigService;
+import com.chua.payment.support.vo.AlipaySettingsVO;
 import com.chua.payment.support.vo.PaymentGlobalConfigVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -35,6 +38,10 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
      * 支付回调地址配置属性
      */
     private final PaymentCallbackProperties paymentCallbackProperties;
+    /**
+     * 支付敏感字段加解密服务（应用私钥加密存储）
+     */
+    private final PaymentCipherService paymentCipherService;
 
     @Override
     /**
@@ -89,6 +96,7 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
         entity.setPaymentAutoRefreshSeconds(dto.paymentAutoRefreshSeconds() != null ? dto.paymentAutoRefreshSeconds() : 60);
         entity.setCouponDeductWithdrawable(dto.couponDeductWithdrawable());
         entity.setPaymentAmountAlwaysVisible(dto.paymentAmountAlwaysVisible() != null ? dto.paymentAmountAlwaysVisible() : false);
+        applyAlipaySettings(entity, dto.alipay());
         entity.setRemark(dto.remark());
         if (entity.getId() == null) {
             paymentGlobalConfigMapper.insert(entity);
@@ -117,7 +125,77 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
                 baseUrl == null ? null : baseUrl + "/api/notify/wechat/refund/DEMO_REFUND/10001",
                 entity.getCouponDeductWithdrawable(),
                 entity.getPaymentAmountAlwaysVisible() != null && entity.getPaymentAmountAlwaysVisible(),
+                toAlipaySettingsVO(entity),
                 entity.getUpdatedAt());
+    }
+
+    /**
+     * 写入支付宝接入参数：{@code null} 表示不改动，字段 {@code null} 表示保持原值，
+     * 应用私钥传空串表示清空、传非空表示覆盖（加密后落库）。
+     *
+     * @param entity 目标实体
+     * @param dto    支付宝参数
+     */
+    private void applyAlipaySettings(PaymentGlobalConfig entity, AlipaySettingsDTO dto) {
+        if (dto == null) {
+            return;
+        }
+        if (dto.appId() != null) {
+            entity.setAlipayAppId(dto.appId().trim());
+        }
+        if (dto.publicKey() != null) {
+            entity.setAlipayPublicKey(dto.publicKey().trim());
+        }
+        if (dto.privateKey() != null) {
+            entity.setAlipayPrivateKey(StringUtils.hasText(dto.privateKey())
+                    ? paymentCipherService.encrypt(dto.privateKey().trim())
+                    : "");
+        }
+        if (dto.sandbox() != null) {
+            entity.setAlipaySandbox(dto.sandbox());
+        }
+        if (dto.serverUrl() != null) {
+            entity.setAlipayServerUrl(dto.serverUrl().trim());
+        }
+        if (dto.signType() != null) {
+            entity.setAlipaySignType(dto.signType().trim());
+        }
+        if (dto.charset() != null) {
+            entity.setAlipayCharset(dto.charset().trim());
+        }
+        if (dto.format() != null) {
+            entity.setAlipayFormat(dto.format().trim());
+        }
+        if (dto.connectTimeout() != null) {
+            entity.setAlipayConnectTimeout(dto.connectTimeout());
+        }
+        if (dto.readTimeout() != null) {
+            entity.setAlipayReadTimeout(dto.readTimeout());
+        }
+        if (dto.keepAliveDuration() != null) {
+            entity.setAlipayKeepAliveDuration(dto.keepAliveDuration());
+        }
+    }
+
+    /**
+     * 组装支付宝接入参数视图（应用私钥只回传是否已配置）。
+     *
+     * @param entity 配置实体
+     * @return 支付宝参数视图
+     */
+    private AlipaySettingsVO toAlipaySettingsVO(PaymentGlobalConfig entity) {
+        return new AlipaySettingsVO(
+                entity.getAlipayAppId(),
+                StringUtils.hasText(entity.getAlipayPrivateKey()),
+                entity.getAlipayPublicKey(),
+                entity.getAlipaySandbox() != null && entity.getAlipaySandbox(),
+                entity.getAlipayServerUrl(),
+                entity.getAlipaySignType(),
+                entity.getAlipayCharset(),
+                entity.getAlipayFormat(),
+                entity.getAlipayConnectTimeout(),
+                entity.getAlipayReadTimeout(),
+                entity.getAlipayKeepAliveDuration());
     }
 
     /**

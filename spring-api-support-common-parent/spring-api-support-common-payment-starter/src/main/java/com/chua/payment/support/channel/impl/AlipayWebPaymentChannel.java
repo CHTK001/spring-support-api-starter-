@@ -6,6 +6,7 @@ import com.chua.payment.support.channel.PaymentResult;
 import com.chua.payment.support.channel.RefundRequest;
 import com.chua.payment.support.channel.RefundResult;
 import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.entity.MerchantChannel;
 import com.chua.payment.support.provider.PaymentProviderGatewayRegistry;
 import com.chua.payment.support.service.MerchantChannelService;
@@ -33,17 +34,25 @@ public class AlipayWebPaymentChannel extends AbstractMerchantPaymentChannel impl
        */
     private final PaymentProviderGatewayRegistry providerGatewayRegistry;
 
+    /**
+     * 支付宝接入参数平台默认值解析器
+     */
+    private final AlipayPlatformSettings alipayPlatformSettings;
+
       /**
        * 创建支付宝电脑网站支付通道实例
        * @param merchantChannelService merchant 通道服务
        * @param objectMapper 对象映射器
        * @param providerGatewayRegistry 提供方 gateway 注册表
+       * @param alipayPlatformSettings 支付宝接入参数平台默认值解析器
        */
     public AlipayWebPaymentChannel(MerchantChannelService merchantChannelService,
                                    ObjectMapper objectMapper,
-                                   PaymentProviderGatewayRegistry providerGatewayRegistry) {
+                                   PaymentProviderGatewayRegistry providerGatewayRegistry,
+                                   AlipayPlatformSettings alipayPlatformSettings) {
         super(merchantChannelService, objectMapper);
         this.providerGatewayRegistry = providerGatewayRegistry;
+        this.alipayPlatformSettings = alipayPlatformSettings;
     }
 
     @Override
@@ -139,15 +148,41 @@ public class AlipayWebPaymentChannel extends AbstractMerchantPaymentChannel impl
        */
     protected AliyunAlipayProperties buildClientProperties(MerchantChannel channel) {
         AliyunAlipayProperties properties = new AliyunAlipayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "支付宝应用ID不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "支付宝应用私钥不能为空"));
-        properties.setAlipayPublicKey(requiredText(channel.getPublicKey(), "支付宝应用公钥不能为空"));
+        properties.setAppId(channel.getAppId());
+        properties.setPrivateKey(decryptValue(channel.getPrivateKey()));
+        properties.setAlipayPublicKey(channel.getPublicKey());
         properties.setSandbox(channel.getSandboxMode() != null && channel.getSandboxMode() == 1);
         properties.setServerUrl(extText(channel, "serverUrl"));
         properties.setCharset(firstNonBlank(extText(channel, "charset"), "UTF-8"));
         properties.setFormat(firstNonBlank(extText(channel, "format"), "json"));
         properties.setSignType(firstNonBlank(extText(channel, "signType"), "RSA2"));
+        applyExtTimeouts(properties, channel);
+        alipayPlatformSettings.applyDefaults(properties, channel);
+        requiredText(properties.getAppId(), "支付宝应用ID不能为空");
+        requiredText(properties.getPrivateKey(), "支付宝应用私钥不能为空");
+        requiredText(properties.getAlipayPublicKey(), "支付宝应用公钥不能为空");
         return properties;
+    }
+
+    /**
+     * 读取渠道扩展配置中的超时设置（留空不覆盖 SDK 默认值）。
+     *
+     * @param properties 客户端属性
+     * @param channel    渠道
+     */
+    private void applyExtTimeouts(AliyunAlipayProperties properties, MerchantChannel channel) {
+        Integer connectTimeout = extInt(channel, "connectTimeout");
+        if (connectTimeout != null) {
+            properties.setConnectTimeout(connectTimeout);
+        }
+        Integer readTimeout = extInt(channel, "readTimeout");
+        if (readTimeout != null) {
+            properties.setReadTimeout(readTimeout);
+        }
+        Long keepAliveDuration = extLong(channel, "keepAliveDuration");
+        if (keepAliveDuration != null) {
+            properties.setKeepAliveDuration(keepAliveDuration);
+        }
     }
 
       /**

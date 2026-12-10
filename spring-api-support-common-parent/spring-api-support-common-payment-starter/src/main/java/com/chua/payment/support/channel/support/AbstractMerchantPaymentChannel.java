@@ -70,6 +70,44 @@ public abstract class AbstractMerchantPaymentChannel {
     }
 
     /**
+     * 读取 ext 中的整数配置，缺省或非法时返回 {@code null}。
+     *
+     * @param channel 通道配置
+     * @param key 键
+     * @return 整数值
+     */
+    protected Integer extInt(MerchantChannel channel, String key) {
+        String text = extText(channel, key);
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(text.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * 读取 ext 中的长整数配置，缺省或非法时返回 {@code null}。
+     *
+     * @param channel 通道配置
+     * @param key 键
+     * @return 长整数值
+     */
+    protected Long extLong(MerchantChannel channel, String key) {
+        String text = extText(channel, key);
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(text.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
      * 获取提供方 SPI
      *
      * @param channel 通道配置
