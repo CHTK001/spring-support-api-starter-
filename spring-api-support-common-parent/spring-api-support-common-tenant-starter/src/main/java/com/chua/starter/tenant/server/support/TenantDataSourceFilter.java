@@ -241,12 +241,12 @@ public class TenantDataSourceFilter extends OncePerRequestFilter implements Orde
     private SwitchOutcome rejectOrPass(HttpServletRequest request, String tenantId,
                                        String message, String warnFormat) {
         if (!tenantProperties.getServer().isDatasourceRoutingFailClosed()) {
-            log.warn("[租户数据源] " + warnFormat + "，按配置回退主库（fail-closed 已关闭）: {}",
-                    tenantId, request.getRequestURI());
+            log.warn("[租户数据源] {}，按配置回退主库（fail-closed 已关闭）: {}",
+                    warnFormat, tenantId, request.getRequestURI());
             return SwitchOutcome.passThrough();
         }
-        log.warn("[租户数据源] " + warnFormat + "，已按 fail-closed 拒绝请求: {} {}",
-                tenantId, request.getMethod(), request.getRequestURI());
+        log.warn("[租户数据源] {}，已按 fail-closed 拒绝请求: {} {}",
+                warnFormat, tenantId, request.getMethod(), request.getRequestURI());
         return SwitchOutcome.rejected(503, message);
     }
 
