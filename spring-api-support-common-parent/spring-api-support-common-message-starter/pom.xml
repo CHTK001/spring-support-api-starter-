@@ -81,6 +81,13 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- 收信门户测试（AccountInboxProviderTest）：JUnit 5，版本由 BOM 托管 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <!-- 构建配置 -->
