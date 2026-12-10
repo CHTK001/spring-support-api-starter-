@@ -187,6 +187,7 @@ CREATE TABLE IF NOT EXISTS `pay_global_config` (
   `pay_global_config_callback_path_template` VARCHAR(128) DEFAULT '/{orderNo}/{merchantId}' COMMENT '回调路径模板',
   `pay_global_config_auto_refresh_seconds` INT DEFAULT 60 COMMENT '默认自动刷新秒数',
   `pay_global_config_coupon_deduct_withdrawable` TINYINT DEFAULT 0 COMMENT '优惠扣减可提现开关(0否 1是)',
+  `pay_global_config_amount_always_visible` TINYINT DEFAULT 0 COMMENT '金额是否始终明文展示(0脱敏 1明文)',
   `pay_global_config_remark` VARCHAR(500) DEFAULT NULL COMMENT '备注',
   `pay_global_config_created_at` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `pay_global_config_updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',

@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
  * @param paymentSamplePayNotifyUrl     支付示例支付通知URL
  * @param paymentSampleRefundNotifyUrl  支付示例退款通知URL
  * @param couponDeductWithdrawable      优惠券抵扣是否可提现
+ * @param paymentAmountAlwaysVisible    金额是否始终明文展示：true-明文 false-脱敏
  * @param updatedAt                     更新时间
  * @author CH
  * @since 4.0.0
@@ -29,6 +30,7 @@ public record PaymentGlobalConfigVO(
         String paymentSamplePayNotifyUrl,
         String paymentSampleRefundNotifyUrl,
         Boolean couponDeductWithdrawable,
+        Boolean paymentAmountAlwaysVisible,
         LocalDateTime updatedAt) implements Serializable {
 
     private static final long serialVersionUID = 1L; // 序列化版本uid

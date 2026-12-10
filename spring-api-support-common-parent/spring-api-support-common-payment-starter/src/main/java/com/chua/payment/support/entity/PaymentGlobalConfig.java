@@ -81,4 +81,10 @@ public class PaymentGlobalConfig {
      * 优惠券抵扣是否可提现
      */
     private Boolean couponDeductWithdrawable;
+
+    @TableField("pay_global_config_amount_always_visible")
+    /**
+     * 金额是否始终明文展示：true-明文 false-脱敏（默认）
+     */
+    private Boolean paymentAmountAlwaysVisible;
 }

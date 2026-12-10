@@ -63,6 +63,7 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
         fallback.setPaymentCallbackPathTemplate("/{orderNo}/{merchantId}");
         fallback.setPaymentAutoRefreshSeconds(60);
         fallback.setCouponDeductWithdrawable(true);
+        fallback.setPaymentAmountAlwaysVisible(false);
         return fallback;
     }
 
@@ -87,6 +88,7 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
                 : "/{orderNo}/{merchantId}");
         entity.setPaymentAutoRefreshSeconds(dto.paymentAutoRefreshSeconds() != null ? dto.paymentAutoRefreshSeconds() : 60);
         entity.setCouponDeductWithdrawable(dto.couponDeductWithdrawable());
+        entity.setPaymentAmountAlwaysVisible(dto.paymentAmountAlwaysVisible() != null ? dto.paymentAmountAlwaysVisible() : false);
         entity.setRemark(dto.remark());
         if (entity.getId() == null) {
             paymentGlobalConfigMapper.insert(entity);
@@ -114,6 +116,7 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
                 baseUrl == null ? null : baseUrl + "/api/notify/wechat/pay/DEMO_ORDER/10001",
                 baseUrl == null ? null : baseUrl + "/api/notify/wechat/refund/DEMO_REFUND/10001",
                 entity.getCouponDeductWithdrawable(),
+                entity.getPaymentAmountAlwaysVisible() != null && entity.getPaymentAmountAlwaysVisible(),
                 entity.getUpdatedAt());
     }
 
