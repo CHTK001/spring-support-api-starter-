@@ -1,8 +1,8 @@
 package com.chua.starter.message.support.socket;
 
 import com.chua.socket.support.session.SocketSessionTemplate;
-import com.chua.starter.message.support.mail.MailboxMessage;
-import com.chua.starter.message.support.mail.notify.NewMailNotifier;
+import com.chua.starter.email.support.mail.MailboxMessage;
+import com.chua.starter.email.support.mail.notify.NewMailNotifier;
 import com.chua.starter.common.support.text.json.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

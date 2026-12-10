@@ -74,6 +74,13 @@
             <artifactId>utils-support-email-starter</artifactId>
         </dependency>
 
+        <!-- 邮件域契约与收发实现（MailboxFolder / AccountInboxProvider / MailboxService 等）：
+             本模块的手机号收件实现与发送日志需引用它们；邮件业务本身归 email-starter -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-email-starter</artifactId>
+        </dependency>
+
         <!-- 接口文档注解（@Tag / @Operation / @Schema）：统一由 swagger-starter 以 provided 提供，不进运行时 -->
         <dependency>
             <groupId>com.chua</groupId>

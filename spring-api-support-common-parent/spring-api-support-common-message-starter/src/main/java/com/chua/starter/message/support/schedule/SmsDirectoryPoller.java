@@ -1,7 +1,7 @@
 package com.chua.starter.message.support.schedule;
 
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.message.support.mail.MailboxMessage;
+import com.chua.starter.email.support.mail.MailboxMessage;
 import com.chua.starter.account.manage.service.ManageAccountService;
 import com.chua.starter.account.manage.store.AccountKind;
 import com.chua.starter.account.manage.store.SysAccount;

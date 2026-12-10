@@ -1,9 +1,9 @@
 package com.chua.starter.message.support.schedule;
 
-import com.chua.starter.message.support.mail.MailboxMessage;
-import com.chua.starter.message.support.mail.MailboxQuery;
-import com.chua.starter.message.support.mail.MailboxService;
-import com.chua.starter.message.support.mail.notify.NewMailNotifier;
+import com.chua.starter.email.support.mail.MailboxMessage;
+import com.chua.starter.email.support.mail.MailboxQuery;
+import com.chua.starter.email.support.mail.MailboxService;
+import com.chua.starter.email.support.mail.notify.NewMailNotifier;
 import com.chua.starter.account.manage.service.ManageAccountService;
 import com.chua.starter.account.manage.store.SysAccount;
 import com.chua.starter.common.support.message.AccountRealtimeEvent;

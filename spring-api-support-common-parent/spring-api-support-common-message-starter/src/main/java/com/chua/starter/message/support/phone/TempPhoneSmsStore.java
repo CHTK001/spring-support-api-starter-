@@ -1,8 +1,8 @@
 package com.chua.starter.message.support.phone;
 
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.message.support.mail.MailboxMessage;
-import com.chua.starter.message.support.mail.MailboxQuery;
+import com.chua.starter.email.support.mail.MailboxMessage;
+import com.chua.starter.email.support.mail.MailboxQuery;
 
 import java.util.ArrayList;
 import java.util.List;

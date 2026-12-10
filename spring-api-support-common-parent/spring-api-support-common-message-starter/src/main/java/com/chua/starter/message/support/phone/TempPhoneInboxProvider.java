@@ -2,12 +2,12 @@ package com.chua.starter.message.support.phone;
 
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.message.support.mail.MailboxFolder;
-import com.chua.starter.message.support.mail.MailboxMessage;
-import com.chua.starter.message.support.mail.MailboxQuery;
+import com.chua.starter.email.support.mail.MailboxFolder;
+import com.chua.starter.email.support.mail.MailboxMessage;
+import com.chua.starter.email.support.mail.MailboxQuery;
 import com.chua.starter.account.manage.store.AccountKind;
 import com.chua.starter.account.manage.store.SysAccount;
-import com.chua.starter.message.support.mail.AccountInboxProvider;
+import com.chua.starter.email.support.mail.AccountInboxProvider;
 
 import java.util.List;
 import java.util.Set;

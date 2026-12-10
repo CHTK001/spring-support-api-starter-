@@ -23,7 +23,7 @@ import com.chua.starter.message.support.configuration.MessageTrackProperties;
 import com.chua.starter.message.support.entity.SysMessageLog;
 import com.chua.starter.message.support.entity.SysMessageProvider;
 import com.chua.starter.message.support.entity.SysMessageTemplate;
-import com.chua.starter.message.support.mail.MailboxService;
+import com.chua.starter.email.support.mail.MailboxService;
 import com.chua.starter.message.support.mail.SmsTemplateSyncService;
 import com.chua.starter.message.support.mapper.SysMessageLogMapper;
 import com.chua.starter.message.support.mapper.SysMessageProviderMapper;
