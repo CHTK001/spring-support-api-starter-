@@ -187,13 +187,12 @@
 - **前端**：实例卡 chip 为端点名；「接口开关」弹层（`.svc-eps`）**必须 `max-height + overflow-y:auto`**——行是 `label`，无高度上限会盖住 footer 保存按钮（真实缺陷）。
 - **194 网关验收宿主跑不起来就别硬上**：本机「聚焦宿主」（common-ai + entity/account/service/configuration + socket/cache/mybatis，SSO 桥补空实现）可真跑 `/v2/service/**` 与实例端口，见 `temp/gw-prompt-accept/` 全套脚本与报告 §13。
 
-## 服务器画像：clean 编译与 194 运行时缺类的排查口径（2026-12-10 实证）
-
-- **`mvn compile` 绿 ≠ 可发布**：`spring-api-support-common-server-starter` 的工作区源码被清理事故删掉了 `enums/ProcessAction.java` 与 `service/NativeCapabilityService.java`（`SystemInfoProvider` / `HostProfileController` 仍在 import），`target/classes` 里的旧 class 让**增量编译**一路绿灯；`mvn clean compile` 立刻 `找不到符号`。发布前必须 `clean`，否则打进 jar 的会是陈旧 class。若 target 已被 clean 清空，可从已部署 jar `jar xf` 解回 `target/classes` 恢复增量基线（实测 593 个 class），再增量编译修复目标文件。
+## 服务器画像：clean 编译与 194 运行时缺类的排查口径（2026-12-10 实证）- **`mvn compile` 绿 ≠ 可发布**：`spring-api-support-common-server-starter` 的工作区源码被清理事故删掉了 `enums/ProcessAction.java` 与 `service/NativeCapabilityService.java`（`SystemInfoProvider` / `HostProfileController` 仍在 import），`target/classes` 里的旧 class 让**增量编译**一路绿灯；`mvn clean compile` 立刻 `找不到符号`。发布前必须 `clean`，否则打进 jar 的会是陈旧 class。若 target 已被 clean 清空，可从已部署 jar `jar xf` 解回 `target/classes` 恢复增量基线（实测 593 个 class），再增量编译修复目标文件。
 - **194 运行时 `NoClassDefFoundError: com/chua/common/support/nativeapi/SysInformerSpi`**：该接口属于 `utils-support-common-starter`。194 的 `D:\monitor\upgrade-20261202\lib\utils-support-common-starter-4.0.0.51.jar` 曾被其它会话替换成不含该类的版本（`LastWriteTime` 可定责），于是所有走 native sysinformer 的分区（`memory-modules` / `batteries` / `disk-io`）在 ~70ms 内统一返回 `S9999C0000 系统繁忙`——**秒级失败是同步类加载异常，不是超时**，别去调超时预算；走 PowerShell 的端点（如 `startup-items`）同时正常，正是「native 层单独挂」的判据。
 - **最小修复**：只把缺失的 `SysInformerSpi.class` 用 `jar --update -C <stage>` 注入既有 utils jar（先停 8082 精确匹配 `monitor.args` 的 PID、备份 jar、注入后校验 `nativeapi` 条目 38→39 与总条目数），不要整包换 utils jar——整包会带上其它会话的在途改动。修复后 `memory-modules` 恢复真实 `ChannelA-DIMM0 8GB DDR4 2667 Samsung`。
 - **`disk-io` 的 `未能打开任何 PhysicalDrive 查询性能`** 是真实权限降级（B 类），不是缺陷，界面要如实展示原因。
 - **本机通道（OSHI）与 WMI 通道的硬件指标覆盖面不同**：`cpuFreqMhz` 用 `CentralProcessor.getMaxFreq()`（回落 `getVendorFreq()`）、`cpuTempC` 用 `Sensors.getCpuTemperature()`、`pagefileUsed/TotalMb` 用 `GlobalMemory.getVirtualMemory().getVirtualInUse()/getVirtualMax()`，这三项本机可取；**`cachedBytes`（系统缓存）与 `gpuPercent` OSHI 6.8 没有对应 API**，本机通道必须留 null 由界面显示「—」，**禁止拿 `getAvailable()`（可用内存）冒充缓存**。这些属于慢指标（Windows 上要走 WMI），只放在 `includePublicIp=true`（按需画像刷新）分支，周期推送不付这份开销。
+- **`ServiceRowVO.description` 曾把描述当显示名回落（2026-12-10 修复）**：`RowNormalizer.serviceRow` 原来写 `first(text(row,"displayName",…,"description",…), name)`——没有显示名时把**描述**塞进显示名列，两列语义串味。定版：`description` 是独立字段（`Win32_Service.Description` / Agent 报文 `description`），显式缺失一律 null（空串折 null），显示名只回落到服务标识名。四个构造点（`WindowsWinrmProvider` / `WindowsSshDelegate` / `WindowsLocalProbe` / `PosixSshDelegate`）+ 本机 OSHI 分支同步补齐；`WindowsLocalProbe` 的制表符分隔脚本要把描述里的 `\t` 先替换成空格再拼，否则列会错位。
 
 ## 服务实例网关：AppKey 闸门与模型范围（2026-12-10 定版）
 
