@@ -41,14 +41,19 @@ public class OpenAiResponsesFilter extends AbstractServiceInstanceFilter impleme
     }
 
     /**
-     * 仅接受 Responses 端点、且该端点开启时的升级请求。
+     * 仅接受 Responses 端点、且实例已启用时的升级请求。
+     *
+     * <p><b>这里刻意不判 {@code responses_enabled}</b>：传输层是「先回 101、再找处理器」，
+     * 若在此返回 false，关闭状态下的升级会落进通用 WS 循环（只回 pong、不派发协议事件），
+     * 客户端拿到一个「连上了但永远没响应」的连接——比直接失败更难排查。
+     * 开关判定改在 {@link #handleWebSocket} 里：先回一帧结构化错误再关闭。</p>
      *
      * @param request 升级请求
      * @return true 表示由本过滤器接管
      */
     @Override
     public boolean supportsWebSocket(ServerRequest request) {
-        if (!isEnabled() || !enabled(liveInstance().getResponsesEnabled())) {
+        if (!isEnabled()) {
             return false;
         }
         String path = request.getPath();
@@ -56,7 +61,7 @@ public class OpenAiResponsesFilter extends AbstractServiceInstanceFilter impleme
     }
 
     /**
-     * 把升级后的会话交给网关处理（鉴权、多轮事件、流式回写都在网关内）。
+     * 把升级后的会话交给网关处理；端点开关关闭时回错误帧并关闭会话。
      *
      * @param request 升级请求
      * @param session WebSocket 会话
@@ -64,6 +69,12 @@ public class OpenAiResponsesFilter extends AbstractServiceInstanceFilter impleme
      */
     @Override
     public void handleWebSocket(ServerRequest request, WebSocketSession session) throws Exception {
+        if (!enabled(liveInstance().getResponsesEnabled())) {
+            session.sendText("{\"type\":\"error\",\"error\":{\"type\":\"" + ENDPOINT_DISABLED
+                    + "\",\"message\":\"该接口未在本服务实例开启\"}}");
+            session.close(ENDPOINT_DISABLED);
+            return;
+        }
         gateway.handleOpenAiResponsesWebSocket(instance, request, session);
     }
 }

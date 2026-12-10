@@ -175,6 +175,32 @@ public class TempPhoneService {
     }
 
     /**
+     * 是否临时手机号账号（邮件域视图重载）。
+     *
+     * @param account 账号视图
+     * @return 是返回 {@code true}
+     */
+    public static boolean isTempPhone(com.chua.starter.email.support.mail.MailboxAccountView account) {
+        return account != null && AccountKind.TEMP_PHONE.equals(account.getKind())
+                && StringUtils.isNotBlank(configString(account, CONFIG_PROVIDER));
+    }
+
+    /**
+     * 账号配置里的字符串值（邮件域视图重载）。
+     *
+     * @param account 账号视图
+     * @param key     键
+     * @return 值；没有返回 {@code null}
+     */
+    public static String configString(com.chua.starter.email.support.mail.MailboxAccountView account, String key) {
+        if (account == null || account.getConfig() == null) {
+            return null;
+        }
+        Object value = account.getConfig().get(key);
+        return value == null ? null : String.valueOf(value);
+    }
+
+    /**
      * 账号配置里的字符串值。
      *
      * @param account 账号

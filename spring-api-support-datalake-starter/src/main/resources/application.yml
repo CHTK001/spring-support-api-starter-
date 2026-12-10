@@ -1,0 +1,62 @@
+# 数据湖独立 API 服务（与「数据抓取」分属两个进程）
+server:
+  port: 18196
+  shutdown: graceful
+
+spring:
+  application:
+    name: spring-api-support-datalake-starter
+  main:
+    allow-bean-definition-overriding: true
+  # MySQL：部署形态决定驱动与账号，本文件只给本机默认值；部署时用启动参数覆盖
+  #   --spring.datasource.url=... --spring.datasource.username=... --spring.datasource.password=...
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/monitordb?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: ""
+  sql:
+    init:
+      mode: never
+  autoconfigure:
+    exclude:
+      # Redisson 旧自动配置与 Boot 4 不兼容；本服务未启用 Redis 缓存/分发时不需要它
+      - org.redisson.spring.starter.RedissonAutoConfigurationV2
+
+# 数据湖服务端：开启后装配 DatalakeServer + /v2/datalake/** 管理端点
+datalake:
+  enabled: true
+
+plugin:
+  # 数据源脚本启动器：JdbcPipelineManager 自己建 sys_datalake_pipeline，脚本器保持关闭以避免重复 DDL
+  datasource:
+    script:
+      enable: false
+  # 跨域白名单（框架为白名单制：为空即不放行任何跨域来源）
+  api:
+    cors:
+      enable: true
+      allowed-origins:
+        - "http://localhost:*"
+        - "http://127.0.0.1:*"
+        - "http://192.168.*:*"
+        - "http://172.16.*:*"
+  # 本服务只承载数据湖业务，不装配平台其它业务模块的定时任务与鉴权客户端
+  oauth:
+    enable: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    com.chua.starter.datalake: INFO
+    com.chua.datalake: INFO
+  file:
+    name: ./logs/datalake-api.log

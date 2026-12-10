@@ -24,6 +24,8 @@
         <!-- 支付系统：可部署载体，依赖支付模块；商户/渠道/订单/钱包业务实现在
              spring-api-support-common-payment-starter，本模块只做装配与打包 -->
         <module>spring-api-support-payment-starter</module>
+        <!-- 数据湖独立部署壳：管线编排 / Sink / 采集器 / 订阅，与数据抓取分进程部署 -->
+        <module>spring-api-support-datalake-starter</module>
         <module>spring-api-support-system-starter</module>
         <module>spring-api-support-tenanted-starter</module>
     </modules>
@@ -606,6 +608,12 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-tshark-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 邮件域完整业务（parent 提供）：account / message 引用其账号凭据契约与收发实现 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-email-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
             <!-- Docker 业务模块（parent 提供；common-server 以 provided 引用其主机上下文与工作台客户端） -->

@@ -6,7 +6,7 @@ import com.chua.starter.email.support.mail.MailboxFolder;
 import com.chua.starter.email.support.mail.MailboxMessage;
 import com.chua.starter.email.support.mail.MailboxQuery;
 import com.chua.starter.account.manage.store.AccountKind;
-import com.chua.starter.account.manage.store.SysAccount;
+import com.chua.starter.email.support.mail.MailboxAccountView;
 import com.chua.starter.email.support.mail.AccountInboxProvider;
 
 import java.util.List;
@@ -53,7 +53,7 @@ public class TempPhoneInboxProvider implements AccountInboxProvider {
      * {@inheritDoc}
      */
     @Override
-    public boolean supports(SysAccount account) {
+    public boolean supports(MailboxAccountView account) {
         return TempPhoneService.isTempPhone(account);
     }
 
@@ -61,7 +61,7 @@ public class TempPhoneInboxProvider implements AccountInboxProvider {
      * {@inheritDoc}
      */
     @Override
-    public List<MailboxFolder> folders(SysAccount account, String secret) {
+    public List<MailboxFolder> folders(MailboxAccountView account, String secret) {
         int total = TempPhoneSmsStore.get().count(phone(account));
         MailboxFolder folder = new MailboxFolder();
         folder.setKey(INBOX);
@@ -76,7 +76,7 @@ public class TempPhoneInboxProvider implements AccountInboxProvider {
      * {@inheritDoc}
      */
     @Override
-    public List<MailboxMessage> messages(SysAccount account, String secret, MailboxQuery query) {
+    public List<MailboxMessage> messages(MailboxAccountView account, String secret, MailboxQuery query) {
         return TempPhoneSmsStore.get().messages(phone(account), query);
     }
 
@@ -84,7 +84,7 @@ public class TempPhoneInboxProvider implements AccountInboxProvider {
      * {@inheritDoc}
      */
     @Override
-    public MailboxMessage message(SysAccount account, String secret, String folder, String messageId) {
+    public MailboxMessage message(MailboxAccountView account, String secret, String folder, String messageId) {
         return TempPhoneSmsStore.get().message(phone(account), messageId);
     }
 
@@ -94,7 +94,7 @@ public class TempPhoneInboxProvider implements AccountInboxProvider {
      * @param account 账号
      * @return 手机号
      */
-    private String phone(SysAccount account) {
+    private String phone(MailboxAccountView account) {
         String phone = account.getUsername();
         if (StringUtils.isBlank(phone)) {
             throw new IllegalStateException("临时手机号缺少号码");

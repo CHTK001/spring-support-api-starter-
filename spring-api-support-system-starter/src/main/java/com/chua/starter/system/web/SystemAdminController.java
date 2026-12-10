@@ -2,6 +2,8 @@ package com.chua.starter.system.web;
 import com.chua.starter.common.support.annotations.SysLog;
 
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.system.pojo.admin.DebugStatusVO;
 import com.chua.starter.system.pojo.admin.GcResultVO;
 import com.chua.starter.system.pojo.admin.JvmMetricsVO;
@@ -29,6 +31,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.nio.file.Path;
 import com.chua.common.support.utils.StringUtils;
 
 /**
@@ -49,6 +52,7 @@ import com.chua.common.support.utils.StringUtils;
 @RequestMapping("/system/admin")
 @Slf4j
 @Tag(name = "系统管理", description = "系统级管理接口")
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 @RequiredArgsConstructor
 public class SystemAdminController {
 
@@ -297,7 +301,16 @@ public class SystemAdminController {
     public ReturnResult<TempClearResultVO> clearTemp(
             @RequestParam(required = false) String path,
             @RequestParam(defaultValue = "7") int olderThanDays) {
-        File root = new File(StringUtils.isNotEmpty(path) ? path : System.getProperty("java.io.tmpdir"));
+        if (olderThanDays < 0) {
+            return ReturnResult.error("olderThanDays 不能小于 0");
+        }
+        Path tempRoot = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize();
+        Path requestedRoot = Path.of(StringUtils.isNotEmpty(path)
+                ? path : tempRoot.toString()).toAbsolutePath().normalize();
+        if (!requestedRoot.startsWith(tempRoot)) {
+            return ReturnResult.error("清理目录必须位于系统临时目录内");
+        }
+        File root = requestedRoot.toFile();
         if (!root.exists() || !root.isDirectory()) {
             return ReturnResult.error("目录不存在: " + root.getAbsolutePath());
         }
