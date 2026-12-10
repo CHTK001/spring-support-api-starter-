@@ -206,6 +206,7 @@
 - **免费 reasoning 模型低 `max_tokens` 只出 reasoning、`content=""`**：`finish_reason=stop` 但正文空，CLI/对话断言给 **512** 才稳定出字；这不是协议解析缺陷。
 - **端点开关的路径归属（复验 42/42 定版）**：`/v1/models` 与 `/v1/models/{id}` 由 `OpenAiChatCompletionsFilter` 与 `ClaudeMessagesFilter` **两个过滤器共注册**，都读 `models_enabled`；`/v1/messages/count_tokens` 与 `/v1/messages` 同读 `claude_enabled`；`/v1beta/models` **按方法拆**——GET 清单读 `models_enabled`、POST `:generateContent`/`streamGenerateContent` 读 `gemini_enabled`；`/responses` 别名与 `/v1/responses` 同读 `responses_enabled`。开关彼此独立，关一个不影响其它；全程请求时读库，**不需要重启实例**。
 - **`enabled` 不是 `PUT /v2/service/instances/{id}` 的可写字段**：它只由 `/start`（置 1）与 `/stop`（置 0）维护，PUT 里传 `enabled` 会被忽略（返回 `ok:true` 但值不变）。要停服务用 stop，别指望 PUT。**PUT 是「只改传了的键」，但只覆盖 7 个端点开关。**
+- **Responses 的 WS 升级：不能在 `supportsWebSocket()` 里判端点开关（2026-12-10 修复）**：`NioHttpServer` 是「先回 101、后找 `WebSocketUpgradeHandler`」，若 `supportsWebSocket` 因开关关闭返回 false，连接会落进通用 WS 循环（只回 pong），客户端升级成功却永远收不到事件——**静默挂死**。定版：`supportsWebSocket` 只判「实例启用 + 路径匹配」，开关判定放 `handleWebSocket` 里，关闭时先发 `{"type":"error","error":{"type":"endpoint_disabled",...}}` 文本帧再 `close("endpoint_disabled")`。要让 WS 也回 404，必须把 handler 查找提到握手之前（utils 层契约变更，未做）。
 
 ## 幂等口径：一律用 `IdempotentFlow`（2026-12-10 定版）
 
@@ -214,6 +215,17 @@
 - **失败必须释放**：`execute` 内部在任务抛异常时 `release`，所以失败可重试；`complete` 才写 DONE。不要把业务异常在 action 里吞掉后正常返回——那会把失败记成完成。
 - **真链路探针**：`temp/gw-prompt-accept/probe/src/probe/gwprompt/IdempotentFlowProbe.java` + `run-idempotent-probe.ps1`（11/11：memory 4、kv 真实 MySQL 4、lock 同键、lock 10 并发只执行一次、场景隔离）。kv 用 `sys_support_kv` 表，探针按前缀删键，表若本次创建则删。
 - **服务实例 / AppKey 管理写接口目前没有幂等键**：重复 `POST /v2/service/instances` 会建出两条同名实例（实测过）。要补就在控制器用 `IdempotentFlow.of("service-instance:create").execute(instanceName, ...)`；**验收脚本必须先按名称查存在即复用**，否则反复跑一定堆重复行。
+
+## Agent 管理与运行时热重载（2026-12-10 定版）
+
+- **「热重载 bean」的唯一实现是 `SysAiAgentServiceImpl.rebuildAgent(SysAiAgent)`**，不是 Spring 的 refresh：事务内 `stageManagedAgent()` 按库配置装配新实例（不发布）→ `afterCommit()` 才 `publishRuntime()`：名称注册（`AgentRegistry`，重名即整体失败）→ Agent-as-模型重注册（`ChatClientRegistry`）→ 旧名注销 → `AgentManager.register()` 换入新实例并释放旧实例。任一步失败逐项回滚，**旧实例保持可用**；事务回滚则 `PreparedAgent.close()` 释放新实例。触发点：新增/更新/子 Agent 增删改、`POST /api/agents/managed/{id}/rebuild`、启动恢复。
+- **验收判据不看「接口 200」，看实例是否真被替换**：`GET /api/agents/runtime` 里同 `id` 的 `createdAt` 必须变化（新实例 `ManagedAgent.createdAt` 是纳管时刻），且 `GET /api/agents/runtime/names` 里旧名消失、新名出现。停用要看到运行时条目消失且名称注销；重新启用要看到恢复。
+- **`DELETE /api/agents/runtime/{id}` 必须同时注销名称索引（2026-12-10 修复 D1）**：`AgentManager.destroy()` 只移除自己的托管 map，不动 `AgentRegistry` 的「名称→实例」映射；只销毁实例会让名称继续指向已 `close()` 的实例，此后任何重建都被 `publishRuntime` 判「Agent 名称已被运行时占用」拒绝，**重启前永久锁死**。修法：`ApiAgentRuntimeController.destroy` 先取 `agentManager.status(id).name`，销毁后补 `agentRegistry.unregister(name, false)`（`false`＝只摘索引，不二次 close）。`SysAiAgentServiceImpl.removeRuntime()`（停用/删除路径）本就两处都清，无此问题。
+- **`POST /api/agents/managed` 的渠道字段是 `provider_id`（下划线）**，不是 `providerId`；传错会走不到绑定分支，返回「请选择渠道和模型」。
+- **缺渠道/模型属调用方可修正的错误，必须 400 `INVALID_PARAM`**（`stageManagedAgent` 已包成 `ApiException(INVALID_PARAM, "启用 Agent 前请选择渠道和模型")`）；若线上回 `500 INTERNAL_ERROR`，先怀疑部署版落后于源码，不要改源码去迁就。
+- **构建失败不得影响在跑的实例**：装配在事务内完成、提交后才切换，验收要断言失败前后 `createdAt` 未变。
+- **Agent 管理页依赖 4 个较新的只读端点**：`/api/agents/runtime/providers|configured|baseline|names`。旧部署的 `ApiAgentRuntimeController` 只有 `list/status/create/interrupt/interruptAll/destroy`，页面会拿不到引擎目录与基线配置（404）——这不是前端缺陷，是部署版落后；验收前先确认这 4 个端点可用。
+- 验收报告：`D:\ch\验收报告\Agent管理与运行时热重载验收.md`（热重载 8 场景 + 运维/A-A-模型/编排/删除共 17 项真实链路断言、D1 缺陷定案）；探针 `temp/agent-accept/matrix.ps1`。
 
 ## 提交
 

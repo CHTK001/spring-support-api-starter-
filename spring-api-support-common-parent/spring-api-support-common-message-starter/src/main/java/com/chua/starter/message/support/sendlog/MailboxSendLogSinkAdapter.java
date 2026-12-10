@@ -2,8 +2,6 @@ package com.chua.starter.message.support.sendlog;
 
 import com.chua.starter.email.support.mail.MailboxSendLogSink;
 import com.chua.starter.message.support.sendlog.store.SysAccountSendLog;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -18,15 +16,22 @@ import java.time.LocalDateTime;
  * @author CH
  * @since 4.0.0.51
  */
-@Slf4j
 @Component
-@RequiredArgsConstructor
 public class MailboxSendLogSinkAdapter implements MailboxSendLogSink {
 
     /**
      * 统一发送日志服务（异步写入、队列满时丢弃并计数）
      */
     private final SendLogService sendLogService;
+
+    /**
+     * 构造。
+     *
+     * @param sendLogService 统一发送日志服务
+     */
+    public MailboxSendLogSinkAdapter(SendLogService sendLogService) {
+        this.sendLogService = sendLogService;
+    }
 
     @Override
     public void record(MailboxSendLogEntry entry) {
