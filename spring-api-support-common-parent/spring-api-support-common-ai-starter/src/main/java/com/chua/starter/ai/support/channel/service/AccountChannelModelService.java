@@ -476,6 +476,7 @@ public class AccountChannelModelService {
                 // 描述也在可空清单里：编辑时清空描述要能写回 NULL，
                 // 漏掉这行 MP 会按默认策略跳过 null 字段，旧描述永远删不掉
                 .set(SysAccountChannelModel::getDescription, row.getDescription())
+                .set(SysAccountChannelModel::getSystemPrompt, row.getSystemPrompt())
                 .set(SysAccountChannelModel::getContextWindow, row.getContextWindow())
                 .set(SysAccountChannelModel::getMaxTokens, row.getMaxTokens())
                 .set(SysAccountChannelModel::getTemperature, row.getTemperature())

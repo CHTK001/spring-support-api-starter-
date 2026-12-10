@@ -6,6 +6,7 @@ import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelConnection;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.channel.support.AccountChannelCreditPolicy;
+import com.chua.starter.ai.support.channel.support.AccountChannelLogoResolver;
 import com.chua.starter.ai.support.channel.support.AccountChannelModelInput;
 import com.chua.starter.ai.support.channel.support.AccountChannelPlatforms;
 import com.chua.starter.ai.support.channel.support.ChannelManagementException;
@@ -79,6 +80,7 @@ public class AccountChannelManagementService {
         entity.setProviderId(providerId);
         entity.setPlatform(platform);
         entity.setName(name);
+        entity.setLogo(str(body, "logo"));
         if (ProviderRouteTargets.isRouterGroup(platform)) {
             String routerBaseUrl = str(body, "base_url");
             entity.setBaseUrl(routerBaseUrl == null ? "" : routerBaseUrl);
@@ -103,6 +105,13 @@ public class AccountChannelManagementService {
             } else {
                 entity.setBaseUrl(ProviderRegistries.resolveBaseUrl(requireStr(body, "base_url")));
                 entity.setAuthScheme(requireStr(body, "auth_scheme"));
+            }
+        }
+        // 自定义/未配置 Logo 时按 baseUrl 自动解析站点图标；解析不到保持空，由前端回退
+        if (entity.getLogo() == null || entity.getLogo().isBlank()) {
+            String resolvedLogo = AccountChannelLogoResolver.resolve(entity.getBaseUrl());
+            if (resolvedLogo != null) {
+                entity.setLogo(resolvedLogo);
             }
         }
         entity.setCredentials(uncheckedCast(body.get("credentials")));
@@ -181,6 +190,14 @@ public class AccountChannelManagementService {
             entity.setExtra(extra);
         }
         if (body.containsKey("platform")) entity.setPlatform(str(body, "platform"));
+        if (body.containsKey("logo")) entity.setLogo(str(body, "logo"));
+        // 未配置 Logo 时按 baseUrl 自动解析；已有的显式 Logo 不覆盖
+        if (entity.getLogo() == null || entity.getLogo().isBlank()) {
+            String resolvedLogo = AccountChannelLogoResolver.resolve(entity.getBaseUrl());
+            if (resolvedLogo != null) {
+                entity.setLogo(resolvedLogo);
+            }
+        }
         if (body.containsKey("sort_order")) entity.setSortOrder(intv(body, "sort_order", entity.getSortOrder()));
         AccountChannelCreditPolicy.stripLockedCreditKind(entity);
         boolean checkDuplicate = body.containsKey("name") || body.containsKey("platform");

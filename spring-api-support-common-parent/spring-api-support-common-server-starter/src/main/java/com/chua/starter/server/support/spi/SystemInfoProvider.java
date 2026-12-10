@@ -26,6 +26,7 @@ import com.chua.starter.server.support.model.ProcessRowVO;
 import com.chua.starter.server.support.model.ProcessSummaryVO;
 import com.chua.starter.server.support.model.ProcessThreadRowVO;
 import com.chua.starter.server.support.model.ServiceRowVO;
+import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemConfigItemVO;
 import com.chua.starter.server.support.entity.MsServerHost;
 
@@ -950,6 +951,34 @@ public interface SystemInfoProvider {
      */
     default List<com.chua.starter.server.support.model.BatteryRowVO> batteries(MsServerHost host) {
         return HostOperations.of(this, host).batteries();
+    }
+
+    /**
+     * 启动项列表（登录 / 开机自动运行的程序）。
+     *
+     * <p>平台差异（注册表 Run 键、启动文件夹、计划任务 vs systemd 服务、init.d 脚本）由
+     * {@link HostOperations} 的平台子类给出，通道只负责把命令送进目标机。</p>
+     *
+     * <p><b>默认返回 {@code null} 表示「本通道不提供该能力」</b>，与「查到了但没有启动项」的
+     * 空列表是两件事：前者要提示「该主机客户端未提供该能力」，后者正常显示空态。</p>
+     *
+     * @param host 目标主机
+     * @return 启动项列表；通道不支持返回 null
+     */
+    default List<StartupItemVO> startupItems(MsServerHost host) {
+        return HostOperations.of(this, host).startupItems();
+    }
+
+    /**
+     * 启用 / 禁用一项启动项（写后回读确认）。
+     *
+     * @param host    目标主机
+     * @param item    启动项
+     * @param enabled true 启用、false 禁用
+     * @return 动作结果；平台 / 通道不支持返回 null
+     */
+    default HostActionVO setStartupEnabled(MsServerHost host, StartupItemVO item, boolean enabled) {
+        return HostOperations.of(this, host).setStartupEnabled(item, enabled);
     }
 
     /**

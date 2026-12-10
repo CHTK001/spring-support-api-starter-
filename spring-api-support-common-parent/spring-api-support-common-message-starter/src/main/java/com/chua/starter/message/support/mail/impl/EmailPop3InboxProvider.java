@@ -3,6 +3,7 @@ package com.chua.starter.message.support.mail.impl;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.message.support.mail.MailboxFolder;
+import com.chua.starter.message.support.mail.MailboxAttachment;
 import com.chua.starter.message.support.mail.MailboxMessage;
 import com.chua.starter.message.support.mail.MailboxQuery;
 import com.chua.starter.message.support.mail.temp.TempMailService;
@@ -350,9 +351,28 @@ public class EmailPop3InboxProvider implements AccountInboxProvider {
         view.setContentType(body.html != null ? "html" : "text");
         view.setPreview(summary(rich));
         view.setContent(withContent ? rich : null);
-        view.setAttachments(body.attachments);
+        view.setAttachments(toAttachments(body.attachments));
         view.setHasAttachment(!body.attachments.isEmpty());
         return view;
+    }
+
+    /**
+     * 附件名转附件元数据。
+     *
+     * <p>POP3 只解析附件名、取不到内容：{@code index} 保持 {@code -1}，
+     * 概览的 {@code attachable} 为 {@code false}，界面据此禁用下载入口。</p>
+     *
+     * @param names 附件名列表
+     * @return 附件元数据列表
+     */
+    private List<MailboxAttachment> toAttachments(List<String> names) {
+        List<MailboxAttachment> result = new ArrayList<>(names.size());
+        for (String name : names) {
+            MailboxAttachment attachment = new MailboxAttachment();
+            attachment.setName(name);
+            result.add(attachment);
+        }
+        return result;
     }
 
     /**

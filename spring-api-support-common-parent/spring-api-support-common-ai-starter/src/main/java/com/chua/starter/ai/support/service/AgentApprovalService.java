@@ -10,8 +10,12 @@ import com.chua.starter.ai.support.manage.common.ApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,7 +23,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import com.chua.common.support.utils.CollectionUtils;
+import java.util.Comparator;
+import java.util.HexFormat;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Set;
+import java.util.HashSet;
 
 /**
  * Agent 工具审批单服务（切片四：审批闭环的持久化与广播）。
@@ -54,12 +65,15 @@ public class AgentApprovalService {
      */
     private static final String TABLE = "sys_ai_agent_approval";
 
+    /** 恢复声明表，由 {@code SysAiAgentRunSchemaMigrator} 创建。 */
+    private static final String RESUME_CLAIM_TABLE = "sys_ai_agent_resume_claim";
+
     /**
      * 查询列清单（与 DDL 列序一致）
      */
     private static final String COLS = "sys_ai_approval_id, sys_ai_run_id, sys_ai_step_id, sys_ai_session_id, "
             + "session_uid, sys_user_id, reply_id, tool_call_id, action, resources, risk_level, status, "
-            + "expire_at, decided_by, decided_at, decision_reason, resolved_at, created_at";
+            + "expire_at, decided_by, decided_at, decision_reason, decision_mode, resolved_at, created_at";
 
     /**
      * 审批时效（毫秒）：超时未决议自动关闭。待确认项长期挂起会阻塞 Agent 轮次，
@@ -76,7 +90,7 @@ public class AgentApprovalService {
      * 新建审批单
      */
     private static final String INSERT_SQL = "INSERT INTO " + TABLE + " (" + COLS + ") "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     /**
      * 按单号 CAS 决议（仅 PENDING 可变）
@@ -89,7 +103,7 @@ public class AgentApprovalService {
      * 按 会话 + replyId + toolCallId CAS 回写（仅 PENDING 可变）
      */
     private static final String RESOLVE_BY_REPLY_SQL = "UPDATE " + TABLE + " SET status = ?, decided_by = ?, "
-            + "decided_at = ?, resolved_at = ? WHERE sys_ai_session_id = ? AND reply_id = ? AND tool_call_id = ? "
+            + "decided_at = ?, resolved_at = ?, decision_mode = ? WHERE sys_ai_session_id = ? AND reply_id = ? AND tool_call_id = ? "
             + "AND sys_user_id = ? AND status = 'PENDING' AND expire_at > ?";
 
     /**
@@ -101,6 +115,9 @@ public class AgentApprovalService {
      * 会话事件广播器（agent_approval_required / agent_approval_resolved）
      */
     private final AiSessionEventBroadcaster eventBroadcaster;
+
+    /** 审批批量落定时保证同一事务内全部成功或全部回滚。 */
+    private final TransactionTemplate transactionTemplate;
 
     /**
      * 把一次确认请求的各待确认项落库为 PENDING 审批单，并广播 {@code agent_approval_required}。
@@ -119,6 +136,12 @@ public class AgentApprovalService {
         if (confirmation == null || confirmation.getItems() == null || confirmation.getItems().isEmpty()) {
             return List.of();
         }
+        return transactionTemplate.execute(status -> createConfirmationInTransaction(
+                dialogId, sessionUid, userId, confirmation));
+    }
+
+    private List<AgentApprovalRecord> createConfirmationInTransaction(Long dialogId, String sessionUid, String userId,
+                                                                     ConfirmationRequest confirmation) {
         long now = System.currentTimeMillis();
         long expireAt = now + DEFAULT_TTL_MILLIS;
         List<AgentApprovalRecord> created = new ArrayList<>(confirmation.getItems().size());
@@ -132,12 +155,12 @@ public class AgentApprovalService {
             AgentApprovalRecord rec = new AgentApprovalRecord(IdUtils.uuidv7(), null, null,
                     dialogId, sessionUid, userId, confirmation.getReplyId(), item.getToolCallId(),
                     item.getToolName(), item.getDescription(), riskLevel,
-                    AgentApprovalRecord.STATUS_PENDING, expireAt, null, null, null, null, now);
+                    AgentApprovalRecord.STATUS_PENDING, expireAt, null, null, null, "once", null, now);
             jdbcTemplate.update(INSERT_SQL,
                     rec.approvalId(), rec.runId(), rec.stepId(), rec.sessionId(), rec.sessionUid(),
                     rec.userId(), rec.replyId(), rec.toolCallId(), rec.action(), rec.resources(),
                     rec.riskLevel(), rec.status(), rec.expireAt(), rec.decidedBy(), rec.decidedAt(),
-                    rec.decisionReason(), rec.resolvedAt(), rec.createdAt());
+                    rec.decisionReason(), rec.decisionMode(), rec.resolvedAt(), rec.createdAt());
             created.add(rec);
             publishApprovalEvent(AiSessionEventBroadcaster.TYPE_AGENT_APPROVAL_REQUIRED, rec, null);
         }
@@ -170,6 +193,12 @@ public class AgentApprovalService {
         AgentApprovalRecord rec = find(approvalId);
         requireOwner(rec, decidedBy);
         if (!rec.isPending()) {
+            String requested = approved ? AgentApprovalRecord.STATUS_APPROVED : AgentApprovalRecord.STATUS_REJECTED;
+            if ((AgentApprovalRecord.STATUS_APPROVED.equals(rec.status())
+                    || AgentApprovalRecord.STATUS_REJECTED.equals(rec.status()))
+                    && !requested.equals(rec.status())) {
+                throw new ApiException(ApiErrorCode.CONFLICT, "审批已使用相反决议结束，不能恢复执行");
+            }
             // 幂等：已决议/已过期直接返回现状，未发生状态迁移
             return new ApprovalResolveResult(rec, false);
         }
@@ -249,19 +278,48 @@ public class AgentApprovalService {
      */
     public int resolveByReplyId(Long dialogId, String replyId, List<ConfirmationDecision> decisions,
                                 String decidedBy) {
-        if (dialogId == null || replyId == null || replyId.isBlank()
-                || CollectionUtils.isEmpty(decisions)) {
-            return 0;
+        if (dialogId == null || dialogId <= 0 || replyId == null || replyId.isBlank() || replyId.length() > 128) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "恢复会话与回复标识不能为空");
         }
+        if (decidedBy == null || decidedBy.isBlank() || "0".equals(decidedBy)) {
+            throw new ApiException(ApiErrorCode.UNAUTHORIZED, "请先登录");
+        }
+        hashDecisions(decisions);
+        long validationNow = System.currentTimeMillis();
+        // 事务外先做失效决议处理，使已发现的超时仍能持久化为 EXPIRED，而非随业务冲突一起回滚。
+        validateReplyDecisions(dialogId, replyId, decisions, decidedBy, validationNow);
+        return transactionTemplate.execute(status -> resolveByReplyIdInTransaction(
+                dialogId, replyId, decisions, decidedBy));
+    }
+
+    private void validateReplyDecisions(Long dialogId, String replyId,
+                                        List<ConfirmationDecision> decisions, String decidedBy, long now) {
+        for (ConfirmationDecision decision : decisions) {
+            if (decision == null || decision.getToolCallId() == null || decision.getToolCallId().isBlank()) {
+                continue;
+            }
+            AgentApprovalRecord existing = findByReplyAndToolCall(dialogId, replyId, decision.getToolCallId());
+            if (existing != null) {
+                requireResumable(existing, decidedBy,
+                        decision.isConfirmed() ? AgentApprovalRecord.STATUS_APPROVED
+                                : AgentApprovalRecord.STATUS_REJECTED, now);
+            }
+        }
+    }
+
+    private int resolveByReplyIdInTransaction(Long dialogId, String replyId,
+                                              List<ConfirmationDecision> decisions, String decidedBy) {
         int count = 0;
         long now = System.currentTimeMillis();
-        // 先核对整批，避免后面的越权/过期项导致前面的单据已经被修改。
-        for (ConfirmationDecision decision : decisions) {
-            if (decision == null || decision.getToolCallId() == null || decision.getToolCallId().isBlank()) continue;
-            AgentApprovalRecord existing = findByReplyAndToolCall(dialogId, replyId, decision.getToolCallId());
-            if (existing != null) requireResumable(existing, decidedBy,
-                    decision.isConfirmed() ? AgentApprovalRecord.STATUS_APPROVED : AgentApprovalRecord.STATUS_REJECTED, now);
+        // 同一回复按固定顺序锁定整组行，跨实例批量决议不会交叉写入半组状态。
+        List<String> toolIds = jdbcTemplate.query("SELECT tool_call_id FROM " + TABLE
+                        + " WHERE sys_ai_session_id = ? AND reply_id = ? ORDER BY tool_call_id FOR UPDATE",
+                (rs, rowNum) -> rs.getString(1), dialogId, replyId);
+        if (!toolIds.isEmpty() && decisions.stream().anyMatch(d -> !toolIds.contains(d.getToolCallId()))) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "恢复决议包含未知工具调用标识");
         }
+        // 先核对整批，避免后面的越权/过期项导致前面的单据已经被修改。
+        validateReplyDecisions(dialogId, replyId, decisions, decidedBy, now);
         for (ConfirmationDecision decision : decisions) {
             if (decision == null || decision.getToolCallId() == null || decision.getToolCallId().isBlank()) {
                 continue;
@@ -272,7 +330,13 @@ public class AgentApprovalService {
             if (existing != null) {
                 requireResumable(existing, decidedBy, target, now);
             }
-            int updated = jdbcTemplate.update(RESOLVE_BY_REPLY_SQL, target, decidedBy, now, now,
+            String mode = normalizeMode(decision.getMode());
+            if (existing != null && !existing.isPending()) {
+                if (!mode.equals(existing.decisionMode())) {
+                    throw new ApiException(ApiErrorCode.CONFLICT, "审批已使用不同批准方式结束");
+                }
+            }
+            int updated = jdbcTemplate.update(RESOLVE_BY_REPLY_SQL, target, decidedBy, now, now, mode,
                     dialogId, replyId, decision.getToolCallId(), decidedBy, now);
             if (updated > 0) {
                 count++;
@@ -293,6 +357,200 @@ public class AgentApprovalService {
                     dialogId, replyId, count);
         }
         return count;
+    }
+
+    /**
+     * 返回同一挂起回复的决议快照。审批列表逐条落定时，只有整组审批均为终态才可恢复。
+     * 未找到审批行表示这是没有进入审批列表持久化的旧式确认，调用方可按请求携带的决议继续。
+     *
+     * @param dialogId 会话主键
+     * @param replyId 挂起回复 ID
+     * @param userId 当前会话用户
+     * @return 审批组是否已完整决议及其规范化决议；没有审批行或仍有 PENDING 时 ready=false
+     */
+    public ResumeDecisionSnapshot resumeDecisionSnapshot(Long dialogId, String replyId, String userId) {
+        if (dialogId == null || replyId == null || replyId.isBlank() || userId == null || userId.isBlank()) {
+            return new ResumeDecisionSnapshot(false, List.of());
+        }
+        List<AgentApprovalRecord> records = jdbcTemplate.query(
+                "SELECT " + COLS + " FROM " + TABLE
+                        + " WHERE sys_ai_session_id = ? AND reply_id = ? AND sys_user_id = ? ORDER BY tool_call_id",
+                (rs, rowNum) -> mapApproval(rs), dialogId, replyId, userId);
+        if (records.isEmpty()) {
+            Integer anyOwnerRecords = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM " + TABLE + " WHERE sys_ai_session_id = ? AND reply_id = ?",
+                    Integer.class, dialogId, replyId);
+            if (anyOwnerRecords != null && anyOwnerRecords > 0) {
+                throw new ApiException(ApiErrorCode.NOT_FOUND, "审批单不存在");
+            }
+            return new ResumeDecisionSnapshot(false, List.of());
+        }
+        long now = System.currentTimeMillis();
+        List<ConfirmationDecision> decisions = new ArrayList<>(records.size());
+        Set<String> toolIds = new HashSet<>();
+        for (AgentApprovalRecord record : records) {
+            if (record.isPending() && record.expireAt() <= now) {
+                expire(record, now);
+                return new ResumeDecisionSnapshot(false, List.of());
+            }
+            if (record.isPending()) {
+                return new ResumeDecisionSnapshot(false, List.of());
+            }
+            if (!AgentApprovalRecord.STATUS_APPROVED.equals(record.status())
+                    && !AgentApprovalRecord.STATUS_REJECTED.equals(record.status())) {
+                return new ResumeDecisionSnapshot(false, List.of());
+            }
+            if (!toolIds.add(record.toolCallId())) {
+                throw new ApiException(ApiErrorCode.CONFLICT, "同一回复存在重复工具审批标识，不能安全恢复");
+            }
+            ConfirmationDecision decision = new ConfirmationDecision();
+            decision.setToolCallId(record.toolCallId());
+            decision.setConfirmed(AgentApprovalRecord.STATUS_APPROVED.equals(record.status()));
+            decision.setMode(record.decisionMode());
+            decisions.add(decision);
+        }
+        return new ResumeDecisionSnapshot(true, List.copyOf(decisions));
+    }
+
+    /** 回复关联的审批行是否已存在；用于新旧确认数据兼容判断。 */
+    public boolean hasApprovals(Long dialogId, String replyId) {
+        if (dialogId == null || replyId == null || replyId.isBlank()) {
+            return false;
+        }
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM " + TABLE + " WHERE sys_ai_session_id = ? AND reply_id = ?",
+                Integer.class, dialogId, replyId);
+        return count != null && count > 0;
+    }
+
+    /** 决议快照；审批列表只有 ready=true 时才转发恢复。 */
+    public record ResumeDecisionSnapshot(boolean ready, List<ConfirmationDecision> decisions) {
+    }
+
+    /**
+     * 为指定的会话回复登记恢复意图。相同决议在 CLAIMED 阶段可重试组装；不同决议或已启动状态拒绝。
+     *
+     * @param dialogId 会话主键
+     * @param replyId 挂起回复 ID
+     * @param userId 发起用户
+     * @param decisions 决议集合
+     * @return 规范化决议的 SHA-256 标识
+     */
+    public String claimResume(Long dialogId, String replyId, String userId,
+                              List<ConfirmationDecision> decisions) {
+        if (dialogId == null || dialogId <= 0 || replyId == null || replyId.isBlank() || replyId.length() > 128
+                || userId == null || userId.isBlank() || "0".equals(userId)) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "恢复会话、回复与用户标识不能为空");
+        }
+        String decisionsHash = hashDecisions(decisions);
+        long now = System.currentTimeMillis();
+        try {
+            jdbcTemplate.update("INSERT INTO " + RESUME_CLAIM_TABLE
+                            + " (sys_ai_session_id, reply_id, sys_user_id, decisions_hash, status, claimed_at)"
+                            + " VALUES (?, ?, ?, ?, 'CLAIMED', ?)",
+                    dialogId, replyId, userId, decisionsHash, now);
+        } catch (DuplicateKeyException ignored) {
+            // 唯一键是跨进程互斥源；下方读取既有声明并按状态决定是否允许同决议重试。
+        }
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList("SELECT sys_user_id, decisions_hash, status FROM "
+                + RESUME_CLAIM_TABLE + " WHERE sys_ai_session_id = ? AND reply_id = ?", dialogId, replyId);
+        if (rows.isEmpty()) {
+            throw new ApiException(ApiErrorCode.INTERNAL_ERROR, "无法创建 Agent 恢复声明");
+        }
+        Map<String, Object> row = rows.get(0);
+        if (!userId.equals(String.valueOf(row.get("sys_user_id")))) {
+            throw new ApiException(ApiErrorCode.NOT_FOUND, "恢复记录不存在");
+        }
+        if (!decisionsHash.equals(String.valueOf(row.get("decisions_hash")))) {
+            throw new ApiException(ApiErrorCode.CONFLICT, "该回复已使用不同决议提交恢复");
+        }
+        if (!"CLAIMED".equals(String.valueOf(row.get("status")))) {
+            throw new ApiException(ApiErrorCode.CONFLICT,
+                    "该恢复已进入执行或终态，结果可能不确定；系统不会自动重放，请检查会话记录");
+        }
+        return decisionsHash;
+    }
+
+    /** 只有一个请求能以 CAS 把 CLAIMED 提升为 RUNNING。 */
+    public boolean startResume(Long dialogId, String replyId, String userId, String decisionsHash) {
+        return jdbcTemplate.update("UPDATE " + RESUME_CLAIM_TABLE
+                        + " SET status = 'RUNNING', started_at = ? WHERE sys_ai_session_id = ? AND reply_id = ?"
+                        + " AND sys_user_id = ? AND decisions_hash = ? AND status = 'CLAIMED'",
+                System.currentTimeMillis(), dialogId, replyId, userId, decisionsHash) == 1;
+    }
+
+    /**
+     * 持久化恢复终态；RUNNING 不自动回收，故进程在外部副作用后崩溃时会保留为不确定状态。
+     */
+    public void finishResume(Long dialogId, String replyId, String userId, String decisionsHash,
+                             boolean completed, String failureReason) {
+        String state = completed ? "COMPLETED" : "FAILED";
+        String reason = failureReason == null ? null
+                : failureReason.substring(0, Math.min(failureReason.length(), 512));
+        jdbcTemplate.update("UPDATE " + RESUME_CLAIM_TABLE + " SET status = ?, ended_at = ?, failure_reason = ?"
+                        + " WHERE sys_ai_session_id = ? AND reply_id = ? AND sys_user_id = ?"
+                        + " AND decisions_hash = ? AND status = 'RUNNING'",
+                state, System.currentTimeMillis(), reason, dialogId, replyId, userId, decisionsHash);
+    }
+
+    private String hashDecisions(List<ConfirmationDecision> decisions) {
+        if (decisions == null || decisions.isEmpty()) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "恢复决议不能为空");
+        }
+        Map<String, ConfirmationDecision> unique = new HashMap<>();
+        for (ConfirmationDecision decision : decisions) {
+            if (decision == null || decision.getToolCallId() == null || decision.getToolCallId().isBlank()) {
+                throw new ApiException(ApiErrorCode.INVALID_PARAM, "恢复决议缺少工具调用标识");
+            }
+            ConfirmationDecision old = unique.putIfAbsent(decision.getToolCallId(), decision);
+            if (old != null && (old.isConfirmed() != decision.isConfirmed()
+                    || !java.util.Objects.equals(normalizeMode(old.getMode()), normalizeMode(decision.getMode())))) {
+                throw new ApiException(ApiErrorCode.INVALID_PARAM, "同一工具调用包含相互矛盾的决议");
+            }
+        }
+        String canonical = unique.values().stream()
+                .sorted(Comparator.comparing(ConfirmationDecision::getToolCallId))
+                .map(decision -> decision.getToolCallId().length() + ":" + decision.getToolCallId() + "\u0000" + decision.isConfirmed()
+                        + "\u0000" + normalizeMode(decision.getMode()))
+                .collect(java.util.stream.Collectors.joining("\u0001"));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("JVM 缺少 SHA-256", e);
+        }
+    }
+
+    private String normalizeMode(String mode) {
+        String value = mode == null || mode.isBlank() ? "once" : mode.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!"once".equals(value) && !"always".equals(value)) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "批准方式必须为 once 或 always");
+        }
+        return value;
+    }
+
+    /** 严格解析所有恢复入口共用的决议契约，避免缺失布尔值被转换为拒绝后继续执行。 */
+    public List<ConfirmationDecision> parseResumeDecisions(Object raw) {
+        if (!(raw instanceof List<?> items) || items.isEmpty()) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "恢复决议不能为空");
+        }
+        List<ConfirmationDecision> decisions = new ArrayList<>(items.size());
+        for (Object item : items) {
+            if (!(item instanceof Map<?, ?> values)
+                    || !(values.get("toolCallId") instanceof String toolId) || toolId.isBlank()
+                    || !(values.get("confirmed") instanceof Boolean confirmed)
+                    || (values.get("mode") != null && (!(values.get("mode") instanceof String mode)
+                    || mode.isBlank()))) {
+                throw new ApiException(ApiErrorCode.INVALID_PARAM, "恢复决议必须包含工具标识与 confirmed 布尔值");
+            }
+            ConfirmationDecision decision = new ConfirmationDecision();
+            decision.setToolCallId(toolId);
+            decision.setConfirmed(confirmed);
+            decision.setMode(normalizeMode((String) values.get("mode")));
+            decisions.add(decision);
+        }
+        hashDecisions(decisions);
+        return List.copyOf(decisions);
     }
 
     /**
@@ -449,6 +707,19 @@ public class AgentApprovalService {
      * @param extra 附加字段（decidedBy/reason 等），可为 null
      */
     private void publishApprovalEvent(String type, AgentApprovalRecord rec, Map<String, Object> extra) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    publishApprovalEventNow(type, rec, extra);
+                }
+            });
+            return;
+        }
+        publishApprovalEventNow(type, rec, extra);
+    }
+
+    private void publishApprovalEventNow(String type, AgentApprovalRecord rec, Map<String, Object> extra) {
         try {
             Map<String, Object> payload = new LinkedHashMap<>(12);
             payload.put("approvalId", rec.approvalId());
@@ -458,6 +729,7 @@ public class AgentApprovalService {
             payload.put("riskLevel", rec.riskLevel());
             payload.put("resources", rec.resources());
             payload.put("status", rec.status());
+            payload.put("decisionMode", rec.decisionMode());
             payload.put("sessionId", rec.sessionUid());
             payload.put("dialogId", rec.sessionId());
             payload.put("expireAt", rec.expireAt());
@@ -483,7 +755,7 @@ public class AgentApprovalService {
         return new AgentApprovalRecord(rec.approvalId(), rec.runId(), rec.stepId(), rec.sessionId(),
                 rec.sessionUid(), rec.userId(), rec.replyId(), rec.toolCallId(), rec.action(), rec.resources(),
                 rec.riskLevel(), status, rec.expireAt(), rec.decidedBy(), rec.decidedAt(), rec.decisionReason(),
-                resolvedAt, rec.createdAt());
+                rec.decisionMode(), resolvedAt, rec.createdAt());
     }
 
     /**
@@ -511,6 +783,7 @@ public class AgentApprovalService {
                 rs.getString("decided_by"),
                 nullableLong(rs, "decided_at"),
                 rs.getString("decision_reason"),
+                normalizeMode(rs.getString("decision_mode")),
                 nullableLong(rs, "resolved_at"),
                 rs.getLong("created_at"));
     }

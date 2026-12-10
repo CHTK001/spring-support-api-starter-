@@ -26,6 +26,7 @@ package com.chua.starter.ai.support.service;
  * @param decidedBy      决议人，可为 {@code null}
  * @param decidedAt      决议时间（epoch 毫秒），可为 {@code null}
  * @param decisionReason 决议说明（拒绝原因等），可为 {@code null}
+ * @param decisionMode   批准方式（once / always），历史记录默认为 once
  * @param resolvedAt     终态时间（epoch 毫秒；过期场景无 decidedAt，以此为准），可为 {@code null}
  * @param createdAt      创建时间（epoch 毫秒）
  * @author CH
@@ -48,6 +49,7 @@ public record AgentApprovalRecord(
         String decidedBy,
         Long decidedAt,
         String decisionReason,
+        String decisionMode,
         Long resolvedAt,
         long createdAt) {
 

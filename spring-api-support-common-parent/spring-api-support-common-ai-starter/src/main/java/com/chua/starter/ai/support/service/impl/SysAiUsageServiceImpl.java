@@ -173,6 +173,21 @@ public class SysAiUsageServiceImpl implements SysAiUsageService {
                 entity.setSysAiUsageOriginalCost(total.add(cacheCost).doubleValue());
                 entity.setSysAiUsageCacheReadPricePer1M(pricing.getInputPricePer1k() * 1000.0 * 0.5);
             }
+        } else if (usage.getTotalCost() != null && usage.getTotalCost().signum() > 0) {
+            // 价格库没有该模型定价时，用上游自报花费兜底：部分中转网关在响应的 usage 里
+            // 回 cost / cost_micros（真实账单口径），没有时按路由观测输入单价折算。
+            // estimated=true 表示按输入单价折算的估算，不是上游账单原文，界面需按估算标注。
+            double reported = usage.getTotalCost().doubleValue();
+            entity.setSysAiUsageInputCost(0.0);
+            entity.setSysAiUsageOutputCost(0.0);
+            entity.setSysAiUsageTotalCost(reported);
+            entity.setSysAiUsageOriginalCost(reported);
+            if (usage.getInputUnitPrice() != null) {
+                entity.setSysAiUsageInputPricePer1M(usage.getInputUnitPrice().doubleValue() * 1_000_000.0);
+            }
+            entity.setSysAiUsageBillingMode(usage.isEstimated() ? "upstream_estimated" : "upstream_reported");
+            log.debug("[Usage] 采用上游花费: provider={}, model={}, cost={}, estimated={}",
+                    provider, model, reported, usage.isEstimated());
         } else {
             log.warn("[Usage] 未找到定价: provider={}, model={}", provider, model);
             entity.setSysAiUsageInputCost(0.0);

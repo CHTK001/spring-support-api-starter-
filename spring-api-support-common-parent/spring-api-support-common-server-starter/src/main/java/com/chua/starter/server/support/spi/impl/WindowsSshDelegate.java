@@ -73,76 +73,12 @@ public class WindowsSshDelegate implements SystemInfoProvider {
     private static final long EXEC_TIMEOUT_MS = 30_000L;
 
       /**
-       * 概览合并采集脚本：一次执行回传全部基础信息与汇总指标（JSON）。
+       * 概览合并采集脚本：一次执行回传全部基础信息、汇总指标与硬件指标（JSON）。
+       *
+       * <p>脚本本体在 {@link WindowsProfileScripts#HOST_OVERVIEW}——OpenSSH 与 WinRM 必须一字不差，
+       * 否则同一台主机在两个通道上会给出不同字段。</p>
        */
-    private static final String COLLECT_SCRIPT = """
-            $os=Get-CimInstance Win32_OperatingSystem
-            $cs=Get-CimInstance Win32_ComputerSystem
-            $procs=Get-CimInstance Win32_Processor -Property Name,NumberOfLogicalProcessors
-            $nac=Get-CimInstance Win32_NetworkAdapterConfiguration | Where-Object {$_.IPEnabled}
-            $ldisks=Get-CimInstance Win32_LogicalDisk | Where-Object {$_.DriveType -eq 3}
-            $allp=Get-CimInstance Win32_Process
-            $vc=Get-CimInstance Win32_VideoController
-                $cpuP=0; try{ $cpuP=[math]::Round((Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'")
-                    .PercentProcessorTime,1) }catch{ $cpuP=0 }
-            $totalMemKb=[long]$os.TotalVisibleMemorySize
-            $freeMemKbRaw=[long]$os.FreePhysicalMemory
-            $diskTotal=0.0; $diskUsed=0.0
-              /**
-               * foreach
-               * @param $ldisks 参数
-               * @return 返回值
-              */
-            foreach($d in $ldisks){ $sz=[double]$d.Size; $fr=[double]$d.FreeSpace; $diskTotal+=$sz; $diskUsed+=($sz-$fr) }
-            $threadCount=[int](($allp | Measure-Object -Property ThreadCount -Sum).Sum)
-            $pkg=''; if(Test-Path 'C:\\ProgramData\\chocolatey\\bin\\choco.exe'){$pkg='choco'} elseif(Get-Command winget 
-                 -ErrorAction SilentlyContinue){$pkg='winget'}
-            $ip=$null; $mac=$null
-            if($nac){ $first=$nac | Select-Object -First 1; if($first.IPAddress){ $ip=$first.IPAddress | Where-Object {$_ -match '^\\d
-                 +\\.\\d+\\.\\d+\\.\\d+$'} | Select-Object -First 1 }; $mac=$first.MACAddress }
-            $uptime=[int]((Get-Date)-$os.LastBootUpTime).TotalSeconds
-            $netAdapters=@(Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface)
-            $netRx=0.0; $netTx=0.0; $netBw=0.0
-              /**
-               * if
-               * @param $netAdapters 参数
-               * @return 返回值
-              */
-            foreach($ni in $netAdapters){ if($ni.Name -match 'isatap|loopback|teredo|6to4'){continue}; $netRx+=[double]$ni
-                .BytesReceivedPersec; $netTx+=[double]$ni.BytesSentPersec; if([double]$ni.CurrentBandwidth -gt $netBw){$netBw=[double]$ni
-                .CurrentBandwidth} }
-            $netRxKb=[math]::Round($netRx/1KB,1)
-            $netTxKb=[math]::Round($netTx/1KB,1)
-            $netPct=0; if($netBw -gt 0){ $netPct=[math]::Min(100,[math]::Round((($netRx+$netTx)*8)/$netBw*100,1)) }
-            $pub=''; try { $pub=[string](Invoke-RestMethod -Uri 'https://ifconfig.me/ip' -TimeoutSec 4 -ErrorAction Stop) } catch { $pub='' }
-            $code=[string](Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography' -ErrorAction SilentlyContinue).MachineGuid
-            $o=[ordered]@{
-              hostname=$env:COMPUTERNAME
-              osVersion=$os.Caption
-              arch=$env:PROCESSOR_ARCHITECTURE
-              cpuCores=($procs | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
-              cpuName=($procs | Select-Object -First 1).Name
-              memoryMb=[math]::Round($totalMemKb/1024)
-              totalMemKb=$totalMemKb
-              freeMemKb=$freeMemKbRaw
-              cpuPercent=$cpuP
-              privateIp=$ip
-              mac=$mac
-              gpu=($vc.Name -join ', ')
-              packageManager=$pkg
-              uptimeSec=$uptime
-              diskTotalGb=[math]::Round($diskTotal/1GB,2)
-              diskUsedGb=[math]::Round($diskUsed/1GB,2)
-              processCount=@($allp).Count
-              threadCount=$threadCount
-              netRxKb=$netRxKb
-              netTxKb=$netTxKb
-              netPercent=$netPct
-              publicIp=$pub
-              hostCode=$code
-            }
-            ConvertTo-Json -InputObject $o -Compress
-            """;
+    private static final String COLLECT_SCRIPT = WindowsProfileScripts.HOST_OVERVIEW;
 
       /**
        * SSH 连接缓存，首次使用时从 Spring 容器解析
@@ -337,6 +273,9 @@ public class WindowsSshDelegate implements SystemInfoProvider {
             info.setDiskUsedGb(doubleOrNull(n, "diskUsedGb"));
             info.setProcessCount(intOrNull(n, "processCount"));
             info.setThreadCount(intOrNull(n, "threadCount"));
+            // 硬件指标（每核占用 / 主频 / 温度 / GPU / 句柄 / 缓存 / 页面文件）：与概览同一条脚本回传，
+            // 取不到的字段由解析器保持 null，页面按「通道未提供」处理
+            WindowsHostOperations.applyHardwareMetrics(info, n);
             info.setNetworkRxKb(doubleOrNull(n, "netRxKb"));
             info.setNetworkTxKb(doubleOrNull(n, "netTxKb"));
             info.setNetworkPercent(doubleOrNull(n, "netPercent"));
@@ -399,7 +338,14 @@ public class WindowsSshDelegate implements SystemInfoProvider {
                     p.get(6).trim(),
                     p.get(8).trim(),
                     "",
-                    false));
+                    false,
+                    // 累计 IO：脚本尾部追加 ReadTransferCount/WriteTransferCount 两列，
+                    // 老脚本（无该列）或空值时保持 null 而不是 0
+                    p.size() > 10 ? toLongString(p.get(10)) : null,
+                    p.size() > 11 ? toLongString(p.get(11)) : null,
+                    null,
+                    null,
+                    null));
             cpuTimes.add(time(p.get(3)) + time(p.get(4)));
         }
         double sum = cpuTimes.stream().mapToDouble(Double::doubleValue).sum();
@@ -438,7 +384,7 @@ public class WindowsSshDelegate implements SystemInfoProvider {
     @Override
     public List<ServiceRowVO> services(MsServerHost host, int page, int sz) {
         String out = ps(host, "Get-CimInstance -ClassName Win32_Service | Select Name,DisplayName,State,"
-                  + "StartMode,ProcessId | ConvertTo-Csv -NoTypeInformation");
+                  + "StartMode,ProcessId,Description | ConvertTo-Csv -NoTypeInformation");
         List<ServiceRowVO> list = new ArrayList<>();
         for (String line : out.split("\\r?\\n")) {
             if (line.startsWith(HDR + "Name") || line.isBlank()) {
@@ -451,6 +397,7 @@ public class WindowsSshDelegate implements SystemInfoProvider {
             ServiceRowVO vo = new ServiceRowVO(
                     p.get(0).trim(),
                     p.get(1).trim(),
+                    p.size() > 5 ? p.get(5).trim() : null,
                     p.get(2).trim().toUpperCase(Locale.ROOT),
                     p.get(3).trim(),
                     toLong(p.get(4)));

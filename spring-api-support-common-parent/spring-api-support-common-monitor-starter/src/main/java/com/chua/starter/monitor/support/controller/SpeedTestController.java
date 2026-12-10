@@ -4,6 +4,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestCapabilityVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestReportVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestRunRequest;
+import com.chua.starter.monitor.support.model.speedtest.SpeedTestSettingsVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestTargetVO;
 import com.chua.starter.monitor.support.service.SpeedTestService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -71,5 +72,28 @@ public class SpeedTestController {
     @PostMapping("/run")
     public ReturnResult<SpeedTestReportVO> run(@RequestBody(required = false) SpeedTestRunRequest request) {
         return speedTestService.run(request);
+    }
+
+    /**
+     * 读取测速门户配置。
+     *
+     * @return 配置
+     */
+    @Operation(summary = "读取测速配置")
+    @GetMapping("/settings")
+    public ReturnResult<SpeedTestSettingsVO> settings() {
+        return speedTestService.settings();
+    }
+
+    /**
+     * 保存测速门户配置。
+     *
+     * @param settings 配置
+     * @return 保存后的配置
+     */
+    @Operation(summary = "保存测速配置")
+    @PostMapping("/settings")
+    public ReturnResult<SpeedTestSettingsVO> saveSettings(@RequestBody SpeedTestSettingsVO settings) {
+        return speedTestService.saveSettings(settings);
     }
 }

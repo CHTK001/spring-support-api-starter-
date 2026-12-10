@@ -8,6 +8,7 @@ package com.chua.starter.server.support.model;
  *
  * @param name        服务标识名
  * @param displayName 服务显示名，缺失时回落到标识名
+ * @param description 服务描述，通道不提供时为 {@code null}
  * @param state       运行状态（大写归一枚举）
  * @param startType   启动类型（大写归一枚举）
  * @param pid         承载进程号，未运行时为 0
@@ -17,6 +18,7 @@ package com.chua.starter.server.support.model;
 public record ServiceRowVO(
         String name,
         String displayName,
+        String description,
         String state,
         String startType,
         long pid) {

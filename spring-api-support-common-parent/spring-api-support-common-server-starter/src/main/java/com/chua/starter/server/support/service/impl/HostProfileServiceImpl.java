@@ -20,6 +20,7 @@ import com.chua.starter.server.support.model.SectionPage;
 import com.chua.starter.server.support.model.ServiceRowVO;
 import com.chua.starter.server.support.model.SystemConfigItemVO;
 import com.chua.starter.server.support.service.AgentHttpClient;
+import com.chua.starter.server.support.service.HostHistoryService;
 import com.chua.starter.server.support.service.HostProfileService;
 import com.chua.starter.server.support.spi.SectionUnavailableException;
 import com.chua.starter.server.support.spi.SystemInfoProvider;
@@ -31,6 +32,7 @@ import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.server.support.util.HostPlatforms;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -76,6 +78,12 @@ public class HostProfileServiceImpl implements HostProfileService {
     private static final int KEYWORD_SCAN_LIMIT = 2000;
 
     /**
+     * 主机历史清理的最小触发间隔（1 小时）。清理挂在采集成功后的低频分支，
+     * 不自起调度，避免与既有采集重复。
+     */
+    private static final long HISTORY_PRUNE_INTERVAL_MS = 3_600_000L;
+
+    /**
      * 主机台账服务
      */
     private final ServerHostService serverHostService;
@@ -94,6 +102,19 @@ public class HostProfileServiceImpl implements HostProfileService {
      * JSON 序列化（网卡列表落库）
      */
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
+    /**
+     * 主机画像长期历史服务。历史是附属能力，用 ObjectProvider 取用：
+     * 未装配（如裁剪宿主）时直接跳过，不阻断采集主流程。
+     */
+    private final ObjectProvider<HostHistoryService> hostHistoryProvider;
+
+    /**
+     * 上次主机历史清理时刻（毫秒）。用时间戳节流，避免每轮采集都跑 prune；
+     * 初值取构造时刻，使服务启动后第一小时内不触发清理。
+     */
+    private final java.util.concurrent.atomic.AtomicLong historyLastPruneAt =
+            new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
 
     @Override
     public ReturnResult<HostProfileVO> refresh(Long hostId, boolean persist) {
@@ -142,6 +163,8 @@ public class HostProfileServiceImpl implements HostProfileService {
         } else {
             clearError(hostId);
         }
+        // 历史落库是附属能力：采集成功、指标有真实值时才记录；失败/空快照不写，且绝不影响主流程
+        recordHistory(host.getId(), metrics);
         return ReturnResult.ok(vo);
     }
 
@@ -694,6 +717,69 @@ public class HostProfileServiceImpl implements HostProfileService {
         long value = provider.handleCount(host);
         handleCache.put(id, new long[]{now, value});
         return value;
+    }
+
+    /**
+     * 把本次采集的指标快照写入主机历史表（附属能力，异常不外抛）。
+     *
+     * <p>只在「采集成功且指标有真实值」时写入：CPU / 内存 / 磁盘 / 进程数全为 0 的空快照
+     * 一律跳过，避免把无指标的假数据写进历史。历史服务未装配时直接返回。
+     * 写入成功后按小时节流触发一次保留策略清理（{@link HostHistoryService#prune()}），
+     * 不自起调度。</p>
+     *
+     * @param hostId  主机标识
+     * @param metrics 本次采集的指标快照
+     */
+    private void recordHistory(Long hostId, HostMetricsVO metrics) {
+        if (hostId == null || metrics == null) {
+            return;
+        }
+        boolean meaningful = metrics.getCpuPercent() > 0
+                || metrics.getMemoryPercent() > 0
+                || metrics.getDiskPercent() > 0
+                || metrics.getProcessCount() > 0
+                || metrics.getMemoryTotalMb() > 0;
+        if (!meaningful) {
+            log.debug("[profile] 指标为空，跳过主机历史写入 hostId={}", hostId);
+            return;
+        }
+        try {
+            HostHistoryService history = hostHistoryProvider.getIfAvailable();
+            if (history == null) {
+                return;
+            }
+            history.record(hostId, metrics);
+        } catch (Exception e) {
+            // 历史是附属能力：写入失败只记日志，不影响采集与落库主流程
+            log.debug("[profile] 主机历史写入失败 hostId={}: {}", hostId, e.getMessage());
+            return;
+        }
+        try {
+            pruneHistoryIfDue();
+        } catch (Exception e) {
+            log.debug("[profile] 主机历史清理失败: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 按小时节流执行一次历史保留策略清理（时间 / 空间双上限由服务实现）。
+     *
+     * <p>用 {@link java.util.concurrent.atomic.AtomicLong} 抢占式更新，多线程采集下也只会
+     * 有一个线程真正执行；清理异常由调用方吞掉，不影响采集。</p>
+     */
+    private void pruneHistoryIfDue() {
+        long now = System.currentTimeMillis();
+        long last = historyLastPruneAt.get();
+        if (now - last < HISTORY_PRUNE_INTERVAL_MS) {
+            return;
+        }
+        if (!historyLastPruneAt.compareAndSet(last, now)) {
+            return;
+        }
+        HostHistoryService history = hostHistoryProvider.getIfAvailable();
+        if (history != null) {
+            history.prune();
+        }
     }
 
     /**

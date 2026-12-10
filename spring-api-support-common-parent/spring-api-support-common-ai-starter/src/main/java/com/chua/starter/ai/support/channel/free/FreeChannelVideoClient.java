@@ -53,6 +53,21 @@ public class FreeChannelVideoClient implements VideoClient {
     private static final Map<String, TaskState> TASKS = new ConcurrentHashMap<>();
 
     /**
+     * 视频任务执行线程池（守护线程，无界缓存、空闲 60s 回收）。
+     *
+     * <p>与逐任务裸建线程等价（并发不设上限、随进程退出），但复用线程并可按任务重命名。</p>
+     */
+    private static final java.util.concurrent.ExecutorService WORKER_POOL =
+            new java.util.concurrent.ThreadPoolExecutor(
+                    0, Integer.MAX_VALUE, 60L, java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.SynchronousQueue<>(),
+                    r -> {
+                        Thread t = new Thread(r, "free-video-worker");
+                        t.setDaemon(true);
+                        return t;
+                    });
+
+    /**
      * 任务表容量上限
      */
     private static final int MAX_TASKS = 256;
@@ -128,10 +143,10 @@ public class FreeChannelVideoClient implements VideoClient {
         String taskId = "free-" + UUID.randomUUID();
         evictTerminalIfFull();
         TASKS.put(taskId, new TaskState());
-        Thread worker = new Thread(() -> run(taskId, channel, prompt));
-        worker.setName("free-video-" + taskId);
-        worker.setDaemon(true);
-        worker.start();
+        WORKER_POOL.execute(() -> {
+            Thread.currentThread().setName("free-video-" + taskId);
+            run(taskId, channel, prompt);
+        });
         return taskId;
     }
 

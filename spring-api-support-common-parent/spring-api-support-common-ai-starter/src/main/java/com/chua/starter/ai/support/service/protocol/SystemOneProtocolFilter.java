@@ -5,9 +5,8 @@ import com.chua.starter.ai.support.entity.SysAiServiceInstance;
 /**
  * System One 决策协议过滤器。
  *
- * <p>承载 {@code POST /v1/systemone}。System One 与 OpenAI 兼容结构不同：请求体包含
- * {@code model} / {@code system} / {@code state} / {@code questions}，答案按问题名分拣。
- * 该协议不单独设实例开关，实例启用即可用；模型范围与配额仍按 AppKey 判定。</p>
+ * <p>{@code /v1/systemone} 由 {@code systemone_enabled} 单独控制：决策服务通常与对话服务
+ * 分开给不同调用方，默认关闭时不影响其它端点。</p>
  *
  * @author CH
  * @since 4.0.0.51
@@ -22,6 +21,18 @@ public class SystemOneProtocolFilter extends AbstractServiceInstanceFilter {
      */
     public SystemOneProtocolFilter(ServiceInstanceGateway gateway, SysAiServiceInstance instance) {
         super(gateway, instance);
-        route("/v1/systemone", (req, resp) -> gateway.handleSystemOne(instance, req, resp));
+        route("/v1/systemone",
+                gated(SysAiServiceInstance::getSystemoneEnabled,
+                        (req, resp) -> gateway.handleSystemOne(instance, req, resp)));
+    }
+
+    /**
+     * 实例启用即生效；端点开关在请求时判定。
+     *
+     * @return true 表示实例已启用
+     */
+    @Override
+    public boolean isEnabled() {
+        return super.isEnabled();
     }
 }

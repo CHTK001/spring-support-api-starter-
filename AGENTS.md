@@ -151,9 +151,71 @@
 - **网络**：本机直连 Google 接口不通（`000`），必须走代理（实测 `127.0.0.1:7897` 可达）；`plugin.colabbook.proxy-host/proxy-port` 配了才启用。
 - **验收状态**：编译 EXIT=0、`mvn validate` EXIT=0、编码 BOM=0/NOT_UTF8=0/FFFD=0、`ColabMcpProbe` 3/3（initialize / tools/list / 无凭据被 401）。**带真实凭据的 create/exec 链路未实测**，未配置时接口返回明确未授权提示，不返回假数据。
 
+## 服务实例网关提示词（2026-12-09）
+
+- **注入点只有一个**：`ServiceInstanceManager#buildRequest(...)`。5 条协议链路（OpenAI Chat Completions / Responses / Claude Messages / Gemini / System One）全部经它构造请求，`grep "buildRequest(inst"` 应恒为 5 处；WebSocket 的每轮 `response.create` 也走同一方法。**不要在过滤器或各 `handleXxx` 里各自拼提示词**——那会立刻分叉出「某条协议漏注入」。
+- **合并语义（追加而非覆盖）**：已有 `system` 消息 → `原内容 + "\n\n" + 提示词`；无 `system` → 插入 `role=system` 置首；首条 system 内容空白 → 用提示词填充该条（不产生两条 system）；提示词为空 → 原列表原样返回（不注入空 system）。调用方自带的 system 是 Claude 的 `system` / Responses 的 `instructions` / Gemini 的 `systemInstruction` 的落点，吞掉它等于改客户端行为。
+- **`request.setPrompt(...)` 的兜底语义不受影响**：仍只取最后一条 **user** 消息文本。若让拼进去的 system 顶替它，上游会把请求判成「输入为空」并回 502。
+- **存储**：`sys_ai_global_setting`，`group=service`、`field=gateway_prompt`。**不加实例字段、不改 DDL**（提示词是网关级配置，不是单实例配置）。
+- **读取走 `getValueDirect`（直读库、不读 Redis 缓存）**，与 `defaultModel()` 同口径：保存后**运行中实例下一次请求即生效，无需重启实例**；查询异常按「未配置」降级，不能把业务请求打挂。
+- **管理端点**：`GET /v2/service/gateway-prompt`、`PUT /v2/service/gateway-prompt`（body `{prompt}`，空串 = 关闭注入）。两端都限管理员，非管理员返 `{ok:false, error:"无权限…"}`；前端必须按 `ok === false` 判失败（本控制器既有口径，返回 200 而非 4xx）。
+- **前端入口**：服务管理页页头「网关提示词」按钮（`embedded` 模式也要有）→ `ReDialog` + `el-input type="textarea"`；说明文字按全局口径收进输入框 `#suffix` 的 tooltip，不在框下方另占一行。
+- **验证口径（临时宿主起不来时的可行路径）**：`ServiceApiController` 依赖 `RuntimeLogService`，而 `/v2/service/**` 想要真跑起来要同时装 common-ai + common-system + account + oauth-third，这些模块的 `aiCacheManager` / `taskExecutor` / `SsoLoginBridge` 装配会互相冲突（临时宿主拼装问题，非产品缺陷）。此时用「真实 MySQL + 真实产品代码」的反射探针验注入语义：**动态代理实现 `SysAiGlobalSettingService` 时，`upsertValue` 必须真的写库**（只实现 `getValueDirect` 会让 `saveGatewayPrompt` 静默不落库，表现为「注入了但读不到」的假通过）。样例 `temp/gw-prompt-accept/probe/src/probe/gwprompt/PromptProbe.java`（17/17）。
+- **探针坑**：`sys_ai_global_setting` 的时间列是 `create_time` / `update_time`（不是 `sys_ai_global_setting_update_time`）。PowerShell 里裸写 `-Dfile.encoding=UTF-8` 会被当成参数名，须用 `@(...)` 数组或加引号。中文结果控制台按 GBK 显示为乱码，判红只看 UTF-8 结果文件与 `==== RESULT` 行。
+- **Boot 4 搭最小宿主的两个硬缺口**：①`spring-boot-starter-web` 已不再带 web 服务器实现，缺 `spring-boot-web-server` + `spring-boot-tomcat` 时 `WebApplicationType` 判不出 SERVLET，`HttpServletRequest`（请求作用域）注入直接 `required a bean ... could not be found`（表现为「明明加了 starter-web 还是报缺 HttpServletRequest」）；②classpath 换成「工作区 target/classes 优先 + 本地仓 jar」时，`com.chua` 业务 jar 必须整体剔除，否则同一类两份实现（旧 jar 缺新方法、或自动配置被装两遍）。
+- **热补类必须带 `-parameters` 编译**（2026-12-10 再次踩）：Boot 4 + Spring 7 的 `@RequestParam` 参数名靠 `-parameters` 保留；漏加时所有带参端点报 `Name for argument of type [int] not specified, and parameter name information not available via reflection`（`C0400S0000 参数格式不正确`）。裸 `javac` 没有这个标志，热补必须显式加（与 194 fat jar 补丁同款口径）。
+- **临时宿主补齐 SSO 桥**：只装 common-ai 时 oauth-third 的 `ThirdPartyLoginOrchestrator` 仍要求 `SsoLoginBridge` Bean（正常由 system 的 `SystemSsoLoginBridge` 提供）。最小宿主在探针包里补一个**空实现**即可让容器起来，与网关链路无关，不得写进产品源码。
+- **登录后「停在登录中」多半不是真卡死**：框架 `ReLoginForm` 提交成功后 `URL` 其实已离开 `/login`（首屏冷编译慢），探针只等固定 5s 会误判失败；必须轮询 `location.href` 不含 `/login`（上限 60s）。登录成功标志是 `/chat/new-session`。
+- **弹层 footer 按钮被行容器遮挡的排查法**：Playwright `click` 报 `subtree intercepts pointer events` + 定位到某行 `<label>` 时，先 `getBoundingClientRect` 比 footer 按钮 top 与该行 bottom——若行区高度无上限（本例 `.svc-eps` 缺 `max-height/overflow`）会把 footer 盖住，加 `max-height + overflow-y:auto` 即修。
+
+## 支付域资金并发口径（2026-12-09 用户纠正后定版）
+
+- 资金类操作（充值/支付/退款/转账/提现）遇到并发冲突，**不要靠加大乐观锁重试次数或加退避来掩盖**。用户明确要求复用本轮新增的幂等能力：
+  - 同业务单号幂等走 `PaymentIdempotentSupport`（底层 utils-common `IdempotentFlow` + KvEngine），钱包与库存用不同键前缀（`payment:wallet:idempotent` / `payment:stock:idempotent`）；重复请求返回当前余额而不是重复记账。
+  - 同一账户不同业务单号的并发，再叠加 `PaymentLockSupport` 按账户串行（如 `payment:wallet:account:<merchant>:<user>`）。
+  - DB 业务日志保留为跨实例幂等兜底，余额 CAS 仅作跨实例并发保护。
+- 实测口径：20 路不同充值单号并发必须 20/20 到账；同充值单号 20 路只加一次。修复前 10/20 失败属于真实缺陷，不是环境抖动。
+- 并发测试清理必须按精确业务前缀删订单/流水/状态日志并回读余额与库存，禁止按 id 区间删除。
+
+## 服务实例网关：端点级开关与价格端点（2026-12-10）
+
+- **开关粒度 = 一个接口一个开关**（`chat/responses/claude/systemone/gemini/models/pricing` 七个），不再是「协议族」整块开关；关掉的端点回 **404 `endpoint_disabled`**（不是 403——客户端把 403 当鉴权失败会死磕重试）。旧 `openai_enabled`/`cc_enabled` 已迁移删列（`V7.7__init_all_ai.sql`，幂等 `information_schema` 守卫；openai → chat+responses+models，cc → claude+models）。
+- **开关必须在请求时读最新配置**（`AbstractServiceInstanceFilter#liveInstance()` 每请求查库）：过滤器构造时的 `instance` 是启动快照，用它判开关会让「保存后立即生效」变「必须重启实例」——这是真实踩过的缺陷。查不到时回落快照防 NPE。
+- **`PUT /v2/service/instances/{id}` 只改传了的键**：请求体没出现的开关保持原值；不要改成整对象覆盖（会把别处刚改的开关打回默认）。
+- **`/v1/pricing` 数据源是 `sys_ai_pricing`**（人工价/同步价），与用量页同一份，不二次估算；**缺价字段不写 0**（不把「未配置」说成「免费」）；读表失败返空清单不 500。
+- **`/v1/models` 是 chat 与 claude 两过滤器共注册的路径**：models 开关对两者一致；`GET /v1beta/models`（清单）受 models 开关、POST 生成受 gemini 开关，同路径按方法分。
+- **前端**：实例卡 chip 为端点名；「接口开关」弹层（`.svc-eps`）**必须 `max-height + overflow-y:auto`**——行是 `label`，无高度上限会盖住 footer 保存按钮（真实缺陷）。
+- **194 网关验收宿主跑不起来就别硬上**：本机「聚焦宿主」（common-ai + entity/account/service/configuration + socket/cache/mybatis，SSO 桥补空实现）可真跑 `/v2/service/**` 与实例端口，见 `temp/gw-prompt-accept/` 全套脚本与报告 §13。
+
+## 服务器画像：clean 编译与 194 运行时缺类的排查口径（2026-12-10 实证）
+
+- **`mvn compile` 绿 ≠ 可发布**：`spring-api-support-common-server-starter` 的工作区源码被清理事故删掉了 `enums/ProcessAction.java` 与 `service/NativeCapabilityService.java`（`SystemInfoProvider` / `HostProfileController` 仍在 import），`target/classes` 里的旧 class 让**增量编译**一路绿灯；`mvn clean compile` 立刻 `找不到符号`。发布前必须 `clean`，否则打进 jar 的会是陈旧 class。若 target 已被 clean 清空，可从已部署 jar `jar xf` 解回 `target/classes` 恢复增量基线（实测 593 个 class），再增量编译修复目标文件。
+- **194 运行时 `NoClassDefFoundError: com/chua/common/support/nativeapi/SysInformerSpi`**：该接口属于 `utils-support-common-starter`。194 的 `D:\monitor\upgrade-20261202\lib\utils-support-common-starter-4.0.0.51.jar` 曾被其它会话替换成不含该类的版本（`LastWriteTime` 可定责），于是所有走 native sysinformer 的分区（`memory-modules` / `batteries` / `disk-io`）在 ~70ms 内统一返回 `S9999C0000 系统繁忙`——**秒级失败是同步类加载异常，不是超时**，别去调超时预算；走 PowerShell 的端点（如 `startup-items`）同时正常，正是「native 层单独挂」的判据。
+- **最小修复**：只把缺失的 `SysInformerSpi.class` 用 `jar --update -C <stage>` 注入既有 utils jar（先停 8082 精确匹配 `monitor.args` 的 PID、备份 jar、注入后校验 `nativeapi` 条目 38→39 与总条目数），不要整包换 utils jar——整包会带上其它会话的在途改动。修复后 `memory-modules` 恢复真实 `ChannelA-DIMM0 8GB DDR4 2667 Samsung`。
+- **`disk-io` 的 `未能打开任何 PhysicalDrive 查询性能`** 是真实权限降级（B 类），不是缺陷，界面要如实展示原因。
+- **本机通道（OSHI）与 WMI 通道的硬件指标覆盖面不同**：`cpuFreqMhz` 用 `CentralProcessor.getMaxFreq()`（回落 `getVendorFreq()`）、`cpuTempC` 用 `Sensors.getCpuTemperature()`、`pagefileUsed/TotalMb` 用 `GlobalMemory.getVirtualMemory().getVirtualInUse()/getVirtualMax()`，这三项本机可取；**`cachedBytes`（系统缓存）与 `gpuPercent` OSHI 6.8 没有对应 API**，本机通道必须留 null 由界面显示「—」，**禁止拿 `getAvailable()`（可用内存）冒充缓存**。这些属于慢指标（Windows 上要走 WMI），只放在 `includePublicIp=true`（按需画像刷新）分支，周期推送不付这份开销。
+
+## 服务实例网关：AppKey 闸门与模型范围（2026-12-10 定版）
+
+- **闸门只有一份实现**：`AppKeyQuotaGate`，网关与实例端口共用，判定顺序固定：停用 → 到期 → 次数 → Token → IP 白名单 → 余额。实例端口把它翻成 `401 appkey_disabled` / `401 token_expired` / `401 request_quota_exhausted` / `401 token_quota_exhausted` / `403 ip_not_allowed` / **`402 insufficient_balance`**（余额是计费口径不是身份问题，客户端据此充值而不是换 Key）。任何一处新增配额都要落在这个类里，别在调用方补分支。
+- **`expire_datetime` 是权威到期列**：`expire_time` 只在它为 null 时回退，并兼容秒/毫秒（`1e11` 量级分界）；两列都空 = 永不过期。控制台只写 `expire_datetime`。
+- **鉴权必须 `getByAppKeyLive`（直查库）**：走分钟缓存会让「停用/到期/超额」延迟生效，表现为「禁了还能用」。
+- **模型范围 = 分组清单 ∩ Key 上 `model` CSV**（`AppKeyModelScope`）；越权回 **403 `model_not_allowed`**（凭证有效、模型没授权，401 会误导客户端换 Key），范围为空时也要 403 并明说「未分配任何模型」。`/v1/models` 必须按同一范围过滤，否则用户选到无权限模型再被拒。
+- **`PUT /v2/app-keys/{id}` 是显式 set，不是部分更新**：`name/model/groupId/maxUse/maxTokens/ipWhitelist/remark/expireDatetime` 都会被写，未带的字段会被清空。要改单个属性用专用端点（`/toggle`、`/quota`、`/overdraft`、`/rate`、`/plan`、`/recharge`、`/deduct`）。**`useCount`/`totalTokens` 不可经 API 写**（只能由真实调用自增或 `/quota` 的 `resetUsed` 清零），验配额耗尽要直接改库。
+- **实例删除有守卫**：`DELETE /v2/service/instances/{id}` 在 running 或 `enabled=1` 时返回 `{ok:false,error:"请先停止该服务实例，再删除"}`（HTTP 200），必须 stop 后再删。
+- **管理端点响应被 advice 包成 `{code,data:{...}}`**：探针判 `ok`/`error` 必须读 `data`，读顶层 `ok`（恒 true = 请求成功）会把「守卫拒绝」误判成「删除成功」。
+- **免费 reasoning 模型低 `max_tokens` 只出 reasoning、`content=""`**：`finish_reason=stop` 但正文空，CLI/对话断言给 **512** 才稳定出字；这不是协议解析缺陷。
+
 ## 提交
 
 只提交自己的文件，避开其它会话的在途改动。
+
+## message-starter 源文件缺失（2026-12-09 实证，clean 构建必失败）
+
+- `spring-api-support-common-message-starter` 的 `support/api`、`support/validation` 两个包**目录存在但为空**，另有 8 个源文件缺失，共 10 个：`api/MessageTemplateVO`、`controller/SysMessageAdminController`、`controller/SysMessageStationController`、`pojo/{MessageBroadcastRequest,SendByCodeRequest,SysMessageVO}`、`service/impl/MessageStationSenderAdapter`、`template/ChannelMessageTemplate`、`validation/{AddGroup,UpdateGroup}`。
+- 这些文件**从未进 git**（`git ls-files` 为空，`git status` 也不显示删除），是 2026-12-08 `git clean` 事故的连带损失；`temp/migrate-message/backup-support` 里也没有。本地仓 `spring-api-support-common-message-starter-4.0.0.51.jar`（12-04 构建）里仍有编译产物。
+- 因此 `mvn -o clean compile -pl ...` 一定失败（`SysMessageController` / `SysMessageService` 找不到 `support.api` / `support.validation` 包）。**不要用 clean 验证该模块**：先 `mvn -o dependency:build-classpath` 之外的常规 `compile`（增量）即可；若 target 已被清掉，用 `jar xf` 把本地仓 jar 解到 `target/classes` 恢复增量基线，再 `mvn -o compile`（实测只重编改动文件，BUILD SUCCESS）。
+- 根治需要那 10 个文件的源码（向原会话/作者索取），不要用反编译产物冒充源码。
 
 ## 支付商品域用户身份解析（2026-12-08 实证）
 
@@ -161,7 +223,18 @@
 - 商品写入侧：扩展信息只新增 `pay_product_ext` / `pay_product_discount_rule`，不改 `pay_product`；`create/update` 事务内 upsert 扩展表并全量覆盖折扣规则（启用时段不重叠、折扣率 0~1）。用户端 `/product/mine` 提交/修改后 `auditStatus=PENDING`，管理端 `/product/{id}/audit` 通过/驳回。
 
 ## db/init 同表双份 DDL 铁律
-
 - 公共表（如 `sys_menu`）在多个 starter 的 `db/init` 里都有 `CREATE TABLE IF NOT EXISTS`，**先执行者定形**（按文件名升序：monitor V1.0 先于 common-system V1.3）。
 - 给公共表加列时，必须**同步所有副本 DDL**，否则先建出的旧形态让后续查询报 `Unknown column`（真实事故：2026-11-24 `/v2/user/menu` 500，`sys_menu` 缺 `sys_menu_remind` 等 6 列）。
 - 当前约束：monitor、oauth、tenanted 壳 V1.0 与 common-system V1.3 的全部 `sys_menu` 建表副本必须同构（41 列：`SysMenu` 自身 35 列 + `SysBase` 继承 6 列）。核对列名及类型、默认值、空值约束，主键与索引不能计作列；修改建表资源不等于已升级既有数据库。
+
+## 网络测速门户（common-monitor，2026-12-09 定版）
+
+- **门户端点**：`GET/POST /ms/monitor/speedtest/settings`（读写门户配置）、`GET /capability`、`GET /targets`、`POST /run`；前端在 `pages/speedtest` 的「设置」抽屉里一次读、一次写，后端 `saveSettings` 整体校验，任一不合法即整单拒绝（不做部分写入）。
+- **目标源三档**：`speedtest.internet.source = builtin | url | file`。builtin 仍取 `spiritLHLS/speedtest.net-CN-ID`（国内直连 raw.githubusercontent.com 常 000，需镜像/代理），url 为自定义 CSV 地址（必须 http(s)），file 为本地 CSV 路径。CSV 表头按 `ip/port/city/supplier` 定位；缺 `port` 回落 8080；`speedtest.internet.limit` 控制条数上限（0=全部）。`file` 源不依赖外网，是本机与内网环境的推荐口径。
+- **内网目标分隔符必须三处一致**：`saveSettings` 校验、`lanTargets()` 解析、前端提示都用「逗号 / 分号 / 换行」；曾出现校验接受换行但解析只按逗号切分，导致配置存得进、目标解析不到。
+- **native 桥跨机卡死（2026-12-10 定案并修复）**：根因有两条，均已实证。① **`iperf_set_test_no_delay(test, 1)` 会让程序化客户端在控制握手阶段卡死**：本机回环复现「服务端 Nread 报 EBADF / 客户端永远等 PARAM_EXCHANGE」，去掉该调用（以及无副作用的 `set_omit`）后 rc=0、本机 10.9 Gbit/s；CLI 用 `-N` 不触发，属编程接口路径差异。② **`IperfBridge.extractResources` 曾按「大小一致就跳过解包」**：原生库升级常是同尺寸不同内容（多次构建均 363056 字节），会静默继续加载 `%TEMP%\chua-iperf` 里的陈旧 DLL，排查时极像「改了没生效」；已改为每次覆盖。另：Windows 腿不能设 `connect_timeout`——iperf 的 `timeout_connect` 走 `fcntl`，mingw 的 fcntl 不识别 socket 会立即失败（errno=ENOENT），连接阶段兜底交给 Java 侧硬超时。**Java 侧防护仍在**：`IperfBridge.LOCK` 用 `tryLock` 超时、`measure()` 用 `future.get(seconds+20s)`。**定位手法**：保留一份历史可用 DLL 做 A/B（`IperfDllProbe` 直载指定路径、带 20s 看门狗），能快速区分「环境问题」与「新构建回归」；二分 C 侧新增设置项即可锁定毒点。
+- **实测口径与目标源真相（2026-12-10 实测）**：① **内置/CN.csv 是 Ookla 节点（`port=8080`、`ooklaserver.net`），不是 iperf3 端点**——用 iperf3 客户端必失败（电信·苏州 21.4s 连接超时、联通·上海 2.6s 失败），且该 CSV 里没有中国移动节点。要测三大运营商必须换成 iperf3 可达节点，或另做 Ookla 协议客户端；不要把它当「iperf3 互联网目标」。② **iperf3 单次服务端（`iperf3 -s`）会被失败握手污染**：一次失败的 cookie/参数交换后，后续客户端连上就报 `unable to receive cookie at server: Bad file descriptor`，表现为「客户端 MSS 警告后永久卡住」，与 native 库无关；每次复测前必须重启服务端。③ 可用基线：本机回环 `127.0.0.1:5201` = 10.9 Gbit/s；194 JVM → `192.168.50.101:5201`（WLAN 出口）= 62.0 Mbit/s、`rc=0`。④ `192.168.50.101` 是本机 Hyper-V `vEthernet (External-LAN)`，**本机回打自己的该地址要 ~90s 才通**（25s 探针必先超时），LAN 验收应从另一台主机发起。⑤ 194 部署：替换 `D:\monitor\upgrade-20261202\lib\utils-support-native-iperf-4.0.0.43.jar`，停 8082 按 `monitor.args` 精确匹配 PID，`schtasks /run /tn MonitorBackend`；注意 8082 在 194 低内存下可卡在「Tomcat initialized 但未 started」很久，判活以 `netstat :8082` + `/ms/server/host` 200 为准。独立验证可绕过 8082：`java --enable-native-access=ALL-UNNAMED -cp "<probe>;D:\monitor\upgrade-20261202\lib\*" ProbeBridge <host> <port> <seconds>`。
+- **三大运营商 iperf3 节点搜索定论（2026-12-10，穷尽多源实测）**：**中国只有电信有公开 iperf3 节点，联通/移动不存在**，这不是搜索方法问题。① 权威源 `export.iperf3serverlist.net/listed_iperf3_servers.json`（145 台全球、每小时更新）里 CN 仅 5 台全为电信（成都/福州/南京/宁波/郑州，端口段 5201-5220），实测 4 城 5 组可用、267~340 Mbps。② 联通唯一候选（i-abc/speedtest 的宿迁 `103.239.244.210:22222` 与新域名 `3960x.mc5173.cn`）均已死：TCP 可连但服务端立刻断开控制连接。③ 移动为 0，所有「移动测速节点」都是 Ookla/HTTP 协议。④ 已排除的错误路径（勿重复尝试）：把 `CN.csv` 等 Ookla 节点 IP 直接喂 iperf3——9 个 Ookla IP 的 5201 端口 100% 不通，其中 2 个 8080 通但 iperf3 连上即卡死（服务端不是 iperf3）；itdog 三网监控 IP 是非标 TCP 端口（80/8080 等），5201 全关；GitHub Code Search API 需登录（401）；`pending/test.iperf3serverlist.net` 无 CN 条目；Redswitches LG 的 296 端点无公开 API。⑤ **正确替代方案是 Ookla/Speedtest HTTP 协议**（见下条），iperf3 只能覆盖电信+内网。
+- **Speedtest 系 HTTP 协议的可行性（2026-12-10 实测+协议破解）**：speedtest.cn 的测速是**纯 HTTP**，且已逆向出完整参数：`GET /download?r=<随机浮点>&size=<字节数>`（**`size` 必须带**，不带只回 8 字节文本 `download`）、`POST /upload?r=<随机浮点>` + `Content-Type: application/octet-stream` + 二进制 body、`GET /hello`（延迟，回 `hello v3.5.5`）；WS（`wss://node-x:51090/ws`）只跑 `PING/PONG` 测延迟不测带宽。协议细节记录在 `docs/speedtest-cn-http-protocol.md`。节点来源：`spiritLHLS/speedtest.cn-CN-ID`（每日更新，三网 CSV 含 `downloadUrl/uploadUrl/pingUrl`）或 Playwright 打开 speedtest.cn 抓 `node-*` 域名。实测：电信节点 20MB/1.45s ≈ 115~187 Mbps、上传 ~14 Mbps 全链路通；但抓到的 10 个节点里仅 4 个能建连、1 个跑满，**存活率约 40%，必须运行期探测**。网页默认 6 并发连接对冲 TCP 慢启动。逆向手法：Playwright 监听 `page.on('websocket')` 拿节点清单 → 逐 chunk 下载前端 JS → grep `?size=` / `"POST"` / `download_base_url` 定位 `chunk/31.*.js` 里的拼装代码。iperf3 协议的联通/移动公共节点确认不存在（全球清单 145 台仅电信 5 台），三网互联网测速走本协议。
+- **测试口径**：门户测试是 `SpeedTestServiceTest`（monitor，走 `SpeedTestService` 公共 API，配置用内存替身、Redis 传 null 走降级分支、本地 CSV 落 `@TempDir`）与 `SpeedTestProviderTest`（native，走 `SpeedTestProvider` 接口，验证「不可用时不伪造吞吐」与版本契约）。共 12 个 `@Test`，不测 private 解析方法。跑法：`mvn -o test -pl <模块> "-Dtest=<类>" "-DskipTests=false" "-Dmaven.test.skip=false"`（根 POM 默认 `skipTests=true`，必须显式打开）。native 模块父 POM 无 junit 版本管理，用本地仓成对的 `jupiter 6.0.3` + `junit-platform-launcher 6.0.3`。
+- **monitor 模块曾缺 tshark 依赖**：`TsharkCaptureService`/`TsharkHttpStreamRestorer` 引用 `com.chua.network.support.tshark` 但 `pom.xml` 未声明 `utils-support-tshark-starter`，导致整模块编译失败；已补（版本由 parent 的 DM 管理）。同类「源码已入库、依赖漏声明」先查 DM 再补声明。

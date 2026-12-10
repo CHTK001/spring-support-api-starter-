@@ -20,19 +20,67 @@ import static org.junit.jupiter.api.Assertions.*;
 class AgentExecutionSettingsProbe {
 
     @Test
-    void readOnlyCliRequiresAnExplicitDisabledShell() {
+    void readOnlyCliKeepsItsNativeDefaultAndAcceptsExplicitDisabledShell() {
+        var appliedShell = new java.util.concurrent.atomic.AtomicReference<Boolean>();
         Agent readOnly = new Agent() {
             @Override
             public AgentResponse run(String input) { throw new UnsupportedOperationException(); }
+            @Override
+            public Agent shellTool(boolean enabled) {
+                appliedShell.set(enabled);
+                return this;
+            }
             @Override
             public Set<String> supportedFeatures() {
                 return Set.of("mode:SINGLE", "native-read-only", "shell-control");
             }
         };
-        assertThrows(IllegalArgumentException.class, () -> AgentExecutionSettings.from(Map.of())
-                .validateCapabilities(readOnly, AgentMode.SINGLE));
-        assertDoesNotThrow(() -> AgentExecutionSettings.from(Map.of("shell_tool", false))
-                .validateCapabilities(readOnly, AgentMode.SINGLE));
+        var defaults = AgentExecutionSettings.from(Map.of());
+        assertDoesNotThrow(() -> defaults.validateCapabilities(readOnly, AgentMode.SINGLE));
+        defaults.apply(readOnly);
+        assertNull(appliedShell.get(), "平台默认配置不能开启原生只读运行时的命令工具");
+        var disabled = AgentExecutionSettings.from(Map.of("shell_tool", false));
+        assertDoesNotThrow(() -> disabled.validateCapabilities(readOnly, AgentMode.SINGLE));
+        disabled.apply(readOnly);
+        assertEquals(Boolean.FALSE, appliedShell.get());
+    }
+
+    @Test
+    void ordinaryRuntimeReceivesConfiguredShellState() {
+        var appliedShell = new java.util.concurrent.atomic.AtomicReference<Boolean>();
+        Agent runtime = new Agent() {
+            @Override
+            public AgentResponse run(String input) { throw new UnsupportedOperationException(); }
+            @Override
+            public Agent shellTool(boolean enabled) {
+                appliedShell.set(enabled);
+                return this;
+            }
+            @Override
+            public Set<String> supportedFeatures() {
+                return Set.of("mode:SINGLE", "shell-control");
+            }
+        };
+        var defaults = AgentExecutionSettings.from(Map.of());
+        defaults.validateCapabilities(runtime, AgentMode.SINGLE);
+        defaults.apply(runtime);
+        assertEquals(Boolean.TRUE, appliedShell.get());
+        var disabled = AgentExecutionSettings.from(Map.of("shell_tool", false));
+        disabled.validateCapabilities(runtime, AgentMode.SINGLE);
+        disabled.apply(runtime);
+        assertEquals(Boolean.FALSE, appliedShell.get());
+    }
+
+    @Test
+    void disablingShellRequiresRuntimeControlCapability() {
+        Agent runtime = new Agent() {
+            @Override
+            public AgentResponse run(String input) { throw new UnsupportedOperationException(); }
+            @Override
+            public Set<String> supportedFeatures() { return Set.of("mode:SINGLE"); }
+        };
+        assertThrows(IllegalArgumentException.class, () -> AgentExecutionSettings.from(Map.of("shell_tool", false))
+                .validateCapabilities(runtime, AgentMode.SINGLE));
     }
 
     @Test

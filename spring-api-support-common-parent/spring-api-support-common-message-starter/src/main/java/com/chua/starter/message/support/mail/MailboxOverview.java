@@ -68,6 +68,34 @@ public class MailboxOverview implements Serializable {
     private Boolean deletable;
 
     /**
+     * 是否支持下载附件
+     *
+     * <p>POP3 与临时邮箱只解析附件名、取不到字节，界面据此隐藏下载入口，
+     * 只在附件行显示「仅可查看文件名」。</p>
+     */
+    private Boolean attachable;
+
+    /**
+     * 是否支持移动邮件（含归档）
+     */
+    private Boolean movable;
+
+    /**
+     * 是否支持标星
+     */
+    private Boolean flaggable;
+
+    /**
+     * 是否支持导出原始邮件（{@code .eml}）
+     */
+    private Boolean rawable;
+
+    /**
+     * 是否支持保存草稿到草稿箱
+     */
+    private Boolean draftable;
+
+    /**
      * 不可用原因（可用时为空）
      */
     private String message;

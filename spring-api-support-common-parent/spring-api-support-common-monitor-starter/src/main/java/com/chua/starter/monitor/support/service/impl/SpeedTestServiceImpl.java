@@ -13,10 +13,12 @@ import com.chua.common.support.nativeapi.SpeedTestSummary;
 import com.chua.common.support.nativeapi.SpeedTestTarget;
 import com.chua.common.support.nativeapi.SpeedTestTarget.TargetType;
 import com.chua.starter.common.support.http.ChannelHttp;
+import com.chua.starter.monitor.support.entity.MsMonitorConfig;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestCapabilityVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestReportVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestResultVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestRunRequest;
+import com.chua.starter.monitor.support.model.speedtest.SpeedTestSettingsVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestSummaryVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestTargetVO;
 import com.chua.starter.monitor.support.service.MonitorConfigService;
@@ -121,9 +123,191 @@ public class SpeedTestServiceImpl implements SpeedTestService {
      */
     private static final String KEY_PARALLELISM = "speedtest.parallelism";
 
+    /**
+     * 互联网目标来源配置键：builtin / url / file。
+     */
+    private static final String KEY_INTERNET_SOURCE = "speedtest.internet.source";
+
+    /**
+     * 自定义 CSV 地址配置键（source=url 时生效）。
+     */
+    private static final String KEY_INTERNET_URL = "speedtest.internet.url";
+
+    /**
+     * 本地 CSV 路径配置键（source=file 时生效）。
+     */
+    private static final String KEY_INTERNET_LIMIT = "speedtest.internet.limit";
+
     private final MonitorConfigService configService;
 
     private final StringRedisTemplate redis;
+
+    /**
+     * 读取门户配置（门户「设置」抽屉的数据源）。
+     *
+     * @return 配置视图
+     */
+    @Override
+    public ReturnResult<SpeedTestSettingsVO> settings() {
+        return ReturnResult.ok(new SpeedTestSettingsVO(
+                configService.getString(KEY_DIRECTION, "down"),
+                configService.getString(KEY_MODE, "per-ip"),
+                configService.getInt(KEY_DURATION, DEFAULT_DURATION_SECONDS),
+                configService.getInt(KEY_PARALLELISM, DEFAULT_PARALLELISM),
+                configService.getString(KEY_LAN_TARGETS, ""),
+                configService.getBoolean(KEY_INTERNET_ENABLED, false),
+                configService.getString(KEY_INTERNET_SOURCE, "builtin"),
+                configService.getString(KEY_INTERNET_URL, ""),
+                configService.getString(KEY_INTERNET_FILE, DEFAULT_CSV_FILE),
+                configService.getInt(KEY_INTERNET_LIMIT, 0)));
+    }
+
+    /**
+     * 保存门户配置：先整体校验，任一不合法即整单拒绝（不做部分写入）。
+     *
+     * @param settings 配置
+     * @return 保存后的配置（回读库内真实值）
+     */
+    @Override
+    public ReturnResult<SpeedTestSettingsVO> saveSettings(SpeedTestSettingsVO settings) {
+        if (settings == null) {
+            return ReturnResult.error("配置不能为空");
+        }
+        Integer duration = settings.durationSeconds();
+        if (duration != null && (duration < 1 || duration > 300)) {
+            return ReturnResult.error("测速时长必须在 1~300 秒之间");
+        }
+        Integer parallelism = settings.parallelism();
+        if (parallelism != null && (parallelism < 1 || parallelism > 64)) {
+            return ReturnResult.error("并发必须在 1~64 之间");
+        }
+        String direction = settings.direction();
+        if (direction != null && !direction.isBlank()
+                && !"down".equalsIgnoreCase(direction) && !"up".equalsIgnoreCase(direction)) {
+            return ReturnResult.error("方向只能是 down 或 up");
+        }
+        String mode = settings.mode();
+        if (mode != null && !mode.isBlank()
+                && !"per-ip".equalsIgnoreCase(mode) && !"total".equalsIgnoreCase(mode)) {
+            return ReturnResult.error("输出模式只能是 per-ip 或 total");
+        }
+        String source = settings.internetSource();
+        if (source != null && !source.isBlank()
+                && !"builtin".equalsIgnoreCase(source) && !"url".equalsIgnoreCase(source)
+                && !"file".equalsIgnoreCase(source)) {
+            return ReturnResult.error("互联网目标来源只能是 builtin / url / file");
+        }
+        String url = settings.internetUrl();
+        if ("url".equalsIgnoreCase(source) && url != null && !url.isBlank()
+                && !url.startsWith("http://") && !url.startsWith("https://")) {
+            return ReturnResult.error("自定义 CSV 地址必须是 http(s) URL");
+        }
+        Integer limit = settings.internetLimit();
+        if (limit != null && limit < 0) {
+            return ReturnResult.error("互联网目标条数上限不能为负数");
+        }
+        // 内网目标格式预校验：每条必须是 ip:port 或 ip:port#label
+        String lan = settings.lanTargets();
+        if (lan != null && !lan.isBlank()) {
+            for (String raw : lan.split("[,;\\r\\n]")) {
+                String item = raw.trim();
+                if (item.isEmpty()) {
+                    continue;
+                }
+                String addr = item.contains("#") ? item.substring(0, item.indexOf('#')).trim() : item;
+                if (!isValidAddress(addr)) {
+                    return ReturnResult.error("内网目标格式不正确（应为 ip:port 或 ip:port#标签）: " + item);
+                }
+            }
+        }
+
+        writeConfig(KEY_DIRECTION, direction == null ? "down" : direction.trim().toLowerCase(Locale.ROOT), "测速默认方向");
+        writeConfig(KEY_MODE, mode == null ? "per-ip" : mode.trim().toLowerCase(Locale.ROOT), "测速默认输出模式");
+        if (duration != null) {
+            writeConfig(KEY_DURATION, String.valueOf(duration), "测速默认时长（秒）");
+        }
+        if (parallelism != null) {
+            writeConfig(KEY_PARALLELISM, String.valueOf(parallelism), "测速默认并发");
+        }
+        if (lan != null) {
+            writeConfig(KEY_LAN_TARGETS, lan.trim(), "内网测速目标（ip:port#标签）");
+        }
+        if (settings.internetEnabled() != null) {
+            writeConfig(KEY_INTERNET_ENABLED, String.valueOf(settings.internetEnabled()), "是否启用互联网测速目标");
+        }
+        if (source != null && !source.isBlank()) {
+            writeConfig(KEY_INTERNET_SOURCE, source.trim().toLowerCase(Locale.ROOT), "互联网目标来源 builtin/url/file");
+        }
+        if (url != null) {
+            writeConfig(KEY_INTERNET_URL, url.trim(), "自定义互联网目标 CSV 地址");
+        }
+        if (settings.internetFile() != null && !settings.internetFile().isBlank()) {
+            writeConfig(KEY_INTERNET_FILE, settings.internetFile().trim(), "互联网目标 CSV 文件名/路径");
+        }
+        if (limit != null) {
+            writeConfig(KEY_INTERNET_LIMIT, String.valueOf(limit), "互联网目标条数上限（0=全部）");
+        }
+        invalidateInternetCache();
+        log.info("[SpeedTest] 门户配置已更新 direction={} mode={} duration={} parallelism={} internet={}/{}",
+                direction, mode, duration, parallelism, settings.internetEnabled(), source);
+        return settings();
+    }
+
+    /**
+     * 写入一条配置（upsert，不存在则插入）。
+     *
+     * @param key   配置键
+     * @param value 配置值
+     * @param desc  配置说明
+     */
+    private void writeConfig(String key, String value, String desc) {
+        MsMonitorConfig entity = new MsMonitorConfig();
+        entity.setMonitorConfigKey(key);
+        entity.setMonitorConfigValue(value);
+        entity.setMonitorConfigDesc(desc);
+        ReturnResult<MsMonitorConfig> result = configService.upsert(entity);
+        if (!result.isSuccess()) {
+            log.warn("[SpeedTest] 写入配置失败 key={} msg={}", key, result.getMsg());
+        }
+    }
+
+    /**
+     * 校验 {@code ip:port} 形式（IPv4 或主机名，端口 1~65535）。
+     *
+     * @param addr 地址
+     * @return 是否合法
+     */
+    private static boolean isValidAddress(String addr) {
+        int idx = addr.lastIndexOf(':');
+        if (idx <= 0 || idx == addr.length() - 1) {
+            return false;
+        }
+        String host = addr.substring(0, idx).trim();
+        String port = addr.substring(idx + 1).trim();
+        if (host.isEmpty() || !host.matches("[A-Za-z0-9.\\-]+")) {
+            return false;
+        }
+        try {
+            int p = Integer.parseInt(port);
+            return p >= 1 && p <= 65535;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 清空互联网目标缓存（配置变更后必须让下一次读取重新拉取）。
+     */
+    private void invalidateInternetCache() {
+        try {
+            var keys = redis.keys(CACHE_KEY_INTERNET + "*");
+            if (keys != null && !keys.isEmpty()) {
+                redis.delete(keys);
+            }
+        } catch (Exception e) {
+            log.warn("清理互联网测速目标缓存失败: {}", e.getMessage());
+        }
+    }
 
     @Override
     public ReturnResult<SpeedTestCapabilityVO> capability() {
@@ -206,7 +390,8 @@ public class SpeedTestServiceImpl implements SpeedTestService {
     private List<SpeedTestTargetVO> lanTargets() {
         List<SpeedTestTargetVO> result = new ArrayList<>();
         String raw = configService.getString(KEY_LAN_TARGETS, "");
-        for (String item : raw.split(",")) {
+        // 与 saveSettings 的校验口径保持一致：逗号 / 分号 / 换行都可作分隔符
+        for (String item : raw.split("[,;\\r\\n]")) {
             String trimmed = item.trim();
             if (trimmed.isEmpty()) {
                 continue;
@@ -245,8 +430,12 @@ public class SpeedTestServiceImpl implements SpeedTestService {
      * @return 互联网目标列表；开关关闭、拉取失败且无缓存时为空
      */
     private List<SpeedTestTargetVO> resolveInternetTargets() {
+        String source = configService.getString(KEY_INTERNET_SOURCE, "builtin");
         String file = configService.getString(KEY_INTERNET_FILE, DEFAULT_CSV_FILE);
-        String cacheKey = CACHE_KEY_INTERNET + file;
+        String customUrl = configService.getString(KEY_INTERNET_URL, "");
+        int limit = Math.max(0, configService.getInt(KEY_INTERNET_LIMIT, 0));
+        String cacheKey = CACHE_KEY_INTERNET + source + ":" + ("url".equalsIgnoreCase(source) ? customUrl : file);
+
         String cached = null;
         try {
             cached = redis.opsForValue().get(cacheKey);
@@ -254,19 +443,13 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             log.warn("读互联网测速目标缓存失败: {}", e.getMessage());
         }
         if (cached != null && !cached.isBlank()) {
-            List<SpeedTestTargetVO> parsed = parseCsv(cached);
+            List<SpeedTestTargetVO> parsed = limitTargets(parseCsv(cached), limit);
             if (!parsed.isEmpty()) {
                 return parsed;
             }
         }
-        String url = "https://raw.githubusercontent.com/spiritLHLS/speedtest.net-CN-ID/main/" + file;
-        String body;
-        try {
-            body = ChannelHttp.getJson(url, null, CSV_TIMEOUT);
-        } catch (Exception e) {
-            log.warn("拉取互联网测速目标 CSV 失败: {}", e.getMessage());
-            return List.of();
-        }
+
+        String body = loadInternetCsv(source, file, customUrl);
         if (body == null || body.isBlank()) {
             return List.of();
         }
@@ -279,7 +462,63 @@ public class SpeedTestServiceImpl implements SpeedTestService {
         } catch (Exception e) {
             log.warn("写互联网测速目标缓存失败: {}", e.getMessage());
         }
-        return targets;
+        return limitTargets(targets, limit);
+    }
+
+    /**
+     * 按来源读取 CSV 原文：builtin（GitHub 官方目录）/ url（自定义地址）/ file（本地文件）。
+     *
+     * @param source    来源
+     * @param file      builtin 模式下的文件名
+     * @param customUrl url 模式下的地址
+     * @return CSV 原文；失败返回 null
+     */
+    private String loadInternetCsv(String source, String file, String customUrl) {
+        if ("file".equalsIgnoreCase(source)) {
+            String path = file == null || file.isBlank() ? DEFAULT_CSV_FILE : file.trim();
+            try {
+                java.nio.file.Path p = java.nio.file.Paths.get(path);
+                if (!java.nio.file.Files.isRegularFile(p)) {
+                    log.warn("互联网测速目标本地 CSV 不存在: {}", p.toAbsolutePath());
+                    return null;
+                }
+                return java.nio.file.Files.readString(p, java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                log.warn("读取互联网测速目标本地 CSV 失败: {}", e.getMessage());
+                return null;
+            }
+        }
+        String url;
+        if ("url".equalsIgnoreCase(source)) {
+            if (customUrl == null || customUrl.isBlank()) {
+                log.warn("互联网目标来源为 url 但未配置 speedtest.internet.url");
+                return null;
+            }
+            url = customUrl.trim();
+        } else {
+            String name = file == null || file.isBlank() ? DEFAULT_CSV_FILE : file.trim();
+            url = "https://raw.githubusercontent.com/spiritLHLS/speedtest.net-CN-ID/main/" + name;
+        }
+        try {
+            return ChannelHttp.getJson(url, null, CSV_TIMEOUT);
+        } catch (Exception e) {
+            log.warn("拉取互联网测速目标 CSV 失败 url={}: {}", url, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 按上限截断（0 表示全部）。
+     *
+     * @param targets 目标
+     * @param limit   上限
+     * @return 截断后的列表
+     */
+    private static List<SpeedTestTargetVO> limitTargets(List<SpeedTestTargetVO> targets, int limit) {
+        if (limit <= 0 || targets.size() <= limit) {
+            return targets;
+        }
+        return new ArrayList<>(targets.subList(0, limit));
     }
 
     /**

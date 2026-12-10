@@ -12,7 +12,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -182,7 +181,7 @@ public class ServerHostDockerSchemaMigrator implements ApplicationRunner {
      */
     private synchronized void scheduleRetry() {
         if (retryExecutor == null) {
-            retryExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            retryExecutor = new java.util.concurrent.ScheduledThreadPoolExecutor(1, r -> {
                 Thread thread = new Thread(r, "server-host-docker-schema-retry");
                 thread.setDaemon(true);
                 return thread;

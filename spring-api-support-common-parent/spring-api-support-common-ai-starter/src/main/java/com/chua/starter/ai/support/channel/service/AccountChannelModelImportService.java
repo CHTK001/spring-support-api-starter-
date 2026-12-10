@@ -190,14 +190,18 @@ public class AccountChannelModelImportService {
      * @return 模型键；条目缺失或字段都为空返回 null
      */
     private String modelKeyOf(Map<String, Object> m, boolean webCatalog) {
-        if (!webCatalog) {
-            return batchModelName(m);
-        }
         if (m == null) {
             return null;
         }
-        if (m.get("id") instanceof String s && !s.isBlank()) {
-            return s;
+        // 目录行标明「id 是模型键」时（OpenAI 兼容 / Gemini 目录：id=可调用名、name=展示名）
+        // 与 Web 目录同口径优先取 id；其余供应商目录仍沿用「展示名优先」。
+        Object keySource = m.get("model_key_source");
+        boolean idFirst = webCatalog || (keySource instanceof String s && "id".equalsIgnoreCase(s.trim()));
+        if (idFirst) {
+            if (m.get("id") instanceof String s && !s.isBlank()) {
+                return s;
+            }
+            return batchModelName(m);
         }
         return batchModelName(m);
     }
@@ -223,13 +227,12 @@ public class AccountChannelModelImportService {
     private Map<String, Object> batchModelInput(Map<String, Object> m, String name, int sortOrder, boolean webCatalog) {
         Map<String, Object> input = new LinkedHashMap<>(24);
         input.put("model", name);
-        if (webCatalog) {
-            // Web 目录行：真实模型 id 落 model 列，目录展示名退为别名 ——
-            // 「浏览器本地对话」这类笼统名只做展示，不再顶掉 web-chat-local 等真实 id
-            String displayName = str(m, "name");
-            if (displayName != null && !displayName.isBlank() && !displayName.equals(name)) {
-                input.put("alias", displayName);
-            }
+        // 展示名与模型键不同才落 alias：Web 目录与 id 优先的目录（OpenAI 兼容 / Gemini，
+        // id=可调用名、name=展示名）都走这条。前端模型选择器、会话标题、模型卡片读的都是
+        // alias，不写进去就只能看到裸 id；展示名优先的供应商 name==key，自然不落别名。
+        String displayName = str(m, "name");
+        if (displayName != null && !displayName.isBlank() && !displayName.equals(name)) {
+            input.put("alias", displayName);
         }
         // 开关取自上游行，不预设常量：上游没声明就按「关闭」入库，由管理员在模型管理里开启。
         // 之前写死 true 会把「导入」变成「整批启用」，模型数直接虚高。

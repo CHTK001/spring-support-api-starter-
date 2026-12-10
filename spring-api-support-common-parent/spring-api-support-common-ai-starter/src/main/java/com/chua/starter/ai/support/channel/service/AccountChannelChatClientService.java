@@ -3,6 +3,7 @@ package com.chua.starter.ai.support.channel.service;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.ai.chat.ChatClientSetting;
 import com.chua.common.support.ai.chat.ChatClientType;
+import com.chua.common.support.ai.chat.aggregate.MemberQuota;
 import com.chua.common.support.ai.chat.aggregate.MultiKeyChatClient;
 import com.chua.common.support.ai.chat.route.RouteTarget;
 import com.chua.common.support.spi.ServiceProvider;
@@ -13,6 +14,7 @@ import com.chua.starter.ai.support.channel.free.FreeChannelChatClient;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelConnection;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
+import com.chua.starter.ai.support.channel.support.MemberLimits;
 import com.chua.starter.ai.support.channel.support.ProviderCredentials;
 import com.chua.starter.ai.support.channel.support.ProviderProtocols;
 import com.chua.starter.ai.support.channel.support.ProviderRouteTargets;
@@ -107,6 +109,8 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
         }
         Map<String, RouteTarget> routes = dynamicRoutes == null ? ProviderRouteTargets.fromExtra(extra) : dynamicRoutes;
         Map<String, ChatClient> clients = new LinkedHashMap<>();
+        // 成员配额（按 Key 的 AND 限制）：并发 / 余额 / token
+        Map<String, MemberQuota> quotas = memberQuotas(providerId, ownerScope, allKeys);
         try {
             for (String key : keys) {
                 ChatClientSetting setting = ChatClientSetting.builder().provider(extension).model(model).appKey(key)
@@ -118,8 +122,12 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
                 if (client == null) throw new IllegalStateException("渠道客户端不可用: " + extension);
                 clients.put(key == null ? "" : key, client.model(model).extraBody(map(extra.get("extra_body"))));
             }
-            return concurrency.wrap(channel, MultiKeyChatClient.multiKey(providerId, model, MultiKeyChatClient.Strategy.of(text(extra, "load_strategy")),
-                    !"false".equalsIgnoreCase(text(extra, "auto_switch_on_rate_limit")), clients));
+            MultiKeyChatClient multi = MultiKeyChatClient.multiKey(providerId, model, MultiKeyChatClient.Strategy.of(text(extra, "load_strategy")),
+                    !"false".equalsIgnoreCase(text(extra, "auto_switch_on_rate_limit")), clients);
+            if (multi != null) {
+                multi.quotas(quotas);
+            }
+            return concurrency.wrap(channel, multi);
         } catch (RuntimeException failure) {
             clients.values().forEach(ChatClient::close);
             throw failure;
@@ -141,6 +149,48 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
     }
 
     /**
+     * 收集每个成员 Key 的配额（AND 限制）。
+     *
+     * <p>连接行 extra.member_limits 配置优先；同渠道 credentials.api_key 里的裸 Key
+     * 按尾 4 位在渠道 extra.member_limits 里覆盖。返回键为原始 Key（{@code MultiKeyChatClient}
+     * 内部掩码），未配置的成员不在表里（等于不限额）。</p>
+     *
+     * @param providerId 渠道标识
+     * @param ownerScope 账号作用域
+     * @param allKeys    全部成员 Key（已去重，与调用顺序一致）
+     * @return Key → 配额；无任何配置返回空 Map
+     */
+    private Map<String, MemberQuota> memberQuotas(String providerId, String ownerScope, java.util.Collection<String> allKeys) {
+        SysAccountChannel channel = channels.find(providerId);
+        if (channel == null) {
+            return Map.of();
+        }
+        Map<String, Object> channelExtra = channel.getExtra();
+        if (channelExtra == null) {
+            channelExtra = Map.of();
+        }
+        java.util.List<String> ordered = new ArrayList<>(allKeys);
+        java.util.List<Map<String, Object>> connExtras = new ArrayList<>(ordered.size());
+        // 连接池按作用域取（与上面 keys 收集顺序一致），渠道 credentials 里的裸 Key 无连接行 → null
+        java.util.List<SysAccountChannelConnection> pool = connections.listPoolForScope(providerId, ownerScope);
+        for (int index = 0; index < ordered.size(); index++) {
+            connExtras.add(null);
+        }
+        for (SysAccountChannelConnection conn : pool) {
+            if (!available(conn)) {
+                continue;
+            }
+            for (String key : ProviderCredentials.apiKeys(conn.getCredentials())) {
+                int idx = ordered.indexOf(key);
+                if (idx >= 0) {
+                    connExtras.set(idx, conn.getExtra());
+                }
+            }
+        }
+        return MemberLimits.resolveAll(channelExtra, connExtras, ordered);
+    }
+
+    /**
      * 查询当前作用域可供给的 OAuth 模型路由，凭据转换由账号模块完成。
      * @param scope 账号作用域
      * @return 模型及渠道前缀路由
@@ -157,8 +207,7 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
     }
 
     /** @param channel 渠道 @param scope 账号作用域 @return 聚合认证目标，无连接返回 null */
-    private RouteTarget oauthTarget(SysAccountChannel channel, String scope) {
-        AccountChannelAuthManager spi = ServiceProvider.of(AccountChannelAuthManager.class)
+    private RouteTarget oauthTarget(SysAccountChannel channel, String scope) {        AccountChannelAuthManager spi = ServiceProvider.of(AccountChannelAuthManager.class)
                 .getExtension(channel.getPlatform().toLowerCase(Locale.ROOT));
         if (spi == null) throw new IllegalStateException("渠道认证实现不可用");
         List<String> keys = new ArrayList<>();

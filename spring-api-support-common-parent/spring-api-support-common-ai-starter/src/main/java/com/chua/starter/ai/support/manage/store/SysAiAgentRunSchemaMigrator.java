@@ -46,6 +46,9 @@ public class SysAiAgentRunSchemaMigrator implements ApplicationRunner {
      */
     private static final String TABLE_APPROVAL = "sys_ai_agent_approval";
 
+    /** 人工恢复的一次性执行声明表。 */
+    private static final String TABLE_RESUME_CLAIM = "sys_ai_agent_resume_claim";
+
     /**
      * 运行主表 DDL（幂等）
      */
@@ -115,6 +118,7 @@ public class SysAiAgentRunSchemaMigrator implements ApplicationRunner {
             + "`decided_by`         VARCHAR(64) NULL,"
             + "`decided_at`         BIGINT      NULL,"
             + "`decision_reason`    VARCHAR(512) NULL COMMENT '决议说明(拒绝原因等)',"
+            + "`decision_mode`      VARCHAR(16) NOT NULL DEFAULT 'once' COMMENT 'once/always',"
             + "`resolved_at`        BIGINT      NULL COMMENT '终态时间(过期场景无 decided_at，以此为准)',"
             + "`created_at`         BIGINT      NOT NULL,"
             + "PRIMARY KEY (`sys_ai_approval_id`),"
@@ -123,6 +127,23 @@ public class SysAiAgentRunSchemaMigrator implements ApplicationRunner {
             + "KEY `idx_saaa_user` (`sys_user_id`, `created_at`),"
             + "KEY `idx_saaa_reply` (`reply_id`)"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI Agent 工具审批'";
+
+    /**
+     * 恢复声明表。RUNNING 代表外部执行可能已产生副作用，因此进程崩溃后不得自动回收重放。
+     */
+    private static final String CREATE_RESUME_CLAIM_SQL = "CREATE TABLE IF NOT EXISTS `" + TABLE_RESUME_CLAIM + "` ("
+            + "`sys_ai_session_id` BIGINT NOT NULL COMMENT '会话主键',"
+            + "`reply_id` VARCHAR(128) NOT NULL COMMENT '挂起回复标识',"
+            + "`sys_user_id` VARCHAR(64) NOT NULL COMMENT '恢复发起用户',"
+            + "`decisions_hash` CHAR(64) NOT NULL COMMENT '规范化决议集合 SHA-256',"
+            + "`status` VARCHAR(16) NOT NULL COMMENT 'CLAIMED/RUNNING/COMPLETED/FAILED',"
+            + "`claimed_at` BIGINT NOT NULL,"
+            + "`started_at` BIGINT NULL,"
+            + "`ended_at` BIGINT NULL,"
+            + "`failure_reason` VARCHAR(512) NULL COMMENT '失败或结果不确定摘要',"
+            + "PRIMARY KEY (`sys_ai_session_id`, `reply_id`),"
+            + "KEY `idx_saarc_user_status` (`sys_user_id`, `status`)"
+            + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI Agent 一次性人工恢复声明'";
 
     /**
      * 数据源
@@ -150,7 +171,10 @@ public class SysAiAgentRunSchemaMigrator implements ApplicationRunner {
             executeDdl(connection, TABLE_RUN, CREATE_RUN_SQL);
             executeDdl(connection, TABLE_STEP, CREATE_STEP_SQL);
             executeDdl(connection, TABLE_APPROVAL, CREATE_APPROVAL_SQL);
-            log.info("[AgentRunSchema] 表 {}/{}/{} 已就绪", TABLE_RUN, TABLE_STEP, TABLE_APPROVAL);
+            ensureDecisionMode(connection);
+            executeDdl(connection, TABLE_RESUME_CLAIM, CREATE_RESUME_CLAIM_SQL);
+            log.info("[AgentRunSchema] 表 {}/{}/{}/{} 已就绪", TABLE_RUN, TABLE_STEP, TABLE_APPROVAL,
+                    TABLE_RESUME_CLAIM);
             stopRetry();
         } catch (Exception e) {
             log.warn("[AgentRunSchema] 建表暂不可用，将在 30 秒后重试: {}", e.getMessage());
@@ -174,6 +198,32 @@ public class SysAiAgentRunSchemaMigrator implements ApplicationRunner {
         }
         try (Statement statement = connection.createStatement()) {
             statement.execute(ddl);
+        }
+    }
+
+    /** 存量审批表保留批准方式，历史数据按 once 解释。 */
+    private void ensureDecisionMode(Connection connection) throws SQLException {
+        boolean upperCase = connection.getMetaData().storesUpperCaseIdentifiers();
+        String tableName = upperCase ? TABLE_APPROVAL.toUpperCase(java.util.Locale.ROOT) : TABLE_APPROVAL;
+        String columnName = upperCase ? "DECISION_MODE" : "decision_mode";
+        boolean found;
+        try (java.sql.ResultSet columns = connection.getMetaData().getColumns(
+                connection.getCatalog(), null, tableName, columnName)) {
+            found = columns.next();
+        }
+        if (!found) {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("ALTER TABLE `" + TABLE_APPROVAL
+                        + "` ADD COLUMN decision_mode VARCHAR(16) NOT NULL DEFAULT 'once'");
+            } catch (SQLException failure) {
+                // 多个宿主并发启动时，另一实例可能已完成同一列升级。
+                try (java.sql.ResultSet columns = connection.getMetaData().getColumns(
+                        connection.getCatalog(), null, tableName, columnName)) {
+                    if (!columns.next()) {
+                        throw failure;
+                    }
+                }
+            }
         }
     }
 

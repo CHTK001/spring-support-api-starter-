@@ -39,6 +39,9 @@ public class AccountChannelModelView {
         if (model.getDescription() != null) {
             map.put("description", model.getDescription());
         }
+        if (model.getSystemPrompt() != null && !model.getSystemPrompt().isBlank()) {
+            map.put("system_prompt", model.getSystemPrompt());
+        }
         // 窗口与采样参数为空表示未指定，前端卡片据此回退到指标表中的官方值
         map.put("context_window", model.getContextWindow());
         map.put("max_tokens", model.getMaxTokens());

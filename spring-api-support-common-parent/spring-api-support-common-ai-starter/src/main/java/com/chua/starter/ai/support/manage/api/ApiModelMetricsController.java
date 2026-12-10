@@ -111,6 +111,11 @@ public class ApiModelMetricsController {
     private final com.chua.starter.ai.support.manage.service.ModelCapabilityService capabilityService;
 
     /**
+     * 模型统计聚合服务：智能/成本/价格/能力指数/性能/上下文/用量/版本对比
+     */
+    private final com.chua.starter.ai.support.manage.service.ModelStatsService statsService;
+
+    /**
      * 分页查询全量指标库。
      *
      * @param page    当前页
@@ -173,6 +178,21 @@ public class ApiModelMetricsController {
     @GetMapping("/model-metrics/radar")
     public ApiResult<Object> modelRadar(@RequestParam("model_key") String modelKey) {
         return ApiResult.ok(capabilityService.radar(modelKey));
+    }
+
+    /**
+     * 模型统计图表数据：智能、成本、价格、能力指数、性能、上下文、token 用量、版本对比。
+     *
+     * <p>一次返回所有图表的数组数据，前端按图表类型渲染。全部取自真实指标库 /
+     * 价格库 / 本地用量，无 mock。</p>
+     *
+     * @param limit 每张榜单图返回条数（默认 20，上限 200）
+     * @return 图表数据 bundle
+     */
+    @GetMapping("/model-metrics/stats")
+    public ApiResult<Map<String, Object>> stats(
+            @RequestParam(value = "limit", defaultValue = "20") int limit) {
+        return ApiResult.ok(statsService.stats(limit));
     }
 
     /**

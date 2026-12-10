@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>消息结构 {@code {event:"chat.frame", data:{chatRequestId, type, payload}}}，
  * type 为 event / trace / done，前端按 chatRequestId 路由到对应生成器。</p>
  *
- * <p>{@link #close()} 为 no-op：{@code /ws/chat} 是多路复用长连接，不能因一轮结束而关闭。</p>
+ * <p>{@link #close()} 只触发本轮结束回调；{@code /ws/chat} 是多路复用长连接，不能因一轮结束而关闭。</p>
  *
  * @author CH
  * @since 4.0.0.42
@@ -92,7 +92,7 @@ public class WsChatFrameSink implements ChatFrameSink {
     public void sendEvent(Map<String, Object> event) {
         if (event != null && "finish".equals(event.get("type"))) {
             Object value = event.get("finishReason");
-            finishReason = value == null ? "completed" : String.valueOf(value);
+            finishReason = value == null || "stop".equals(value) ? "completed" : String.valueOf(value);
         }
         // 传输层兜底：内部异常（类名/配置文件名/调用栈）不得原样下发到浏览器
         sendFrame("event", AiChatErrorMessages.sanitizeEvent(event, chatRequestId));

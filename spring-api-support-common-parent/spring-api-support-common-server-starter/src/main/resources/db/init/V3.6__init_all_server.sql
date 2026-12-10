@@ -629,3 +629,32 @@ CREATE TABLE IF NOT EXISTS `ms_server_oper_log` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '服务管理节点操作日志';
 
 -- 注: monitor_server 已前置到文件开头（保持原 V1.4 执行顺序）。
+
+-- ---------------------------------------------------------------------
+-- 主机画像指标历史（原 V3.5__init_host_history.sql 建表语句并入本文件）
+-- 数据来源: 宿主在既有采集/推送链路（HostProfileServiceImpl.refresh）里调用
+--   HostHistoryService.record(...)，本模块不新建定时任务，避免与既有采集重复。
+-- 幂等写入: 同一 (host_id, collect_time) 只留一条（唯一键 uk_host_time 兜底）。
+-- 幂等口径: 只用「建表不存在才创建」+ 表内联 KEY；表已存在时整条语句
+--   （含索引）跳过，不会重复执行也不会报错。
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `host_metric_history` (
+  `id`              bigint       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `host_id`         bigint       NOT NULL                COMMENT '主机标识（server_host.id）',
+  `collect_time`    datetime     NOT NULL                COMMENT '采集时间',
+  `cpu_percent`     double       NULL DEFAULT NULL       COMMENT 'CPU 使用率(%)',
+  `mem_percent`     double       NULL DEFAULT NULL       COMMENT '内存使用率(%)',
+  `mem_used_mb`     bigint       NULL DEFAULT NULL       COMMENT '内存已用(MB)',
+  `disk_percent`    double       NULL DEFAULT NULL       COMMENT '磁盘使用率(%)',
+  `disk_read_kbs`   double       NULL DEFAULT NULL       COMMENT '磁盘读取速率(KB/s)',
+  `disk_write_kbs`  double       NULL DEFAULT NULL       COMMENT '磁盘写入速率(KB/s)',
+  `net_rx_kb`       double       NULL DEFAULT NULL       COMMENT '网络接收速率(KB/s)',
+  `net_tx_kb`       double       NULL DEFAULT NULL       COMMENT '网络发送速率(KB/s)',
+  `process_count`   int          NULL DEFAULT NULL       COMMENT '进程数',
+  `thread_count`    int          NULL DEFAULT NULL       COMMENT '线程数',
+  `gpu_percent`     double       NULL DEFAULT NULL       COMMENT 'GPU 使用率(%)，通道不支持时为空',
+  `created_at`      datetime     NULL DEFAULT NULL       COMMENT '落库时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_host_time` (`host_id`, `collect_time`),
+  KEY `idx_host_metric_history_collect_time` (`collect_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='主机画像指标历史';

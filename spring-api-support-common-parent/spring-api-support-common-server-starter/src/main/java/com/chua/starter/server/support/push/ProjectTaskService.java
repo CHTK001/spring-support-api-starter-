@@ -37,7 +37,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.nio.charset.StandardCharsets;
@@ -143,7 +142,9 @@ public class ProjectTaskService {
     /**
      * 任务线程池（守护线程，含可能长时间阻塞的 follow 会话）
      */
-    private final ExecutorService taskPool = Executors.newCachedThreadPool(r -> {
+    private final ExecutorService taskPool = new java.util.concurrent.ThreadPoolExecutor(
+            0, Integer.MAX_VALUE, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.SynchronousQueue<>(), r -> {
         Thread t = new Thread(r, "project-task");
         t.setDaemon(true);
         return t;

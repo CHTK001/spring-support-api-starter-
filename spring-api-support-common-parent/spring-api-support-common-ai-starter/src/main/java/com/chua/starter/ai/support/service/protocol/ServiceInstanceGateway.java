@@ -22,6 +22,17 @@ import java.io.IOException;
 public interface ServiceInstanceGateway {
 
     /**
+     * 按实例标识取最新配置（供协议过滤器在请求时判定端点开关）。
+     *
+     * <p>开关是运行期可改的：过滤器构造时拿到的是启动快照，必须现查才能
+     * 「保存后立即生效」。查不到（实例已删）返回 {@code null}，调用方回落快照。</p>
+     *
+     * @param instanceId 实例标识，不能为 null
+     * @return 最新实例配置；实例不存在时返回 {@code null}
+     */
+    SysAiServiceInstance findInstance(String instanceId);
+
+    /**
      * 处理 OpenAI Chat Completions 请求。
      *
      * @param instance 服务实例配置，不能为 null
@@ -113,5 +124,19 @@ public interface ServiceInstanceGateway {
      * @throws IOException 读取请求体或回写响应失败时抛出
      */
     void handleSystemOne(SysAiServiceInstance instance, ServerRequest request, ServerResponse response)
+            throws IOException;
+
+    /**
+     * 处理模型价格清单请求（{@code /v1/pricing}）。
+     *
+     * <p>只返回当前调用方可见模型的价格：输入/输出/Cache 单价、币种、计费模式。
+     * 价格来自 {@code sys_ai_pricing}，与用量页同一份数据源，不在这里二次估算。</p>
+     *
+     * @param instance 服务实例配置，不能为 null
+     * @param request  框架请求对象，不能为 null
+     * @param response 框架响应对象，不能为 null
+     * @throws IOException 回写响应失败时抛出
+     */
+    void handlePricing(SysAiServiceInstance instance, ServerRequest request, ServerResponse response)
             throws IOException;
 }

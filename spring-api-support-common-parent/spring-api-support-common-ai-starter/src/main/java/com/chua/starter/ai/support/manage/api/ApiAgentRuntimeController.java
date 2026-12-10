@@ -316,14 +316,26 @@ public class ApiAgentRuntimeController {
     /**
      * 销毁运行时 Agent：先中断，再关闭实例，最后移出托管。
      *
+     * <p><b>名称索引必须一并注销。</b>{@link AgentManager#destroy(String)} 只移除托管实例，
+     * 不动 {@code AgentRegistry} 的名称→实例映射；若只销毁实例，名称仍指向那个已经
+     * {@code close()} 掉的实例，之后该 Agent 的任何重建都会在发布阶段被
+     * 「Agent 名称已被运行时占用」拒绝，且重启前无法恢复——运维点一次「销毁运行时」
+     * 就把这个 Agent 锁死。这里在销毁前取名字、销毁后同步注销。</p>
+     *
      * @param agentId Agent 标识
      * @return 成功
      */
     @Permission("admin")
     @DeleteMapping("/{agentId}")
     public ApiResult<Void> destroy(@PathVariable("agentId") String agentId) {
+        Map<String, Object> status = agentManager.status(agentId);
+        Object name = status == null ? null : status.get("name");
         if (!agentManager.destroy(agentId)) {
             throw new ApiException(ApiErrorCode.NOT_FOUND, "运行时 Agent 不存在: " + agentId);
+        }
+        if (name instanceof String runtimeName && !runtimeName.isBlank()) {
+            // close=false：实例已被 destroy 关闭，这里只摘索引，不能二次关闭
+            agentRegistry.unregister(runtimeName, false);
         }
         return ApiResult.ok();
     }

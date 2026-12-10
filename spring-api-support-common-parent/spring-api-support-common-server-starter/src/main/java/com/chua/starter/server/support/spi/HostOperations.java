@@ -15,6 +15,7 @@ import com.chua.starter.server.support.model.InodeUsageVO;
 import com.chua.starter.server.support.model.MountRowVO;
 import com.chua.starter.server.support.model.NetworkConfigVO;
 import com.chua.starter.server.support.model.ProcessThreadRowVO;
+import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemConfigItemVO;
 import com.chua.starter.server.support.support.ShellSupport;
 import com.chua.starter.server.support.entity.MsServerHost;
@@ -600,6 +601,35 @@ public abstract class HostOperations {
         return null;
     }
 
+
+    /* ---------- 启动项（登录 / 开机自动运行的程序） ---------- */
+
+    /**
+     * 启动项列表。
+     *
+     * <p>返回 {@code null} 表示该平台方法集没有实现这项能力（调用方据此回答「通道不支持」）；
+     * 空列表是<b>查到了但确实没有启动项</b>。两者不能混为一谈，所以默认值不是 {@code List.of()}。</p>
+     *
+     * @return 启动项列表；平台不支持返回 null
+     */
+    public List<StartupItemVO> startupItems() {
+        return null;
+    }
+
+    /**
+     * 启用 / 禁用一项启动项（写后回读确认）。
+     *
+     * <p>返回 {@code null} 表示该平台方法集没有实现这项能力。动作是否生效由实现侧回查目标机
+     * 真实状态判定，不能凭命令退出码推断：注册表写的是 {@code StartupApproved} 的启用位，
+     * 计划任务走 {@code Enable/Disable-ScheduledTask}，systemd 走 {@code systemctl enable/disable}。</p>
+     *
+     * @param item    启动项（实现侧按 {@code source} 选择落点，按 {@code location} + {@code name} 定位）
+     * @param enabled true 启用、false 禁用
+     * @return 动作结果；平台不支持返回 null
+     */
+    public HostActionVO setStartupEnabled(StartupItemVO item, boolean enabled) {
+        return null;
+    }
 
     /**
      * 进程是否存在。

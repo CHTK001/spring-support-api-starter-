@@ -5,9 +5,9 @@ import com.chua.starter.ai.support.entity.SysAiServiceInstance;
 /**
  * Anthropic Messages 协议过滤器。
  *
- * <p>承载 {@code /v1/messages} 与 {@code /v1/messages/count_tokens}。两条路径按精确键注册，
- * 框架按精确匹配优先，{@code messages} 不会遮蔽 {@code count_tokens}。查询串（例如
- * Claude Code 的 {@code ?beta=true}）由框架路径解析剥离，不参与匹配。</p>
+ * <p>承载 {@code /v1/messages}、{@code /v1/messages/count_tokens}，以及 Claude Code 的
+ * 网关模型发现 {@code /v1/models}。开关拆成三个：{@code claude_enabled} 管对话与计数，
+ * {@code models_enabled} 管模型清单——关掉清单后 Claude Code 仍可用 {@code --model} 直连。</p>
  *
  * @author CH
  * @since 4.0.0.51
@@ -22,21 +22,29 @@ public class ClaudeMessagesFilter extends AbstractServiceInstanceFilter {
      */
     public ClaudeMessagesFilter(ServiceInstanceGateway gateway, SysAiServiceInstance instance) {
         super(gateway, instance);
-        route("/v1/messages/count_tokens", (req, resp) -> gateway.handleCcCountTokens(instance, req, resp));
-        route("/v1/messages", (req, resp) -> gateway.handleCcMessages(instance, req, resp));
+        route("/v1/messages/count_tokens",
+                gated(SysAiServiceInstance::getClaudeEnabled,
+                        (req, resp) -> gateway.handleCcCountTokens(instance, req, resp)));
+        route("/v1/messages",
+                gated(SysAiServiceInstance::getClaudeEnabled,
+                        (req, resp) -> gateway.handleCcMessages(instance, req, resp)));
         // Claude Code 的网关模型发现走 /v1/models（anthropic-version 头），
-        // 纯 CC 实例也必须能回答；OpenAI 实例同时注册时由先命中的过滤器处理，行为一致。
-        route("/v1/models", (req, resp) -> gateway.handleOpenAiModels(instance, req, resp));
-        route("/v1/models/**", (req, resp) -> gateway.handleOpenAiModels(instance, req, resp));
+        // 所以纯 CC 实例也必须能回答；与 OpenAI 过滤器共用 models 开关。
+        route("/v1/models",
+                gated(SysAiServiceInstance::getModelsEnabled,
+                        (req, resp) -> gateway.handleOpenAiModels(instance, req, resp)));
+        route("/v1/models/**",
+                gated(SysAiServiceInstance::getModelsEnabled,
+                        (req, resp) -> gateway.handleOpenAiModels(instance, req, resp)));
     }
 
     /**
-     * Claude Code 协议开关打开时生效。
+     * 实例启用即生效；端点开关在请求时判定。
      *
-     * @return true 表示实例已启用 Claude Code 协议
+     * @return true 表示实例已启用
      */
     @Override
     public boolean isEnabled() {
-        return super.isEnabled() && enabled(instance.getCcEnabled());
+        return super.isEnabled();
     }
 }

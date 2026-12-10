@@ -37,6 +37,12 @@ final class WindowsProfileScripts {
 
       /**
        * 进程清单：CPU 时间片用于折算占用率，线程数/可执行路径/创建时间补齐契约字段。
+       *
+       * <p>累计磁盘读/写字节直接取 {@code Win32_Process} 的 {@code ReadTransferCount} /
+       * {@code WriteTransferCount}（底层即 {@code GetProcessIoCounters}，与同一个 CIM 查询一次拿全，
+       * 无额外往返）。<b>不要改用 {@code Get-Process} 的 {@code ReadTransferCount}</b>：Windows PowerShell 5.1
+       * 下该属性在 {@code System.Diagnostics.Process} 上不可见（{@code Get-Member} 查不到、取值恒为空），
+       * 实测只有 Win32_Process 这条路有真值。</p>
        */
     static final String PROCESSES;
 
@@ -77,6 +83,41 @@ final class WindowsProfileScripts {
        * {@code Win32_LogicalDisk} 走 CIM，不受模块加载影响，同时带盘类型与卷标。</p>
        */
     static final String LOGICAL_DISKS;
+
+      /**
+       * 硬件指标的公共片段：每核占用、当前主频、温度、GPU 占用、句柄总数、系统缓存、页面文件。
+       *
+       * <p>只服务于概览/画像刷新，不挂到进程、服务这类列表接口上：本机实测
+       * {@code Win32_PerfFormattedData_PerfOS_Processor} 首次 1.7 秒、{@code Win32_Processor} 1.1 秒，
+       * 每行取一次会把列表拖垮。</p>
+       *
+       * <p>GPU 占用<b>不用</b> {@code Get-Counter '\GPU Engine(*)\Utilization Percentage'}：该计数器在
+       * 本机有 626 个实例，实测 <b>18~27 秒</b>（等价 WMI 类同一份数据只要 1.5~3 秒），
+       * 直接超掉概览预算。故优先查 {@code Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine}，
+       * 只有该类不存在时才回落到 Get-Counter。</p>
+       *
+       * <p>每一段单独 {@code try/catch}：WMI 类与性能计数器是否存在因机型而异，
+       * 「没有温度传感器」只应让这一个字段为 null，不能让整份画像失败。</p>
+       *
+       * <p>变量名统一带 {@code hw} 前缀，避免与概览脚本里的 {@code $allp} / {@code $os} 撞名；
+       * 句柄总数与主频优先复用已查好的 {@code $allp} / {@code $procs}，只有单独执行时才自己再查。</p>
+       */
+    static final String HARDWARE_VARS;
+
+      /**
+       * 独立硬件指标脚本（WinRM 等不共用整份概览脚本的通道用）：一次执行回传一个 JSON 对象。
+       *
+       * <p>字段与 {@link #HOST_OVERVIEW} 的新增字段同名，解析器同一份。</p>
+       */
+    static final String HARDWARE;
+
+      /**
+       * Windows 概览合并脚本：一次执行回传全部基础信息、汇总指标与硬件指标（JSON）。
+       *
+       * <p>OpenSSH 与 WinRM 必须使用同一份文本，否则同一台主机在两个通道上会给出不同字段；
+       * 故脚本本体从 {@link WindowsSshDelegate} 搬到这里，由两条通道共用。</p>
+       */
+    static final String HOST_OVERVIEW;
 
       /**
        * 指定进程的线程清单。
@@ -235,6 +276,62 @@ final class WindowsProfileScripts {
     }
 
       /**
+       * 启动项（登录 / 开机自动运行的程序）。
+       *
+       * <p>三处来源一次拿全：注册表 {@code Run} 键（用户 / 系统 / 32 位视图）、启动文件夹（用户 / 公共）、
+       * 计划任务里带登录或开机触发器（{@code MSFT_TaskLogonTrigger} / {@code MSFT_TaskBootTrigger}）的项。</p>
+       *
+       * <p>启用状态只取<b>目标机真实记录的位</b>：{@code ...\Explorer\StartupApproved\Run|Run32|StartupFolder}
+       * 的值是 12 字节二进制，第 1 字节最低位为 1 表示被停用。注册表 / 启动文件夹项没有该记录时
+       * {@code enabled} 给 {@code null} 而不是猜 true——猜测会让页面把「没记录」显示成「已启用」。
+       * 计划任务直接取 {@code State}：{@code Disabled} 为停用，其余为在用。</p>
+       *
+       * <p>脚本内不得出现双引号：本机 / Agent 通道会把它塞进 {@code powershell -Command "..."}。</p>
+       *
+       * @return PowerShell 脚本，输出 JSON 数组
+       */
+    static String startupItems() {
+        return "$ProgressPreference='SilentlyContinue';"
+                  + "$out=New-Object System.Collections.ArrayList;"
+                  // 用户 / 系统 / 32 位视图的启用位审批表
+                  + "$au=@{};try{$k=Get-Item -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -ErrorAction Stop;"
+                  + "foreach($n in $k.GetValueNames()){$v=$k.GetValue($n);if($v -is [byte[]] -and $v.Length -gt 0){$au[$n]=((($v[0] -band 1) -eq 0))}}}catch{};"
+                  + "$am=@{};try{$k=Get-Item -LiteralPath 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -ErrorAction Stop;"
+                  + "foreach($n in $k.GetValueNames()){$v=$k.GetValue($n);if($v -is [byte[]] -and $v.Length -gt 0){$am[$n]=((($v[0] -band 1) -eq 0))}}}catch{};"
+                  + "$am32=@{};try{$k=Get-Item -LiteralPath 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run32' -ErrorAction Stop;"
+                  + "foreach($n in $k.GetValueNames()){$v=$k.GetValue($n);if($v -is [byte[]] -and $v.Length -gt 0){$am32[$n]=((($v[0] -band 1) -eq 0))}}}catch{};"
+                  + "$afu=@{};try{$k=Get-Item -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder' -ErrorAction Stop;"
+                  + "foreach($n in $k.GetValueNames()){$v=$k.GetValue($n);if($v -is [byte[]] -and $v.Length -gt 0){$afu[$n]=((($v[0] -band 1) -eq 0))}}}catch{};"
+                  + "$afm=@{};try{$k=Get-Item -LiteralPath 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder' -ErrorAction Stop;"
+                  + "foreach($n in $k.GetValueNames()){$v=$k.GetValue($n);if($v -is [byte[]] -and $v.Length -gt 0){$afm[$n]=((($v[0] -band 1) -eq 0))}}}catch{};"
+                  // 注册表 Run 键
+                  + "$defs=@("
+                  + "@{p='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';s='注册表用户';c='user';a=$au},"
+                  + "@{p='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';s='注册表系统';c='system';a=$am},"
+                  + "@{p='HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run';s='注册表系统（32 位视图）';c='system';a=$am32});"
+                  + "foreach($d in $defs){try{$k=Get-Item -LiteralPath $d.p -ErrorAction Stop;"
+                  + "foreach($n in $k.GetValueNames()){$en=$null;if($d.a.ContainsKey($n)){$en=$d.a[$n]};"
+                  + "[void]$out.Add([pscustomobject]@{name=$n;command=[string]$k.GetValue($n);source=$d.s;enabled=$en;scope=$d.c;location=$d.p})}}catch{}};"
+                  // 启动文件夹
+                  + "$folders=@("
+                  + "@{p=($env:APPDATA+'\\Microsoft\\Windows\\Start Menu\\Programs\\Startup');c='user';a=$afu},"
+                  + "@{p=($env:ProgramData+'\\Microsoft\\Windows\\Start Menu\\Programs\\Startup');c='system';a=$afm});"
+                  + "foreach($f in $folders){try{if(Test-Path -LiteralPath $f.p){"
+                  + "Get-ChildItem -LiteralPath $f.p -File -ErrorAction SilentlyContinue|Where-Object{$_.Name -ne 'desktop.ini'}|ForEach-Object{"
+                  + "$en=$null;if($f.a.ContainsKey($_.FullName)){$en=$f.a[$_.FullName]};"
+                  + "[void]$out.Add([pscustomobject]@{name=$_.Name;command=$_.FullName;source='启动文件夹';enabled=$en;scope=$f.c;location=$f.p})}}}catch{}};"
+                  // 计划任务：只看带登录 / 开机触发器的项
+                  + "try{Get-ScheduledTask -ErrorAction Stop|ForEach-Object{$t=$_;$hit=$false;"
+                  + "foreach($tr in $t.Triggers){$cn=[string]$tr.CimClass.CimClassName;if($cn -match 'Logon|Boot'){$hit=$true}};"
+                  + "if($hit){$exe=@();foreach($ac in $t.Actions){if($ac.Execute){$exe+=([string]$ac.Execute+' '+[string]$ac.Arguments)}};"
+                  + "$st=[string]$t.State;$en=$null;if($st){$en=($st -ne 'Disabled')};"
+                  + "$uid=[string]$t.Principal.UserId;$sc='user';"
+                  + "if($uid -match 'SYSTEM|S-1-5-18|LocalService|S-1-5-19|NetworkService|S-1-5-20'){$sc='system'};"
+                  + "[void]$out.Add([pscustomobject]@{name=[string]$t.TaskName;command=($exe -join ' ; ');source='计划任务';enabled=$en;scope=$sc;location=[string]$t.TaskPath})}}}catch{};"
+                  + "ConvertTo-Json -InputObject @($out) -Depth 4";
+    }
+
+      /**
        * 挂起 / 恢复进程所需的 P/Invoke 声明。
        *
        * <p>Windows PowerShell 5.1 没有 {@code Suspend-Process}（那是 PowerShell 7 的 cmdlet），
@@ -335,6 +432,122 @@ final class WindowsProfileScripts {
     }
 
     static {
+        HARDWARE_VARS = """
+                $hwCoreUse=@();
+                try { if(-not $cpuInstances){ $cpuInstances=@(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -ErrorAction Stop) };
+                    $hwCoreUse=@($cpuInstances |
+                    Where-Object { $_.Name -match '^\\d+$' -and $_.PercentProcessorTime -ne $null } |
+                    Sort-Object { [int]$_.Name } |
+                    ForEach-Object { [double]$_.PercentProcessorTime }) } catch { $hwCoreUse=@() };
+                $hwFreq=$null;
+                try { if(-not $procs){ $procs=Get-CimInstance Win32_Processor -ErrorAction Stop };
+                    $hwProc=$procs | Select-Object -First 1;
+                    if($hwProc -and $hwProc.CurrentClockSpeed -gt 0){ $hwFreq=[double]$hwProc.CurrentClockSpeed } } catch { $hwFreq=$null };
+                $hwTemp=$null;
+                try { $hwTz=Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction Stop | Select-Object -First 1;
+                    if($hwTz -and $hwTz.HighPrecisionTemperature -ne $null){
+                        $hwC=([double]$hwTz.HighPrecisionTemperature-2731.5)/10.0;
+                        if($hwC -gt -40 -and $hwC -lt 150){ $hwTemp=[math]::Round($hwC,1) } } } catch { $hwTemp=$null };
+                $hwGpu=$null;
+                try { $hwEngines=@(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop);
+                    $hwSum=0.0; $hwAny=$false;
+                    foreach($hwEngine in $hwEngines){ if($hwEngine -and $hwEngine.UtilizationPercentage -ne $null){ $hwSum+=[double]$hwEngine.UtilizationPercentage; $hwAny=$true } };
+                    if($hwAny -and $hwSum -ge 0){ $hwGpu=[math]::Round([math]::Min(100.0,$hwSum),1) } } catch { $hwGpu=$null };
+                if($hwGpu -eq $null){ try { $hwCtr=Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -ErrorAction Stop;
+                    $hwSum=0.0; $hwAny=$false;
+                    foreach($hwSample in $hwCtr.CounterSamples){ if($hwSample){ $hwSum+=[double]$hwSample.CookedValue; $hwAny=$true } };
+                    if($hwAny -and $hwSum -ge 0){ $hwGpu=[math]::Round([math]::Min(100.0,$hwSum),1) } } catch { $hwGpu=$null } };
+                $hwHandles=$null;
+                try { if(-not $allp){ $allp=Get-CimInstance Win32_Process -ErrorAction Stop };
+                    $hwHandleSum=($allp | Measure-Object -Property HandleCount -Sum).Sum;
+                    if($hwHandleSum -ne $null -and $hwHandleSum -ge 0){ $hwHandles=[int64]$hwHandleSum } } catch { $hwHandles=$null };
+                $hwCache=$null;
+                try { $hwMem=Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory -ErrorAction Stop | Select-Object -First 1;
+                    if($hwMem -and $hwMem.CacheBytes -ne $null){ $hwCache=[int64]$hwMem.CacheBytes } } catch { $hwCache=$null };
+                $hwPfUsed=$null; $hwPfTotal=$null;
+                try { $hwPfSeen=$false; $hwPfU=0; $hwPfT=0;
+                    foreach($hwPf in (Get-CimInstance Win32_PageFileUsage -ErrorAction Stop)){
+                        $hwPfU+=[int64]$hwPf.CurrentUsage; $hwPfT+=[int64]$hwPf.AllocatedBaseSize; $hwPfSeen=$true };
+                    if($hwPfSeen){ $hwPfUsed=$hwPfU; $hwPfTotal=$hwPfT } } catch { $hwPfUsed=$null; $hwPfTotal=$null };
+                """;
+
+        HARDWARE = "$ProgressPreference='SilentlyContinue'; " + HARDWARE_VARS
+                  + "$hwOut=[ordered]@{ cpuCoreUsage=$(if($hwCoreUse.Count -gt 0){ $hwCoreUse } else { $null }); "
+                  + "cpuFreqMhz=$hwFreq; cpuTempC=$hwTemp; cpuPowerW=$null; "
+                  + "gpuPercent=$hwGpu; gpuTempC=$null; gpuPowerW=$null; "
+                  + "handleCount=$hwHandles; cachedBytes=$hwCache; "
+                  + "pagefileUsedMb=$hwPfUsed; pagefileTotalMb=$hwPfTotal }; "
+                  + "ConvertTo-Json -InputObject $hwOut -Compress";
+
+        HOST_OVERVIEW = """
+                $ProgressPreference='SilentlyContinue'
+                $os=Get-CimInstance Win32_OperatingSystem
+                $cs=Get-CimInstance Win32_ComputerSystem
+                $procs=Get-CimInstance Win32_Processor -Property Name,NumberOfLogicalProcessors,CurrentClockSpeed
+                $nac=Get-CimInstance Win32_NetworkAdapterConfiguration | Where-Object {$_.IPEnabled}
+                $ldisks=Get-CimInstance Win32_LogicalDisk | Where-Object {$_.DriveType -eq 3}
+                $allp=Get-CimInstance Win32_Process
+                $vc=Get-CimInstance Win32_VideoController
+                $cpuInstances=@(); try { $cpuInstances=@(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -ErrorAction Stop) } catch { $cpuInstances=@() }
+                """ + HARDWARE_VARS + """
+                $cpuP=0; try{ $cpuTotal=$cpuInstances | Where-Object { $_.Name -eq '_Total' } | Select-Object -First 1;
+                    if($cpuTotal -and $cpuTotal.PercentProcessorTime -ne $null){ $cpuP=[math]::Round([double]$cpuTotal.PercentProcessorTime,1) } }catch{ $cpuP=0 }
+                $totalMemKb=[long]$os.TotalVisibleMemorySize
+                $freeMemKbRaw=[long]$os.FreePhysicalMemory
+                $diskTotal=0.0; $diskUsed=0.0
+                foreach($d in $ldisks){ $sz=[double]$d.Size; $fr=[double]$d.FreeSpace; $diskTotal+=$sz; $diskUsed+=($sz-$fr) }
+                $threadCount=[int](($allp | Measure-Object -Property ThreadCount -Sum).Sum)
+                $pkg=''; if(Test-Path 'C:\\ProgramData\\chocolatey\\bin\\choco.exe'){$pkg='choco'} elseif(Get-Command winget -ErrorAction SilentlyContinue){$pkg='winget'}
+                $ip=$null; $mac=$null
+                if($nac){ $first=$nac | Select-Object -First 1; if($first.IPAddress){ $ip=$first.IPAddress | Where-Object {$_ -match '^\\d+\\.\\d+\\.\\d+\\.\\d+$'} | Select-Object -First 1 }; $mac=$first.MACAddress }
+                $uptime=[int]((Get-Date)-$os.LastBootUpTime).TotalSeconds
+                $netAdapters=@(Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface)
+                $netRx=0.0; $netTx=0.0; $netBw=0.0
+                foreach($ni in $netAdapters){ if($ni.Name -match 'isatap|loopback|teredo|6to4'){continue}; $netRx+=[double]$ni.BytesReceivedPersec; $netTx+=[double]$ni.BytesSentPersec; if([double]$ni.CurrentBandwidth -gt $netBw){$netBw=[double]$ni.CurrentBandwidth} }
+                $netRxKb=[math]::Round($netRx/1KB,1)
+                $netTxKb=[math]::Round($netTx/1KB,1)
+                $netPct=0; if($netBw -gt 0){ $netPct=[math]::Min(100,[math]::Round((($netRx+$netTx)*8)/$netBw*100,1)) }
+                $pub=''; try { $pub=[string](Invoke-RestMethod -Uri 'https://ifconfig.me/ip' -TimeoutSec 4 -ErrorAction Stop) } catch { $pub='' }
+                $code=[string](Get-ItemProperty -LiteralPath 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography' -ErrorAction SilentlyContinue).MachineGuid
+                $o=[ordered]@{
+                  hostname=$env:COMPUTERNAME
+                  osVersion=$os.Caption
+                  arch=$env:PROCESSOR_ARCHITECTURE
+                  cpuCores=($procs | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+                  cpuName=($procs | Select-Object -First 1).Name
+                  memoryMb=[math]::Round($totalMemKb/1024)
+                  totalMemKb=$totalMemKb
+                  freeMemKb=$freeMemKbRaw
+                  cpuPercent=$cpuP
+                  cpuCoreUsage=$(if($hwCoreUse.Count -gt 0){ $hwCoreUse } else { $null })
+                  cpuFreqMhz=$hwFreq
+                  cpuTempC=$hwTemp
+                  cpuPowerW=$null
+                  gpuPercent=$hwGpu
+                  gpuTempC=$null
+                  gpuPowerW=$null
+                  handleCount=$hwHandles
+                  cachedBytes=$hwCache
+                  pagefileUsedMb=$hwPfUsed
+                  pagefileTotalMb=$hwPfTotal
+                  privateIp=$ip
+                  mac=$mac
+                  gpu=($vc.Name -join ', ')
+                  packageManager=$pkg
+                  uptimeSec=$uptime
+                  diskTotalGb=[math]::Round($diskTotal/1GB,2)
+                  diskUsedGb=[math]::Round($diskUsed/1GB,2)
+                  processCount=@($allp).Count
+                  threadCount=$threadCount
+                  netRxKb=$netRxKb
+                  netTxKb=$netTxKb
+                  netPercent=$netPct
+                  publicIp=$pub
+                  hostCode=$code
+                }
+                ConvertTo-Json -InputObject $o -Compress
+                """;
+
         NETWORK = "$ProgressPreference='SilentlyContinue'; $n=@{}; "
                   + "try { foreach($i in (Get-NetIPInterface -AddressFamily IPv4 -ErrorAction Stop)){ $n[[string]$i.InterfaceAlias]=[int]$i"
                   + ".NlMtu } } catch { }; "
@@ -351,7 +564,8 @@ final class WindowsProfileScripts {
                   + "Get-Process -IncludeUserName | Select-Object Id,UserName | ConvertTo-Csv -NoTypeInformation";
         PROCESSES = "Get-CimInstance Win32_Process | Select ProcessId,ParentProcessId,"
                   + "WorkingSetSize,KernelModeTime,UserModeTime,Name,CommandLine,ThreadCount,ExecutablePath,"
-                  + "@{N='Created';E={if($_.CreationDate){$_.CreationDate.ToString('yyyy-MM-dd HH:mm:ss')}else{''}}} "
+                  + "@{N='Created';E={if($_.CreationDate){$_.CreationDate.ToString('yyyy-MM-dd HH:mm:ss')}else{''}}},"
+                  + "ReadTransferCount,WriteTransferCount "
                   + "| ConvertTo-Csv -NoTypeInformation";
         NETSTAT = "netstat -ano";
         FIREWALL = "Get-NetFirewallRule | Select-Object DisplayName, "

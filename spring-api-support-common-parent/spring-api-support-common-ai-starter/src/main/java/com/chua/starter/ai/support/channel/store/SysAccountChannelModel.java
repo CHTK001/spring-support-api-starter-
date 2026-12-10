@@ -109,6 +109,12 @@ public class SysAccountChannelModel implements Serializable {
     private Map<String, Object> metrics;
 
     /**
+     * 模型级系统提示词：会话携带该模型时由后端拼进 system（追加在角色/全局提示词之后）。
+     */
+    @TableField("sys_account_channel_model_system_prompt")
+    private String systemPrompt;
+
+    /**
      * 模型系列（family，Models.dev 回填）
      */
     @TableField("sys_account_channel_model_family")

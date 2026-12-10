@@ -110,7 +110,12 @@ public final class RowNormalizer {
                             text(row, "path", "Path", "executablePath")),
                     text(row, "path", "Path", "executablePath", "ExecutablePath"),
                     first(text(row, "state", "State", "processState", "status"), ""),
-                    false));
+                    false,
+                    nullableNumber(row, "ioReadBytes", "readBytes", "bytesRead", "ReadTransferCount", "ioRead"),
+                    nullableNumber(row, "ioWriteBytes", "writeBytes", "bytesWritten", "WriteTransferCount", "ioWrite"),
+                    nullableDecimal(row, "gpuPercent", "gpuPercentage"),
+                    nullableDecimal(row, "networkRxKb", "netRxKb", "networkRxKbs"),
+                    nullableDecimal(row, "networkTxKb", "netTxKb", "networkTxKbs")));
         }
         // Agent 上报的是本机全表，无主（父进程已退出）在整表范围判定
         return ProcessRowVO.markOrphans(out);
@@ -268,6 +273,19 @@ public final class RowNormalizer {
         vo.setProcessCount(procCount > 0 ? procCount : null);
         int threadCount = (int) number(row, "threadCount");
         vo.setThreadCount(threadCount > 0 ? threadCount : null);
+        // 硬件指标：Agent 的 /info 就是 HostInfoVO 的序列化，键名与本 VO 字段一致；
+        // 取不到的字段保持 null，由前端按「通道未提供」显示
+        vo.setCpuCoreUsage(decimalList(row, "cpuCoreUsage"));
+        vo.setCpuFreqMhz(nullableDecimal(row, "cpuFreqMhz"));
+        vo.setCpuTempC(nullableDecimal(row, "cpuTempC"));
+        vo.setCpuPowerW(nullableDecimal(row, "cpuPowerW"));
+        vo.setGpuPercent(nullableDecimal(row, "gpuPercent"));
+        vo.setGpuTempC(nullableDecimal(row, "gpuTempC"));
+        vo.setGpuPowerW(nullableDecimal(row, "gpuPowerW"));
+        vo.setHandleCount(nullableNumber(row, "handleCount"));
+        vo.setCachedBytes(nullableNumber(row, "cachedBytes"));
+        vo.setPagefileUsedMb(nullableNumber(row, "pagefileUsedMb"));
+        vo.setPagefileTotalMb(nullableNumber(row, "pagefileTotalMb"));
         return vo;
     }
 
@@ -391,6 +409,52 @@ public final class RowNormalizer {
                     return Double.parseDouble(String.valueOf(v).trim().replace("%", ""));
                 } catch (NumberFormatException ignored) {
                     // 继续尝试下一个候选键
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 按候选键取浮点列表（如每核 CPU 占用率），取不到返回 null。
+     *
+     * <p>外部报文可能是 JSON 数组（已解析成 {@code List}）、逗号分隔串，或单个数字；
+     * 空数组视同未采集，避免前端画一条 0 宽度的空条。</p>
+     *
+     * @param row  原始行
+     * @param keys 候选键
+     * @return 浮点列表，缺失或为空时返回 null
+     */
+    private static List<Double> decimalList(Map<String, Object> row, String... keys) {
+        for (String key : keys) {
+            Object v = row.get(key);
+            if (v instanceof List) {
+                List<Double> out = new ArrayList<>();
+                for (Object item : (List<?>) v) {
+                    if (item instanceof Number) {
+                        out.add(((Number) item).doubleValue());
+                    } else if (item != null) {
+                        try {
+                            out.add(Double.parseDouble(String.valueOf(item).trim().replace("%", "")));
+                        } catch (NumberFormatException ignored) {
+                            // 单个非法元素跳过，不影响其余核
+                        }
+                    }
+                }
+                if (!out.isEmpty()) {
+                    return out;
+                }
+            } else if (v != null && !(v instanceof Number) && String.valueOf(v).contains(",")) {
+                List<Double> out = new ArrayList<>();
+                for (String token : String.valueOf(v).split("[,;\\s]+")) {
+                    try {
+                        out.add(Double.parseDouble(token.trim()));
+                    } catch (NumberFormatException ignored) {
+                        // 空 token / 非数字跳过
+                    }
+                }
+                if (!out.isEmpty()) {
+                    return out;
                 }
             }
         }

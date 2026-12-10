@@ -1,7 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<?xml version='1.0' encoding='utf-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
     <groupId>com.chua</groupId>
@@ -10,5 +8,52 @@
     <relativePath>../pom.xml</relativePath>
   </parent>
   <artifactId>spring-api-support-common-software-starter</artifactId>
-  <description>共享工作区清理后恢复的占位 POM（原 POM 被其它会话删除）</description>
+  <description>软件资源维护 - 软件目录扫描 / 提供商 SPI / 版本检索与下载 / 任务管理（单条全局 SSE）</description>
+  <dependencies>
+    <!-- 基础工具：ReturnResult、StringUtils、ServiceProvider、工作区 HTTP 与断点续传下载器 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-common-starter</artifactId>
+    </dependency>
+    <!-- 鉴权与权限契约：@Permission、AuthService、CurrentUser、PermissionRules；同时提供 SoftwareProvider SPI 契约 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-common-starter</artifactId>
+    </dependency>
+    <!-- MyBatis-Plus 持久层：sw_directory / sw_provider / sw_software / sw_version / sw_setting / sw_job -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-mybatis-starter</artifactId>
+    </dependency>
+    <!-- JSON：提供商内置模板与别名 / 标签 / 任务参数的序列化 -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <!-- OpenAPI 注解：控制器与 DTO 的 @Tag / @Operation / @Schema（provided，knife4j 由部署壳提供） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- MVC 注解、SseEmitter 与 ResponseStatusException：编译期需要，运行时由宿主 Web 应用提供（不带 Tomcat） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-webmvc</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>src/main/java</directory>
+        <includes>
+          <include>**/*.xml</include>
+        </includes>
+      </resource>
+    </resources>
+  </build>
 </project>

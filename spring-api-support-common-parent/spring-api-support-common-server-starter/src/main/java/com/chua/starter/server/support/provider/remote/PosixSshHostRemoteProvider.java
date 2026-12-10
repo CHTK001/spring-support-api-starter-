@@ -21,7 +21,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -91,7 +90,9 @@ public class PosixSshHostRemoteProvider implements HostRemoteProvider {
       /**
        * 命令执行线程池（用于超时中断）
       */
-    private final ExecutorService execPool = Executors.newCachedThreadPool(r -> {
+    private final ExecutorService execPool = new java.util.concurrent.ThreadPoolExecutor(
+            0, Integer.MAX_VALUE, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.SynchronousQueue<>(), r -> {
         Thread t = new Thread(r, "host-remote-exec-posix");
         t.setDaemon(true);
         return t;

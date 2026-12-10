@@ -64,7 +64,9 @@ public class SipServiceManager {
     /**
      * 工作线程池（全部为守护线程）
     */
-    private final ExecutorService pool = Executors.newCachedThreadPool(r -> {
+    private final ExecutorService pool = new java.util.concurrent.ThreadPoolExecutor(
+            0, Integer.MAX_VALUE, 60L, TimeUnit.SECONDS,
+            new java.util.concurrent.SynchronousQueue<>(), r -> {
         Thread t = new Thread(r, "sip-worker");
         t.setDaemon(true);
         return t;

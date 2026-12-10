@@ -316,6 +316,12 @@ public class AccountChannelCreditProviderService {
         if (isOpenRouterProvider(entity)) {
             kinds.add("openrouter");
         }
+        // Coarena 每日额度：官方口径是「每日美元额度」（GET /api/v1/limits），
+        // 不是现金钱包，也没有 OpenAI 兼容计费接口；只对 Coarena 官方站点有意义，
+        // 放通用探测之前
+        if (isCoarenaProvider(entity)) {
+            kinds.add("coarena");
+        }
         // PPIO 派欧云余额：计费域 api.ppio.com 与模型网关 api.ppinfra.com 不同主域，
         // 登记表 sameOrigin 兜底不可用，走专用实现；只对 PPIO 官方站点有意义，
         // 放通用探测之前
@@ -356,6 +362,14 @@ public class AccountChannelCreditProviderService {
         }
         if (str(extra, "credit_expression") != null) {
             kinds.add(CreditQueries.KIND_EXPRESSION);
+        }
+        // 显式配了 credit_url / credit_mapping 的任意上游（含登记表没收录、纯自定义的）：
+        // 这就是它们的通用查询出口。必须在这里兜底，否则「测试查询」按 auto 链走
+        // 会得到空候选、直接报「没有可用的余额查询实现」——与 candidateKinds 的
+        // 「账号密码登录」分支口径保持一致。
+        if ((str(extra, "credit_url") != null || str(extra, "credit_mapping") != null)
+                && !kinds.contains("custom")) {
+            kinds.add("custom");
         }
         return kinds;
     }
@@ -616,6 +630,7 @@ public class AccountChannelCreditProviderService {
         // OpenRouter 走专用实现（/credits 需管理 Key，普通推理 Key 回落 /api/v1/key），也算已收录；
         // OpenCode 走官方用量 + 预算聚合的专属实现（kind=opencode），也算已收录；
         // PPIO / Anthropic / xAI 走各自官方余额口径的专属实现（跨主域 / 控制台 Cookie / Management API），也算已收录；
+        // Coarena 走每日美元额度的专属实现（kind=coarena），也算已收录；
         // Moss 走门户非官方余额接口（platform.moss.cn，Cookie 会话令牌，kind=moss），也算已收录：
         // 不加这条会被上面的「官方站点未收录」分支拦下，余额面板永远只显示「未收录」而发不出查询
         if (isAgnesProvider(entity) || isDeepSeekProvider(entity) || isSenseNovaProvider(entity)
@@ -626,7 +641,7 @@ public class AccountChannelCreditProviderService {
                 || isModelScopeProvider(entity) || isZaiProvider(entity)
                 || isOpenRouterProvider(entity) || isOpencodeProvider(entity)
                 || isPpioProvider(entity) || isAnthropicProvider(entity) || isXaiProvider(entity)
-                || isMossProvider(entity)) {
+                || isCoarenaProvider(entity) || isMossProvider(entity)) {
             return "official";
         }
         // 官方站点但没有可用的官方余额接口：不当中转站，一个请求都不发。
@@ -1083,6 +1098,26 @@ public class AccountChannelCreditProviderService {
         }
         String host = hostOf(entity.getBaseUrl());
         return host != null && ("openrouter.ai".equals(host) || host.endsWith(".openrouter.ai"));
+    }
+
+    /**
+     * 是否是 Coarena 站点：只有它才值得试 Coarena 的每日额度接口。
+     *
+     * <p>Coarena 的额度不是现金钱包而是每日美元额度（{@code GET /api/v1/limits}），
+     * 走通用 OpenAI 兼容计费探测只会拿到 404，所以按官方站点单独识别。
+     * 平台名（coarena / coasty 写法）与 coarena.ai 域名都认。</p>
+     *
+     * @param entity 供应商
+     * @return Coarena 站点为 true
+     */
+    public static boolean isCoarenaProvider(SysAccountChannel entity) {
+        String platform = entity.getPlatform() == null
+                ? "" : entity.getPlatform().trim().toLowerCase(Locale.ROOT);
+        if (platform.contains("coarena") || platform.contains("coasty")) {
+            return true;
+        }
+        String host = hostOf(entity.getBaseUrl());
+        return host != null && ("coarena.ai".equals(host) || host.endsWith(".coarena.ai"));
     }
 
     /**

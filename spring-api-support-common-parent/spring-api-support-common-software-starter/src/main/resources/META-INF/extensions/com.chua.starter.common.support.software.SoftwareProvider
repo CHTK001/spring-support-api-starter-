@@ -1,0 +1,4 @@
+com.chua.starter.software.provider.GithubReleaseProvider
+com.chua.starter.software.provider.VersionIndexProvider
+com.chua.starter.software.provider.OfficialSiteProvider
+com.chua.starter.software.provider.TemplateProvider

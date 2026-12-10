@@ -10,9 +10,11 @@ import com.chua.starter.ai.support.mapper.SysAiMessageMapper;
 import com.chua.starter.ai.support.mapper.SysAiRoleMapper;
 import com.chua.starter.ai.support.mapper.SysAiSessionMapper;
 import com.chua.starter.ai.support.model.AiChatRequest;
+import com.chua.starter.ai.support.model.ChatInputCapabilityPolicy;
 import com.chua.starter.ai.support.search.WebResult;
 import com.chua.starter.ai.support.search.WebSearchService;
 import com.chua.starter.ai.support.service.AIDialogRecordService;
+import com.chua.starter.ai.support.service.AgentApprovalService;
 import com.chua.starter.ai.support.service.AiChatFacadeService;
 import com.chua.starter.ai.support.service.AppKeyBilling;
 import com.chua.starter.ai.support.service.ModelAliasService;
@@ -220,6 +222,7 @@ public class ChatStreamOrchestrator {
      * @return 准备结果
      */
     public PreparedChat prepare(Map<String, Object> body) {
+        ChatInputCapabilityPolicy.requireSupportedTransport(body);
         String sessionId = str(body.get("sessionId"));
         Map<?, ?> userMessage = asMap(body.get("userMessage"));
         String content = userMessage != null ? str(userMessage.get("content")) : "";
@@ -540,7 +543,7 @@ public class ChatStreamOrchestrator {
         }
         return new PreparedChat(sessionId, content, modelToUse, routeInfo, dialogId,
                 parentUserMessageId, messageId, turnsId, contentId, userMsgId, chatRequestId,
-                request, memoryUser, modelContextWindow, null, null, null);
+                request, memoryUser, modelContextWindow, null, null, null, null);
     }
 
     /**
@@ -1211,7 +1214,20 @@ public class ChatStreamOrchestrator {
      * @return 准备结果
      */
     public PreparedChat prepareResume(Map<String, Object> body) {
-        String sessionId = str(body.get("sessionId"));
+        if (body == null || !(body.get("sessionId") instanceof String sessionId)
+                || sessionId.isBlank()) {
+            throw new com.chua.starter.ai.support.manage.common.ApiException(
+                    com.chua.starter.ai.support.manage.common.ApiErrorCode.INVALID_PARAM,
+                    "恢复会话标识不能为空");
+        }
+        Object reply = body.get("replyId");
+        if (!(reply instanceof String resumeReplyId) || resumeReplyId.isBlank() || resumeReplyId.length() > 128) {
+            throw new com.chua.starter.ai.support.manage.common.ApiException(
+                    com.chua.starter.ai.support.manage.common.ApiErrorCode.INVALID_PARAM,
+                    "恢复回复标识不能为空");
+        }
+        List<com.chua.common.support.ai.agent.ConfirmationDecision> decisions =
+                new ArrayList<>(agentApprovalService.parseResumeDecisions(body.get("decisions")));
         final Long dialogId = resolveDialogId(sessionId);
         if (registry.get(sessionId) != null) {
             throw new com.chua.starter.ai.support.manage.common.ApiException(
@@ -1237,6 +1253,11 @@ public class ChatStreamOrchestrator {
         }
         if (selectedModel == null || selectedModel.isBlank()) {
             selectedModel = getDefaultModel();
+        }
+        if (selectedModel == null || selectedModel.isBlank()) {
+            throw new com.chua.starter.ai.support.manage.common.ApiException(
+                    com.chua.starter.ai.support.manage.common.ApiErrorCode.NO_COMPLETER,
+                    "没有可用于恢复会话的默认模型，请先配置 AI 模型");
         }
         if ((selectedProviderId == null || selectedProviderId.isBlank()) && selectedModel.contains(":")) {
             int sep = selectedModel.indexOf(':');
@@ -1281,29 +1302,11 @@ public class ChatStreamOrchestrator {
             request.setThink(Boolean.parseBoolean(String.valueOf(thinkObj)));
         }
 
-        List<com.chua.common.support.ai.agent.ConfirmationDecision> decisions = new ArrayList<>();
-        Object rawDecisions = body.get("decisions");
-        if (rawDecisions instanceof List<?> list) {
-            for (Object o : list) {
-                if (o instanceof Map<?, ?> dm) {
-                    com.chua.common.support.ai.agent.ConfirmationDecision d =
-                            new com.chua.common.support.ai.agent.ConfirmationDecision();
-                    d.setToolCallId(str(dm.get("toolCallId")));
-                    Object c = dm.get("confirmed");
-                    d.setConfirmed(c != null && Boolean.parseBoolean(String.valueOf(c)));
-                    // 批准方式：once（缺省）/ always（记住该工具，后续同类不再询问）
-                    d.setMode(str(dm.get("mode")));
-                    decisions.add(d);
-                }
-            }
-        }
-
         String messageId = UUID.randomUUID().toString();
         String turnsId = UUID.randomUUID().toString();
         String contentId = UUID.randomUUID().toString();
 
         // 恢复轮新助手消息需挂到原用户消息下：解析 DB 父消息（持久化分组用）
-        String resumeReplyId = str(body.get("replyId"));
         String resumeParentId = aiDialogRecordService.findParentMessageIdByReplyId(dialogId, resumeReplyId);
         Long resumeParentDbId = null;
         if (resumeParentId != null && resumeParentId.matches("\\d+")) {
@@ -1311,9 +1314,22 @@ public class ChatStreamOrchestrator {
         }
 
         // 恢复执行前核对审批归属、时效与决策；校验失败必须阻断工具执行。
-        if (resumeReplyId != null && !resumeReplyId.isBlank() && !decisions.isEmpty()) {
+        String resumeClaimHash;
+        {
             agentApprovalService.resolveByReplyId(dialogId, resumeReplyId, decisions,
                     AiUserContext.currentUserId());
+            if (agentApprovalService.hasApprovals(dialogId, resumeReplyId)) {
+                AgentApprovalService.ResumeDecisionSnapshot snapshot = agentApprovalService
+                        .resumeDecisionSnapshot(dialogId, resumeReplyId, AiUserContext.currentUserId());
+                if (!snapshot.ready()) {
+                    throw new com.chua.starter.ai.support.manage.common.ApiException(
+                            com.chua.starter.ai.support.manage.common.ApiErrorCode.CONFLICT,
+                            "该回复仍有待处理或已过期的审批，不能恢复执行");
+                }
+                decisions = new ArrayList<>(snapshot.decisions());
+            }
+            resumeClaimHash = agentApprovalService.claimResume(dialogId, resumeReplyId,
+                    AiUserContext.currentUserId(), decisions);
         }
 
         // create 帧携带 DB 父消息作为兜底；前端会按当前渲染的用户消息 id 覆盖
@@ -1324,7 +1340,7 @@ public class ChatStreamOrchestrator {
         return new PreparedChat(sessionId, null, selectedModel, resumeRoute, dialogId, resumeParentDbId,
                 messageId, turnsId, contentId, resumeParentId, null, request,
                 AiUserContext.currentUserId(), resumeContextWindow, resumeReplyId, decisions,
-                str(body.get("feedback")));
+                str(body.get("feedback")), resumeClaimHash);
     }
 
     /**
@@ -1342,15 +1358,54 @@ public class ChatStreamOrchestrator {
         final String messageId = p.messageId();
         final String contentId = p.contentId();
 
+        try {
+        if (p.resumeClaimHash() == null || !agentApprovalService.startResume(dialogId, p.replyId(),
+                memoryUser, p.resumeClaimHash())) {
+            throw new com.chua.starter.ai.support.manage.common.ApiException(
+                    com.chua.starter.ai.support.manage.common.ApiErrorCode.CONFLICT,
+                    "该恢复已由其他请求启动，系统不会重复执行");
+        }
+        } catch (RuntimeException failure) {
+            registry.remove(sid, sink);
+            sink.close();
+            throw failure;
+        }
+
+        try {
         CompletableFuture.runAsync(MdcWrap.wrap(AiUserContext.capturing(() -> {
-            com.chua.starter.ai.support.chat.AgentChatClient wrapper = null;
+            java.util.concurrent.atomic.AtomicBoolean terminal = new java.util.concurrent.atomic.AtomicBoolean();
+            java.util.concurrent.atomic.AtomicReference<com.chua.starter.ai.support.chat.AgentChatClient> clientRef =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            java.util.concurrent.atomic.AtomicReference<Runnable> cancellationRef = new java.util.concurrent.atomic.AtomicReference<>();
+            Runnable cleanup = () -> {
+                registry.unbindInterrupter(sid, cancellationRef.get());
+                try {
+                    var client = clientRef.getAndSet(null);
+                    if (client != null) client.close();
+                } finally {
+                    registry.remove(sid, sink);
+                    sink.close();
+                }
+            };
             try {
                 com.chua.common.support.ai.chat.ChatClient configured =
                         aiChatFacadeService.prepareConfigured(request);
                 if (!(configured instanceof com.chua.starter.ai.support.chat.AgentChatClient agentClient)) {
                     throw new IllegalStateException("当前会话不是 Agent 运行时，无法恢复人工确认");
                 }
-                wrapper = agentClient;
+                clientRef.set(agentClient);
+                Runnable cancellation = () -> {
+                    if (terminal.compareAndSet(false, true)) {
+                        finishResumeClaim(p, false, "恢复执行已取消，结果可能不确定");
+                        cleanup.run();
+                    }
+                };
+                cancellationRef.set(cancellation);
+                registry.bindInterrupter(sid, cancellation);
+                if (sink.isCancelled()) {
+                    cancellation.run();
+                    return;
+                }
 
                 // 人工确认恢复的 create 也必须挂到真实用户消息 id 上：
                 // 否则新回复归不回原来那一轮，界面会多出一轮。
@@ -1384,7 +1439,7 @@ public class ChatStreamOrchestrator {
                 // 恢复轮可能再次产生确认（如拒绝后继续修订），持有并随新助手消息落库
                 final com.chua.common.support.ai.agent.ConfirmationRequest[] resumeConfirmation = {null};
 
-                wrapper.resume(p.replyId(), p.decisions(), p.feedback(),
+                agentClient.resume(p.replyId(), p.decisions(), p.feedback(),
                         response -> {
                             if (sink.isCancelled()) {
                                 return;
@@ -1396,6 +1451,7 @@ public class ChatStreamOrchestrator {
                                 com.chua.common.support.ai.agent.ConfirmationRequest cr =
                                         response.getConfirmationRequest();
                                 resumeConfirmation[0] = cr;
+                                agentApprovalService.createForConfirmation(dialogId, sid, memoryUser, cr);
                                 Map<String, Object> cEvent = new LinkedHashMap<>();
                                 cEvent.put("type", "confirmation");
                                 cEvent.put("replyId", cr.getReplyId());
@@ -1429,6 +1485,9 @@ public class ChatStreamOrchestrator {
                             sink.sendEvent(textEvent);
                         },
                         () -> {
+                            if (!terminal.compareAndSet(false, true)) return;
+                            try {
+                            finishResumeClaim(p, true, null);
                             String finalText = fullReply.toString();
                             final Long resumeTtft = resumeFirstChunkAt[0] > 0
                                     ? Math.max(0L, resumeFirstChunkAt[0] - resumeStartAt) : null;
@@ -1491,9 +1550,15 @@ public class ChatStreamOrchestrator {
                             sink.sendDone();
                             registry.remove(sid, sink);
                             sink.close();
+                            } finally {
+                                cleanup.run();
+                            }
                         },
                         error -> {
+                            if (!terminal.compareAndSet(false, true)) return;
+                            try {
                             log.error("[ChatStream] 恢复失败 sessionId={}", sid, error);
+                            finishResumeClaim(p, false, error.getMessage());
                             String msg = error.getMessage() != null ? error.getMessage() : "未知错误";
                             Map<String, Object> finishEvent = new LinkedHashMap<>();
                             finishEvent.put("type", "finish");
@@ -1512,9 +1577,14 @@ public class ChatStreamOrchestrator {
                             sink.sendDone();
                             registry.remove(sid, sink);
                             sink.close();
+                            } finally {
+                                cleanup.run();
+                            }
                         });
             } catch (Throwable e) {
+                if (!terminal.compareAndSet(false, true)) return;
                 log.error("[ChatStream] executeResume失败 sessionId={}", sid, e);
+                finishResumeClaim(p, false, e.getMessage());
                 try {
                     Map<String, Object> finishEvent = new LinkedHashMap<>();
                     finishEvent.put("type", "finish");
@@ -1525,13 +1595,31 @@ public class ChatStreamOrchestrator {
                     sink.close();
                 } catch (Exception sendEx) {
                     log.debug("[ai-stream] 下发结束帧失败，已忽略: {}", sendEx.getMessage());
-                }
-            } finally {
-                if (wrapper != null) {
-                    wrapper.close();
+                } finally {
+                    cleanup.run();
                 }
             }
         })));
+        } catch (RuntimeException failure) {
+            finishResumeClaim(p, false, failure.getMessage());
+            registry.remove(sid, sink);
+            sink.close();
+            throw failure;
+        }
+    }
+
+    /** 将恢复终态尽力落库；落库失败保留 RUNNING，避免可能已有副作用的轮次被自动重放。 */
+    private void finishResumeClaim(PreparedChat prepared, boolean completed, String failureReason) {
+        if (prepared.resumeClaimHash() == null) {
+            return;
+        }
+        try {
+            agentApprovalService.finishResume(prepared.dialogId(), prepared.replyId(), prepared.memoryUser(),
+                    prepared.resumeClaimHash(), completed, failureReason);
+        } catch (Exception e) {
+            log.error("[ChatStream] 恢复声明终态落库失败 sessionId={} replyId={}；保留 RUNNING 防止重放",
+                    prepared.sessionId(), prepared.replyId(), e);
+        }
     }
 
     // ==================== 内部方法 ====================

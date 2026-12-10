@@ -32,6 +32,7 @@ import java.util.Map;
  * @param replyId       人工确认恢复：待确认请求回复 ID
  * @param decisions     人工确认恢复：各待确认工具的决策
  * @param feedback      人工确认恢复：用户修改意见（规划模式「需要修改」）
+ * @param resumeClaimHash 人工确认恢复：持久化的一次性决议声明摘要
  * @author CH
  * @since 4.0.0.42
  */
@@ -52,5 +53,6 @@ public record PreparedChat(
         Integer contextWindow,
         String replyId,
         List<ConfirmationDecision> decisions,
-        String feedback) {
+        String feedback,
+        String resumeClaimHash) {
 }

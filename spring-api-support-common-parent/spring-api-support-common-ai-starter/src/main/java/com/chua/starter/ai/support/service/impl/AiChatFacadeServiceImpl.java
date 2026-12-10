@@ -49,6 +49,7 @@ import com.chua.starter.ai.support.mapper.SysAiGroupModelMapper;
 import com.chua.starter.ai.support.mapper.SysAiRoleMapper;
 import com.chua.starter.ai.support.interceptor.UsageRecorderInterceptor;
 import com.chua.starter.ai.support.model.AiChatRequest;
+import com.chua.starter.ai.support.model.ChatInputCapabilityPolicy;
 import com.chua.starter.ai.support.model.AiChatResult;
 import com.chua.starter.ai.support.model.AiClientProbe;
 import com.chua.starter.ai.support.registry.ChatClientRegistry;
@@ -152,6 +153,8 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
     private final AgentEvalRecorderProvider agentEvalRecorderProvider; // Agent 评测记录器（懒加载单例）
     private final NpmPluginHostService npmPluginHostService; // npm 插件 Node 侧车宿主
     private final NpmPluginProperties npmPluginProperties; // npm 插件配置
+    /** appKey 运行时读数（进程内并发/累计，不持久化；只供前端算实时增量） */
+    private final com.chua.starter.ai.support.service.AppKeyRuntimeRegistry appKeyRuntimeRegistry;
 
     /**
      * DB 提供者 多 appKey 聚合客户端缓存（提供者标识::模型 → 客户端，5 分钟 TTL）。
@@ -195,6 +198,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
 
     @Override
     public AiChatResult callForResult(AiChatRequest request) {
+        ChatInputCapabilityPolicy.requireSupportedRequest(request);
         if (!acquireRpm(request)) {
             recordAccessLog(request, appKeyOf(request), AiUserContext.currentUserId(), 429, null, 0L);
             return AiChatResult.failed(request.getModel(), "供应商每分钟请求数已达上限，请稍后重试");
@@ -207,6 +211,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         }
         ChatClient configured = maybeWrapAgent(configureClient(client, request), request);
         long start = System.currentTimeMillis();
+        // 运行时读数：并发 +1，异常/成功都在 finally 归还（不落库，刷新以持久化值为准）
+        final String runtimeAppKey = appKeyOf(request);
+        appKeyRuntimeRegistry.begin(runtimeAppKey);
         try {
             ChatSyncResponse response = configured.chatSyncWithResponse(promptOf(request));
             long end = System.currentTimeMillis();
@@ -250,6 +257,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
             return AiChatResult.failed(request.getModel(),
                     AiChatErrorMessages.toUserMessage(e, request.getSessionId()));
         } finally {
+            appKeyRuntimeRegistry.end(runtimeAppKey);
             // 释放 Agent 运行时私有的 MCP 连接；直连客户端不在此关闭（可能为缓存共享实例）
             if (NpmMiddlewareChatClient.unwrap(configured) instanceof AgentChatClient agentClient) {
                 agentClient.close();
@@ -412,6 +420,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                                       Consumer<com.chua.common.support.ai.agent.AgentTrace> onTrace,
                                       Consumer<List<ChatToolCallData>> onToolCall,
                                       Consumer<com.chua.common.support.ai.agent.ConfirmationRequest> onConfirmation) {
+        ChatInputCapabilityPolicy.requireSupportedRequest(request);
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MILLIS);
 
         // RPM 保留在编排入口；并发在真实客户端调用时取得，不再持有外观层租约。
@@ -464,6 +473,16 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         final String usageUserId = AiUserContext.currentUserId();
         // appKey 同理必须在请求线程快照：回调里 request 参数仍可读，但口径统一在这里取
         final String usageAppKey = appKeyOf(request);
+        // 运行时读数：并发 +1。释放点有四路（完成 / 失败 / 超时 / 客户端断开），
+        // 用一次性闸门保证只归还一次，避免同一次调用把并发计数减两遍。
+        appKeyRuntimeRegistry.begin(usageAppKey);
+        final java.util.concurrent.atomic.AtomicBoolean runtimeReleased =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        Runnable releaseRuntime = () -> {
+            if (runtimeReleased.compareAndSet(false, true)) {
+                appKeyRuntimeRegistry.end(usageAppKey);
+            }
+        };
         // 思考开关在请求线程快照：推理模型可能默认产出 reasoning，
         // 未开启深度思考时必须在回调里丢弃，避免前端仍渲染思考块
         final boolean forwardThinking = Boolean.TRUE.equals(request.getThink());
@@ -474,6 +493,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         // 客户端断连/超时：先取消调用生命周期，再显式取消客户端，最后释放 Agent 私有资源。
         // 顺序固定：先取消才能让仍在等待名额或读取流的线程退出，避免只关帧槽不停止上游执行。
         Runnable abort = () -> {
+            releaseRuntime.run();
             if (!lifecycle.isFinished()) {
                 lifecycle.cancel();
                 configured.cancel();
@@ -612,6 +632,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                             }
                             // Agent 运行时私有 MCP 连接在流结束后释放
                             cleanup.run();
+                            releaseRuntime.run();
                             emitter.complete();
                         },
                         error -> {
@@ -630,6 +651,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                             }
                             // 出错同样释放 Agent 私有连接，避免 stdio 进程泄漏
                             cleanup.run();
+                            releaseRuntime.run();
                             emitter.completeWithError(error);
                         }, lifecycle
                 );
@@ -645,6 +667,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                 }
                 // 兜底：启动/订阅阶段异常也要释放 Agent 私有连接
                 cleanup.run();
+                releaseRuntime.run();
                 emitter.completeWithError(e);
             }
         })));
@@ -676,6 +699,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
 
     @Override
     public ChatClient prepareConfigured(AiChatRequest request) {
+        ChatInputCapabilityPolicy.requireSupportedRequest(request);
         ChatClient base = resolveChatClient(request);
         if (base == null) {
             return null;
@@ -686,6 +710,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
     @Override
     public SseEmitter resume(AiChatRequest request, String replyId,
                              List<com.chua.common.support.ai.agent.ConfirmationDecision> decisions) {
+        ChatInputCapabilityPolicy.requireSupportedRequest(request);
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MILLIS);
 
         ChatClient configured;
@@ -1343,6 +1368,39 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
     }
 
     /**
+     * 把渠道模型行配置的系统提示词追加进请求 system。
+     *
+     * <p>合并语义为「追加」：调用方/角色已给出 system 时保留原内容并在其后追加本模型提示词，
+     * 未给出时以模型提示词作为 system。模型未配置或读取失败一律保持原值，不阻断对话。</p>
+     *
+     * @param request 对话请求（携带 providerId 与 model）
+     */
+    private void applyModelSystemPrompt(AiChatRequest request) {
+        String providerId = request.getProviderId();
+        String model = request.getModel();
+        if (providerId == null || providerId.isBlank() || model == null || model.isBlank()) {
+            return;
+        }
+        String modelPrompt;
+        try {
+            SysAccountChannelModel row = channelModelService.find(providerId, model);
+            if (row == null) {
+                return;
+            }
+            modelPrompt = row.getSystemPrompt();
+        } catch (Exception e) {
+            log.debug("[AiChat] 读取模型系统提示词失败 provider={} model={}: {}", providerId, model, e.getMessage());
+            return;
+        }
+        if (modelPrompt == null || modelPrompt.isBlank()) {
+            return;
+        }
+        String trimmed = modelPrompt.trim();
+        String existing = request.getSystemPrompt();
+        request.setSystemPrompt(existing == null || existing.isBlank() ? trimmed : existing + "\n\n" + trimmed);
+    }
+
+    /**
      * 应用请求级参数（模型/系统提示词/温度/最大 令牌/历史/思考/搜索）到客户端。
      *
      * @param client  客户端
@@ -1354,6 +1412,8 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         // 分组默认角色必须赶在 system 下发之前落进 request：
         // 调用方显式给了提示词（或消息里自带 system）时它不生效，交给调用方。
         applyGroupDefaultRole(request);
+        // 模型级系统提示词：绑定在渠道模型行上，按选中模型追加进 system（不改动角色/全局提示词）
+        applyModelSystemPrompt(request);
         if (request.getModel() != null && !request.getModel().isBlank()) {
             c = c.model(request.getModel());
         }
@@ -2290,25 +2350,33 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
      * @param usage  用量，可为 空
      */
     private void accumulateAppKeyTokens(String appKey, com.chua.common.support.ai.AiUsage usage) {
-        if (appKey == null || appKey.isBlank() || usage == null) {
+        if (usage == null) {
+            return;
+        }
+        // totalTokens 缺失时退回 input+output：部分 SPI 客户端只填分项
+        long tokens = 0L;
+        if (usage.getTotalTokens() != null) {
+            tokens = usage.getTotalTokens();
+        } else {
+            if (usage.getInputTokens() != null) {
+                tokens += usage.getInputTokens();
+            }
+            if (usage.getOutputTokens() != null) {
+                tokens += usage.getOutputTokens();
+            }
+        }
+        // 运行时读数（进程内、不持久化）：按 provider 的 Token 即使没有 appKey 也要记，
+        // 控制台直连不携带 Key，但「提供商烧了多少」同样是用户想看的量。
+        double cost = usage.getTotalCost() != null ? usage.getTotalCost().doubleValue() : 0d;
+        try {
+            appKeyRuntimeRegistry.recordUsage(appKey, usage.getProvider(), tokens, cost);
+        } catch (Exception e) {
+            log.debug("[AppKey] 运行时读数累计失败: {}", e.getMessage());
+        }
+        if (appKey == null || appKey.isBlank() || tokens <= 0L) {
             return;
         }
         try {
-            // totalTokens 缺失时退回 input+output：部分 SPI 客户端只填分项
-            long tokens = 0L;
-            if (usage.getTotalTokens() != null) {
-                tokens = usage.getTotalTokens();
-            } else {
-                if (usage.getInputTokens() != null) {
-                    tokens += usage.getInputTokens();
-                }
-                if (usage.getOutputTokens() != null) {
-                    tokens += usage.getOutputTokens();
-                }
-            }
-            if (tokens <= 0L) {
-                return;
-            }
             sysAiAppKeyService.updateTokenQuotaByAppKey(appKey, tokens);
         } catch (Exception e) {
             log.warn("[AppKey] Token 配额累计失败 appKey={} tokens={}: {}",

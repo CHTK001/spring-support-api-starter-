@@ -132,6 +132,11 @@ public class MailboxService {
         view.setSendable(isSendable(account));
         view.setModifiable(provider != null && provider.supportsMarkSeen());
         view.setDeletable(provider != null && provider.supportsDelete());
+        view.setAttachable(provider != null && provider.supportsAttachments());
+        view.setMovable(provider != null && provider.supportsMove());
+        view.setFlaggable(provider != null && provider.supportsFlag());
+        view.setRawable(provider != null && provider.supportsRaw());
+        view.setDraftable(provider != null && provider.supportsDraft());
         if (provider == null) {
             view.setMessage(unavailableReason(account));
             return view;
@@ -269,6 +274,122 @@ public class MailboxService {
             throw new ApiException(ApiErrorCode.INVALID_PARAM, e.getMessage());
         } catch (Exception e) {
             throw new ApiException(ApiErrorCode.UPSTREAM_ERROR, "删除邮件失败：" + rootMessage(e), e);
+        }
+    }
+
+    /**
+     * 读取一个附件的原始字节。
+     *
+     * @param accountId 账号标识
+     * @param folder    服务端文件夹名
+     * @param messageId 消息标识
+     * @param index     附件序号（取自详情的 {@code attachments[].index}）
+     * @return 附件内容
+     */
+    public byte[] attachment(String accountId, String folder, String messageId, int index) {
+        SysAccount account = requireInboxAccount(accountId);
+        AccountInboxProvider provider = requireProvider(account);
+        try {
+            byte[] data = provider.attachment(
+                    account, accountService.resolveSecret(accountId), folder, messageId, index);
+            if (data == null) {
+                throw new ApiException(ApiErrorCode.NOT_FOUND, "附件不存在或已被清理");
+            }
+            return data;
+        } catch (ApiException e) {
+            throw e;
+        } catch (UnsupportedOperationException e) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, e.getMessage());
+        } catch (Exception e) {
+            throw new ApiException(ApiErrorCode.UPSTREAM_ERROR, "下载附件失败：" + rootMessage(e), e);
+        }
+    }
+
+    /**
+     * 把一封邮件移动到另一个文件夹。
+     *
+     * @param accountId    账号标识
+     * @param folder       源文件夹
+     * @param messageId    消息标识
+     * @param targetFolder 目标文件夹
+     * @return 是否移动成功
+     */
+    public boolean move(String accountId, String folder, String messageId, String targetFolder) {
+        SysAccount account = requireInboxAccount(accountId);
+        AccountInboxProvider provider = requireProvider(account);
+        try {
+            return provider.move(account, accountService.resolveSecret(accountId), folder, messageId, targetFolder);
+        } catch (UnsupportedOperationException e) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, e.getMessage());
+        } catch (Exception e) {
+            throw new ApiException(ApiErrorCode.UPSTREAM_ERROR, "移动邮件失败：" + rootMessage(e), e);
+        }
+    }
+
+    /**
+     * 设置标星标记。
+     *
+     * @param accountId 账号标识
+     * @param folder    服务端文件夹名
+     * @param messageId 消息标识
+     * @param flagged   {@code true} 标星
+     * @return 是否写入成功
+     */
+    public boolean setFlagged(String accountId, String folder, String messageId, boolean flagged) {
+        SysAccount account = requireInboxAccount(accountId);
+        AccountInboxProvider provider = requireProvider(account);
+        try {
+            return provider.setFlagged(
+                    account, accountService.resolveSecret(accountId), folder, messageId, flagged);
+        } catch (UnsupportedOperationException e) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, e.getMessage());
+        } catch (Exception e) {
+            throw new ApiException(ApiErrorCode.UPSTREAM_ERROR, "设置标星失败：" + rootMessage(e), e);
+        }
+    }
+
+    /**
+     * 读取一封邮件的原始 MIME 字节（导出 {@code .eml}）。
+     *
+     * @param accountId 账号标识
+     * @param folder    服务端文件夹名
+     * @param messageId 消息标识
+     * @return 原始字节
+     */
+    public byte[] raw(String accountId, String folder, String messageId) {
+        SysAccount account = requireInboxAccount(accountId);
+        AccountInboxProvider provider = requireProvider(account);
+        try {
+            byte[] data = provider.raw(account, accountService.resolveSecret(accountId), folder, messageId);
+            if (data == null) {
+                throw new ApiException(ApiErrorCode.NOT_FOUND, "邮件不存在或已删除");
+            }
+            return data;
+        } catch (ApiException e) {
+            throw e;
+        } catch (UnsupportedOperationException e) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, e.getMessage());
+        } catch (Exception e) {
+            throw new ApiException(ApiErrorCode.UPSTREAM_ERROR, "导出原始邮件失败：" + rootMessage(e), e);
+        }
+    }
+
+    /**
+     * 把写信内容保存到服务端草稿箱。
+     *
+     * @param accountId 账号标识
+     * @param request   写信内容
+     * @return 是否写入成功
+     */
+    public boolean saveDraft(String accountId, MailboxSendRequest request) {
+        SysAccount account = requireInboxAccount(accountId);
+        AccountInboxProvider provider = requireProvider(account);
+        try {
+            return provider.saveDraft(account, accountService.resolveSecret(accountId), request);
+        } catch (UnsupportedOperationException e) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, e.getMessage());
+        } catch (Exception e) {
+            throw new ApiException(ApiErrorCode.UPSTREAM_ERROR, "保存草稿失败：" + rootMessage(e), e);
         }
     }
 

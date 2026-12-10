@@ -5,9 +5,11 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.chua.common.support.ai.chat.ChatCall;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.ai.chat.aggregate.MultiKeyChatClient;
+import com.chua.common.support.ai.chat.DecisionsProtocol;
 import com.chua.starter.ai.support.channel.mapper.ChannelHealthLogMapper;
 import com.chua.starter.ai.support.channel.mapper.ChannelHealthMapper;
 import com.chua.starter.ai.support.channel.mapper.SysAccountChannelConnectionMapper;
@@ -52,6 +54,8 @@ class AccountChannelChatClientServiceTest {
     private SysAccountChannelModelMapper models;
     /** 被测供给服务。 */
     private AccountChannelChatClientService service;
+    /** 使用同一真实目录的决策客户端供给。 */
+    private AccountChannelDecisionClientService decisions;
 
     /** 按实体列元数据创建独立真实测试库。 */
     @BeforeEach
@@ -86,6 +90,7 @@ class AccountChannelChatClientServiceTest {
                 new AccountChannelConnectionService(session.getMapper(SysAccountChannelConnectionMapper.class), channelService, events),
                 new AccountChannelHealthService(session.getMapper(ChannelHealthMapper.class), session.getMapper(ChannelHealthLogMapper.class)),
                 new AccountChannelConcurrencyService(channelService));
+        decisions = new AccountChannelDecisionClientService(channelService, new AccountChannelModelService(models, events));
     }
 
     /** 释放真实 JDBC 会话。 */
@@ -126,6 +131,75 @@ class AccountChannelChatClientServiceTest {
         channel.setEnabled(true); channels.updateById(channel);
         var model = models.selectById("same-model"); model.setEnabled(false); models.updateById(model);
         assertThrows(ApiException.class, () -> service.create("one", "same-model", "_sys", null));
+    }
+
+    /** 决策协议及渠道身份独立于模型名称，每次供给都创建独立状态。 */
+    @Test
+    void decisionClientsKeepIndependentChannelSettings() {
+        insertDecision("one", "https://one.example/v1");
+        insertDecision("two", "https://two.example/v1");
+        try (var first = decisions.client("one", "same-model");
+             var second = decisions.client("two", "same-model");
+             var repeated = decisions.client("one", "same-model")) {
+            assertNotNull(first);
+            assertNotNull(second);
+            assertNotNull(repeated);
+            assertNotSame(first, second);
+            assertNotSame(first, repeated);
+            assertEquals("https://one.example/v1", first.getSetting().getBaseUrl());
+            assertEquals("https://two.example/v1", second.getSetting().getBaseUrl());
+            assertEquals("same-model", first.getModel());
+            assertEquals(DecisionsProtocol.OPENAI, first.getSetting().getProtocol());
+            assertEquals("api-key", first.getSetting().getAuthHeader());
+            assertEquals("", first.getSetting().getAuthPrefix());
+            assertEquals(2500L, first.getSetting().getTimeoutMillis());
+            assertEquals("channel-one", first.getSetting().getExtraHeaders().get("X-Decision-Source"));
+        }
+    }
+
+    /** 禁用渠道或显式模型后不能用另一个渠道同名模型兜底。 */
+    @Test
+    void decisionSelectionRejectsDisabledAndMissingBindings() {
+        insertDecision("one", "https://one.example/v1");
+        insertDecision("two", "https://two.example/v1");
+        assertNull(decisions.client("one", "missing-model"));
+        var channel = channels.selectById("one");
+        channel.setEnabled(false);
+        channels.updateById(channel);
+        assertNull(decisions.client("one", "same-model"));
+        assertEquals(List.of("two"), decisions.candidates().stream().map(row -> row.get("provider_id")).toList());
+        channel.setEnabled(true);
+        channels.updateById(channel);
+        models.update(new LambdaUpdateWrapper<SysAccountChannelModel>()
+                .eq(SysAccountChannelModel::getProviderId, "one")
+                .eq(SysAccountChannelModel::getModel, "same-model")
+                .set(SysAccountChannelModel::getEnabled, false));
+        assertNull(decisions.client("one", "same-model"));
+        assertNull(decisions.client("one"));
+    }
+
+    /** 非法协议和超时应关闭供给，不能静默更换端点或恢复默认值。 */
+    @Test
+    void invalidDecisionTransportSettingsFailClosed() {
+        insertDecision("one", "https://one.example/v1");
+        var channel = channels.selectById("one");
+        channel.setExtra(Map.of("decision_protocol", "unknown"));
+        channels.updateById(channel);
+        assertNull(decisions.client("one", "same-model"));
+        channel.setExtra(Map.of("decision_protocol", "openai", "decision_timeout_millis", 0));
+        channels.updateById(channel);
+        assertNull(decisions.client("one", "same-model"));
+    }
+
+    /** @param id 渠道身份 @param url 决策接口基础地址 */
+    private void insertDecision(String id, String url) {
+        insert(id, url);
+        var channel = channels.selectById(id);
+        channel.setPlatform("decisions");
+        channel.setExtra(Map.of("decision_protocol", "openai", "decision_model", "same-model",
+                "decision_timeout_millis", 2500, "auth_header", "api-key", "auth_prefix", "",
+                "custom_headers", Map.of("X-Decision-Source", "channel-" + id)));
+        channels.updateById(channel);
     }
 
     /** @param id 渠道标识 @param url 上游地址 */

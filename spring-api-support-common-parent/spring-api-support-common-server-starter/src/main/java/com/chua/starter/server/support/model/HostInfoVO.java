@@ -89,6 +89,71 @@ public class HostInfoVO {
     private Double cpuPercent;
 
     /**
+     * 每个逻辑核心的占用率（0-100，下标即核序号），取不到为 {@code null}
+     *
+     * <p>Windows 取 {@code Win32_PerfFormattedData_PerfOS_Processor} 的数字实例，
+     * 本机通道取 OSHI 的 {@code getProcessorCpuLoadBetweenTicks()}。空列表视同未采集。</p>
+     */
+    private List<Double> cpuCoreUsage;
+
+    /**
+     * CPU 当前主频，单位 MHz（{@code Win32_Processor.CurrentClockSpeed}），取不到为 {@code null}
+     */
+    private Double cpuFreqMhz;
+
+    /**
+     * CPU 温度，单位 ℃。
+     *
+     * <p>系统 WMI 只在部分机型给出 {@code Win32_PerfFormattedData_Counters_ThermalZoneInformation}
+     * 的 {@code HighPrecisionTemperature}（0.1K），拿不到一律 {@code null}，不猜值。</p>
+     */
+    private Double cpuTempC;
+
+    /**
+     * CPU 功耗，单位 W。
+     *
+     * <p>需要厂商 SDK（Intel RAPL / AMD uProf / OpenHardwareMonitor 一类驱动），
+     * 系统接口不提供，恒为 {@code null}。</p>
+     */
+    private Double cpuPowerW;
+
+    /**
+     * GPU 占用率（0-100，按 {@code \GPU Engine(*)\Utilization Percentage} 各实例求和并封顶 100），
+     * 计数器不存在或无数据时为 {@code null}
+     */
+    private Double gpuPercent;
+
+    /**
+     * GPU 温度，单位 ℃；系统接口不提供，需厂商 SDK（nvidia-smi / AMD ADL），恒为 {@code null}
+     */
+    private Double gpuTempC;
+
+    /**
+     * GPU 功耗，单位 W；系统接口不提供，需厂商 SDK，恒为 {@code null}
+     */
+    private Double gpuPowerW;
+
+    /**
+     * 全机句柄总数（各进程 {@code HandleCount} 之和），取不到为 {@code null}
+     */
+    private Long handleCount;
+
+    /**
+     * 系统缓存字节数（{@code Win32_PerfFormattedData_PerfOS_Memory.CacheBytes}），取不到为 {@code null}
+     */
+    private Long cachedBytes;
+
+    /**
+     * 页面文件已用量，单位 MB（{@code Win32_PageFileUsage.CurrentUsage}，多分区求和），取不到为 {@code null}
+     */
+    private Long pagefileUsedMb;
+
+    /**
+     * 页面文件总量，单位 MB（{@code Win32_PageFileUsage.AllocatedBaseSize}，多分区求和），取不到为 {@code null}
+     */
+    private Long pagefileTotalMb;
+
+    /**
      * 磁盘总容量，单位 GB
      */
     private Double diskTotalGb;

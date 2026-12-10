@@ -111,19 +111,20 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         AiUserContext.runWith(resume, () -> {
             String chatRequestId = body.get("chatRequestId") != null
                     ? String.valueOf(body.get("chatRequestId")) : null;
+            String source = body.get("clientId") instanceof String clientId ? clientId : null;
             try {
                 assertPlatformModelAllowed(body);
                 synchronized (registry.lockFor(body.get("sessionId"))) {
                 PreparedChat p = orchestrator.prepare(body);
                 AtomicReference<WsChatFrameSink> sinkRef = new AtomicReference<>();
                 WsChatFrameSink sink = new WsChatFrameSink(session, p.chatRequestId(), objectMapper,
-                        () -> onSinkClosed(session.getId(), p.sessionId(), p.memoryUser(), sinkRef.get()));
+                        () -> onSinkClosed(session.getId(), p.sessionId(), p.memoryUser(), sinkRef.get(), source));
                 sinkRef.set(sink);
                 registry.register(p.sessionId(), p.memoryUser(), sink);
                 wsToChats.computeIfAbsent(session.getId(), k -> new ConcurrentHashMap<>())
                         .put(p.sessionId(), sink);
                 sessionEventBroadcaster.publish(AiSessionEventBroadcaster.TYPE_STREAM_STARTED,
-                        p.memoryUser(), p.sessionId(), null);
+                        p.memoryUser(), p.sessionId(), null, source);
                 orchestrator.execute(p, sink);
                 log.info("[chat-ws] chat.start 已受理 sessionId={} chatRequestId={}",
                         p.sessionId(), p.chatRequestId());
@@ -179,8 +180,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
      * @param sessionId 业务会话
      * @param userId 归属用户
      * @param sink 已结束的帧槽
+     * @param source 发起方标签页标识
      */
-    private void onSinkClosed(String wsId, String sessionId, String userId, WsChatFrameSink sink) {
+    private void onSinkClosed(String wsId, String sessionId, String userId, WsChatFrameSink sink, String source) {
         if (sink == null) {
             return;
         }
@@ -192,7 +194,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             }
         }
         sessionEventBroadcaster.publish(AiSessionEventBroadcaster.TYPE_STREAM_FINISHED,
-                userId, sessionId, Map.of("reason", sink.finishReason()));
+                userId, sessionId, Map.of("reason", sink.finishReason()), source);
     }
 
     /**

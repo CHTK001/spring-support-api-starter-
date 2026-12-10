@@ -13,6 +13,7 @@ import com.chua.starter.server.support.model.InodeUsageVO;
 import com.chua.starter.server.support.model.MountRowVO;
 import com.chua.starter.server.support.model.NetworkConfigVO;
 import com.chua.starter.server.support.model.ProcessThreadRowVO;
+import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemConfigItemVO;
 import com.chua.starter.server.support.spi.HostOperations;
 import com.chua.starter.server.support.spi.SectionUnavailableException;
@@ -1319,6 +1320,86 @@ public class PosixHostOperations extends HostOperations {
                     "memlock 的硬上限；写入 limits.d 后对新登录会话生效。",
                     "hard", "memlock", "ulimit -Hl")
     );
+
+    /* ---------- 启动项（开机自启的服务） ---------- */
+
+    /**
+     * 启动项列表：已启用的 systemd 服务单元 + {@code /etc/init.d} 脚本。
+     *
+     * <p>两者的可用性都是目标机的真实情况：{@code systemctl} 不存在（macOS、精简容器）时该来源
+     * 直接缺席；{@code /etc/init.d} 不存在时同样是空，不报错。init.d 脚本是否开机自启由发行版
+     * 工具（chkconfig / update-rc.d）登记，本通道读不到，{@code enabled} 给 {@code null}。</p>
+     */
+    @Override
+    public List<StartupItemVO> startupItems() {
+        List<StartupItemVO> rows = new ArrayList<>();
+        ShellSupport.ProbeResult units = run(
+                "systemctl list-unit-files --type=service --state=enabled --no-pager --no-legend 2>/dev/null");
+        if (!units.failed() && units.output() != null) {
+            for (String raw : units.output().split("\\r?\\n")) {
+                String line = raw.trim();
+                if (line.isEmpty()) {
+                    continue;
+                }
+                String unit = line.split("\\s+")[0];
+                if (unit.isBlank() || !unit.endsWith(".service")) {
+                    continue;
+                }
+                // systemctl enable 生成的启用符号链接落在该目录
+                rows.add(new StartupItemVO(unit, "", "systemd 服务", Boolean.TRUE, "system",
+                        "/etc/systemd/system"));
+            }
+        }
+        ShellSupport.ProbeResult initd = run("ls -1 /etc/init.d 2>/dev/null");
+        if (!initd.failed() && initd.output() != null) {
+            for (String raw : initd.output().split("\\r?\\n")) {
+                String script = raw.trim();
+                if (script.isEmpty()) {
+                    continue;
+                }
+                rows.add(new StartupItemVO(script, "/etc/init.d/" + script, "init.d 脚本", null, "system",
+                        "/etc/init.d"));
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * 启用 / 禁用启动项：systemd 服务走 {@code systemctl enable/disable}，写后用
+     * {@code systemctl is-enabled} 回读确认。
+     *
+     * <p>init.d 脚本不在本通道代为修改：它们的开机自启由 chkconfig / update-rc.d 维护，
+     * 直接改 rc*.d 链接的风险高于收益，因此如实返回可照做的命令而不是硬试一把。</p>
+     */
+    @Override
+    public HostActionVO setStartupEnabled(StartupItemVO item, boolean enabled) {
+        if (item == null || item.name() == null || item.name().isBlank()) {
+            return HostActionVO.fail("缺少启动项名称");
+        }
+        String name = item.name().trim();
+        String verb = enabled ? "启用" : "禁用";
+        if (trim(item.source()).startsWith("init.d")) {
+            return HostActionVO.fail("init.d 脚本 " + name + " 的开机自启由发行版工具维护，当前通道不代为修改；"
+                    + "请在该主机执行 chkconfig " + name + " " + (enabled ? "on" : "off")
+                    + " 或 update-rc.d " + name + " " + (enabled ? "enable" : "disable"));
+        }
+        String unit = name.contains(".") ? name : name + ".service";
+        if (!unit.matches("^[A-Za-z0-9_.@:\\-]+\\.service$")) {
+            return HostActionVO.fail("非法的 systemd 单元名: " + name);
+        }
+        ShellSupport.ProbeResult result = run("systemctl " + (enabled ? "enable" : "disable") + " " + unit);
+        if (result.failed()) {
+            return HostActionVO.fail("服务 " + unit + " " + verb + "失败（需要 root 权限）" + detail(result));
+        }
+        String state = run("systemctl is-enabled " + unit + " 2>/dev/null").output();
+        String now = state == null ? "" : state.trim();
+        boolean ok = enabled ? now.startsWith("enabled") : now.startsWith("disabled");
+        if (ok) {
+            return HostActionVO.ok("服务 " + unit + " 已" + verb + "（is-enabled " + now + "）");
+        }
+        return HostActionVO.fail("服务 " + unit + " " + verb + "未生效（is-enabled "
+                + (now.isEmpty() ? "无输出" : now) + "）" + detail(result));
+    }
 
     @Override
     public List<DiskPartitionRowVO> diskPartitions() {

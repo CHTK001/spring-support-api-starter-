@@ -24,6 +24,11 @@ import com.chua.common.support.utils.CollectionUtils;
  * @param path      可执行文件路径
  * @param state     进程状态首字母（R 运行 / S 睡眠 / D 不可中断 / T 停止 / Z 僵尸），Windows 通道无此概念恒为空
  * @param orphan    是否无主进程（父进程已退出：ppid 不在本机当前进程集合中）
+ * @param ioReadBytes  进程生命周期内的<b>累计</b>磁盘读取字节数；通道取不到时为 {@code null}（不是 0）
+ * @param ioWriteBytes 进程生命周期内的<b>累计</b>磁盘写入字节数；通道取不到时为 {@code null}（不是 0）
+ * @param gpuPercent   进程占用的显卡活动百分比；需 PDH / ETL 采集，本轮暂未提供，恒为 {@code null}
+ * @param networkRxKb  进程收包量（KB）；需 ETW / {@code GetPerTcpConnectionEStats} 采集，本轮暂未提供，恒为 {@code null}
+ * @param networkTxKb  进程发包量（KB）；需 ETW / {@code GetPerTcpConnectionEStats} 采集，本轮暂未提供，恒为 {@code null}
  * @author CH
  * @since 4.0.0.42
  */
@@ -39,7 +44,12 @@ public record ProcessRowVO(
         String command,
         String path,
         String state,
-        boolean orphan) {
+        boolean orphan,
+        Long ioReadBytes,
+        Long ioWriteBytes,
+        Double gpuPercent,
+        Double networkRxKb,
+        Double networkTxKb) {
 
     /**
      * 以新的 CPU 占用百分比生成副本。
@@ -50,7 +60,8 @@ public record ProcessRowVO(
      * @return 替换 CPU 后的新实例
      */
     public ProcessRowVO withCpu(double cpuValue) {
-        return new ProcessRowVO(pid, ppid, name, user, cpuValue, memory, threads, startTime, command, path, state, orphan);
+        return new ProcessRowVO(pid, ppid, name, user, cpuValue, memory, threads, startTime, command, path, state,
+                orphan, ioReadBytes, ioWriteBytes, gpuPercent, networkRxKb, networkTxKb);
     }
 
     /**
@@ -60,7 +71,8 @@ public record ProcessRowVO(
      * @return 替换无主标记后的新实例
      */
     public ProcessRowVO withOrphan(boolean orphanValue) {
-        return new ProcessRowVO(pid, ppid, name, user, cpu, memory, threads, startTime, command, path, state, orphanValue);
+        return new ProcessRowVO(pid, ppid, name, user, cpu, memory, threads, startTime, command, path, state,
+                orphanValue, ioReadBytes, ioWriteBytes, gpuPercent, networkRxKb, networkTxKb);
     }
 
     /**

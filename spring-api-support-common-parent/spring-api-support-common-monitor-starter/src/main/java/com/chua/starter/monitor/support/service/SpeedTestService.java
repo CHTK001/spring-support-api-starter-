@@ -4,6 +4,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestCapabilityVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestReportVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestRunRequest;
+import com.chua.starter.monitor.support.model.speedtest.SpeedTestSettingsVO;
 import com.chua.starter.monitor.support.model.speedtest.SpeedTestTargetVO;
 
 import java.util.List;
@@ -46,4 +47,19 @@ public interface SpeedTestService {
      * @return 测速报告
      */
     ReturnResult<SpeedTestReportVO> run(SpeedTestRunRequest request);
+
+    /**
+     * 读取测速门户配置（设置抽屉数据源）。
+     *
+     * @return 配置
+     */
+    ReturnResult<SpeedTestSettingsVO> settings();
+
+    /**
+     * 保存测速门户配置（整体校验，任一不合法即整单拒绝）。
+     *
+     * @param settings 配置
+     * @return 保存后的配置（回读真实值）
+     */
+    ReturnResult<SpeedTestSettingsVO> saveSettings(SpeedTestSettingsVO settings);
 }

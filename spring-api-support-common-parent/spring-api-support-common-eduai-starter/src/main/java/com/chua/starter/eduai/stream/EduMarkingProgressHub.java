@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import com.chua.common.support.utils.CollectionUtils;
@@ -80,7 +79,7 @@ public class EduMarkingProgressHub {
      */
     public EduMarkingProgressHub(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
-        this.keepaliveExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+        this.keepaliveExecutor = new java.util.concurrent.ScheduledThreadPoolExecutor(1, r -> {
             Thread thread = new Thread(r, "edu-marking-sse-keepalive");
             thread.setDaemon(true);
             return thread;

@@ -107,6 +107,21 @@ public class LocalSystemInfoServiceImpl implements LocalSystemInfoService {
             new java.util.concurrent.atomic.AtomicReference<>(List.of());
 
     /**
+     * 上次每核 CPU ticks（{@code getProcessorCpuLoadBetweenTicks} 需要两次采样）
+     */
+    private transient long[][] lastCoreTicks;
+
+    /**
+     * 上次每核 CPU 采样时刻（毫秒）
+     */
+    private transient long lastCoreAt;
+
+    /**
+     * 上次每核 CPU 占用率（0-100），采样窗口内复用，避免同一帧重复 sleep
+     */
+    private transient List<Double> lastCoreUsage;
+
+    /**
      * 上次磁盘 IO 累计字节与采样时刻：[readBytes, writeBytes, epochMs]，首帧为 null
      */
     private final java.util.concurrent.atomic.AtomicReference<long[]> lastDiskIo =
@@ -181,6 +196,15 @@ public class LocalSystemInfoServiceImpl implements LocalSystemInfoService {
             org.springframework.beans.BeanUtils.copyProperties(base, info);
             // 动态部分：CPU%、内存已用、运行时长（廉价原生调用，无 WMI 枚举）
             applyDynamic(info, hal, os);
+            // 硬件明细（每核占用、句柄总数）：每核要付一次采样窗口、句柄要枚举全表进程，
+            // 只在按需画像刷新时取；周期推送与列表接口不付这份开销，字段保持 null
+            if (includePublicIp) {
+                info.setCpuCoreUsage(getCoreCpuUsage(hal));
+                info.setHandleCount(getLocalHandleCount(os));
+                // 主频 / 温度 / 系统缓存 / 页面文件同样属于慢指标（Windows 上要走 WMI），
+                // 与每核占用、句柄一起只在本轮「按需画像刷新」取，周期推送不付这份开销
+                applyHardwareExtras(info, hal, hal.getMemory());
+            }
             // 公网 IP：仅按需画像刷新（点击「刷新」）时探测；时间轮周期采集不探测，公网 IP 留空
             if (includePublicIp) {
                 info.setPublicIp(detectPublicIp());
@@ -321,6 +345,51 @@ public class LocalSystemInfoServiceImpl implements LocalSystemInfoService {
         info.setMemoryUsage(totalMem > 0 ? (double) usedMem / totalMem * 100 : 0);
     }
 
+    /**
+     * 补齐概览里的硬件扩展指标（主频 / 温度 / 系统缓存 / 页面文件）。
+     *
+     * <p>四项都属于「拿不到就是 null」的字段：OSHI 在不同平台上对同一方法可能返回 0、
+     * 负数或直接抛 {@link UnsupportedOperationException}，一律按「未采集」处理，绝不填 0
+     * 冒充真值。GPU 占用与每进程网络/GPU 计数 OSHI 不提供，保持 null。</p>
+     *
+     * @param info 概览目标
+     * @param hal  硬件层
+     * @param mem  内存（复用已取得的实例，避免二次探测）
+     */
+    private void applyHardwareExtras(HostInfoVO info, HardwareAbstractionLayer hal, GlobalMemory mem) {
+        try {
+            CentralProcessor cpu = hal.getProcessor();
+            long hz = cpu.getMaxFreq();
+            if (hz <= 0) {
+                hz = cpu.getProcessorIdentifier().getVendorFreq();
+            }
+            if (hz > 0) {
+                info.setCpuFreqMhz((double) Math.round(hz / 1_000_000d));
+            }
+        } catch (Throwable ignored) {
+            // 该平台不提供频率
+        }
+        try {
+            double celsius = hal.getSensors().getCpuTemperature();
+            if (celsius > 0 && !Double.isNaN(celsius)) {
+                info.setCpuTempC(Math.round(celsius * 10) / 10d);
+            }
+        } catch (Throwable ignored) {
+            // Windows 上 OSHI 通常取不到温度
+        }
+        // 系统缓存（CacheBytes）OSHI 6.x 不暴露，只有 Windows WMI 通道给值；本机通道保持 null
+        // 而不是拿 getAvailable()（可用内存）冒充——两者语义完全不同。
+        try {
+            oshi.hardware.VirtualMemory vm = mem.getVirtualMemory();
+            if (vm != null && vm.getVirtualMax() > 0) {
+                info.setPagefileTotalMb(vm.getVirtualMax() / BYTES_PER_MB);
+                info.setPagefileUsedMb(vm.getVirtualInUse() / BYTES_PER_MB);
+            }
+        } catch (Throwable ignored) {
+            // 无交换/页面文件的平台
+        }
+    }
+
     @Override
     public double getCpuPercent() {
         try {
@@ -364,6 +433,89 @@ public class LocalSystemInfoServiceImpl implements LocalSystemInfoService {
             Thread.sleep(millis);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * 每个逻辑核心的占用率（0-100），OSHI 的 {@code getProcessorCpuLoadBetweenTicks} 需要两次采样。
+     *
+     * <p>与整机 CPU% 分开保存 ticks：整机用 {@code getSystemCpuLoadTicks}，每核用
+     * {@code getProcessorCpuLoadTicks}，两套数组形状不同，不能互相代入。冷启动补一次
+     * {@link #CPU_WINDOW_MS} 的小窗口，窗口内重复调用直接返回上次结果，不重复 sleep。
+     *
+     * @param hal 硬件层
+     * @return 每核占用率；取不到返回 {@code null}
+     */
+    private List<Double> getCoreCpuUsage(HardwareAbstractionLayer hal) {
+        try {
+            CentralProcessor cpu = hal.getProcessor();
+            synchronized (this) {
+                long now = System.currentTimeMillis();
+                if (lastCoreTicks == null) {
+                    lastCoreTicks = cpu.getProcessorCpuLoadTicks();
+                    lastCoreAt = System.currentTimeMillis();
+                    sleepQuietly(CPU_WINDOW_MS);
+                    now = System.currentTimeMillis();
+                }
+                if (now - lastCoreAt < CPU_WINDOW_MS) {
+                    return lastCoreUsage;
+                }
+                double[] loads = cpu.getProcessorCpuLoadBetweenTicks(lastCoreTicks);
+                lastCoreTicks = cpu.getProcessorCpuLoadTicks();
+                lastCoreAt = System.currentTimeMillis();
+                if (loads == null || loads.length == 0) {
+                    return lastCoreUsage;
+                }
+                List<Double> usage = new ArrayList<>(loads.length);
+                for (double load : loads) {
+                    if (load < 0 || Double.isNaN(load)) {
+                        continue;
+                    }
+                    usage.add(Math.round(load * 1000) / 10.0);
+                }
+                if (usage.isEmpty()) {
+                    return lastCoreUsage;
+                }
+                lastCoreUsage = usage;
+                return usage;
+            }
+        } catch (Throwable t) {
+            // 个别平台（容器、受限内核）没有 per-core ticks，按「该通道未提供」降级
+            return lastCoreUsage;
+        }
+    }
+
+    /**
+     * 本机句柄总数。
+     *
+     * <p>Windows 上 OSHI 的 {@code OSProcess#getOpenFiles()} 就是 WTS 的 {@code HandleCount}
+     * （见 {@code ProcessWtsData}），逐进程求和与任务管理器「句柄数」同口径；
+     * 非 Windows 平台 {@code getOpenFiles()} 是文件描述符数，语义不同，这里直接不给值。</p>
+     *
+     * <p>枚举全表进程有百毫秒级开销，只在概览刷新时调用，不挂到列表与周期推送。</p>
+     *
+     * @param os 操作系统
+     * @return 句柄总数；非 Windows 或取不到返回 {@code null}
+     */
+    private Long getLocalHandleCount(OperatingSystem os) {
+        String name = System.getProperty("os.name", "");
+        if (name == null || !name.toLowerCase(Locale.ROOT).contains("win")) {
+            return null;
+        }
+        try {
+            long sum = 0L;
+            boolean seen = false;
+            for (OSProcess process : os.getProcesses()) {
+                long handles = process.getOpenFiles();
+                if (handles < 0) {
+                    continue;
+                }
+                sum += handles;
+                seen = true;
+            }
+            return seen ? sum : null;
+        } catch (Throwable t) {
+            return null;
         }
     }
 
@@ -437,6 +589,10 @@ public class LocalSystemInfoServiceImpl implements LocalSystemInfoService {
                     load = 1;
                 }
                 int ppid = p.getParentProcessID();
+                // 累计磁盘 IO：OSHI 的 getBytesRead/getBytesWritten 在不支持的平台返回 -1（Windows/Linux 走
+                // GetProcessIoCounters 与 /proc/<pid>/io 时有真值），这里折算成 null，不把「取不到」写成 0
+                long bytesRead = p.getBytesRead();
+                long bytesWritten = p.getBytesWritten();
                 result.add(new ProcessRowVO(
                         p.getProcessID(),
                         ppid,
@@ -449,7 +605,13 @@ public class LocalSystemInfoServiceImpl implements LocalSystemInfoService {
                         p.getCommandLine(),
                         p.getPath(),
                         stateLetter(p),
-                        ppid > 0 && !pidSet.contains(ppid)));
+                        ppid > 0 && !pidSet.contains(ppid),
+                        bytesRead >= 0 ? bytesRead : null,
+                        bytesWritten >= 0 ? bytesWritten : null,
+                        // 每进程 GPU 活动与网络收发需 PDH/ETL 与 ETW 采集，本轮未提供
+                        null,
+                        null,
+                        null));
             }
             // 缓存本次快照供下一周期 between-ticks
             lastProcesses.set(procs);

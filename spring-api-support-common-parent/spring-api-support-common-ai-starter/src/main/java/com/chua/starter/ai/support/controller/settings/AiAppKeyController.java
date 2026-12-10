@@ -51,6 +51,11 @@ public class AiAppKeyController {
     private final AiAppKeyService appKeyService;
 
     /**
+     * appKey 运行时读数（进程内并发 / 累计 Token / 费用，不持久化）
+     */
+    private final com.chua.starter.ai.support.service.AppKeyRuntimeRegistry appKeyRuntimeRegistry;
+
+    /**
      * 查询 appKey，管理员全量、普通用户仅本人名下。
      *
      * @return 操作结果
@@ -137,6 +142,23 @@ public class AiAppKeyController {
     public ReturnResult<AiAppKeyDTO> toggle(@Parameter(description = "AppKey 主键 ID") @PathVariable Long appKeyId,
                                             @Parameter(description = "是否启用") @RequestParam Boolean enabled) {
         return appKeyService.toggle(appKeyId, enabled);
+    }
+
+    /**
+     * appKey 运行时读数：当前并发、进程启动以来的累计 Token / 费用、按提供商的累计 Token。
+     *
+     * <p>这些值<b>不持久化</b>，只用给前端算「实时增量」：页面拿持久化台账值当基线，
+     * 加上这里的进程内增量显示成实时数；刷新页面即回到持久化值（用户定版口径）。</p>
+     *
+     * <p>读数只覆盖本 JVM 发起过的调用（{@code scope=process}），多实例部署时不冒充全局；
+     * 前端按 appKey 值匹配自己这一页的行，匹配不到的行不显示实时值。</p>
+     *
+     * @return 运行时快照（按 appKey 与按 provider）
+     */
+    @Operation(summary = "AppKey 运行时读数（不持久化）")
+    @GetMapping("/runtime")
+    public ReturnResult<com.chua.starter.ai.support.service.AppKeyRuntimeRegistry.Snapshot> runtime() {
+        return ReturnResult.ok(appKeyRuntimeRegistry.snapshot());
     }
 
     /**

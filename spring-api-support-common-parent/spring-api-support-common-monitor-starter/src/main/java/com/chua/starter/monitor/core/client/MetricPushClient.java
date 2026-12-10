@@ -9,7 +9,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -93,7 +92,7 @@ public class MetricPushClient {
         }
         long heartbeatInterval = Math.max(5, properties.getHeartbeatIntervalSeconds());
         long pushInterval = Math.max(5, properties.getPushIntervalSeconds());
-        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        scheduler = new java.util.concurrent.ScheduledThreadPoolExecutor(1, r -> {
             Thread thread = new Thread(r, "monitor-client");
             thread.setDaemon(true);
             return thread;

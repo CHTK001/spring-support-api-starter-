@@ -10,6 +10,10 @@ import com.chua.starter.ai.support.channel.support.AccountChannelManagementIdent
 import com.chua.starter.ai.support.channel.support.AccountChannelPlatforms;
 import com.chua.starter.ai.support.channel.support.ChannelManagementException;
 import com.chua.starter.ai.support.channel.view.AccountChannelModelView;
+import com.chua.starter.ai.support.manage.service.SysAiModelPriceService;
+import com.chua.starter.ai.support.manage.store.SysAiModelPrice;
+import com.chua.starter.ai.support.util.AiModelMetricKeys;
+import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.account.common.ApiErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -17,7 +21,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -47,6 +53,8 @@ public class AccountChannelModelManagementService {
     private final ObjectProvider<AccountChannelPlatformAccess> platformAccess;
     /** 管理入口的宿主身份读取。 */
     private final AccountChannelManagementIdentity managementIdentity;
+    /** 价格库写入口（手改单价即锁定，同步不覆盖）。 */
+    private final SysAiModelPriceService priceService;
 
     /**
      * 按可见性列出模型，保留先读取资产、再校验平台门禁的顺序。
@@ -113,6 +121,106 @@ public class AccountChannelModelManagementService {
             accountChannelModelService.saveEdited(existing);
             notifyModelSaved(provider, ChannelModelSavedEvent.Operation.UPDATED);
             return modelView.toResponse(provider, existing);
+        }
+    }
+
+    /**
+     * 手动设置单个模型的价格（输入/输出/缓存读/缓存写，USD per 百万 token）。
+     *
+     * <p>语义与「设置 → 模型指标」人工改价一致：显式赋值即进入价格库锁定集
+     * （{@code sys_ai_model_price.manual_locked}），后续同步不覆盖；同时回写模型行
+     * {@code metrics}，使供应商详情卡片立即显示新价格。价格库才是权威来源，
+     * 模型行 metrics 只做展示镜像。</p>
+     *
+     * @param body 请求体：{@code provider_id}、{@code model}、{@code prices:{key:value}}、
+     *             可选 {@code locked:[...]}（缺省取显式赋值的键）
+     * @return 更新后的模型详情（含 manual_locked）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> savePrice(Map<String, Object> body) {
+        String providerId = requireStr(body, "provider_id");
+        SysAccountChannel provider = accountChannelService.require(providerId);
+        String model = requireStr(body, "model");
+        SysAccountChannelModel existing = accountChannelModelService.find(providerId, model);
+        if (existing == null) {
+            throw new ChannelManagementException(ApiErrorCode.NOT_FOUND, "provider model 不存在: " + model);
+        }
+        Map<String, BigDecimal> values = new LinkedHashMap<>();
+        if (body.get("prices") instanceof Map<?, ?> prices) {
+            for (Map.Entry<?, ?> en : prices.entrySet()) {
+                if (en.getKey() == null) {
+                    continue;
+                }
+                BigDecimal value = parseDecimal(en.getValue());
+                if (value != null) {
+                    values.put(en.getKey().toString(), value);
+                }
+            }
+        }
+        List<String> locked = new ArrayList<>();
+        if (body.get("locked") instanceof List<?> lockedList) {
+            for (Object item : lockedList) {
+                if (item != null && !String.valueOf(item).isBlank() && !locked.contains(String.valueOf(item).trim())) {
+                    locked.add(String.valueOf(item).trim());
+                }
+            }
+        }
+        // 显式改价即锁定（与指标库人工改价口径一致）
+        if (locked.isEmpty()) {
+            locked.addAll(values.keySet());
+        }
+        String operator = AiUserContext.currentUsername();
+        if (operator == null) {
+            operator = AiUserContext.currentUserId();
+        }
+        String priceKey = AiModelMetricKeys.normalizeKey(model);
+        SysAiModelPrice price = priceService.applyManualPrice(priceKey, values, locked, operator);
+        if (price != null) {
+            Map<String, Object> metrics = existing.getMetrics() == null
+                    ? new LinkedHashMap<>() : new LinkedHashMap<>(existing.getMetrics());
+            putPrice(metrics, "price_input_per_musd", price.getPriceInput());
+            putPrice(metrics, "price_output_per_musd", price.getPriceOutput());
+            putPrice(metrics, "price_cache_hit_per_musd", price.getPriceCacheHit());
+            putPrice(metrics, "price_cache_write_per_musd", price.getPriceCacheWrite());
+            existing.setMetrics(metrics);
+            accountChannelModelService.saveEdited(existing);
+        }
+        Map<String, Object> result = modelView.toResponse(provider, existing);
+        result.put("manual_locked", price == null ? null : price.getManualLocked());
+        return result;
+    }
+
+    /**
+     * 价格非空才写入展示镜像（避免用 null 覆盖已同步到的价格）。
+     *
+     * @param metrics 模型行 metrics
+     * @param key     价格键
+     * @param value   数值
+     */
+    private static void putPrice(Map<String, Object> metrics, String key, BigDecimal value) {
+        if (value != null) {
+            metrics.put(key, value);
+        }
+    }
+
+    /**
+     * 把请求体数值解析为小数（空串 / 非数字返回 {@code null}）。
+     *
+     * @param raw 原始值
+     * @return 小数或 {@code null}
+     */
+    private static BigDecimal parseDecimal(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        String text = String.valueOf(raw).trim();
+        if (text.isEmpty()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(text);
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 

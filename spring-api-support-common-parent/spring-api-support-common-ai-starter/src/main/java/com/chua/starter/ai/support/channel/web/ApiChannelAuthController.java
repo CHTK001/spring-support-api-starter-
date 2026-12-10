@@ -62,7 +62,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import com.chua.common.support.utils.CollectionUtils;
 import com.chua.common.support.utils.StringUtils;
@@ -269,16 +268,19 @@ public class ApiChannelAuthController {
      * <p>⚠️ 不用 Spring 的公共 task executor：单次 {@code pollLogin} 可能阻塞在
      * 上游 HTTP 上（最长 15s 连接超时），放在公共池里会挤占其它异步任务。</p>
      */
-    private static final ExecutorService SSE_EXECUTOR = MdcWrap.decorate(Executors.newCachedThreadPool(new java.util.concurrent.ThreadFactory() {
-        private final AtomicInteger SEQ = new AtomicInteger();
+    private static final ExecutorService SSE_EXECUTOR = MdcWrap.decorate(new java.util.concurrent.ThreadPoolExecutor(
+            0, Integer.MAX_VALUE, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.SynchronousQueue<>(),
+            new java.util.concurrent.ThreadFactory() {
+                private final AtomicInteger SEQ = new AtomicInteger();
 
-        @Override
-        public Thread newThread(Runnable r) {
-            Thread t = new Thread(r, "channel-sse-login-" + SEQ.incrementAndGet());
-            t.setDaemon(true);
-            return t;
-        }
-    }));
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "channel-sse-login-" + SEQ.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                }
+            }));
 
     /**
      * 懒加载渠道实现映射（幂等）。

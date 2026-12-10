@@ -1537,16 +1537,78 @@ CREATE TABLE IF NOT EXISTS `sys_ai_service_instance` (
     `instance_name`   VARCHAR(128) DEFAULT NULL COMMENT '实例名称',
     `port`            INT          DEFAULT NULL COMMENT '端口',
     `enabled`         TINYINT      DEFAULT 1 COMMENT '是否启用',
-    `openai_enabled`  TINYINT      DEFAULT 0 COMMENT 'OpenAI 协议开关',
-    `cc_enabled`      TINYINT      DEFAULT 0 COMMENT 'Claude Code 协议开关',
-    `gemini_enabled`  TINYINT      DEFAULT 0 COMMENT 'Gemini 协议开关',
+    `chat_enabled`        TINYINT  DEFAULT 1 COMMENT 'OpenAI Chat Completions 端点开关',
+    `responses_enabled`   TINYINT  DEFAULT 1 COMMENT 'OpenAI Responses 端点开关（含 WebSocket）',
+    `claude_enabled`      TINYINT  DEFAULT 1 COMMENT 'Anthropic Messages 端点开关',
+    `systemone_enabled`   TINYINT  DEFAULT 1 COMMENT 'System One 决策端点开关',
+    `gemini_enabled`      TINYINT  DEFAULT 1 COMMENT 'Gemini 生成端点开关',
+    `models_enabled`      TINYINT  DEFAULT 1 COMMENT '模型清单端点开关',
+    `pricing_enabled`     TINYINT  DEFAULT 1 COMMENT '模型价格端点开关',
     `record_usage`    TINYINT      DEFAULT 0 COMMENT '是否记录用量',
     `user_id`         VARCHAR(64)  DEFAULT NULL COMMENT '所属用户ID',
     `create_time`     DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time`     DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`instance_id`),
     KEY `sys_ai_service_instance_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 服务实例（端口/协议开关/用量记录）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 服务实例（端口/端点开关/用量记录）';
+
+-- 存量库升级：旧版只有 openai_enabled / cc_enabled 两个协议族开关，
+-- 现改为端点级开关。这里幂等补列，并把旧开关值迁移到对应端点
+-- （openai → chat + responses + models，cc → claude + models），避免升级即全关。
+SET @has_chat_enabled := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_ai_service_instance' AND COLUMN_NAME = 'chat_enabled'
+);
+SET @sql_chat_enabled := IF(@has_chat_enabled > 0, 'SELECT 1',
+    'ALTER TABLE sys_ai_service_instance
+        ADD COLUMN chat_enabled TINYINT DEFAULT 1 COMMENT ''OpenAI Chat Completions 端点开关'',
+        ADD COLUMN responses_enabled TINYINT DEFAULT 1 COMMENT ''OpenAI Responses 端点开关（含 WebSocket）'',
+        ADD COLUMN claude_enabled TINYINT DEFAULT 1 COMMENT ''Anthropic Messages 端点开关'',
+        ADD COLUMN systemone_enabled TINYINT DEFAULT 1 COMMENT ''System One 决策端点开关'',
+        ADD COLUMN models_enabled TINYINT DEFAULT 1 COMMENT ''模型清单端点开关'',
+        ADD COLUMN pricing_enabled TINYINT DEFAULT 1 COMMENT ''模型价格端点开关''');
+PREPARE stmt_chat_enabled FROM @sql_chat_enabled;
+EXECUTE stmt_chat_enabled;
+DEALLOCATE PREPARE stmt_chat_enabled;
+
+-- 旧协议族开关 → 端点开关的一次性迁移。
+-- 判定条件是「旧列是否还在」，它只在旧结构里存在；ADD COLUMN 会让存量行取默认值 1，
+-- 所以这里不能再用 `IS NULL` 当「是否迁移过」的判据，只要旧列在就按旧值覆盖一次。
+SET @has_openai_enabled := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_ai_service_instance' AND COLUMN_NAME = 'openai_enabled'
+);
+SET @has_cc_enabled := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_ai_service_instance' AND COLUMN_NAME = 'cc_enabled'
+);
+SET @sql_migrate_openai := IF(@has_openai_enabled = 0, 'SELECT 1',
+    'UPDATE sys_ai_service_instance
+        SET chat_enabled = openai_enabled,
+            responses_enabled = openai_enabled,
+            models_enabled = openai_enabled');
+PREPARE stmt_migrate_openai FROM @sql_migrate_openai;
+EXECUTE stmt_migrate_openai;
+DEALLOCATE PREPARE stmt_migrate_openai;
+SET @sql_migrate_cc := IF(@has_cc_enabled = 0, 'SELECT 1',
+    'UPDATE sys_ai_service_instance
+        SET claude_enabled = cc_enabled,
+            models_enabled = GREATEST(COALESCE(models_enabled, 0), COALESCE(cc_enabled, 0))');
+PREPARE stmt_migrate_cc FROM @sql_migrate_cc;
+EXECUTE stmt_migrate_cc;
+DEALLOCATE PREPARE stmt_migrate_cc;
+
+-- 旧列已无读写方，升级后清掉（IF EXISTS 语义用 information_schema 守卫）
+SET @sql_drop_openai := IF(@has_openai_enabled = 0, 'SELECT 1',
+    'ALTER TABLE sys_ai_service_instance DROP COLUMN openai_enabled');
+PREPARE stmt_drop_openai FROM @sql_drop_openai;
+EXECUTE stmt_drop_openai;
+DEALLOCATE PREPARE stmt_drop_openai;
+SET @sql_drop_cc := IF(@has_cc_enabled = 0, 'SELECT 1',
+    'ALTER TABLE sys_ai_service_instance DROP COLUMN cc_enabled');
+PREPARE stmt_drop_cc FROM @sql_drop_cc;
+EXECUTE stmt_drop_cc;
+DEALLOCATE PREPARE stmt_drop_cc;
 
 -- ------------------------------------------------------------
 -- V7.0 起本文件不再携带存量库兼容 ALTER（动态 DDL 段已随收敛删除）；
@@ -2470,6 +2532,7 @@ CREATE TABLE IF NOT EXISTS `sys_account_channel_model` (
     `sys_account_channel_model_enabled`            TINYINT      NOT NULL DEFAULT 0 COMMENT '模型是否启用（同步进来默认关）',
     `sys_account_channel_model_sort_order`         INT          NOT NULL DEFAULT 0 COMMENT '排序序号',
     `sys_account_channel_model_description`        TEXT         NULL COMMENT '模型描述',
+    `sys_account_channel_model_system_prompt`      LONGTEXT     NULL COMMENT '模型级系统提示词（会话携带该模型时追加进 system）',
     `sys_account_channel_model_capabilities`       TEXT         NULL COMMENT '任务能力JSON数组',
     `sys_account_channel_model_metrics`            TEXT         NULL COMMENT '模型指标JSON（延迟/智能/输出速度等）',
     `sys_account_channel_model_context_window`     INT          NULL COMMENT '上下文窗口',

@@ -103,9 +103,14 @@ public class ServiceApiController {
                     .host(host).port(i.getPort()).path("/v1").build().toUriString());
             m.put("enabled", i.getEnabled());
             m.put("running", instanceManager.isRunning(i.getInstanceId()));
-            m.put("openaiEnabled", i.getOpenaiEnabled());
-            m.put("ccEnabled", i.getCcEnabled());
+            // 端点级开关（一个接口一个开关）：null 视为开启，与运行期判定同口径
+            m.put("chatEnabled", i.getChatEnabled());
+            m.put("responsesEnabled", i.getResponsesEnabled());
+            m.put("claudeEnabled", i.getClaudeEnabled());
+            m.put("systemoneEnabled", i.getSystemoneEnabled());
             m.put("geminiEnabled", i.getGeminiEnabled());
+            m.put("modelsEnabled", i.getModelsEnabled());
+            m.put("pricingEnabled", i.getPricingEnabled());
             m.put("recordUsage", i.getRecordUsage());
             // 端口卡上的四个读数：来自访问日志按 instance_id 的聚合，不做任何猜测
             SysAiServiceAccessLogMapper.InstanceStatRow stat = stats.get(i.getInstanceId());
@@ -220,7 +225,7 @@ public class ServiceApiController {
     /**
      * 创建对外服务实例。
      *
-     * @param body 实例名称、端口、协议开关和用量记录配置
+     * @param body 实例名称、端口、端点开关和用量记录配置
      * @return 新建实例信息
      */
     @PostMapping("/v2/service/instances")
@@ -230,12 +235,79 @@ public class ServiceApiController {
         inst.setInstanceName(String.valueOf(body.getOrDefault("name", "新实例")));
         inst.setPort(Integer.valueOf(String.valueOf(body.getOrDefault("port", 8790))));
         inst.setEnabled(0);
-        inst.setOpenaiEnabled(Boolean.TRUE.equals(body.get("openai")) ? 1 : 0);
-        inst.setCcEnabled(Boolean.TRUE.equals(body.get("cc")) ? 1 : 0);
-        inst.setGeminiEnabled(Boolean.TRUE.equals(body.get("gemini")) ? 1 : 0);
+        // 端点级开关；请求体缺省时按「开」处理（与运行期 null=开启同口径）
+        inst.setChatEnabled(switchOf(body, "chat"));
+        inst.setResponsesEnabled(switchOf(body, "responses"));
+        inst.setClaudeEnabled(switchOf(body, "claude"));
+        inst.setSystemoneEnabled(switchOf(body, "systemone"));
+        inst.setGeminiEnabled(switchOf(body, "gemini"));
+        inst.setModelsEnabled(switchOf(body, "models"));
+        inst.setPricingEnabled(switchOf(body, "pricing"));
         inst.setRecordUsage(Boolean.TRUE.equals(body.getOrDefault("recordUsage", true)) ? 1 : 0);
         inst.setUserId(AiUserContext.currentUserId());
         instanceMapper.insert(inst);
+        return Map.of("ok", true, "instance", inst);
+    }
+
+    /**
+     * 读取端点开关：缺省为 1（开），显式传 false 才关。
+     *
+     * @param body 请求体
+     * @param key  端点键（chat/responses/claude/systemone/gemini/models/pricing）
+     * @return 1 开 / 0 关
+     */
+    private static Integer switchOf(Map<String, Object> body, String key) {
+        Object v = body == null ? null : body.get(key);
+        if (v == null) {
+            return 1;
+        }
+        if (v instanceof Boolean b) {
+            return b ? 1 : 0;
+        }
+        String s = String.valueOf(v).trim();
+        return "false".equalsIgnoreCase(s) || "0".equals(s) ? 0 : 1;
+    }
+
+    /**
+     * 更新指定实例的端点开关（运行中立即生效，无需重启实例）。
+     *
+     * @param id   服务实例标识
+     * @param body 需要变更的开关（chat/responses/claude/systemone/gemini/models/pricing）
+     * @return 更新后的开关快照
+     */
+    @PutMapping("/v2/service/instances/{id}")
+    public Map<String, Object> updateInstance(@PathVariable String id,
+                                              @RequestBody Map<String, Object> body) {
+        SysAiServiceInstance inst = instanceMapper.selectById(id);
+        if (inst == null) {
+            return Map.of("ok", false, "error", "实例不存在");
+        }
+        if (body == null) {
+            return Map.of("ok", false, "error", "请求体为空");
+        }
+        // 只改传了的键：未传保持原值，避免整表覆盖把别处刚改的开关打回默认
+        if (body.containsKey("chat")) {
+            inst.setChatEnabled(switchOf(body, "chat"));
+        }
+        if (body.containsKey("responses")) {
+            inst.setResponsesEnabled(switchOf(body, "responses"));
+        }
+        if (body.containsKey("claude")) {
+            inst.setClaudeEnabled(switchOf(body, "claude"));
+        }
+        if (body.containsKey("systemone")) {
+            inst.setSystemoneEnabled(switchOf(body, "systemone"));
+        }
+        if (body.containsKey("gemini")) {
+            inst.setGeminiEnabled(switchOf(body, "gemini"));
+        }
+        if (body.containsKey("models")) {
+            inst.setModelsEnabled(switchOf(body, "models"));
+        }
+        if (body.containsKey("pricing")) {
+            inst.setPricingEnabled(switchOf(body, "pricing"));
+        }
+        instanceMapper.updateById(inst);
         return Map.of("ok", true, "instance", inst);
     }
 
@@ -298,6 +370,39 @@ public class ServiceApiController {
                 .eq(SysAiServiceAccessLog::getInstanceId, id));
         instanceManager.stopInstance(id);
         instanceMapper.deleteById(id);
+        return Map.of("ok", true);
+    }
+
+    // ==================== 网关提示词（admin） ====================
+
+    /**
+     * 读取服务实例网关提示词。
+     *
+     * @return 提示词正文（未配置时为空串）
+     */
+    @GetMapping("/v2/service/gateway-prompt")
+    public Map<String, Object> getGatewayPrompt() {
+        if (!AiUserContext.isAdmin()) {
+            return Map.of("ok", false, "error", "无权限：仅管理员可查看网关提示词");
+        }
+        return Map.of("ok", true, "prompt", instanceManager.gatewayPrompt());
+    }
+
+    /**
+     * 保存服务实例网关提示词：所有经实例转发的请求都会追加这段 system 提示词。
+     *
+     * <p>保存后运行中的实例在下一次请求即生效，不需要重启实例。</p>
+     *
+     * @param body 请求体，键 {@code prompt} 为提示词正文（空串表示关闭注入）
+     * @return 保存结果
+     */
+    @PutMapping("/v2/service/gateway-prompt")
+    public Map<String, Object> saveGatewayPrompt(@RequestBody Map<String, Object> body) {
+        if (!AiUserContext.isAdmin()) {
+            return Map.of("ok", false, "error", "无权限：仅管理员可修改网关提示词");
+        }
+        Object raw = body == null ? null : body.get("prompt");
+        instanceManager.saveGatewayPrompt(raw == null ? "" : String.valueOf(raw));
         return Map.of("ok", true);
     }
 

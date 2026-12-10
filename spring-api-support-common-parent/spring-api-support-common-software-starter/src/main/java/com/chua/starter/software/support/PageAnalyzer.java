@@ -1,0 +1,192 @@
+package com.chua.starter.software.support;
+
+import com.chua.starter.software.support.AssetPicker;
+import com.chua.starter.software.support.FileNameParser;
+import com.chua.starter.software.support.PackageScanner;
+import com.chua.starter.software.support.ParsedPackage;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class PageAnalyzer {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern A_HREF = Pattern.compile("<a[^>]+href=[\"']([^\"'#]+)[\"']", 2);
+    private static final Pattern TITLE = Pattern.compile("<title[^>]*>(.*?)</title>", 34);
+
+    private PageAnalyzer() {
+    }
+
+    public static List<String> extractLinks(String baseUrl, String html) {
+        LinkedHashSet<String> links = new LinkedHashSet<String>();
+        if (html == null || html.isBlank()) {
+            return new ArrayList<String>();
+        }
+        URI base = URI.create(baseUrl);
+        Matcher matcher = A_HREF.matcher(html);
+        while (matcher.find()) {
+            String href = matcher.group(1).trim();
+            if (href.isEmpty() || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:") || href.startsWith("data:")) continue;
+            try {
+                URI absolute = base.resolve(URI.create(href));
+                String value = absolute.toString();
+                if (!value.startsWith("http")) continue;
+                links.add(value);
+            }
+            catch (IllegalArgumentException illegalArgumentException) {}
+        }
+        return new ArrayList<String>(links);
+    }
+
+    public static Set<String> extractVersions(String text) {
+        LinkedHashSet<String> out = new LinkedHashSet<String>();
+        if (text == null) {
+            return out;
+        }
+        Matcher matcher = Pattern.compile("(?:^|[\\s_\\-\\[\\(>\"'])(?:[vV]|[vV]er\\.?|version[-_ ]?)?(\\d{1,5}(?:\\.\\d{1,5}){1,4})(?=$|[\\s_\\-.\\]\\)<\"'])").matcher(text);
+        while (matcher.find()) {
+            out.add(matcher.group(1));
+        }
+        return out;
+    }
+
+    public static String assetVersion(String url, String ... productNames) {
+        String path = PageAnalyzer.pathOf(url);
+        if (path == null) {
+            return null;
+        }
+        String file = path.substring(path.lastIndexOf(47) + 1);
+        if (!PackageScanner.PACKAGE_EXTENSIONS.contains(AssetPicker.extension(file))) {
+            return null;
+        }
+        if (!PageAnalyzer.assetMatchesProduct(url, productNames)) {
+            return null;
+        }
+        ParsedPackage parsed = FileNameParser.parse(file);
+        if (parsed.hasVersion() && parsed.version().matches("\\d{1,5}(?:\\.\\d{1,5}){1,3}[a-zA-Z0-9]*|\\d{4,10}")) {
+            return parsed.version();
+        }
+        int lastSlash = path.lastIndexOf(47);
+        if (lastSlash <= 0) {
+            return null;
+        }
+        String parent = path.substring(0, lastSlash);
+        return (parent = parent.substring(parent.lastIndexOf(47) + 1)).matches("[vV]?\\d{1,5}(?:\\.\\d{1,5}){1,3}") ? parent.replaceFirst("^[vV]", "") : null;
+    }
+
+    public static boolean assetMatchesProduct(String url, String ... productNames) {
+        String path = PageAnalyzer.pathOf(url);
+        if (path == null) {
+            return false;
+        }
+        String file = path.substring(path.lastIndexOf(47) + 1);
+        if (!PackageScanner.PACKAGE_EXTENSIONS.contains(AssetPicker.extension(file))) {
+            return false;
+        }
+        String parsedName = PageAnalyzer.normalizeProduct(FileNameParser.parse(file).name());
+        if (productNames == null || productNames.length == 0) {
+            return true;
+        }
+        for (String name : productNames) {
+            String suffix;
+            String normalized = PageAnalyzer.normalizeProduct(name);
+            if (normalized.isEmpty() || !parsedName.startsWith(normalized) || !(suffix = parsedName.substring(normalized.length())).isEmpty() && !suffix.matches("(?:(?:user|system)?(?:setup|installer|install|portable)|x8664|amd64|arm64|aarch64|win64|win32)+")) continue;
+            return true;
+        }
+        return false;
+    }
+
+    public static Set<String> structuredVersions(String html, String ... productNames) {
+        LinkedHashSet<String> out = new LinkedHashSet<String>();
+        if (html == null || productNames == null || productNames.length == 0) {
+            return out;
+        }
+        Matcher scripts = Pattern.compile("<script\\b[^>]*type\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(.*?)</script>", 34).matcher(html);
+        while (scripts.find()) {
+            try {
+                PageAnalyzer.collectProductVersions(JSON.readTree(scripts.group(1)), productNames, out);
+            }
+            catch (Exception exception) {}
+        }
+        return out;
+    }
+
+    public static String title(String html) {
+        if (html == null) {
+            return "";
+        }
+        Matcher matcher = TITLE.matcher(html);
+        if (matcher.find()) {
+            return matcher.group(1).replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim();
+        }
+        return "";
+    }
+
+    private static void collectProductVersions(JsonNode node, String[] productNames, Set<String> out) {
+        if (node == null) {
+            return;
+        }
+        if (node.isArray()) {
+            for (JsonNode item : node) {
+                PageAnalyzer.collectProductVersions(item, productNames, out);
+            }
+            return;
+        }
+        if (!node.isObject()) {
+            return;
+        }
+        if (PageAnalyzer.isProductType(node.path("@type"))) {
+            String name = PageAnalyzer.normalizeProduct(node.path("name").asText(""));
+            for (String product : productNames) {
+                if (name.isEmpty() || !name.equals(PageAnalyzer.normalizeProduct(product))) continue;
+                String version = node.path("softwareVersion").asText("").replaceFirst("^[vV]", "");
+                if (!version.matches("\\d{1,5}(?:\\.\\d{1,5}){1,3}(?:[a-zA-Z][a-zA-Z0-9.-]*)?")) break;
+                out.add(version);
+                break;
+            }
+        }
+        PageAnalyzer.collectProductVersions(node.get("@graph"), productNames, out);
+        PageAnalyzer.collectProductVersions(node.get("mainEntity"), productNames, out);
+    }
+
+    private static boolean isProductType(JsonNode type) {
+        if (type == null) {
+            return false;
+        }
+        if (type.isArray()) {
+            for (JsonNode item : type) {
+                if (!PageAnalyzer.isProductType(item)) continue;
+                return true;
+            }
+            return false;
+        }
+        if (!type.isTextual()) {
+            return false;
+        }
+        String value = type.asText().replaceFirst("^https?://schema\\.org/", "");
+        return "SoftwareApplication".equals(value) || "Product".equals(value);
+    }
+
+    private static String normalizeProduct(String name) {
+        return name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "");
+    }
+
+    private static String pathOf(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        try {
+            return url.contains("://") ? URI.create(url).getPath() : url;
+        }
+        catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+}
+

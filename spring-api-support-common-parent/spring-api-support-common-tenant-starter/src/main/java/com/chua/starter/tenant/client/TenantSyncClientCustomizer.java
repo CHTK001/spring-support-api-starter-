@@ -12,7 +12,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -48,7 +47,7 @@ public class TenantSyncClientCustomizer implements SyncClientCustomizer, Disposa
     /**
      * 调度器
     */
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+    private final ScheduledExecutorService scheduler = new java.util.concurrent.ScheduledThreadPoolExecutor(1, runnable -> {
         Thread thread = new Thread(runnable, "tenant-sync-client-customizer");
         thread.setDaemon(true);
         return thread;

@@ -68,6 +68,19 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /**
+     * 网关提示词所在的全局设置分组。
+     *
+     * <p>提示词是「服务实例网关」级别的配置：一个网关下可以挂多个实例端口，
+     * 但所有经这些实例转发的请求都必须带上同一段前置提示词。</p>
+     */
+    private static final String GATEWAY_PROMPT_GROUP = "service";
+
+    /**
+     * 网关提示词的字段名（{@code sys_ai_global_setting} 的 field 列）。
+     */
+    private static final String GATEWAY_PROMPT_FIELD = "gateway_prompt";
+
     private final SysAiServiceInstanceMapper instanceMapper;
     private final SysAiServiceAccessLogMapper accessLogMapper;
     private final ChatClientRegistry registry;
@@ -89,6 +102,11 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
      */
     private final EffectiveChatModelResolver effectiveChatModelResolver;
 
+    /**
+     * 模型定价数据访问器：{@code /v1/pricing} 只读它的真实单价，不做二次估算
+     */
+    private final com.chua.starter.ai.support.mapper.SysAiPricingMapper pricingMapper;
+
     private final Map<String, Server> servers = new ConcurrentHashMap<>();
 
     /**
@@ -102,6 +120,7 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
      * @param appKeyService appKey 服务
      * @param modelScope 模型范围解析器
      * @param effectiveChatModelResolver 生效对话模型解析器
+     * @param pricingMapper 模型定价数据访问器
      */
     public ServiceInstanceManager(SysAiServiceInstanceMapper instanceMapper,
                                   SysAiServiceAccessLogMapper accessLogMapper,
@@ -110,7 +129,8 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
                                   SysAiGlobalSettingService globalSettingService,
                                   SysAiAppKeyService appKeyService,
                                   AppKeyModelScope modelScope,
-                                  EffectiveChatModelResolver effectiveChatModelResolver) {
+                                  EffectiveChatModelResolver effectiveChatModelResolver,
+                                  com.chua.starter.ai.support.mapper.SysAiPricingMapper pricingMapper) {
         this.instanceMapper = instanceMapper;
         this.accessLogMapper = accessLogMapper;
         this.registry = registry;
@@ -119,9 +139,26 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
         this.appKeyService = appKeyService;
         this.modelScope = modelScope;
         this.effectiveChatModelResolver = effectiveChatModelResolver;
+        this.pricingMapper = pricingMapper;
     }
 
     // ==================== 实例启停 ====================
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public SysAiServiceInstance findInstance(String instanceId) {
+        if (instanceId == null || instanceId.isBlank()) {
+            return null;
+        }
+        try {
+            return instanceMapper.selectById(instanceId);
+        } catch (Exception e) {
+            log.warn("[ServiceInstance] 读取实例配置失败 id={}: {}", instanceId, e.getMessage());
+            return null;
+        }
+    }
 
     /**
      * 启动指定服务实例。
@@ -356,6 +393,97 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
                 handleSystemOne(instance, exchange, caller);
             }
         });
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void handlePricing(SysAiServiceInstance instance, ServerRequest request, ServerResponse response)
+            throws IOException {
+        GatewayExchange exchange = new GatewayExchange(request, response);
+        safeHandle(exchange, "pricing", () -> {
+            Caller caller = authenticate(exchange);
+            if (caller != null) {
+                handlePricing(exchange, caller);
+            }
+        });
+    }
+
+    /**
+     * 输出模型价格清单，只含调用方可见模型。
+     *
+     * <p>价格来自 {@code sys_ai_pricing}（管理员人工价或渠道同步价），
+     * 与用量页同一份数据；没有定价行时不臆造 0，直接省略该模型。</p>
+     *
+     * @param exchange 当前 HTTP 交换对象，不能为 null
+     * @param caller   已鉴权的调用方，可为 null（视为不限制模型）
+     */
+    private void handlePricing(GatewayExchange exchange, Caller caller) {
+        try {
+            Set<String> allowed = allowedModels(caller);
+            List<Map<String, Object>> items = new ArrayList<>();
+            try {
+                List<com.chua.starter.ai.support.entity.SysAiPricing> rows = pricingMapper.selectList(null);
+                for (com.chua.starter.ai.support.entity.SysAiPricing row : rows) {
+                    if (row == null || row.getModel() == null || row.getModel().isBlank()) {
+                        continue;
+                    }
+                    String model = row.getModel().trim();
+                    if (allowed != null && !allowed.contains(model)) {
+                        continue;
+                    }
+                    items.add(pricingItem(model, row));
+                }
+            } catch (Exception e) {
+                // 定价表读取失败不回 500：价格属辅助信息，返回空清单让调用方按「无价格」处理
+                log.warn("[ServiceInstance] 读取模型定价失败: {}", e.getMessage());
+            }
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("object", "list");
+            payload.put("data", items);
+            writeJsonResponse(exchange, 200, payload);
+        } catch (Exception e) {
+            tryWriteError(exchange, 500, "internal_error", e.getMessage());
+        }
+    }
+
+    /**
+     * 单条定价转成对外结构：金额缺项不写 0，避免把「未配置」说成「免费」。
+     *
+     * @param model 模型标识，不能为 null
+     * @param row   定价行，不能为 null
+     * @return 对外定价结构
+     */
+    private Map<String, Object> pricingItem(String model,
+                                            com.chua.starter.ai.support.entity.SysAiPricing row) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("model", model);
+        if (row.getProvider() != null && !row.getProvider().isBlank()) {
+            item.put("provider", row.getProvider());
+        }
+        item.put("currency", row.getCurrency() == null ? "USD" : row.getCurrency());
+        item.put("billing_mode", row.getBillingMode() == null || row.getBillingMode().isBlank()
+                ? "token" : row.getBillingMode());
+        if (row.getInputPricePer1k() != null) {
+            item.put("input_price_per_1k", row.getInputPricePer1k());
+        }
+        if (row.getOutputPricePer1k() != null) {
+            item.put("output_price_per_1k", row.getOutputPricePer1k());
+        }
+        if (row.getCacheReadPer1k() != null) {
+            item.put("cache_read_per_1k", row.getCacheReadPer1k());
+        }
+        if (row.getCacheWritePer1k() != null) {
+            item.put("cache_write_per_1k", row.getCacheWritePer1k());
+        }
+        if (row.getPerRequestPrice() != null) {
+            item.put("per_request_price", row.getPerRequestPrice());
+        }
+        if (row.getSource() != null && !row.getSource().isBlank()) {
+            item.put("source", row.getSource());
+        }
+        return item;
     }
 
     // ==================== OpenAI /v1/chat/completions ====================
@@ -2100,8 +2228,11 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
      */
     private AiChatRequest buildRequest(SysAiServiceInstance inst, Map<String, Object> body,
                                        List<Map<String, Object>> messages, String model) {
+        // 网关提示词必须对「每一条」经实例转发的请求生效，因此统一在这里拼，
+        // 而不是散落到 5 个协议各自的处理函数里（它们是唯一的公共出口）。
+        List<Map<String, Object>> effectiveMessages = withGatewayPrompt(messages);
         AiChatRequest request = new AiChatRequest();
-        request.setMessages(messages);
+        request.setMessages(effectiveMessages);
         request.setModel(str(model));
         request.setStream(true);
         request.setUsageSource("service");
@@ -2129,9 +2260,77 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
         // 完整上下文已在 messages，但下游门面（Agent 实现）只读 prompt：
         // prompt 置空会让上游把整次请求判成「输入为空」（实例端口 502），
         // 所以这里用最后一条用户输入兜底，历史仍由 messages 承载。
-        request.setPrompt(lastUserPrompt(messages));
+        // 兜底口径只取 user 消息文本，拼进去的 system 提示词不会顶替用户输入。
+        request.setPrompt(lastUserPrompt(effectiveMessages));
         applyOpenAiTools(request, body);
         return request;
+    }
+
+    /**
+     * 读取网关提示词：所有经服务实例转发的请求都会把它并入 system 位。
+     *
+     * <p>直读数据库（不走 Redis 缓存），与 {@link #defaultModel()} 同口径：
+     * 管理端保存后，运行中的实例在<b>下一次请求</b>即生效，不必重启实例；
+     * Redis 不可达也不会让提示词整体失效。读取失败按「未配置」处理，
+     * 提示词属于增强指令，不能因为一次查询异常把业务请求打挂。</p>
+     *
+     * @return 提示词正文；未配置或读取失败时返回空字符串
+     */
+    public String gatewayPrompt() {
+        try {
+            return globalSettingService.getValueDirect(GATEWAY_PROMPT_GROUP, GATEWAY_PROMPT_FIELD)
+                    .map(String::trim).filter(v -> !v.isEmpty()).orElse("");
+        } catch (Exception e) {
+            log.warn("[ServiceInstance] 读取网关提示词失败，本次按未配置处理: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    /**
+     * 保存网关提示词（写全局层），保存后运行中实例的下一次请求即带新提示词。
+     *
+     * @param prompt 提示词正文；空串表示关闭注入（不是删除配置行，便于保留配置痕迹）
+     */
+    public void saveGatewayPrompt(String prompt) {
+        String value = prompt == null ? "" : prompt.trim();
+        globalSettingService.upsertValue(GATEWAY_PROMPT_GROUP, GATEWAY_PROMPT_FIELD, value,
+                "服务实例网关提示词：所有经实例转发的请求都会追加到 system 位，留空表示不注入");
+    }
+
+    /**
+     * 把网关提示词并进 system 位：已有 {@code system} 消息则追加，没有则插一条置首。
+     *
+     * <p>追加而不是覆盖，是为了不吞掉调用方自带的 system（Claude 的 {@code system}、
+     * Responses 的 {@code instructions}、Gemini 的 {@code systemInstruction} 都在这个位置）。
+     * 返回新列表，不原地改写调用方传进来的集合。</p>
+     *
+     * @param messages 归一化后的消息列表，可为 null 或空
+     * @return 拼好提示词的消息列表；未配置提示词时原样返回
+     */
+    private List<Map<String, Object>> withGatewayPrompt(List<Map<String, Object>> messages) {
+        String prompt = gatewayPrompt();
+        if (prompt.isEmpty()) {
+            return messages;
+        }
+        List<Map<String, Object>> merged = new ArrayList<>(messages == null ? 1 : messages.size() + 1);
+        boolean injected = false;
+        if (messages != null) {
+            for (Map<String, Object> msg : messages) {
+                if (!injected && msg != null && "system".equals(str(msg.get("role")))) {
+                    String content = str(msg.get("content"));
+                    Map<String, Object> copy = new LinkedHashMap<>(msg);
+                    copy.put("content", content.isBlank() ? prompt : content + "\n\n" + prompt);
+                    merged.add(copy);
+                    injected = true;
+                    continue;
+                }
+                merged.add(msg);
+            }
+        }
+        if (!injected) {
+            merged.add(0, chatMessage("system", prompt));
+        }
+        return merged;
     }
 
     /**

@@ -201,7 +201,8 @@ public class AccountChannelCreditQueryService {
                     || "volc-plan".equals(candidate)
                     || "ppio".equals(candidate) || "anthropic".equals(candidate)
                     || "xai".equals(candidate) || "sensenova".equals(candidate)
-                    || "qianfan".equals(candidate) || "copilot".equals(candidate);
+                    || "qianfan".equals(candidate) || "copilot".equals(candidate)
+                    || "coarena".equals(candidate);
             String url = explicitUrl != null ? explicitUrl : (builtinUrl ? null : entity.getBaseUrl());
             query.setUrl(url);
             query.setProxy(entity.getProxy());

@@ -12,8 +12,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -198,7 +198,7 @@ public class ChannelConnectionSchemaMigrator implements ApplicationRunner {
      */
     private synchronized void scheduleRetry() {
         if (retryExecutor == null) {
-            retryExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            retryExecutor = new ScheduledThreadPoolExecutor(1, r -> {
                 Thread thread = new Thread(r, "channel-conn-schema-retry");
                 thread.setDaemon(true);
                 return thread;

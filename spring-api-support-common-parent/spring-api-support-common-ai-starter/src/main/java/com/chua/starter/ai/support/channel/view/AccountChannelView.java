@@ -42,6 +42,7 @@ public class AccountChannelView {
         map.put("platform", provider.getPlatform());
         map.put("name", provider.getName());
         map.put("base_url", provider.getBaseUrl());
+        map.put("logo", provider.getLogo());
         var siteDescriptor = ProviderRegistries.find(provider.getPlatform() == null
                 ? provider.getProviderId() : provider.getPlatform());
         map.put("website", siteDescriptor == null ? null : siteDescriptor.getWebsite());

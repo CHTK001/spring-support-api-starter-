@@ -403,6 +403,13 @@ public class WindowsWinrmProvider implements SystemInfoProvider {
             info.setMemoryUsage(Math.round((totalKb - freeKb) * 1000.0 / totalKb) / 10.0);
         }
         info.setPackageManager("winget/choco");
+        // 硬件指标：WinRM 既有实现是逐项小查询，这里只补一次合并脚本（每核占用 / 主频 / 温度 /
+        // GPU / 句柄 / 缓存 / 页面文件）。取不到就是该机型/该通道未提供，不能拖垮已采集的基础字段
+        try {
+            WindowsHostOperations.applyHardwareMetrics(info, ps(host, WindowsProfileScripts.HARDWARE));
+        } catch (Exception e) {
+            log.debug("WinRM 硬件指标采集失败 host={}: {}", host.getId(), e.getMessage());
+        }
         return info;
     }
 
@@ -439,7 +446,14 @@ public class WindowsWinrmProvider implements SystemInfoProvider {
                     p.get(6).trim(),
                     p.get(8).trim(),
                     "",
-                    false));
+                    false,
+                    // 累计 IO：脚本尾部追加 ReadTransferCount/WriteTransferCount 两列，
+                    // 老脚本（无该列）或空值时保持 null 而不是 0
+                    p.size() > 10 ? toLongOrNull(p.get(10)) : null,
+                    p.size() > 11 ? toLongOrNull(p.get(11)) : null,
+                    null,
+                    null,
+                    null));
             cpuTimes.add(time(p.get(3)) + time(p.get(4)));
         }
         double sum = cpuTimes.stream().mapToDouble(Double::doubleValue).sum();
@@ -482,7 +496,7 @@ public class WindowsWinrmProvider implements SystemInfoProvider {
     @Override
     public List<ServiceRowVO> services(MsServerHost host, int page, int sz) {
         String out = ps(host, "Get-CimInstance -ClassName Win32_Service | Select Name,DisplayName,State,"
-                  + "StartMode,ProcessId | ConvertTo-Csv -NoTypeInformation");
+                  + "StartMode,ProcessId,Description | ConvertTo-Csv -NoTypeInformation");
         List<ServiceRowVO> list = new ArrayList<>();
         for (String line : out.split("\\r?\\n")) {
             if (line.startsWith(HDR + "Name") || line.isBlank()) {
@@ -495,6 +509,7 @@ public class WindowsWinrmProvider implements SystemInfoProvider {
             ServiceRowVO vo = new ServiceRowVO(
                     p.get(0).trim(),
                     p.get(1).trim(),
+                    p.size() > 5 ? p.get(5).trim() : null,
                     p.get(2).trim().toUpperCase(Locale.ROOT),
                     p.get(3).trim(),
                     toLong(p.get(4)));

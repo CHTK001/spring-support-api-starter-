@@ -67,6 +67,22 @@ public class AccountChannelModelController {
     }
 
     /**
+     * 手动设置单个模型的价格（输入/输出/缓存读/缓存写）。
+     *
+     * <p>显式改价即写入价格库并锁定，后续价格同步不再覆盖；同时回写模型行指标，
+     * 供应商详情立即显示新价。</p>
+     *
+     * @param body 请求体：{@code provider_id}、{@code model}、{@code prices:{key:value}}、
+     *             可选 {@code locked:[...]}
+     * @return 更新后的模型详情（含 manual_locked）
+     */
+    @Permission("admin")
+    @PutMapping("/provider-models/price")
+    public ApiResult<Map<String, Object>> saveProviderModelPrice(@RequestBody Map<String, Object> body) {
+        return ApiResult.ok(accountChannelModelManagementService.savePrice(body));
+    }
+
+    /**
      * 重命名模型复合标识。
      *
      * @param body 渠道、旧名称与新名称

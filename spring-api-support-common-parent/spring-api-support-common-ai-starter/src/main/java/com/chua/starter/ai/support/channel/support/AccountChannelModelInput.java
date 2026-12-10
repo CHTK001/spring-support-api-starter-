@@ -34,6 +34,8 @@ public final class AccountChannelModelInput {
         e.setEnabled(bool(input, "enabled", true));
         e.setSortOrder(intv(input, "sort_order", 0));
         e.setDescription(str(input, "description"));
+        // 模型级系统提示词：留空即不注入，非空时由会话侧追加进 system
+        e.setSystemPrompt(str(input, "system_prompt"));
     // 窗口与采样参数：模型弹框填了就落库；留空表示「未指定」，
     // 前端模型卡片会回退到指标表（sys_ai_model_metrics）里的官方值
         e.setContextWindow(intOrNull(input, "context_window"));
@@ -99,6 +101,10 @@ public final class AccountChannelModelInput {
         }
         if (input.containsKey("description")) {
             e.setDescription(str(input, "description"));
+        }
+        // 模型级系统提示词：字段存在即覆盖（空串=清空，null=清空）
+        if (input.containsKey("system_prompt")) {
+            e.setSystemPrompt(str(input, "system_prompt"));
         }
     // 窗口与采样参数：按字段存在与否覆盖，允许显式传 null 清空
         if (input.containsKey("context_window")) {

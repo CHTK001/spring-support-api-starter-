@@ -3,20 +3,14 @@ package com.chua.starter.ai.support.service.protocol;
 import com.chua.common.support.network.server.request.ServerRequest;
 import com.chua.common.support.network.server.websocket.WebSocketSession;
 import com.chua.common.support.network.server.websocket.WebSocketUpgradeHandler;
+import com.chua.common.support.network.server.handler.ServerHandler;
 import com.chua.starter.ai.support.entity.SysAiServiceInstance;
 
 /**
- * OpenAI Responses 协议过滤器。
+ * OpenAI Responses 协议过滤器（HTTP 与 WebSocket 共用）。
  *
- * <p>承载 {@code POST /v1/responses} 与 {@code POST /responses}（客户端 base_url 已带
- * {@code /v1} 时不会再重复拼接）。Codex CLI 的 {@code wire_api = "responses"} 走这条链路。</p>
- *
- * <p>同一路径同时支持 WebSocket 升级：Codex 打开 {@code supports_websockets} 后连接到
- * {@code ws://host:port/v1/responses}，在连接上发送 {@code response.create} 事件并按
- * Responses 事件序列接收回包。升级后的会话交给网关处理，HTTP 请求链路不变。</p>
- *
- * <p>协议开关跟随实例的 OpenAI 开关：Responses 与 Chat Completions 同属 OpenAI 协议族，
- * 打开 OpenAI 即同时开放两个端点。</p>
+ * <p>{@code responses_enabled} 是它自己的开关，与 Chat Completions 互不影响：
+ * 可以只开 Chat 而关掉 Responses（Codex 这类客户端会因此拿到 404）。</p>
  *
  * @author CH
  * @since 4.0.0.51
@@ -31,29 +25,30 @@ public class OpenAiResponsesFilter extends AbstractServiceInstanceFilter impleme
      */
     public OpenAiResponsesFilter(ServiceInstanceGateway gateway, SysAiServiceInstance instance) {
         super(gateway, instance);
-        route("/v1/responses", (req, resp) -> gateway.handleOpenAiResponses(instance, req, resp));
-        route("/responses", (req, resp) -> gateway.handleOpenAiResponses(instance, req, resp));
+        ServerHandler handler = (req, resp) -> gateway.handleOpenAiResponses(instance, req, resp);
+        route("/v1/responses", gated(SysAiServiceInstance::getResponsesEnabled, handler));
+        route("/responses", gated(SysAiServiceInstance::getResponsesEnabled, handler));
     }
 
     /**
-     * OpenAI 协议开关打开时生效。
+     * 实例启用即生效；{@code responses_enabled} 在请求时判定。
      *
-     * @return true 表示实例已启用 OpenAI 协议
+     * @return true 表示实例已启用
      */
     @Override
     public boolean isEnabled() {
-        return super.isEnabled() && enabled(instance.getOpenaiEnabled());
+        return super.isEnabled();
     }
 
     /**
-     * 仅接管 Responses 端点的升级请求。
+     * 仅接受 Responses 端点、且该端点开启时的升级请求。
      *
      * @param request 升级请求
      * @return true 表示由本过滤器接管
      */
     @Override
     public boolean supportsWebSocket(ServerRequest request) {
-        if (!isEnabled()) {
+        if (!isEnabled() || !enabled(liveInstance().getResponsesEnabled())) {
             return false;
         }
         String path = request.getPath();

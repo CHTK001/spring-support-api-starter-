@@ -3,6 +3,7 @@ package com.chua.starter.message.support.mail.impl;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.message.support.mail.MailboxFolder;
+import com.chua.starter.message.support.mail.MailboxAttachment;
 import com.chua.starter.message.support.mail.MailboxMessage;
 import com.chua.starter.message.support.mail.MailboxQuery;
 import com.chua.starter.message.support.mail.temp.TempMailClient;
@@ -170,11 +171,14 @@ public class TempMailInboxProvider implements AccountInboxProvider {
         message.setPreview(StringUtils.defaultString(intro, ""));
         message.setUnread(!node.path("seen").asBoolean(false));
         message.setHasAttachment(node.path("hasAttachments").asBoolean(false));
-        List<String> attachments = new ArrayList<>();
+        List<MailboxAttachment> attachments = new ArrayList<>();
         for (JsonNode item : node.path("attachments")) {
             String filename = item.path("filename").asText(null);
             if (StringUtils.isNotBlank(filename)) {
-                attachments.add(filename);
+                // 临时邮箱只给附件名，取不到内容：index 保持 -1，界面据此禁用下载
+                MailboxAttachment attachment = new MailboxAttachment();
+                attachment.setName(filename);
+                attachments.add(attachment);
             }
         }
         message.setAttachments(attachments);

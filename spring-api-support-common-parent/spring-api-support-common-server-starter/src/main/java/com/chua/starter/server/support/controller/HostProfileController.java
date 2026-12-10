@@ -3,14 +3,20 @@ package com.chua.starter.server.support.controller;
 import java.util.List;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.model.DeletedFileReleaseVO;
+import com.chua.starter.server.support.model.HostActionVO;
 import com.chua.starter.server.support.model.HostProfileVO;
 import com.chua.starter.server.support.model.HostResourceSummaryVO;
 import com.chua.starter.server.support.model.MountRequestVO;
+import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemConfigApplyVO;
 import com.chua.starter.server.support.service.HostProfileService;
 import com.chua.starter.server.support.service.HostSummarySseService;
 import com.chua.starter.server.support.service.NativeCapabilityService;
+import com.chua.starter.server.support.service.ServerHostService;
+import com.chua.starter.server.support.spi.SystemInfoProvider;
+import com.chua.starter.server.support.spi.SystemInfoProviderRouter;
 import com.chua.starter.server.support.constants.ServerConstants;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -72,6 +78,16 @@ public class HostProfileController {
      * 资源摘要推送服务（状态条的句柄 / inode 走 SSE，不再由页面轮询）
      */
     private final HostSummarySseService summarySseService;
+
+    /**
+     * 采集通道路由器：启动项读写经目标机平台能力集，与画像其它分区同源
+     */
+    private final SystemInfoProviderRouter providerRouter;
+
+    /**
+     * 主机台账服务（按主机标识取目标主机）
+     */
+    private final ServerHostService serverHostService;
 
     /**
      * 底部状态条资源摘要（一次性拉取）。
@@ -229,6 +245,107 @@ public class HostProfileController {
             return ReturnResult.error("请求不能为空");
         }
         return profileService.releaseDeletedFile(hostId, request.pid(), request.fd());
+    }
+
+    /**
+     * 启动项列表（登录 / 开机自动运行的程序）。
+     *
+     * <p>读接口与画像其它分区同口径，不加 {@code @Permission}：能看画像即可看启动项。</p>
+     *
+     * @param hostId 主机标识
+     * @return 启动项列表；通道不支持该能力时返回失败并说明原因
+     */
+    @Operation(summary = "启动项列表",
+            description = "Windows 合并注册表 Run 键、启动文件夹与登录/开机触发的计划任务；"
+                    + "Linux 取已启用的 systemd 服务与 /etc/init.d 脚本")
+    @GetMapping("/{hostId}/startup-items")
+    public ReturnResult<List<StartupItemVO>> startupItems(@PathVariable("hostId") Long hostId) {
+        MsServerHost host = serverHostService.findById(hostId);
+        if (host == null) {
+            return ReturnResult.error("主机不存在: " + hostId);
+        }
+        SystemInfoProvider provider;
+        try {
+            provider = providerRouter.route(host);
+        } catch (Exception e) {
+            return ReturnResult.error("通道不可达: " + brief(e));
+        }
+        List<StartupItemVO> rows;
+        try {
+            rows = provider.startupItems(host);
+        } catch (Exception e) {
+            return ReturnResult.error("启动项采集失败: " + brief(e));
+        }
+        if (rows == null) {
+            return ReturnResult.error("启动项需要目标主机具备命令执行能力（本机 / SSH / WinRM / 监控客户端），"
+                    + "且该平台方法集已实现；当前通道（" + provider.getClass().getSimpleName() + "）未提供该能力");
+        }
+        return ReturnResult.ok(rows);
+    }
+
+    /**
+     * 启用 / 禁用一项启动项。
+     *
+     * <p>写接口按本文件其它管理动作的口径加 {@code @Permission("admin")}：它会改动目标机的
+     * 开机自启状态，属系统级变更。动作是否生效由通道回查目标机真实状态判定。</p>
+     *
+     * @param hostId  主机标识
+     * @param name    启动项名称（路径变量，形如任务名 / 注册表值名 / 文件名）
+     * @param request 定位启动项所需字段与目标状态
+     * @return 成功时为面向操作者的说明，失败时为原因
+     */
+    @Operation(summary = "启用 / 禁用启动项",
+            description = "注册表与启动文件夹项改写 StartupApproved 启用位，计划任务走 Enable/Disable-ScheduledTask，"
+                    + "systemd 服务走 systemctl enable/disable；写后回读确认")
+    @Permission("admin")
+    @PostMapping("/{hostId}/startup-items/{name}/enabled")
+    public ReturnResult<HostActionVO> setStartupEnabled(@PathVariable("hostId") Long hostId,
+                                                       @PathVariable("name") String name,
+                                                       @RequestBody StartupItemVO request) {
+        if (request == null) {
+            return ReturnResult.error("请求不能为空");
+        }
+        if (request.enabled() == null) {
+            return ReturnResult.error("缺少目标状态 enabled（true 启用 / false 禁用）");
+        }
+        MsServerHost host = serverHostService.findById(hostId);
+        if (host == null) {
+            return ReturnResult.error("主机不存在: " + hostId);
+        }
+        SystemInfoProvider provider;
+        try {
+            provider = providerRouter.route(host);
+        } catch (Exception e) {
+            return ReturnResult.error("通道不可达: " + brief(e));
+        }
+        // 名称以路径变量为准：请求体里的同名值可能被前端省略或篡改
+        StartupItemVO item = new StartupItemVO(name, request.command(), request.source(),
+                request.enabled(), request.scope(), request.location());
+        HostActionVO result;
+        try {
+            result = provider.setStartupEnabled(host, item, request.enabled());
+        } catch (Exception e) {
+            return ReturnResult.error("启动项操作失败: " + brief(e));
+        }
+        if (result == null) {
+            return ReturnResult.error("当前平台 / 采集通道不支持在系统内启用或禁用启动项；目标机状态未改变");
+        }
+        return result.success() ? ReturnResult.ok(result) : ReturnResult.error(result.message());
+    }
+
+    /**
+     * 取异常的简短原因（不带整段堆栈）。
+     *
+     * @param e 异常
+     * @return 原因文本
+     */
+    private static String brief(Exception e) {
+        String message = e.getMessage();
+        if (message == null || message.isBlank()) {
+            return e.getClass().getSimpleName();
+        }
+        String text = message.trim();
+        return text.length() > 300 ? text.substring(0, 300) + "…" : text;
     }
 
     /**

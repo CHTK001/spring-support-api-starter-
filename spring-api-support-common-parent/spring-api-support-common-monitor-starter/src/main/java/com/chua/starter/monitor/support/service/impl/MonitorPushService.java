@@ -79,6 +79,21 @@ public class MonitorPushService {
     public static final String EVENT_HOST_METRICS = "host-metrics";
 
     /**
+     * tshark 会话事件。
+     */
+    public static final String EVENT_TSHARK_SESSION = "tshark-session";
+
+    /**
+     * tshark 数据包事件。
+     */
+    public static final String EVENT_TSHARK_PACKET = "tshark-packet";
+
+    /**
+     * tshark 会话删除事件。
+     */
+    public static final String EVENT_TSHARK_SESSION_DELETED = "tshark-session-deleted";
+
+    /**
      * Socket队列bridge 订阅的统一 topic
     */
     public static final String SOCKET_PUSH_TOPIC = "socket:push";
@@ -361,5 +376,34 @@ public class MonitorPushService {
     public static Map<String, Object> buildAlarmPayload(Long monitorId, String monitorName, String metricName,
                                                         double alarmValue, double threshold, String level, String status) {
         return AlarmPayload.of(monitorId, monitorName, metricName, alarmValue, threshold, level, status).toMap();
+    }
+
+    /**
+     * 推送 tshark 会话状态（新建/更新）。
+     *
+     * @param session   会话实体
+     * @param sessionId 会话 ID
+     */
+    public void pushTsharkSession(com.chua.starter.monitor.support.entity.MsTsharkSession session, Long sessionId) {
+        broadcast(EVENT_TSHARK_SESSION, session, sessionId == null ? null : String.valueOf(sessionId));
+    }
+
+    /**
+     * 推送 tshark 抓包数据包。
+     *
+     * @param packet   数据包实体
+     * @param packetId 包 ID
+     */
+    public void pushTsharkPacket(com.chua.starter.monitor.support.entity.MsTsharkPacket packet, Long packetId) {
+        broadcast(EVENT_TSHARK_PACKET, packet, packetId == null ? null : String.valueOf(packetId));
+    }
+
+    /**
+     * 推送 tshark 会话删除通知。
+     *
+     * @param sessionId 会话 ID
+     */
+    public void pushTsharkSessionDeleted(Long sessionId) {
+        broadcast(EVENT_TSHARK_SESSION_DELETED, Map.of("sessionId", sessionId), String.valueOf(sessionId));
     }
 }

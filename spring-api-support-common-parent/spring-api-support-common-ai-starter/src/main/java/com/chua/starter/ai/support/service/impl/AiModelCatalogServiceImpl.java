@@ -29,7 +29,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.chua.common.support.utils.CollectionUtils;
@@ -219,7 +218,9 @@ public class AiModelCatalogServiceImpl implements AiModelCatalogService {
     /**
      * 后台刷新线程池：单线程、守护线程，进程退出不阻塞
      */
-    private final ExecutorService localDetailsRefresher = Executors.newSingleThreadExecutor(r -> {
+    private final ExecutorService localDetailsRefresher = new java.util.concurrent.ThreadPoolExecutor(
+            1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+            new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
         Thread thread = new Thread(r, "ai-model-catalog-refresh");
         thread.setDaemon(true);
         return thread;

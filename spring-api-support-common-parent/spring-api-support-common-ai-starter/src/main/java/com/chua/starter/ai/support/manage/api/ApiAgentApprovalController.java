@@ -73,9 +73,8 @@ public class ApiAgentApprovalController {
     /**
      * 按单号决议一次审批（批准 / 拒绝）。
      *
-     * <p>幂等：单据已决议时返回现状且不重复内转 resume。仅当「本次调用完成
-     * PENDING → APPROVED/REJECTED 的落定」且单据携带 replyId + 前端会话标识时，
-     * 才把决策内转给 resume 链路，拒绝同样通知暂停中的执行。</p>
+     * <p>同一终态决议可重试恢复准备，但数据库一次性 claim 只允许一份执行进入 RUNNING。
+     * 同一回复包含多个工具审批时，只有所有审批都终结后才恢复整组决议。</p>
      *
      * @param id   审批单号
      * @param body { approved: boolean, reason?: string }
@@ -94,7 +93,8 @@ public class ApiAgentApprovalController {
         synchronized (registry.lockFor(current == null ? id : current.sessionUid())) {
         AgentApprovalService.ApprovalResolveResult result = agentApprovalService.resolve(id, approved, decidedBy, reason);
         boolean resumed = false;
-        if (result.transitioned()) {
+        if (result.record() != null && (AgentApprovalRecord.STATUS_APPROVED.equals(result.record().status())
+                || AgentApprovalRecord.STATUS_REJECTED.equals(result.record().status()))) {
             resumed = forwardResume(result.record());
         }
         Map<String, Object> data = new LinkedHashMap<>(4);
@@ -111,7 +111,7 @@ public class ApiAgentApprovalController {
      * <p>内转是尽力而为：会话映射缺失（如进程重启后）或恢复失败只记日志，
      * 不影响决议本身的生效。</p>
      *
-     * @param rec 已批准的审批单
+     * @param rec 已决议的审批单
      * @return 是否成功触发恢复
      */
     private boolean forwardResume(AgentApprovalRecord rec) {
@@ -121,14 +121,22 @@ public class ApiAgentApprovalController {
             return false;
         }
         try {
-            Map<String, Object> decision = new HashMap<>(4);
-            decision.put("toolCallId", rec.toolCallId());
-            decision.put("confirmed", AgentApprovalRecord.STATUS_APPROVED.equals(rec.status()));
-            decision.put("mode", "once");
+            AgentApprovalService.ResumeDecisionSnapshot snapshot = agentApprovalService
+                    .resumeDecisionSnapshot(rec.sessionId(), rec.replyId(), rec.userId());
+            if (!snapshot.ready()) {
+                return false;
+            }
+            List<Map<String, Object>> decisions = snapshot.decisions().stream().map(decision -> {
+                Map<String, Object> item = new HashMap<>(4);
+                item.put("toolCallId", decision.getToolCallId());
+                item.put("confirmed", decision.isConfirmed());
+                item.put("mode", decision.getMode());
+                return item;
+            }).toList();
             Map<String, Object> body = new HashMap<>(4);
             body.put("sessionId", rec.sessionUid());
             body.put("replyId", rec.replyId());
-            body.put("decisions", List.of(decision));
+            body.put("decisions", decisions);
             PreparedChat prepared = chatStreamOrchestrator.prepareResume(body);
             DiscardSink sink = new DiscardSink();
             registry.register(prepared.sessionId(), prepared.memoryUser(), sink);

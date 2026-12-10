@@ -59,22 +59,25 @@ final class WindowsLocalProbe {
      */
     static List<ServiceRowVO> services() {
         String script = "Get-CimInstance Win32_Service | ForEach-Object { "
+                + "$d=[string]$_.Description;"
+                + "$d=$d -replace [char]9,' ';"
                 + "$_.Name+[char]9+$_.DisplayName+[char]9+$_.State+[char]9+$_.StartMode+[char]9+"
-                + "[string]$_.ProcessId }";
+                + "[string]$_.ProcessId+[char]9+$d }";
         String out = powershell(script);
         List<ServiceRowVO> rows = new ArrayList<>();
         if (out == null || out.isBlank()) {
             return rows;
         }
         for (String line : out.split("\\r?\\n")) {
-            String[] fields = line.split("\\t", SERVICE_FIELD_COUNT);
-            if (fields.length < SERVICE_FIELD_COUNT || fields[0].isBlank()) {
+            String[] fields = line.split("\\t", 6);
+            if (fields.length < 5 || fields[0].isBlank()) {
                 continue;
             }
             String name = fields[0].trim();
             String displayName = fields[1].isBlank() ? name : fields[1].trim();
             long pid = parseLong(fields[4]);
-            rows.add(new ServiceRowVO(name, displayName, normalizeState(fields[2]), normalizeStartType(fields[3]), pid));
+            String description = fields.length > 5 && !fields[5].isBlank() ? fields[5].trim() : null;
+            rows.add(new ServiceRowVO(name, displayName, description, normalizeState(fields[2]), normalizeStartType(fields[3]), pid));
         }
         return rows;
     }

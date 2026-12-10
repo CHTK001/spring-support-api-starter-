@@ -2,6 +2,7 @@ package com.chua.starter.message.support.mail;
 
 import com.chua.starter.account.common.ApiResult;
 import com.chua.starter.common.support.api.annotations.ApiReturnFormatIgnore;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -139,6 +141,108 @@ public class MailboxController {
             @PathVariable("messageId") String messageId,
             @RequestParam(value = "folder", required = false) String folder) {
         return ApiResult.ok(mailboxService.delete(accountId, folder, messageId));
+    }
+
+    /**
+     * 移动邮件到另一个文件夹（含归档）。
+     *
+     * @param accountId 账号标识
+     * @param messageId 消息标识
+     * @param folder    源文件夹（默认收件箱）
+     * @param target    目标文件夹（服务端名）
+     * @return 是否移动成功
+     */
+    @PostMapping("/messages/{messageId}/move")
+    public ApiResult<Boolean> move(
+            @PathVariable("accountId") String accountId,
+            @PathVariable("messageId") String messageId,
+            @RequestParam(value = "folder", required = false) String folder,
+            @RequestParam("target") String target) {
+        return ApiResult.ok(mailboxService.move(accountId, folder, messageId, target));
+    }
+
+    /**
+     * 设置标星标记。
+     *
+     * @param accountId 账号标识
+     * @param messageId 消息标识
+     * @param folder    服务端文件夹名（默认收件箱）
+     * @param flagged   {@code true} 标星（默认）
+     * @return 是否写入成功
+     */
+    @PostMapping("/messages/{messageId}/flagged")
+    public ApiResult<Boolean> flagged(
+            @PathVariable("accountId") String accountId,
+            @PathVariable("messageId") String messageId,
+            @RequestParam(value = "folder", required = false) String folder,
+            @RequestParam(value = "flagged", required = false, defaultValue = "true") Boolean flagged) {
+        return ApiResult.ok(mailboxService.setFlagged(accountId, folder, messageId, Boolean.TRUE.equals(flagged)));
+    }
+
+    /**
+     * 保存草稿到服务端草稿箱。
+     *
+     * @param accountId 账号标识
+     * @param request   写信内容
+     * @return 是否写入成功
+     */
+    @PostMapping("/draft")
+    public ApiResult<Boolean> draft(
+            @PathVariable("accountId") String accountId,
+            @RequestBody MailboxSendRequest request) {
+        return ApiResult.ok(mailboxService.saveDraft(accountId, request));
+    }
+
+    /**
+     * 导出原始邮件（{@code .eml}）。
+     *
+     * <p>报障取证与本地归档用：返回未经改写的原始 MIME，不含前端的正文渲染结果。</p>
+     *
+     * @param accountId 账号标识
+     * @param messageId 消息标识
+     * @param folder    服务端文件夹名（默认收件箱）
+     * @param response  HTTP 响应
+     * @throws IOException 写出失败
+     */
+    @GetMapping("/messages/{messageId}/raw")
+    public void raw(
+            @PathVariable("accountId") String accountId,
+            @PathVariable("messageId") String messageId,
+            @RequestParam(value = "folder", required = false) String folder,
+            HttpServletResponse response) throws IOException {
+        byte[] data = mailboxService.raw(accountId, folder, messageId);
+        response.setContentType("message/rfc822");
+        response.setContentLength(data.length);
+        response.setHeader("Content-Disposition", "attachment");
+        response.getOutputStream().write(data);
+    }
+
+    /**
+     * 下载单个附件。
+     *
+     * <p>直接写二进制到响应流：走统一返回值包装会把文件变成「成功信封里的
+     * base64 字符串」，既撑爆响应体又让浏览器无法按文件保存。附件序号取自
+     * 邮件详情的 {@code attachments[].index}，文件夹必须与取详情时一致。</p>
+     *
+     * @param accountId 账号标识
+     * @param messageId 消息标识
+     * @param index     附件序号
+     * @param folder    服务端文件夹名（默认收件箱）
+     * @param response  HTTP 响应
+     * @throws IOException 写出失败
+     */
+    @GetMapping("/messages/{messageId}/attachments/{index}")
+    public void attachment(
+            @PathVariable("accountId") String accountId,
+            @PathVariable("messageId") String messageId,
+            @PathVariable("index") int index,
+            @RequestParam(value = "folder", required = false) String folder,
+            HttpServletResponse response) throws IOException {
+        byte[] data = mailboxService.attachment(accountId, folder, messageId, index);
+        response.setContentType("application/octet-stream");
+        response.setContentLength(data.length);
+        response.setHeader("Content-Disposition", "attachment");
+        response.getOutputStream().write(data);
     }
 
     /**

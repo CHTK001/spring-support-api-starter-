@@ -76,6 +76,18 @@ public class AiChatRequest {
      */
     private List<String> imageUrls;
 
+    /** Uploaded file references; rejected until authorized content resolution is available. */
+    private List<String> files;
+
+    /** Alternate file reference field used by chat transports. */
+    private List<String> fileIds;
+
+    /** Client attachment metadata; never treated as an authorization grant. */
+    private List<Map<String, Object>> filesMeta;
+
+    /** Explicit knowledge selection; rejected until scoped retrieval is connected. */
+    private List<String> knowledgeBaseIds;
+
     /**
      * 扩展参数
      */

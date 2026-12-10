@@ -131,4 +131,136 @@ public interface AccountInboxProvider {
     default boolean delete(SysAccount account, String secret, String folder, String messageId) throws Exception {
         throw new UnsupportedOperationException("该收信来源不支持删除邮件");
     }
+
+    /**
+     * 该实现能否下载附件。
+     *
+     * @return 支持返回 {@code true}（默认不支持）
+     */
+    default boolean supportsAttachments() {
+        return false;
+    }
+
+    /**
+     * 读取一个附件的原始字节。
+     *
+     * <p>{@code index} 取自 {@link MailboxMessage#getAttachments()} 的
+     * {@link MailboxAttachment#getIndex()}，由本实现按 MIME 遍历顺序生成，
+     * 同一封邮件内稳定。默认实现直接抛 {@link UnsupportedOperationException}：
+     * 只解析附件名、取不到内容的来源（POP3 / 临时邮箱）据此让界面禁用下载，
+     * 而不是返回空文件假装成功。</p>
+     *
+     * @param account   账号
+     * @param secret    明文凭据
+     * @param folder    服务端文件夹名
+     * @param messageId 消息标识
+     * @param index     附件序号
+     * @return 附件内容
+     * @throws Exception 连接、协议或读取异常
+     */
+    default byte[] attachment(SysAccount account, String secret, String folder, String messageId, int index)
+            throws Exception {
+        throw new UnsupportedOperationException("该收信来源不支持下载附件");
+    }
+
+    /**
+     * 该实现能否移动邮件（含归档）。
+     *
+     * @return 支持返回 {@code true}（默认不支持）
+     */
+    default boolean supportsMove() {
+        return false;
+    }
+
+    /**
+     * 把一封邮件移动到另一个文件夹。
+     *
+     * <p>语义是「复制 + 打删除标记 + 提交」：先确认目标文件夹存在再复制，
+     * 复制失败时不得删除原邮件，避免把信弄丢。</p>
+     *
+     * @param account      账号
+     * @param secret       明文凭据
+     * @param folder       源文件夹（服务端名）
+     * @param messageId    消息标识
+     * @param targetFolder 目标文件夹（服务端名）
+     * @return 真正移动返回 {@code true}
+     * @throws Exception 连接、协议或读取异常
+     */
+    default boolean move(SysAccount account, String secret, String folder, String messageId, String targetFolder)
+            throws Exception {
+        throw new UnsupportedOperationException("该收信来源不支持移动邮件");
+    }
+
+    /**
+     * 该实现能否标星。
+     *
+     * @return 支持返回 {@code true}（默认不支持）
+     */
+    default boolean supportsFlag() {
+        return false;
+    }
+
+    /**
+     * 设置标星标记（IMAP {@code \Flagged}）。
+     *
+     * @param account   账号
+     * @param secret    明文凭据
+     * @param folder    服务端文件夹名
+     * @param messageId 消息标识
+     * @param flagged   {@code true} 标星
+     * @return 是否真正写入
+     * @throws Exception 连接、协议或读取异常
+     */
+    default boolean setFlagged(SysAccount account, String secret, String folder, String messageId, boolean flagged)
+            throws Exception {
+        throw new UnsupportedOperationException("该收信来源不支持标星");
+    }
+
+    /**
+     * 该实现能否导出原始邮件（{@code .eml}）。
+     *
+     * @return 支持返回 {@code true}（默认不支持）
+     */
+    default boolean supportsRaw() {
+        return false;
+    }
+
+    /**
+     * 读取一封邮件的原始 MIME 字节（导出 {@code .eml}、报障取证用）。
+     *
+     * @param account   账号
+     * @param secret    明文凭据
+     * @param folder    服务端文件夹名
+     * @param messageId 消息标识
+     * @return 原始字节
+     * @throws Exception 连接、协议或读取异常
+     */
+    default byte[] raw(SysAccount account, String secret, String folder, String messageId) throws Exception {
+        throw new UnsupportedOperationException("该收信来源不支持导出原始邮件");
+    }
+
+    /**
+     * 该实现能否保存草稿到服务端草稿箱。
+     *
+     * @return 支持返回 {@code true}（默认不支持）
+     */
+    default boolean supportsDraft() {
+        return false;
+    }
+
+    /**
+     * 把写信内容保存成草稿（IMAP {@code APPEND} 到草稿箱）。
+     *
+     * <p>只追加新草稿，不做就地更新：一条草稿对应一次保存，避免为了改一封
+     * 草稿而先把上一封删掉（删错就丢内容）。</p>
+     *
+     * @param account 账号
+     * @param secret  明文凭据
+     * @param request 写信内容
+     * @return 真正写入返回 {@code true}
+     * @throws Exception 连接、协议或写入异常
+     */
+    default boolean saveDraft(SysAccount account, String secret, MailboxSendRequest request) throws Exception {
+        throw new UnsupportedOperationException("该收信来源不支持保存草稿");
+    }
 }

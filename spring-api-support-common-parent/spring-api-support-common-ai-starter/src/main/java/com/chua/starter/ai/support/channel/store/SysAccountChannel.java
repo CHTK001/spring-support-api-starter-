@@ -92,6 +92,12 @@ public class SysAccountChannel implements Serializable {
     private String proxy;
 
     /**
+     * 供应商 Logo 图片地址（留空时前端回退品牌图标，再回退首字母头像）。
+     */
+    @TableField("sys_account_channel_logo")
+    private String logo;
+
+    /**
      * 排序序号
      */
     @TableField("sys_account_channel_sort_order")

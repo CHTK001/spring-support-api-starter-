@@ -8,9 +8,11 @@ import com.chua.starter.server.support.model.DeletedFilesVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
 import com.chua.starter.server.support.model.HostActionVO;
+import com.chua.starter.server.support.model.HostInfoVO;
 import com.chua.starter.server.support.model.MountRowVO;
 import com.chua.starter.server.support.model.NetworkConfigVO;
 import com.chua.starter.server.support.model.ProcessThreadRowVO;
+import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemConfigItemVO;
 import com.chua.starter.server.support.spi.HostOperations;
 import com.chua.starter.server.support.spi.SystemInfoProvider;
@@ -32,6 +34,12 @@ import java.util.Locale;
  * @since 4.0.0.42
  */
 public class WindowsHostOperations extends HostOperations {
+
+    /**
+     * 启动项 JSON 解析器
+     */
+    private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper();
 
     /**
      * @param channel 目标主机所在通道
@@ -262,11 +270,15 @@ public class WindowsHostOperations extends HostOperations {
             return DEFAULT_TIMEOUT_SECONDS;
         }
         boolean slow = cmd.contains("Win32_PerfRawData")
+                || cmd.contains("Win32_PerfFormattedData")
+                || cmd.contains("Win32_PageFileUsage")
+                || cmd.contains("Get-Counter")
                 || cmd.contains("Win32_PhysicalMemory")
                 || cmd.contains("Win32_Process ")
                 || cmd.contains("Get-WindowsDriver")
                 || cmd.contains("Get-NetFirewallRule")
                 || cmd.contains("Invoke-CimMethod")
+                || cmd.contains("Get-ScheduledTask")
                 || cmd.contains("Win32_Battery");
         return slow ? 60L : DEFAULT_TIMEOUT_SECONDS;
     }
@@ -312,9 +324,251 @@ public class WindowsHostOperations extends HostOperations {
      * <p>显式转 {@code [long]}：{@code Measure-Object -Sum} 回的是 double，大数会被 PowerShell
      * 用科学计数法打印（如 {@code 1.23456E+05}），直接取首个整数会只读到 {@code 1}。</p>
      */
+    /* ---------- 启动项（注册表 Run / 启动文件夹 / 计划任务） ---------- */
+
+    /**
+     * 启动项列表：三处来源合并，一次 PowerShell 拿全。
+     *
+     * <p>{@code enabled} 只在目标机真的有启用位时才给值（StartupApproved / 计划任务 State），
+     * 其余给 {@code null}——「没记录」不是「已启用」。</p>
+     */
+    @Override
+    public List<StartupItemVO> startupItems() {
+        return parseStartupItems(powershell(WindowsProfileScripts.startupItems()));
+    }
+
+    /**
+     * 启用 / 禁用启动项：注册表与启动文件夹写 {@code StartupApproved} 的启用位，计划任务走
+     * {@code Enable/Disable-ScheduledTask}，写后回读确认。
+     *
+     * <p>启动文件夹里的文件不在此处迁走：Windows 的「禁用」是把启用位写进 StartupApproved，
+     * 文件本身保留在文件夹里，因此这里也只写启用位、不动文件。</p>
+     */
+    @Override
+    public HostActionVO setStartupEnabled(StartupItemVO item, boolean enabled) {
+        if (item == null || item.name() == null || item.name().isBlank()) {
+            return HostActionVO.fail("缺少启动项名称");
+        }
+        String name = item.name().trim();
+        String source = trim(item.source());
+        String location = trim(item.location());
+        String verb = enabled ? "启用" : "禁用";
+        if (source.startsWith("计划任务")) {
+            String taskPath = location.isEmpty() ? "\\" : location;
+            String script = "$ErrorActionPreference='Stop';"
+                    + "$t=Get-ScheduledTask -TaskName " + psStr(name) + " -TaskPath " + psStr(taskPath)
+                    + " -ErrorAction Stop;"
+                    + (enabled ? "Enable-ScheduledTask -InputObject $t | Out-Null;"
+                    : "Disable-ScheduledTask -InputObject $t | Out-Null;")
+                    + "$s=[string](Get-ScheduledTask -TaskName " + psStr(name) + " -TaskPath "
+                    + psStr(taskPath) + ").State;"
+                    + "if($s){ if($s -eq 'Disabled'){ 'STATE=disabled' } else { 'STATE=enabled' } } else { 'STATE=' }";
+            ShellSupport.ProbeResult result = run(ps(script));
+            if (result.failed()) {
+                return HostActionVO.fail("计划任务 " + name + " " + verb + "失败" + detail(result));
+            }
+            String out = result.output() == null ? "" : result.output();
+            boolean nowEnabled = out.contains("STATE=enabled");
+            if (nowEnabled == enabled) {
+                return HostActionVO.ok("计划任务 " + name + " 已" + verb + "（回读 "
+                        + (nowEnabled ? "enabled" : "disabled") + "）");
+            }
+            return HostActionVO.fail("计划任务 " + name + " " + verb
+                    + "未生效（回读 " + (out.contains("STATE=") ? out.trim() : "无状态") + "）" + detail(result));
+        }
+        if (source.startsWith("注册表") || source.startsWith("启动文件夹")) {
+            boolean folder = source.startsWith("启动文件夹");
+            boolean machine = location.startsWith("HKLM");
+            boolean view32 = location.toUpperCase(Locale.ROOT).contains("WOW6432NODE");
+            String key = (machine ? "HKLM" : "HKCU")
+                    + ":\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\"
+                    + (folder ? "StartupFolder" : (view32 ? "Run32" : "Run"));
+            // 启动文件夹的审批记录以「完整文件路径」为值名
+            String valueName = folder ? (location + "\\" + name) : name;
+            String script = "$ErrorActionPreference='Stop';$n=" + psStr(valueName) + ";$k=" + psStr(key) + ";"
+                    + "if(-not (Test-Path -LiteralPath $k)){ New-Item -Path $k -Force | Out-Null };"
+                    // 12 字节：第 1 字节最低位为 1 表示停用，0 表示启用
+                    + "$b=[byte[]]@(0,0,0,0,0,0,0,0,0,0,0,0);"
+                    + (enabled ? "$b[0]=2;" : "$b[0]=3;")
+                    + "Set-ItemProperty -LiteralPath $k -Name $n -Value $b -Type Binary;"
+                    + "$v=(Get-Item -LiteralPath $k).GetValue($n);"
+                    + "if($v -is [byte[]] -and $v.Length -gt 0){"
+                    + "if(((($v[0] -band 1) -eq 0) -eq " + (enabled ? "$true" : "$false")
+                    + ")){ 'STATE=ok' } else { 'STATE=mismatch' }"
+                    + "} else { 'STATE=missing' }";
+            ShellSupport.ProbeResult result = run(ps(script));
+            if (result.failed()) {
+                return HostActionVO.fail("启动项 " + name + " " + verb + "失败（写 " + key + " 需要相应权限）"
+                        + detail(result));
+            }
+            String out = result.output() == null ? "" : result.output();
+            if (out.contains("STATE=ok")) {
+                return HostActionVO.ok("启动项 " + name + " 已" + verb + "（回读 " + key + "）");
+            }
+            return HostActionVO.fail("启动项 " + name + " " + verb + "未生效（回读 "
+                    + (out.contains("STATE=mismatch") ? "启用位与期望不一致" : "未读到启用位") + "）" + detail(result));
+        }
+        return HostActionVO.fail("不支持的启动项来源: " + source);
+    }
+
+    /**
+     * 解析启动项 JSON。
+     *
+     * <p>{@code ConvertTo-Json} 对单元素数组会退化成对象，两种形态都要能读；
+     * {@code enabled} 为 JSON {@code null} 时保留 {@code null}（= 目标机没有该状态）。</p>
+     *
+     * @param json 命令输出
+     * @return 启动项列表
+     */
+    private static List<StartupItemVO> parseStartupItems(String json) {
+        List<StartupItemVO> rows = new ArrayList<>();
+        if (json == null || json.isBlank()) {
+            return rows;
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode root = MAPPER.readTree(json);
+            if (root == null) {
+                return rows;
+            }
+            if (root.isArray()) {
+                for (com.fasterxml.jackson.databind.JsonNode node : root) {
+                    addStartupNode(rows, node);
+                }
+            } else if (root.isObject()) {
+                addStartupNode(rows, root);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("解析启动项结果失败: " + e.getMessage(), e);
+        }
+        return rows;
+    }
+
+    /**
+     * 追加一条启动项。
+     *
+     * @param rows 结果列表
+     * @param node JSON 节点
+     */
+    private static void addStartupNode(List<StartupItemVO> rows, com.fasterxml.jackson.databind.JsonNode node) {
+        if (node == null || !node.isObject()) {
+            return;
+        }
+        String name = startupText(node, "name");
+        if (name.isEmpty()) {
+            return;
+        }
+        Boolean enabled = null;
+        com.fasterxml.jackson.databind.JsonNode flag = node.get("enabled");
+        if (flag != null && !flag.isNull()) {
+            if (flag.isBoolean()) {
+                enabled = flag.asBoolean();
+            } else if (flag.isTextual()) {
+                enabled = "true".equalsIgnoreCase(flag.asText().trim());
+            }
+        }
+        rows.add(new StartupItemVO(name,
+                startupText(node, "command"),
+                startupText(node, "source"),
+                enabled,
+                startupText(node, "scope"),
+                startupText(node, "location")));
+    }
+
+    /**
+     * 取 JSON 文本字段。
+     *
+     * @param node  节点
+     * @param field 字段名
+     * @return 文本，缺失返回空串
+     */
+    private static String startupText(com.fasterxml.jackson.databind.JsonNode node, String field) {
+        com.fasterxml.jackson.databind.JsonNode value = node.get(field);
+        return value == null || value.isNull() ? "" : value.asText();
+    }
+
     @Override
     public long handleCount() {
         return firstInt(output(ps("[long]((Get-Process | Measure-Object -Property HandleCount -Sum).Sum)")));
+    }
+
+    /* ---------- 硬件指标（每核占用 / 主频 / 温度 / GPU / 句柄 / 缓存 / 页面文件） ---------- */
+
+    /**
+     * 把硬件脚本（{@link WindowsProfileScripts#HARDWARE} 或概览脚本）的 JSON 填进主机信息视图。
+     *
+     * <p>这些字段全部是「有则更好」：WMI 类与性能计数器按机型存在性不同，缺失或解析失败只让
+     * 对应字段保持 {@code null}，不能影响已经拿到的 CPU% / 内存 / 磁盘等基础字段。</p>
+     *
+     * @param info 主机信息视图
+     * @param json 命令输出（JSON 对象）
+     */
+    static void applyHardwareMetrics(HostInfoVO info, String json) {
+        if (info == null || json == null || json.isBlank()) {
+            return;
+        }
+        try {
+            applyHardwareMetrics(info, MAPPER.readTree(json));
+        } catch (Exception e) {
+            // 硬件字段是可选项：解析不了就当该通道未提供，不把异常抛到画像接口层
+        }
+    }
+
+    /**
+     * 把已解析的硬件 JSON 节点填进主机信息视图。
+     *
+     * @param info 主机信息视图
+     * @param root JSON 对象节点
+     */
+    static void applyHardwareMetrics(HostInfoVO info, com.fasterxml.jackson.databind.JsonNode root) {
+        if (info == null || root == null || !root.isObject()) {
+            return;
+        }
+        com.fasterxml.jackson.databind.JsonNode cores = root.get("cpuCoreUsage");
+        if (cores != null && cores.isArray() && cores.size() > 0) {
+            List<Double> usage = new ArrayList<>(cores.size());
+            for (com.fasterxml.jackson.databind.JsonNode core : cores) {
+                if (core != null && core.isNumber()) {
+                    usage.add(core.asDouble());
+                }
+            }
+            if (!usage.isEmpty()) {
+                info.setCpuCoreUsage(usage);
+            }
+        }
+        info.setCpuFreqMhz(doubleField(root, "cpuFreqMhz"));
+        info.setCpuTempC(doubleField(root, "cpuTempC"));
+        info.setCpuPowerW(doubleField(root, "cpuPowerW"));
+        info.setGpuPercent(doubleField(root, "gpuPercent"));
+        info.setGpuTempC(doubleField(root, "gpuTempC"));
+        info.setGpuPowerW(doubleField(root, "gpuPowerW"));
+        info.setHandleCount(longField(root, "handleCount"));
+        info.setCachedBytes(longField(root, "cachedBytes"));
+        info.setPagefileUsedMb(longField(root, "pagefileUsedMb"));
+        info.setPagefileTotalMb(longField(root, "pagefileTotalMb"));
+    }
+
+    /**
+     * 取 JSON 浮点字段，缺失或 null 返回 {@code null}。
+     *
+     * @param node  JSON 对象
+     * @param field 字段名
+     * @return 数值
+     */
+    private static Double doubleField(com.fasterxml.jackson.databind.JsonNode node, String field) {
+        com.fasterxml.jackson.databind.JsonNode value = node.get(field);
+        return value == null || value.isNull() || !value.isNumber() ? null : value.asDouble();
+    }
+
+    /**
+     * 取 JSON 长整字段，缺失或 null 返回 {@code null}。
+     *
+     * @param node  JSON 对象
+     * @param field 字段名
+     * @return 数值
+     */
+    private static Long longField(com.fasterxml.jackson.databind.JsonNode node, String field) {
+        com.fasterxml.jackson.databind.JsonNode value = node.get(field);
+        return value == null || value.isNull() || !value.isNumber() ? null : value.asLong();
     }
 
     /* ---------- 系统配置（注册表 + 实时统计） ---------- */

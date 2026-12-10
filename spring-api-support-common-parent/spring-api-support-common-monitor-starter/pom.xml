@@ -103,6 +103,12 @@
             <groupId>com.chua</groupId>
             <artifactId>utils-support-prometheus-starter</artifactId>
         </dependency>
+        <!-- tshark 抓包流重组：TsharkCaptureService / TsharkHttpStreamRestorer 的 TcpStreamAssembler
+             等类型来源（源码已于 2026-12-08 入库，依赖此前漏声明导致模块无法编译） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-tshark-starter</artifactId>
+        </dependency>
 
         <!-- 队列与 Socket 广播：queue-starter 内置 socket:push 桥接（SocketQueueBridge）并传递
              socket-starter 的 SocketSessionTemplate；本模块只声明原文转发协议 -->
@@ -122,6 +128,12 @@
             <artifactId>oshi-core</artifactId>
         </dependency>
 
+        <!-- 单元测试：JUnit 5（不引 spring-boot-starter-test，避免把测试栈带进运行期） -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
 
     </dependencies>
 

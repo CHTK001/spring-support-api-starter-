@@ -1,6 +1,7 @@
 package com.chua.starter.ai.support.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.chua.starter.ai.support.entity.SysAiSession;
 import com.chua.starter.ai.support.entity.SysAiSessionSubAgent;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
@@ -307,13 +308,23 @@ public class AiSessionSubAgentService {
      */
     public void finishInvoke(String subSessionId, String userId, String output, String error) {
         SysAiSessionSubAgent row = requireOwnedRow(subSessionId, userId);
+        if (!STATUS_RUNNING.equals(row.getStatus())) {
+            return;
+        }
         boolean failed = error != null && !error.isBlank();
         row.setStatus(failed ? STATUS_FAILED : STATUS_COMPLETED);
         row.setOutput(output == null ? "" : output);
-        if (failed) {
-            row.setError(error);
+        row.setError(failed ? error : null);
+        int updated = subAgentMapper.update(null, new LambdaUpdateWrapper<SysAiSessionSubAgent>()
+                .eq(SysAiSessionSubAgent::getId, row.getId())
+                .eq(SysAiSessionSubAgent::getStatus, STATUS_RUNNING)
+                .set(SysAiSessionSubAgent::getStatus, row.getStatus())
+                .set(SysAiSessionSubAgent::getOutput, row.getOutput())
+                .set(SysAiSessionSubAgent::getError, row.getError())
+                .set(SysAiSessionSubAgent::getUpdateTime, LocalDateTime.now()));
+        if (updated == 0) {
+            return;
         }
-        subAgentMapper.updateById(row);
         Map<String, Object> payload = new LinkedHashMap<>(6);
         payload.put("subSessionId", String.valueOf(row.getId()));
         payload.put("status", row.getStatus());

@@ -173,7 +173,87 @@ public class PosixSshDelegate implements SystemInfoProvider {
         info.setMemoryUsed(parseMemoryUsedMb(host, mac));
         // Linux 磁盘IO / 网络吞吐（KB/s）：两次采样瞬时速率，best-effort
         applyThroughput(host, info, mac);
+        // 每核占用率（/proc/stat 两次采样）：macOS 无 /proc，该字段留空
+        applyCoreUsage(host, info, mac);
         return info;
+    }
+
+    /**
+     * 每逻辑核占用率（仅 Linux）：{@code /proc/stat} 两次采样，按核算 {@code (total-idle)/total}。
+     *
+     * <p>单次采样拿到的是开机以来的累计值，直接用等于把「历史平均占用」当「当前占用」，
+     * 所以必须自付一次 1 秒采样窗口；macOS 没有 {@code /proc}，该方法直接跳过，
+     * 由前端按「通道未提供」显示。</p>
+     *
+     * @param host 目标主机
+     * @param info 待填充的主机信息
+     * @param mac  是否 macOS
+     */
+    private void applyCoreUsage(MsServerHost host, HostInfoVO info, boolean mac) {
+        if (mac) {
+            return;
+        }
+        try {
+            String out = sshCache().exec(host,
+                    "c(){ awk '/^cpu[0-9]+ /{t=$2+$3+$4+$5+$6+$7+$8;i=$5;print $1, t, i}' /proc/stat; };"
+                            + "a=$(c);sleep 1;b=$(c);{ echo \"$a\"; echo '--'; echo \"$b\"; }", 20000);
+            if (out == null || out.isBlank()) {
+                return;
+            }
+            int marker = out.indexOf("\n--");
+            if (marker < 0) {
+                return;
+            }
+            Map<String, long[]> first = coreTicks(out.substring(0, marker));
+            Map<String, long[]> second = coreTicks(out.substring(marker + 3));
+            if (first.isEmpty() || second.isEmpty()) {
+                return;
+            }
+            List<Double> usage = new ArrayList<>(first.size());
+            for (Map.Entry<String, long[]> entry : first.entrySet()) {
+                long[] now = second.get(entry.getKey());
+                if (now == null) {
+                    continue;
+                }
+                long total = now[0] - entry.getValue()[0];
+                long idle = now[1] - entry.getValue()[1];
+                if (total <= 0) {
+                    continue;
+                }
+                long busy = Math.max(0, Math.min(total, total - idle));
+                usage.add(Math.round(busy * 1000.0 / total) / 10.0);
+            }
+            if (!usage.isEmpty()) {
+                info.setCpuCoreUsage(usage);
+            }
+        } catch (Exception ex) {
+            // 采样失败保持 null，前端按「该通道暂不提供」处理
+        }
+    }
+
+    /**
+     * 解析一次 {@code /proc/stat} 采样：每行 {@code cpuN total idle}，按出现顺序保存（cpu0 起）。
+     *
+     * @param text 采样文本
+     * @return 核名 → [累计总时间, 累计空闲时间]
+     */
+    private static Map<String, long[]> coreTicks(String text) {
+        Map<String, long[]> rows = new LinkedHashMap<>();
+        if (text == null || text.isBlank()) {
+            return rows;
+        }
+        for (String line : text.split("\\r?\\n")) {
+            String[] fields = line.trim().split("\\s+");
+            if (fields.length < 3) {
+                continue;
+            }
+            try {
+                rows.put(fields[0], new long[]{Long.parseLong(fields[1]), Long.parseLong(fields[2])});
+            } catch (NumberFormatException ignore) {
+                // 非数字行（如采样标记）直接跳过
+            }
+        }
+        return rows;
     }
 
     /**
@@ -323,7 +403,14 @@ public class PosixSshDelegate implements SystemInfoProvider {
                     p[6],
                     "",
                     p[2].isEmpty() ? "" : p[2].substring(0, 1),
-                    false));
+                    false,
+                    // ps 不提供每进程 IO / GPU / 网络计数，逐 pid 读 /proc/<pid>/io 又是一次进程级开销，
+                    // 故本通道保持 null（前端显示「—」），不填 0 冒充
+                    null,
+                    null,
+                    null,
+                    null,
+                    null));
         }
         // ps -e 为本机全表，无主（父进程已退出）在整表范围判定
         all = ProcessRowVO.markOrphans(all);

@@ -551,9 +551,13 @@ public class AccountChannelModelDirectoryService {
      */
     private Map<String, Object> upstreamModelRow(String id, String name,
                                                  com.fasterxml.jackson.databind.JsonNode item, String platform) {
-        Map<String, Object> m = new LinkedHashMap<>(12);
+        Map<String, Object> m = new LinkedHashMap<>(13);
         m.put("id", id);
         m.put("name", name);
+        // 目录行的 id 才是可调用模型名（OpenAI 兼容网关：id=模型标识、name=展示名，
+        // 如 inferbase 的 id=auto / name=Inferbase Auto - Smart Routing）。这里显式标记，
+        // 批量导入据此把 id 落进 model 列，而不是把展示名写进去导致模型不可调用。
+        m.put("model_key_source", "id");
         m.put("tasks", inferTasks(id));
         m.put("traits", List.of("streaming"));
         // 模型描述：OpenAI 兼容目录（OpenRouter / intern-ai 等）用 description，

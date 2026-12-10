@@ -3,8 +3,10 @@ package com.chua.starter.message.support.mail.impl;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.message.support.mail.MailboxFolder;
+import com.chua.starter.message.support.mail.MailboxAttachment;
 import com.chua.starter.message.support.mail.MailboxMessage;
 import com.chua.starter.message.support.mail.MailboxQuery;
+import com.chua.starter.message.support.mail.MailboxSendRequest;
 import com.chua.starter.message.support.mail.temp.TempMailService;
 import com.chua.starter.account.manage.store.SysAccount;
 import com.chua.starter.message.support.mail.AccountInboxProvider;
@@ -22,11 +24,16 @@ import jakarta.mail.Session;
 import jakarta.mail.Store;
 import jakarta.mail.UIDFolder;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeUtility;
 import jakarta.mail.search.FlagTerm;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -65,6 +72,21 @@ public class EmailInboxProvider implements AccountInboxProvider {
      * 收件箱服务端名（所有 IMAP 服务商统一）
      */
     private static final String INBOX = "INBOX";
+
+    /**
+     * 单张内嵌图体积上限：超过则不做 data URI 转换，正文保留原 {@code cid:} 引用
+     */
+    private static final int MAX_INLINE_IMAGE_BYTES = 512 * 1024;
+
+    /**
+     * 内嵌图总字节上限（base64 后体积约 +33%，避免详情响应体失控）
+     */
+    private static final long MAX_INLINE_TOTAL_BYTES = 4L * 1024 * 1024;
+
+    /**
+     * 单封邮件最多内嵌几张图
+     */
+    private static final int MAX_INLINE_IMAGES = 12;
 
     /**
      * IMAPS 默认端口
@@ -131,6 +153,7 @@ public class EmailInboxProvider implements AccountInboxProvider {
      */
     private static final Map<String, String> ROLE_LABELS = Map.of(
             "INBOX", "收件箱",
+            "ARCHIVE", "归档",
             "SENT", "已发送",
             "DRAFT", "草稿箱",
             "JUNK", "垃圾邮件",
@@ -139,7 +162,7 @@ public class EmailInboxProvider implements AccountInboxProvider {
     /**
      * 文件夹角色顺序（界面展示顺序）
      */
-    private static final List<String> ROLE_ORDER = List.of("INBOX", "SENT", "DRAFT", "JUNK", "TRASH");
+    private static final List<String> ROLE_ORDER = List.of("INBOX", "ARCHIVE", "SENT", "DRAFT", "JUNK", "TRASH");
 
     /**
      * {@inheritDoc}
@@ -535,6 +558,226 @@ public class EmailInboxProvider implements AccountInboxProvider {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean supportsAttachments() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public byte[] attachment(SysAccount account, String secret, String folder, String messageId, int index)
+            throws Exception {
+        String folderName = StringUtils.isBlank(folder) ? INBOX : folder.trim();
+        String id = StringUtils.trimToNull(messageId);
+        if (id == null || index < 0) {
+            return null;
+        }
+        Store store = open(account, secret);
+        Folder current = null;
+        try {
+            current = store.getFolder(folderName);
+            if (current == null || !current.exists()) {
+                return null;
+            }
+            current.open(Folder.READ_ONLY);
+            Message msg = findMessage(current, id);
+            if (msg == null) {
+                return null;
+            }
+            List<Part> parts = new ArrayList<>();
+            collectAttachmentParts(msg, parts);
+            if (index >= parts.size()) {
+                return null;
+            }
+            // 附件不设业务上限（用户主动下载），只为 readBounded 的 max+1 预留余量
+            return readBounded(parts.get(index), Integer.MAX_VALUE - 8);
+        } finally {
+            close(current);
+            close(store);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean supportsMove() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean move(SysAccount account, String secret, String folder, String messageId, String targetFolder)
+            throws Exception {
+        String folderName = StringUtils.isBlank(folder) ? INBOX : folder.trim();
+        String target = StringUtils.trimToNull(targetFolder);
+        String id = StringUtils.trimToNull(messageId);
+        if (id == null || target == null) {
+            return false;
+        }
+        if (target.equalsIgnoreCase(folderName)) {
+            return true;
+        }
+        Store store = open(account, secret);
+        Folder source = null;
+        boolean moved = false;
+        try {
+            source = store.getFolder(folderName);
+            if (source == null || !source.exists()) {
+                return false;
+            }
+            Folder destination = store.getFolder(target);
+            if (destination == null || !destination.exists()) {
+                throw new MessagingException("目标文件夹不存在: " + target);
+            }
+            source.open(Folder.READ_WRITE);
+            Message msg = findMessage(source, id);
+            if (msg == null) {
+                return false;
+            }
+            // 先复制、成功后再打删除标记：复制失败绝不能删原件，否则信就丢了
+            source.copyMessages(new Message[]{msg}, destination);
+            msg.setFlag(Flags.Flag.DELETED, true);
+            moved = true;
+        } finally {
+            closeExpunge(source, moved);
+            close(store);
+        }
+        return moved;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean supportsFlag() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean setFlagged(SysAccount account, String secret, String folder, String messageId, boolean flagged)
+            throws Exception {
+        String folderName = StringUtils.isBlank(folder) ? INBOX : folder.trim();
+        String id = StringUtils.trimToNull(messageId);
+        if (id == null) {
+            return false;
+        }
+        Store store = open(account, secret);
+        Folder current = null;
+        try {
+            current = store.getFolder(folderName);
+            if (current == null || !current.exists()) {
+                return false;
+            }
+            // 改标记必须读写模式：READ_ONLY 下 setFlag 会被服务端拒绝
+            current.open(Folder.READ_WRITE);
+            Message msg = findMessage(current, id);
+            if (msg == null) {
+                return false;
+            }
+            msg.setFlag(Flags.Flag.FLAGGED, flagged);
+            return true;
+        } finally {
+            // 标记即时生效，不 expunge（避免连带删掉别的已打删除标记的邮件）
+            close(current);
+            close(store);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean supportsRaw() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public byte[] raw(SysAccount account, String secret, String folder, String messageId) throws Exception {
+        String folderName = StringUtils.isBlank(folder) ? INBOX : folder.trim();
+        String id = StringUtils.trimToNull(messageId);
+        if (id == null) {
+            return null;
+        }
+        Store store = open(account, secret);
+        Folder current = null;
+        try {
+            current = store.getFolder(folderName);
+            if (current == null || !current.exists()) {
+                return null;
+            }
+            current.open(Folder.READ_ONLY);
+            Message msg = findMessage(current, id);
+            if (msg == null) {
+                return null;
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            msg.writeTo(out);
+            return out.toByteArray();
+        } finally {
+            close(current);
+            close(store);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean supportsDraft() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean saveDraft(SysAccount account, String secret, MailboxSendRequest request) throws Exception {
+        if (request == null) {
+            return false;
+        }
+        Store store = open(account, secret);
+        try {
+            Folder drafts = discover(store).get("DRAFT");
+            if (drafts == null) {
+                throw new MessagingException("该邮箱没有草稿箱文件夹");
+            }
+            MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
+            message.setFrom(new InternetAddress(account.getUsername()));
+            if (StringUtils.isNotBlank(request.getTo())) {
+                message.setRecipients(Message.RecipientType.TO, request.getTo());
+            }
+            if (request.getCc() != null && !request.getCc().isEmpty()) {
+                message.setRecipients(Message.RecipientType.CC,
+                        InternetAddress.parse(String.join(",", request.getCc())));
+            }
+            String subject = request.getSubject() == null ? "" : request.getSubject();
+            message.setSubject(subject, "UTF-8");
+            boolean html = "html".equalsIgnoreCase(request.getContentType());
+            String content = request.getContent() == null ? "" : request.getContent();
+            message.setText(content, "UTF-8", html ? "html" : "plain");
+            message.setSentDate(new Date());
+            message.saveChanges();
+            drafts.appendMessages(new Message[]{message});
+            return true;
+        } finally {
+            close(store);
+        }
+    }
+
+    /**
      * 按消息标识取邮件：UID 优先，其次按序号回退。
      *
      * @param folder    已打开的文件夹
@@ -604,6 +847,9 @@ public class EmailInboxProvider implements AccountInboxProvider {
         String lower = name.toLowerCase();
         if (INBOX.equalsIgnoreCase(name)) {
             return "INBOX";
+        }
+        if (lower.contains("archive") || name.contains("归档")) {
+            return "ARCHIVE";
         }
         if (lower.contains("sent") || name.contains("已发送")) {
             return "SENT";
@@ -718,15 +964,25 @@ public class EmailInboxProvider implements AccountInboxProvider {
         }
         view.setSentAt(sent == null ? null : sent.getTime());
         view.setUnread(!msg.isSet(Flags.Flag.SEEN));
+        view.setFlagged(msg.isSet(Flags.Flag.FLAGGED));
+        view.setMessageSize(msg.getSize());
+        view.setMessageId(headerId(msg, "Message-ID"));
+        String parentId = headerId(msg, "In-Reply-To");
+        view.setThreadKey(parentId != null ? parentId : view.getMessageId());
+        Address[] replyTo = msg.getReplyTo();
+        if (replyTo != null && replyTo.length > 0) {
+            view.setReplyTo(addresses(replyTo));
+        }
 
         Body body = new Body();
-        readBody(msg, body);
+        readBody(msg, body, withContent);
         String rich = body.html != null ? body.html : body.text;
         view.setContentType(body.html != null ? "html" : "text");
         view.setPreview(summary(rich));
         view.setContent(withContent ? rich : null);
         view.setAttachments(body.attachments);
         view.setHasAttachment(!body.attachments.isEmpty());
+        view.setInlineImages(body.inlineImages.isEmpty() ? null : body.inlineImages);
         return view;
     }
 
@@ -749,17 +1005,27 @@ public class EmailInboxProvider implements AccountInboxProvider {
     }
 
     /**
-     * 递归解析正文与附件名。
+     * 递归解析正文、附件元数据与内嵌图。
      *
-     * @param part 邮件部件
-     * @param body 采集结果
+     * <p>内嵌图只在取详情（{@code collectInline=true}）时转成 data URI：列表一页
+     * 20 封，每封都解一遍图会把响应体与耗时一起放大；列表只登记附件名。</p>
+     *
+     * @param part          邮件部件
+     * @param body          采集结果
+     * @param collectInline 是否把内嵌图转成 data URI
      * @throws MessagingException 协议异常
      * @throws IOException        读取异常
      */
-    private void readBody(Part part, Body body) throws MessagingException, IOException {
-        String fileName = part.getFileName();
-        if (StringUtils.isNotBlank(fileName)) {
-            body.attachments.add(fileName);
+    private void readBody(Part part, Body body, boolean collectInline) throws MessagingException, IOException {
+        // 正文内嵌图（Content-ID + image/*）不列进附件，改为随正文带回
+        if (isInlineImage(part)) {
+            if (collectInline) {
+                collectInlineImage(part, body);
+            }
+            return;
+        }
+        if (isAttachmentPart(part)) {
+            body.attachments.add(attachmentOf(part, fileNameOf(part), body.attachments.size()));
         }
         if (part.isMimeType("text/html")) {
             if (body.html == null) {
@@ -777,15 +1043,221 @@ public class EmailInboxProvider implements AccountInboxProvider {
             Multipart multipart = (Multipart) part.getContent();
             for (int i = 0; i < multipart.getCount(); i++) {
                 BodyPart child = multipart.getBodyPart(i);
-                readBody(child, body);
+                readBody(child, body, collectInline);
             }
             return;
         }
         if (part.isMimeType("message/rfc822")) {
             Object nested = part.getContent();
             if (nested instanceof Part nestedPart) {
-                readBody(nestedPart, body);
+                readBody(nestedPart, body, collectInline);
             }
+        }
+    }
+
+    /**
+     * 收集附件部件（与 {@link #readBody} 同一判定与同一遍历顺序）。
+     *
+     * <p>下载按 {@code index} 定位，因此两处必须共用 {@link #isAttachmentPart} /
+     * {@link #isInlineImage}，任何一处单独改判定都会让序号错位、下错附件。</p>
+     *
+     * @param part 邮件部件
+     * @param out  收集结果
+     * @throws MessagingException 协议异常
+     * @throws IOException        读取异常
+     */
+    private void collectAttachmentParts(Part part, List<Part> out) throws MessagingException, IOException {
+        if (isInlineImage(part)) {
+            return;
+        }
+        if (isAttachmentPart(part)) {
+            out.add(part);
+        }
+        if (part.isMimeType("multipart/*")) {
+            Multipart multipart = (Multipart) part.getContent();
+            for (int i = 0; i < multipart.getCount(); i++) {
+                collectAttachmentParts(multipart.getBodyPart(i), out);
+            }
+            return;
+        }
+        if (part.isMimeType("message/rfc822")) {
+            Object nested = part.getContent();
+            if (nested instanceof Part nestedPart) {
+                collectAttachmentParts(nestedPart, out);
+            }
+        }
+    }
+
+    /**
+     * 是否正文内嵌图：带 {@code Content-ID} 且是图片。
+     *
+     * @param part 邮件部件
+     * @return 内嵌图返回 {@code true}
+     * @throws MessagingException 协议异常
+     */
+    private boolean isInlineImage(Part part) throws MessagingException {
+        return contentId(part) != null && part.isMimeType("image/*");
+    }
+
+    /**
+     * 是否附件：有文件名且不是容器部件。
+     *
+     * @param part 邮件部件
+     * @return 附件返回 {@code true}
+     * @throws MessagingException 协议异常
+     */
+    private boolean isAttachmentPart(Part part) throws MessagingException {
+        return !part.isMimeType("multipart/*") && fileNameOf(part) != null;
+    }
+
+    /**
+     * 取 {@code Content-ID}（去掉尖括号）。
+     *
+     * @param part 邮件部件
+     * @return 去掉尖括号的 Content-ID；没有返回 {@code null}
+     * @throws MessagingException 协议异常
+     */
+    private String contentId(Part part) throws MessagingException {
+        String[] values = part.getHeader("Content-ID");
+        if (values == null || values.length == 0 || values[0] == null) {
+            return null;
+        }
+        return StringUtils.trimToNull(values[0].replace("<", "").replace(">", ""));
+    }
+
+    /**
+     * 取消息头里的第一个消息标识（去尖括号，多段只取第一段）。
+     *
+     * <p>{@code References} 是多行折叠头，按空白切开只取第一段即可拿到会话根；
+     * {@code In-Reply-To} 理论上只有一段，同样按该规则处理。</p>
+     *
+     * @param msg  邮件
+     * @param name 头名（{@code Message-ID} / {@code In-Reply-To}）
+     * @return 消息标识；缺失返回 {@code null}
+     * @throws MessagingException 协议异常
+     */
+    private String headerId(Message msg, String name) throws MessagingException {
+        String[] values = msg.getHeader(name);
+        if (values == null || values.length == 0) {
+            return null;
+        }
+        for (String value : values) {
+            if (StringUtils.isBlank(value)) {
+                continue;
+            }
+            String first = value.trim().split("\\s+")[0].replace("<", "").replace(">", "");
+            if (StringUtils.isNotBlank(first)) {
+                return first;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 取附件文件名（解 RFC 2047 编码，解不开就原样返回）。
+     *
+     * @param part 邮件部件
+     * @return 文件名；没有返回 {@code null}
+     * @throws MessagingException 协议异常
+     */
+    private String fileNameOf(Part part) throws MessagingException {
+        String raw = StringUtils.trimToNull(part.getFileName());
+        if (raw == null) {
+            return null;
+        }
+        try {
+            return MimeUtility.decodeText(raw);
+        } catch (Exception e) {
+            return raw;
+        }
+    }
+
+    /**
+     * 组装附件元数据。
+     *
+     * @param part     邮件部件
+     * @param fileName 已解码的文件名
+     * @param index    下载序号
+     * @return 附件元数据
+     * @throws MessagingException 协议异常
+     */
+    private MailboxAttachment attachmentOf(Part part, String fileName, int index) throws MessagingException {
+        MailboxAttachment attachment = new MailboxAttachment();
+        attachment.setIndex(index);
+        attachment.setName(fileName);
+        attachment.setContentType(contentType(part));
+        attachment.setSize(part.getSize());
+        return attachment;
+    }
+
+    /**
+     * 取 MIME 类型（去掉 {@code ; charset=...} 参数）。
+     *
+     * @param part 邮件部件
+     * @return MIME 类型；未知时回落 {@code application/octet-stream}
+     * @throws MessagingException 协议异常
+     */
+    private String contentType(Part part) throws MessagingException {
+        String type = part.getContentType();
+        if (StringUtils.isBlank(type)) {
+            return "application/octet-stream";
+        }
+        int semicolon = type.indexOf(';');
+        String base = semicolon > 0 ? type.substring(0, semicolon) : type;
+        return base.trim().toLowerCase();
+    }
+
+    /**
+     * 把内嵌图转成 data URI 放进采集结果。
+     *
+     * <p>体积超限、张数超限或读取失败都只跳过这一张：正文里保留原 {@code cid:}
+     * 引用，表现为裂图，不影响其它内容阅读。</p>
+     *
+     * @param part 邮件部件
+     * @param body 采集结果
+     * @throws MessagingException 协议异常
+     * @throws IOException        读取异常
+     */
+    private void collectInlineImage(Part part, Body body) throws MessagingException, IOException {
+        if (body.inlineImages.size() >= MAX_INLINE_IMAGES) {
+            return;
+        }
+        String cid = contentId(part);
+        if (cid == null || body.inlineImages.containsKey(cid)) {
+            return;
+        }
+        byte[] data;
+        try {
+            data = readBounded(part, MAX_INLINE_IMAGE_BYTES);
+        } catch (Exception e) {
+            log.debug("[mailbox] 内嵌图读取失败: cid={}, error={}", cid, e.getMessage());
+            return;
+        }
+        if (data == null || data.length == 0 || body.inlineBytes + data.length > MAX_INLINE_TOTAL_BYTES) {
+            return;
+        }
+        body.inlineBytes += data.length;
+        body.inlineImages.put(cid,
+                "data:" + contentType(part) + ";base64," + Base64.getEncoder().encodeToString(data));
+    }
+
+    /**
+     * 读取部件内容，超过上限直接返回 {@code null}（先看声明大小，再按上限截断读取）。
+     *
+     * @param part 邮件部件
+     * @param max  允许的最大字节数
+     * @return 内容；超限返回 {@code null}
+     * @throws MessagingException 协议异常
+     * @throws IOException        读取异常
+     */
+    private byte[] readBounded(Part part, int max) throws MessagingException, IOException {
+        int declared = part.getSize();
+        if (declared > max) {
+            return null;
+        }
+        try (InputStream in = part.getInputStream()) {
+            byte[] data = in.readNBytes(max + 1);
+            return data.length > max ? null : data;
         }
     }
 
@@ -1010,8 +1482,18 @@ public class EmailInboxProvider implements AccountInboxProvider {
         private String html;
 
         /**
-         * 附件名
+         * 附件元数据（按遍历顺序，下标即下载序号）
          */
-        private final List<String> attachments = new ArrayList<>();
+        private final List<MailboxAttachment> attachments = new ArrayList<>();
+
+        /**
+         * 正文内嵌图：Content-ID → data URI
+         */
+        private final Map<String, String> inlineImages = new LinkedHashMap<>();
+
+        /**
+         * 已收集的内嵌图字节数（用于总量上限）
+         */
+        private long inlineBytes;
     }
 }

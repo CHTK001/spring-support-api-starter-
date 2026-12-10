@@ -1509,7 +1509,69 @@ public class SysAiModelMetricsService {
         if (!locked.contains("function_calling") && r.getToolCall() != null) {
             uw.set(SysAiModelMetrics::getFunctionCalling, r.getToolCall());
         }
+        // Artificial Analysis 富指标：只补非空（目录源没有这些字段，不能把它们清空）
+        setIfNotLocked(uw, locked, "intelligence_index", SysAiModelMetrics::getIntelligenceIndex, bd(r.getIntelligenceIndex()));
+        setIfNotLocked(uw, locked, "intelligence_index_estimated", SysAiModelMetrics::getIntelligenceIndexEstimated, r.getIntelligenceIndexEstimated());
+        setIfNotLocked(uw, locked, "hle_score", SysAiModelMetrics::getHleScore, bd(r.getHleScore()));
+        setIfNotLocked(uw, locked, "omniscience_index", SysAiModelMetrics::getOmniscienceIndex, bd(r.getOmniscienceIndex()));
+        setIfNotLocked(uw, locked, "omniscience_accuracy", SysAiModelMetrics::getOmniscienceAccuracy, bd(r.getOmniscienceAccuracy()));
+        setIfNotLocked(uw, locked, "omniscience_non_hallucination", SysAiModelMetrics::getOmniscienceNonHallucination, bd(r.getOmniscienceNonHallucination()));
+        setIfNotLocked(uw, locked, "gpqa_score", SysAiModelMetrics::getGpqaScore, bd(r.getGpqaScore()));
+        setIfNotLocked(uw, locked, "aime25_score", SysAiModelMetrics::getAime25Score, bd(r.getAime25Score()));
+        setIfNotLocked(uw, locked, "livecodebench_score", SysAiModelMetrics::getLivecodebenchScore, bd(r.getLivecodebenchScore()));
+        setIfNotLocked(uw, locked, "scicode_score", SysAiModelMetrics::getScicodeScore, bd(r.getScicodeScore()));
+        setIfNotLocked(uw, locked, "ifbench_score", SysAiModelMetrics::getIfbenchScore, bd(r.getIfbenchScore()));
+        setIfNotLocked(uw, locked, "critpt_score", SysAiModelMetrics::getCritptScore, bd(r.getCritptScore()));
+        setIfNotLocked(uw, locked, "mmmu_pro_score", SysAiModelMetrics::getMmmuProScore, bd(r.getMmmuProScore()));
+        setIfNotLocked(uw, locked, "tau2_score", SysAiModelMetrics::getTau2Score, bd(r.getTau2Score()));
+        setIfNotLocked(uw, locked, "tau_banking_score", SysAiModelMetrics::getTauBankingScore, bd(r.getTauBankingScore()));
+        setIfNotLocked(uw, locked, "lcr_score", SysAiModelMetrics::getLcrScore, bd(r.getLcrScore()));
+        setIfNotLocked(uw, locked, "terminalbench_hard_score", SysAiModelMetrics::getTerminalbenchHardScore, bd(r.getTerminalbenchHardScore()));
+        setIfNotLocked(uw, locked, "terminal_bench21_score", SysAiModelMetrics::getTerminalBench21Score, bd(r.getTerminalBench21Score()));
+        setIfNotLocked(uw, locked, "terminal_bench40_score", SysAiModelMetrics::getTerminalBench40Score, bd(r.getTerminalBench40Score()));
+        setIfNotLocked(uw, locked, "automation_bench_score", SysAiModelMetrics::getAutomationBenchScore, bd(r.getAutomationBenchScore()));
+        setIfNotLocked(uw, locked, "gdpval_normalized_score", SysAiModelMetrics::getGdpvalNormalizedScore, bd(r.getGdpvalNormalizedScore()));
+        setIfNotLocked(uw, locked, "briefcase_score", SysAiModelMetrics::getBriefcaseScore, bd(r.getBriefcaseScore()));
+        setIfNotLocked(uw, locked, "harvey_lab_score", SysAiModelMetrics::getHarveyLabScore, bd(r.getHarveyLabScore()));
+        setIfNotLocked(uw, locked, "apex_agents_score", SysAiModelMetrics::getApexAgentsScore, bd(r.getApexAgentsScore()));
+        setIfNotLocked(uw, locked, "itbench_sre_score", SysAiModelMetrics::getItbenchSreScore, bd(r.getItbenchSreScore()));
+        setIfNotLocked(uw, locked, "elo", SysAiModelMetrics::getElo, bd(r.getElo()));
+        setIfNotLocked(uw, locked, "cost_per_task", SysAiModelMetrics::getCostPerTask, bd(r.getCostPerTask()));
+        setIfNotLocked(uw, locked, "output_speed_tps", SysAiModelMetrics::getOutputSpeedTps, bd(r.getOutputSpeedTps()));
+        setIfNotLocked(uw, locked, "latency_first_token_seconds", SysAiModelMetrics::getLatencyFirstTokenSeconds, bd(r.getLatencyFirstTokenSeconds()));
+        setIfNotLocked(uw, locked, "json_mode", SysAiModelMetrics::getJsonMode, r.getJsonMode());
+        setIfNotLocked(uw, locked, "openai_compatible", SysAiModelMetrics::getOpenaiCompatible, r.getOpenaiCompatible());
+        if (!locked.contains("icon_url") && r.getIconUrl() != null && !r.getIconUrl().isBlank()) {
+            uw.set(SysAiModelMetrics::getIconUrl, r.getIconUrl());
+        }
         uw.set(SysAiModelMetrics::getUpdateTime, now);
+    }
+
+    /**
+     * 非空才写入更新语句（Artificial Analysis 指标体系；空值表示该源未提供，不清空）。
+     *
+     * @param uw     更新包装器
+     * @param locked 锁定字段集合
+     * @param field  字段名
+     * @param col    列函数
+     * @param value  值（null 跳过）
+     * @param <V>    值类型
+     */
+    private static <V> void setIfNotLocked(LambdaUpdateWrapper<SysAiModelMetrics> uw, Set<String> locked,
+                                           String field, SFunction<SysAiModelMetrics, V> col, V value) {
+        if (value != null && !locked.contains(field)) {
+            uw.set(col, value);
+        }
+    }
+
+    /**
+     * Double → BigDecimal（保留 null）。
+     *
+     * @param value 原值
+     * @return BigDecimal 或 null
+     */
+    private static BigDecimal bd(Double value) {
+        return value == null ? null : BigDecimal.valueOf(value);
     }
 
     /**
@@ -1619,6 +1681,39 @@ public class SysAiModelMetricsService {
         e.setReasoning(r.getReasoning());
         e.setImageInput(hasModality(r, "image"));
         e.setFunctionCalling(r.getToolCall());
+        // Artificial Analysis 富指标（缺项留空，不伪造）
+        e.setIntelligenceIndex(bd(r.getIntelligenceIndex()));
+        e.setIntelligenceIndexEstimated(r.getIntelligenceIndexEstimated());
+        e.setHleScore(bd(r.getHleScore()));
+        e.setOmniscienceIndex(bd(r.getOmniscienceIndex()));
+        e.setOmniscienceAccuracy(bd(r.getOmniscienceAccuracy()));
+        e.setOmniscienceNonHallucination(bd(r.getOmniscienceNonHallucination()));
+        e.setGpqaScore(bd(r.getGpqaScore()));
+        e.setAime25Score(bd(r.getAime25Score()));
+        e.setLivecodebenchScore(bd(r.getLivecodebenchScore()));
+        e.setScicodeScore(bd(r.getScicodeScore()));
+        e.setIfbenchScore(bd(r.getIfbenchScore()));
+        e.setCritptScore(bd(r.getCritptScore()));
+        e.setMmmuProScore(bd(r.getMmmuProScore()));
+        e.setTau2Score(bd(r.getTau2Score()));
+        e.setTauBankingScore(bd(r.getTauBankingScore()));
+        e.setLcrScore(bd(r.getLcrScore()));
+        e.setTerminalbenchHardScore(bd(r.getTerminalbenchHardScore()));
+        e.setTerminalBench21Score(bd(r.getTerminalBench21Score()));
+        e.setTerminalBench40Score(bd(r.getTerminalBench40Score()));
+        e.setAutomationBenchScore(bd(r.getAutomationBenchScore()));
+        e.setGdpvalNormalizedScore(bd(r.getGdpvalNormalizedScore()));
+        e.setBriefcaseScore(bd(r.getBriefcaseScore()));
+        e.setHarveyLabScore(bd(r.getHarveyLabScore()));
+        e.setApexAgentsScore(bd(r.getApexAgentsScore()));
+        e.setItbenchSreScore(bd(r.getItbenchSreScore()));
+        e.setElo(bd(r.getElo()));
+        e.setCostPerTask(bd(r.getCostPerTask()));
+        e.setOutputSpeedTps(bd(r.getOutputSpeedTps()));
+        e.setLatencyFirstTokenSeconds(bd(r.getLatencyFirstTokenSeconds()));
+        e.setJsonMode(r.getJsonMode());
+        e.setOpenaiCompatible(r.getOpenaiCompatible());
+        e.setIconUrl(r.getIconUrl());
         e.setSource(SOURCE);
         e.setCreateTime(now);
         e.setUpdateTime(now);

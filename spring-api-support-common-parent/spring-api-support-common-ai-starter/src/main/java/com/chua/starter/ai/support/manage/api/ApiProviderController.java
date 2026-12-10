@@ -954,6 +954,7 @@ public class ApiProviderController {
             case "tokenrhythm" -> "基元律动余额";
             case "qianfan" -> "百度千帆控制台余额";
             case "copilot" -> "GitHub Copilot 配额";
+            case "coarena" -> "Coarena 每日额度";
             default -> kind;
         };
     }
@@ -4145,6 +4146,9 @@ public class ApiProviderController {
         m.put("openrouter", new ProtocolPreset("openrouter", "https://openrouter.ai/api/v1"));
         // TokenRouter：OpenAI 兼容聚合网关（/v1/models 实测 160 个模型）；前端模板 id tokenrouter
         m.put("tokenrouter", new ProtocolPreset("tokenrouter", "https://api.tokenrouter.com/v1"));
+        // Coarena Model API：OpenAI 兼容（/api/v1），Anthropic 兼容（/api）同一把 Key；
+        // 默认端点取 OpenAI 侧。免费档每天有美元额度，付费档回 402 payment_required
+        m.put("coarena", new ProtocolPreset("coarena", "https://coarena.ai/api/v1"));
         m.put("poe", new ProtocolPreset("poe", "https://api.poe.com/v1"));
         m.put("ppio", new ProtocolPreset("ppio", "https://api.ppinfra.com/v3/openai"));
         m.put("modelscope", new ProtocolPreset("modelscope", "https://api-inference.modelscope.cn/v1"));

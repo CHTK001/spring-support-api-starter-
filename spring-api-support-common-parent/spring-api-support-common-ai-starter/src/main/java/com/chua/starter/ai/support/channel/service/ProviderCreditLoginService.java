@@ -1101,10 +1101,20 @@ public class ProviderCreditLoginService {
             session.localWindow = true;
             liveSessions.put(sessionToken, session);
             startLiveReaperIfAbsent();
-            Thread worker = new Thread(() -> awaitLiveToken(session),
-                    "credit-live-local-" + sessionToken.substring(0, 8));
-            worker.setDaemon(true);
-            worker.start();
+            ThreadPoolExecutor localWorker = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+                    new LinkedBlockingQueue<>(), runnable -> {
+                Thread thread = new Thread(runnable,
+                        "credit-live-local-" + sessionToken.substring(0, 8));
+                thread.setDaemon(true);
+                return thread;
+            });
+            localWorker.execute(() -> {
+                try {
+                    awaitLiveToken(session);
+                } finally {
+                    localWorker.shutdown();
+                }
+            });
             log.info("[credit-live-login] 供应商 {} 本机弹窗登录窗口已就绪: {}", entity.getProviderId(), sessionToken);
             return new LiveLoginHandle(true, "已在服务器本机弹出浏览器窗口，请直接在该窗口完成上游门户登录",
                     sessionToken, null, 0, loginUrl, LiveLoginHandle.MODE_LOCAL);
@@ -1680,13 +1690,17 @@ public class ProviderCreditLoginService {
                 liveSessions.remove(session.token);
             }
         }
-        // 常驻浏览器空闲回收：没有进行中的会话且超过空闲时长时释放进程
-        long idleSince = liveEngineIdleSince;
-        if (LIVE_ENGINE_IDLE_SECONDS > 0 && idleSince > 0 && liveEngine != null
-                && System.currentTimeMillis() - idleSince > LIVE_ENGINE_IDLE_SECONDS * 1000L
-                && !hasPendingLiveSession()) {
-            closeLiveEngineQuietly();
-            log.info("[credit-live-login] 空闲超过 {}s，已释放常驻登录浏览器", LIVE_ENGINE_IDLE_SECONDS);
+        // 常驻浏览器空闲回收：没有进行中的会话时开始计时，超过空闲时长释放进程。
+        // 注意：liveEngineIdleSince 只有这里会写入有效时间戳（会话启动/关闭时清零），
+        // 否则回收分支的 idleSince > 0 恒不成立，浏览器会一直留到 JVM 退出。
+        if (LIVE_ENGINE_IDLE_SECONDS > 0 && liveEngine != null && !hasPendingLiveSession()) {
+            long idleSince = liveEngineIdleSince;
+            if (idleSince <= 0) {
+                liveEngineIdleSince = System.currentTimeMillis();
+            } else if (System.currentTimeMillis() - idleSince > LIVE_ENGINE_IDLE_SECONDS * 1000L) {
+                closeLiveEngineQuietly();
+                log.info("[credit-live-login] 空闲超过 {}s，已释放常驻登录浏览器", LIVE_ENGINE_IDLE_SECONDS);
+            }
         }
     }
 

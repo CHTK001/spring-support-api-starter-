@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -28,7 +27,11 @@ public class AcmeChallengeService {
     /**
      * 定时清理过期的验证信息
      */
-    private final ScheduledExecutorService cleaner = Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService cleaner = new java.util.concurrent.ScheduledThreadPoolExecutor(1, r -> {
+        Thread thread = new Thread(r, "acme-challenge-cleaner");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     /**
      * 验证信息过期时长（分钟）。
