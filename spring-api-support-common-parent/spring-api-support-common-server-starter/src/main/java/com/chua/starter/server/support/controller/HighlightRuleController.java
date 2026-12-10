@@ -60,7 +60,7 @@ public class HighlightRuleController {
     @PostMapping
     public ReturnResult<MsServerHighlightRule> create(@RequestBody MsServerHighlightRule rule) {
         rule.setId(null);
-        return ReturnResult.ok((Object)this.service.save(rule));
+        return ReturnResult.ok(this.service.save(rule));
     }
 
     @Operation(summary="更新规则")
@@ -68,7 +68,7 @@ public class HighlightRuleController {
     @PutMapping(value={"/{id}"})
     public ReturnResult<MsServerHighlightRule> update(@PathVariable Long id, @RequestBody MsServerHighlightRule rule) {
         rule.setId(id);
-        return ReturnResult.ok((Object)this.service.save(rule));
+        return ReturnResult.ok(this.service.save(rule));
     }
 
     @Operation(summary="删除规则")

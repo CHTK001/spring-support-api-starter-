@@ -21,6 +21,8 @@ import com.chua.starter.account.manage.service.impl.SysAccountCookieServiceImpl;
 import com.chua.starter.account.manage.service.impl.SysAccountCreditConfigServiceImpl;
 import com.chua.starter.account.manage.service.impl.SysAccountSecretServiceImpl;
 import com.chua.starter.account.manage.service.impl.ManageAccountServiceImpl;
+import com.chua.starter.account.manage.mailbox.MailboxAccountSelectionAdapter;
+import com.chua.starter.account.manage.mailbox.MailboxCredentialResolverAdapter;
 import com.chua.starter.account.manage.service.impl.SysLoginAccountServiceImpl;
 import com.chua.starter.account.manage.support.AccountApiExceptionAdvice;
 import lombok.extern.slf4j.Slf4j;
@@ -85,7 +87,10 @@ import javax.sql.DataSource;
                         AccountEventController.class,
                         AccountEventSseService.class,
                         // 消息模块实时事件桥接：新邮件/新短信经 SSE 推送到账号页
-                        AccountRealtimeEventListener.class
+                        AccountRealtimeEventListener.class,
+                        // 邮件域契约实现：把账号台账映射成邮件域视图并交付凭据（email-starter 声明契约）
+                        MailboxCredentialResolverAdapter.class,
+                        MailboxAccountSelectionAdapter.class
                 })
 )
 @MapperScan({
