@@ -204,6 +204,16 @@
 - **实例删除有守卫**：`DELETE /v2/service/instances/{id}` 在 running 或 `enabled=1` 时返回 `{ok:false,error:"请先停止该服务实例，再删除"}`（HTTP 200），必须 stop 后再删。
 - **管理端点响应被 advice 包成 `{code,data:{...}}`**：探针判 `ok`/`error` 必须读 `data`，读顶层 `ok`（恒 true = 请求成功）会把「守卫拒绝」误判成「删除成功」。
 - **免费 reasoning 模型低 `max_tokens` 只出 reasoning、`content=""`**：`finish_reason=stop` 但正文空，CLI/对话断言给 **512** 才稳定出字；这不是协议解析缺陷。
+- **端点开关的路径归属（复验 42/42 定版）**：`/v1/models` 与 `/v1/models/{id}` 由 `OpenAiChatCompletionsFilter` 与 `ClaudeMessagesFilter` **两个过滤器共注册**，都读 `models_enabled`；`/v1/messages/count_tokens` 与 `/v1/messages` 同读 `claude_enabled`；`/v1beta/models` **按方法拆**——GET 清单读 `models_enabled`、POST `:generateContent`/`streamGenerateContent` 读 `gemini_enabled`；`/responses` 别名与 `/v1/responses` 同读 `responses_enabled`。开关彼此独立，关一个不影响其它；全程请求时读库，**不需要重启实例**。
+- **`enabled` 不是 `PUT /v2/service/instances/{id}` 的可写字段**：它只由 `/start`（置 1）与 `/stop`（置 0）维护，PUT 里传 `enabled` 会被忽略（返回 `ok:true` 但值不变）。要停服务用 stop，别指望 PUT。**PUT 是「只改传了的键」，但只覆盖 7 个端点开关。**
+
+## 幂等口径：一律用 `IdempotentFlow`（2026-12-10 定版）
+
+- **唯一入口**：`com.chua.common.support.task.idempotent.IdempotentFlow`（utils-common）。形态 `IdempotentFlow.of(scene).ttl(Duration).provider("kv"|"lock"|"memory").execute(businessKey, () -> doWrite())`；重复/处理中返回 `null`，`isProcessed(key)` 查完成态。**不要在业务里手写「先查后写」或 Redis `setNx`**。
+- **三种提供者语义**：`memory` 仅单实例；`kv` 靠 `KvEngine.supportsCompareAndSet()` 原子抢占（JDBC 实现无 CAS，退化为非严格判定）；跨实例并发必须用 `lock`（`DefaultIdempotentProvider.lock("object"|"redis", waitMillis)`）。参考实现 `PaymentIdempotentSupport`（支付域门面，按场景缓存 provider）。
+- **失败必须释放**：`execute` 内部在任务抛异常时 `release`，所以失败可重试；`complete` 才写 DONE。不要把业务异常在 action 里吞掉后正常返回——那会把失败记成完成。
+- **真链路探针**：`temp/gw-prompt-accept/probe/src/probe/gwprompt/IdempotentFlowProbe.java` + `run-idempotent-probe.ps1`（11/11：memory 4、kv 真实 MySQL 4、lock 同键、lock 10 并发只执行一次、场景隔离）。kv 用 `sys_support_kv` 表，探针按前缀删键，表若本次创建则删。
+- **服务实例 / AppKey 管理写接口目前没有幂等键**：重复 `POST /v2/service/instances` 会建出两条同名实例（实测过）。要补就在控制器用 `IdempotentFlow.of("service-instance:create").execute(instanceName, ...)`；**验收脚本必须先按名称查存在即复用**，否则反复跑一定堆重复行。
 
 ## 提交
 
