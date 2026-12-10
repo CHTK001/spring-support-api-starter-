@@ -448,7 +448,7 @@ public class PosixSshDelegate implements SystemInfoProvider {
                 state = "active".equalsIgnoreCase(p[2]) ? "RUNNING" : "STOPPED";
                 pid = 0L;
             }
-            all.add(new ServiceRowVO(name, name, state, "", pid));
+            all.add(new ServiceRowVO(name, name, null, state, "", pid));
         }
         return pageOf(all, page, pageSize);
     }

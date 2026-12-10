@@ -955,6 +955,7 @@ public class ApiProviderController {
             case "qianfan" -> "百度千帆控制台余额";
             case "copilot" -> "GitHub Copilot 配额";
             case "coarena" -> "Coarena 每日额度";
+            case "runcrate" -> "Runcrate 官方余额";
             default -> kind;
         };
     }

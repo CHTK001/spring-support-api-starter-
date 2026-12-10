@@ -75,11 +75,23 @@ public final class RowNormalizer {
             return null;
         }
         ServiceRowVO vo = new ServiceRowVO(name,
-                first(text(row, "displayName", "DisplayName", "description", "Description"), name),
+                first(text(row, "displayName", "DisplayName"), name),
+                emptyToNull(text(row, "description", "Description")),
                 serviceState(row),
                 serviceStartType(row),
                 number(row, "pid", "PID", "processId", "ProcessId"));
         return vo;
+    }
+
+    /**
+     * 空串转 null：描述列大量来源给空串，统一折成 null 让前端按「未采集」展示。
+     *
+     * @param text 原始文本
+     * @return 空白时返回 null
+     */
+    private static String emptyToNull(String text) {
+        String trimmed = text == null ? "" : text.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**

@@ -322,6 +322,11 @@ public class AccountChannelCreditProviderService {
         if (isCoarenaProvider(entity)) {
             kinds.add("coarena");
         }
+        // Runcrate 官方余额：GET /v1/credits 返回 credits.balance（USD）+ 累计已用 / 额度上限 /
+        // 免费档 / 每分钟限流，Bearer rc_ Key 直读；只对 Runcrate 站点有意义，放通用探测之前
+        if (isRuncrateProvider(entity)) {
+            kinds.add("runcrate");
+        }
         // PPIO 派欧云余额：计费域 api.ppio.com 与模型网关 api.ppinfra.com 不同主域，
         // 登记表 sameOrigin 兜底不可用，走专用实现；只对 PPIO 官方站点有意义，
         // 放通用探测之前
@@ -641,7 +646,7 @@ public class AccountChannelCreditProviderService {
                 || isModelScopeProvider(entity) || isZaiProvider(entity)
                 || isOpenRouterProvider(entity) || isOpencodeProvider(entity)
                 || isPpioProvider(entity) || isAnthropicProvider(entity) || isXaiProvider(entity)
-                || isCoarenaProvider(entity) || isMossProvider(entity)) {
+                || isCoarenaProvider(entity) || isMossProvider(entity) || isRuncrateProvider(entity)) {
             return "official";
         }
         // 官方站点但没有可用的官方余额接口：不当中转站，一个请求都不发。
@@ -1118,6 +1123,24 @@ public class AccountChannelCreditProviderService {
         }
         String host = hostOf(entity.getBaseUrl());
         return host != null && ("coarena.ai".equals(host) || host.endsWith(".coarena.ai"));
+    }
+
+    /**
+     * 是否是 Runcrate 站点：只有它自己的 {@code /v1/credits} 余额口径。
+     *
+     * <p>平台名含 runcrate，或上游域名为 {@code api.runcrate.ai} / {@code *.runcrate.ai}。</p>
+     *
+     * @param entity 供应商
+     * @return Runcrate 站点为 true
+     */
+    public static boolean isRuncrateProvider(SysAccountChannel entity) {
+        String platform = entity.getPlatform() == null
+                ? "" : entity.getPlatform().trim().toLowerCase(Locale.ROOT);
+        if (platform.contains("runcrate")) {
+            return true;
+        }
+        String host = hostOf(entity.getBaseUrl());
+        return host != null && ("runcrate.ai".equals(host) || host.endsWith(".runcrate.ai"));
     }
 
     /**

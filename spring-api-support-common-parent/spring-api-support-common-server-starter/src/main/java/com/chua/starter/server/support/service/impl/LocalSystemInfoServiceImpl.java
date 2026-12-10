@@ -695,6 +695,7 @@ public class LocalSystemInfoServiceImpl implements LocalSystemInfoService {
                 result.add(new ServiceRowVO(
                         s.getName(),
                         firstText(s.getName(), ""),
+                        null,
                         s.getState().name().toUpperCase(Locale.ROOT),
                         "",
                         s.getProcessID()));
