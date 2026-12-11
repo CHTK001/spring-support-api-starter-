@@ -97,9 +97,17 @@ public class PaymentQrCodeServiceImpl implements PaymentQrCodeService {
             setting.setWidth(320);
             setting.setHeight(320);
             setting.setCodeLevel(com.chua.common.support.lang.qr.CodeLevel.M);
+            com.chua.common.support.lang.qr.CodePointSetting point = new com.chua.common.support.lang.qr.CodePointSetting();
+            point.setCodePoint(com.chua.common.support.lang.qr.CodePointStyle.RECTANGLE);
+            point.setCodePointColor("#102030");
+            setting.setCodePointSetting(point);
+            com.chua.common.support.lang.qr.CodeEyeSetting eye = new com.chua.common.support.lang.qr.CodeEyeSetting();
+            eye.setCodeEye(com.chua.common.support.lang.qr.CodeEyeStyle.CIRCLE);
+            eye.setCodeEyeColor("#102030");
+            setting.setCodeEyeSetting(eye);
             com.chua.common.support.lang.qr.AbstractQrCode qrCode = com.chua.common.support.spi.ServiceProvider
                     .of(com.chua.common.support.lang.qr.AbstractQrCode.class)
-                    .getNewExtension((String) null, setting);
+                    .getNewExtension("zxing", setting);
             if (qrCode == null) {
                 throw new PaymentException("未安装二维码渲染实现（utils-support-zxing-starter）");
             }
