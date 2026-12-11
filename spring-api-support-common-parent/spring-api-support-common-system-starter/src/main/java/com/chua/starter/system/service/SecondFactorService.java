@@ -55,23 +55,61 @@ public class SecondFactorService {
         if (!properties.enabled()) {
             return null;
         }
-        String phone = user.getSysUserPhone();
-        if (phone == null || !phone.matches("^1[3-9]\\d{9}$")) {
-            throw new IllegalStateException("账号未绑定可用手机号，请联系管理员配置二次认证");
-        }
-        if (!verifyCodeService.configured(properties.channel())) {
-            throw new IllegalStateException("二次认证短信渠道未配置或不可用");
+        String channel = properties.channel();
+        String target = resolveTarget(user, channel);
+        if (!verifyCodeService.configured(channel)) {
+            throw new IllegalStateException("二次认证" + ("EMAIL".equals(channel) ? "邮箱" : "短信") + "渠道未配置或不可用");
         }
         String token = UUID.randomUUID().toString() + UUID.randomUUID();
         long expiresAt = System.currentTimeMillis() + properties.ttl().toMillis();
-        Pending pending = new Pending(user.getSysUserId(), tenantId, properties.channel(), phone,
+        Pending pending = new Pending(user.getSysUserId(), tenantId, channel, target,
                 authType, ext, expiresAt, 0, false);
         if (!storage.engine().compareAndSet(key(token), null, Json.toJson(pending), properties.ttl())) {
             throw new IllegalStateException("二次认证挑战创建失败，请重新登录");
         }
         publish(pending, SecondFactorEvent.Phase.CHALLENGED);
-        return new SecondFactorChallenge(token, pending.channel(), "****" + phone.substring(phone.length() - 4),
+        return new SecondFactorChallenge(token, channel, maskTarget(target, channel),
                 expiresAt, verifyProperties.length());
+    }
+
+    /**
+     * 按渠道取投递目标。
+     *
+     * <p>SMS 取已绑定手机号、EMAIL 取已绑定邮箱；目标缺失或格式不合法时明确拒绝，
+     * <b>不做跨渠道降级</b>——把 OTP 发到用户没预期的位置比拒绝登录更危险。</p>
+     *
+     * @param user    账号
+     * @param channel 渠道（SMS / EMAIL）
+     * @return 投递目标
+     */
+    private String resolveTarget(SysUser user, String channel) {
+        if ("EMAIL".equals(channel)) {
+            String email = user.getSysUserEmail();
+            if (StringUtils.isBlank(email) || !email.trim().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                throw new IllegalStateException("账号未绑定可用邮箱，请先在个人中心绑定邮箱或联系管理员");
+            }
+            return email.trim();
+        }
+        String phone = user.getSysUserPhone();
+        if (phone == null || !phone.matches("^1[3-9]\\d{9}$")) {
+            throw new IllegalStateException("账号未绑定可用手机号，请联系管理员配置二次认证");
+        }
+        return phone;
+    }
+
+    /**
+     * 脱敏展示：邮箱保留首字符与域名，手机号保留后四位。
+     *
+     * @param target  投递目标
+     * @param channel 渠道
+     * @return 脱敏串
+     */
+    private String maskTarget(String target, String channel) {
+        if ("EMAIL".equals(channel)) {
+            int at = target.indexOf('@');
+            return at <= 0 ? "****" : target.charAt(0) + "****" + target.substring(at);
+        }
+        return "****" + target.substring(target.length() - 4);
     }
 
     /**
@@ -84,7 +122,7 @@ public class SecondFactorService {
         if (pending == null || pending.processing()) {
             return ReturnResult.error("二次认证已失效，请重新登录");
         }
-        ReturnResult<VerifyCodeSentVO> result = verifyCodeService.send(pending.channel(), biz(token), pending.target());
+        ReturnResult<VerifyCodeSentVO> result = verifyCodeService.send(pending.channel(), biz(token), pending.target(), true);
         if (result.isOk()) {
             publish(pending, SecondFactorEvent.Phase.CODE_SENT);
         }

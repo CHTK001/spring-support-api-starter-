@@ -41,6 +41,11 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
     /** 不可预测的数字验证码随机源。 */
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    /**
+     * 字母数字混排字符集（去掉易混淆的 0/O/1/I），供二次认证这类人工抄录场景使用。
+     */
+    private static final String LETTER_DIGITS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
     /** 引擎按配置 Bean 名选择，空配置使用默认类型装配。 */
     private final VerifyCodeStorage storage;
     /** 共用配置。 */
@@ -192,10 +197,14 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
     }
 
     /** @return 配置长度的数字验证码，保留前导零 */
-    private String randomCode() {
+    private String randomCode(boolean letters) {
         StringBuilder builder = new StringBuilder(properties.length());
         for (int i = 0; i < properties.length(); i++) {
-            builder.append(RANDOM.nextInt(10));
+            if (letters) {
+                builder.append(LETTER_DIGITS.charAt(RANDOM.nextInt(LETTER_DIGITS.length())));
+            } else {
+                builder.append(RANDOM.nextInt(10));
+            }
         }
         return builder.toString();
     }

@@ -84,14 +84,24 @@ public class SpeedTestServiceImpl implements SpeedTestService {
     private static final String OOKLA_SERVERS_API = "https://www.speedtest.net/api/js/servers?engine=js&limit=100";
 
     /**
-     * speedtest.cn 三网节点清单（电信/联通/移动/教育/华数，每日更新）。
+     * speedtest.cn 分运营商节点清单目录（电信/联通/移动各一份，每日更新）。
      *
      * <p>Ookla 公共 API 2026-12 起中国只剩 2 个电信节点，联通/移动已下架；
-     * 这份清单按运营商列出可用节点（{@code host/city/operator} 三列），
+     * 该仓库按运营商各维护一份清单（{@code telecom.csv}/{@code unicom.csv}/{@code mobile.csv}，
+     * 含 {@code host/city} 列）。用文件本身代表运营商（比 operator 列可靠），
      * 与 Ookla 节点合并后由 provider 运行期自动识别协议（Ookla / speedtest.cn）。</p>
      */
-    private static final String CN_NODES_CSV =
-            "https://raw.githubusercontent.com/spiritLHLS/speedtest.cn-CN-ID/main/CN.csv";
+    private static final String CN_NODES_BASE =
+            "https://raw.githubusercontent.com/spiritLHLS/speedtest.cn-CN-ID/main/";
+
+    /**
+     * 分运营商节点清单文件名 → 运营商名
+     */
+    private static final String[][] CN_CARRIER_FILES = {
+            {"telecom.csv", "电信"},
+            {"unicom.csv", "联通"},
+            {"mobile.csv", "移动"}
+    };
 
     /**
      * Ookla 接口超时（秒）
