@@ -165,4 +165,22 @@ public class PaymentGlobalConfig {
      * 预支付剩余阈值：剩余低于预付金额的该比例时结束服务并退还剩余（默认 0.2000）
      */
     private java.math.BigDecimal prepayRemainThreshold;
+
+    @TableField("pay_global_config_withdraw_mode")
+    /**
+     * 提现模式：CUSTOM-仅自定义额度 FULL-仅全额提现 BOTH-两者都可（默认）
+     */
+    private String withdrawMode;
+
+    @TableField("pay_global_config_withdraw_single_limit")
+    /**
+     * 全局单笔提现上限（商户未配置限额时兜底）
+     */
+    private java.math.BigDecimal withdrawSingleLimit;
+
+    @TableField("pay_global_config_withdraw_daily_limit")
+    /**
+     * 全局日累计提现上限（商户未配置限额时兜底）
+     */
+    private java.math.BigDecimal withdrawDailyLimit;
 }

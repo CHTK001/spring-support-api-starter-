@@ -277,6 +277,14 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           */
         requireWalletEnabledMerchant(dto.merchantId());
 
+          /**
+           * 校验商户/全局限额：审批链与直扣链共用同一口径（单笔 + 当日累计）
+           * @param dto.merchantId() 商户标识
+           * @param dto.userId() 用户标识
+           * @param dto.amount() 提现金额
+           */
+        walletLimitService.validateWithdrawLimit(dto.merchantId(), dto.userId(), dto.amount());
+
         String idempotentKey = "payment:idempotent:wallet:WITHDRAW_FREEZE:" + dto.merchantId() + ":" + dto.userId() + ":" + bizNo;
         if (!idempotentTemplate.tryAcquire(idempotentKey, 10, TimeUnit.MINUTES)) {
             throw new PaymentException("请求正在处理中，请勿重复提交");

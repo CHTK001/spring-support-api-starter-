@@ -20,6 +20,14 @@ public interface WalletLimitService {
     MerchantWalletLimit getLimit(Long merchantId);
 
     /**
+     * 解析生效的提现限额：商户配置优先，商户未配置的项回落全局配置。
+     *
+     * @param merchantId 商户标识
+     * @return 生效的提现限额（null / <=0 表示不限制）
+     */
+    com.chua.payment.support.vo.WithdrawLimits resolveWithdrawLimits(Long merchantId);
+
+    /**
      * 保存或更新限额配置。
      * @param limit 限额配置
      */

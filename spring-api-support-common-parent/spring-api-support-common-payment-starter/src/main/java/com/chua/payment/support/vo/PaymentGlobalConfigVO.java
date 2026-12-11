@@ -17,6 +17,9 @@ import java.time.LocalDateTime;
  * @param couponDeductWithdrawable      优惠券抵扣是否可提现
  * @param paymentAmountAlwaysVisible    金额是否始终明文展示：true-明文 false-脱敏
  * @param alipay                        支付宝接入参数（平台默认值）
+ * @param withdrawMode                  提现模式：CUSTOM / FULL / BOTH
+ * @param withdrawSingleLimit           全局单笔提现上限（商户未配置时兜底）
+ * @param withdrawDailyLimit            全局日累计提现上限（商户未配置时兜底）
  * @param updatedAt                     更新时间
  * @author CH
  * @since 4.0.0
@@ -35,6 +38,9 @@ public record PaymentGlobalConfigVO(
         AlipaySettingsVO alipay,
         Boolean prepayEnabled,
         java.math.BigDecimal prepayRemainThreshold,
+        String withdrawMode,
+        java.math.BigDecimal withdrawSingleLimit,
+        java.math.BigDecimal withdrawDailyLimit,
         LocalDateTime updatedAt) implements Serializable {
 
     private static final long serialVersionUID = 1L; // 序列化版本uid

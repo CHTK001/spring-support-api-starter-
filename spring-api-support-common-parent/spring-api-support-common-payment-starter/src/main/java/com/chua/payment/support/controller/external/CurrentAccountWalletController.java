@@ -13,11 +13,16 @@ import com.chua.payment.support.dto.WalletWithdrawDTO;
 import com.chua.payment.support.entity.WalletAccountLog;
 import com.chua.payment.support.entity.WalletOrder;
 import com.chua.payment.support.entity.WalletWithdrawApproval;
+import com.chua.payment.support.enums.WithdrawMode;
+import com.chua.payment.support.service.PaymentGlobalConfigService;
 import com.chua.payment.support.service.WalletAccountService;
+import com.chua.payment.support.service.WalletLimitService;
 import com.chua.payment.support.service.WalletOrderService;
 import com.chua.payment.support.service.WalletWithdrawApprovalService;
 import com.chua.payment.support.support.PaymentAccountPrincipalResolver;
 import com.chua.payment.support.vo.WalletAccountVO;
+import com.chua.payment.support.vo.WithdrawConfigVO;
+import com.chua.payment.support.vo.WithdrawLimits;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -64,6 +69,14 @@ public class CurrentAccountWalletController {
        * 登录主体解析器
        */
     private final PaymentAccountPrincipalResolver principalResolver;
+    /**
+     * 支付全局配置服务（提现模式与全局兜底限额）
+     */
+    private final PaymentGlobalConfigService paymentGlobalConfigService;
+    /**
+     * 钱包限额服务（生效提现限额）
+     */
+    private final WalletLimitService walletLimitService;
 
     @GetMapping
       /**
@@ -132,6 +145,30 @@ public class CurrentAccountWalletController {
         return PageResultUtils.ok(page);
     }
 
+    @GetMapping("/withdraw-config")
+      /**
+       * 当前账户的提现配置（模式、生效限额、可提现余额）
+       * @param request 请求
+       * @param merchantId 商户标识
+       * @return 提现配置
+      */
+    public ReturnResult<WithdrawConfigVO> withdrawConfig(HttpServletRequest request,
+                                                         @RequestParam Long merchantId) {
+        Long userId = principalResolver.resolveUserId(request);
+        if (userId == null) {
+            return ReturnResult.error("401", "未获取到当前账户");
+        }
+        WalletAccountVO account = walletAccountService.getAccount(merchantId, userId);
+        BigDecimal couponFrozen = walletAccountService.couponFrozenAmount(merchantId, userId);
+        BigDecimal withdrawable = account.availableBalance().subtract(couponFrozen)
+                .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        WithdrawLimits limits = walletLimitService.resolveWithdrawLimits(merchantId);
+        WithdrawMode mode = WithdrawMode.parse(paymentGlobalConfigService.getConfigEntity().getWithdrawMode());
+        return ReturnResult.ok(new WithdrawConfigVO(mode.name(), limits.singleLimit(), limits.dailyLimit(),
+                account.availableBalance().setScale(2, RoundingMode.HALF_UP),
+                couponFrozen.setScale(2, RoundingMode.HALF_UP), withdrawable));
+    }
+
     @PostMapping("/withdraw")
       /**
        * 提现
@@ -157,17 +194,25 @@ public class CurrentAccountWalletController {
 
           // 强校验：用户标识与操作者强制等于当前用户（record 不可变，下方重建实例覆盖）
 
-          // 优惠券抵扣提现校验（券抵扣部分默认不可提现，口径与账户列表一致）
+          // 可提现额度 = 可用余额 - 券抵扣冻结（券抵扣部分默认不可提现，口径与账户列表一致）
         BigDecimal couponFrozen = walletAccountService.couponFrozenAmount(dto.merchantId(), userId);
-        if (couponFrozen.signum() > 0) {
-            WalletAccountVO account = walletAccountService.getAccount(dto.merchantId(), userId);
-            BigDecimal maxWithdrawable = account.availableBalance().subtract(couponFrozen);
-            if (maxWithdrawable.compareTo(BigDecimal.ZERO) < 0) {
-                maxWithdrawable = BigDecimal.ZERO;
-            }
-            if (dto.amount().compareTo(maxWithdrawable) > 0) {
-                return ReturnResult.error("优惠券抵扣部分不可提现，可提现金额为：" + maxWithdrawable.setScale(2, RoundingMode.HALF_UP));
-            }
+        WalletAccountVO account = walletAccountService.getAccount(dto.merchantId(), userId);
+        BigDecimal maxWithdrawable = account.availableBalance().subtract(couponFrozen);
+        if (maxWithdrawable.compareTo(BigDecimal.ZERO) < 0) {
+            maxWithdrawable = BigDecimal.ZERO;
+        }
+
+          // 提现模式：CUSTOM 仅自定义额度 / FULL 仅全额 / BOTH 两者都可（默认）
+        WithdrawMode withdrawMode = WithdrawMode.parse(
+                paymentGlobalConfigService.getConfigEntity().getWithdrawMode());
+        if (withdrawMode == WithdrawMode.FULL && dto.amount().compareTo(maxWithdrawable) != 0) {
+            return ReturnResult.error("全局配置为仅全额提现，请提取全部可提现金额："
+                    + maxWithdrawable.setScale(2, RoundingMode.HALF_UP));
+        }
+        if (dto.amount().compareTo(maxWithdrawable) > 0) {
+            String reason = couponFrozen.signum() > 0
+                    ? "优惠券抵扣部分不可提现，可提现金额为：" : "提现金额超过可提现余额：";
+            return ReturnResult.error(reason + maxWithdrawable.setScale(2, RoundingMode.HALF_UP));
         }
 
           // 生成提现流水号

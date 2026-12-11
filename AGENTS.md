@@ -187,6 +187,25 @@
 - 钱包确认业务链：`walletAccountService.pay` 真实扣余额 → `paymentOrderService.paySuccess` 置 PAID，外层 `PaymentIdempotentSupport`（scene `payment:qrcode:wallet`，key=订单号）防重放；订单状态守卫保证已 PAID 不可重复确认。真机验收 12 项全过，详见 `D:\ch\验收报告\05-支付钱包\待支付订单扫码支付验收.md`。
 - 194 部署：`D:\payment\lib` 除替换 payment/aliyun 两个 jar，还须新增 6 个 zxing 相关依赖 jar（utils-support-zxing-starter / zxing core+javase / qrcode-plugin / base-plugin / qrcode-utils），否则运行期 SPI 落空；启动须 WMI 脱离会话执行 `start-payment.ps1`。
 
+## 优惠券抵扣冻结与提现口径（2026-12-11 定版）
+
+- **全局开关**：`pay_global_config.coupon_deduct_withdrawable`（DDL 默认 **0** = 券抵扣部分不可提现，对应用户要求的「券使用部分默认冻结」）。为 1 时不做冻结。提现没有「全部提现」模式，也没有全局提现额度配置；金额由用户自填，只受商户级 `pay_merchant_wallet_limit`（单笔/日累计）约束。
+- **不可提现金额只能有一处推导**：`WalletAccountService#couponFrozenAmount(merchantId, userId)`（实现 `WalletAccountServiceImpl#couponFrozenByUser`）。账户列表「可提现余额」与提现校验必须共用它，禁止各自算一遍。
+- **`pay_wallet_account.coupon_frozen_amount` 是死列**（全仓无写入点，只有读与展示）：999999 历史残留 30 让列表可提现显示 70（真实 100）。页面上的「券冻结」由订单实时推导后填充，不要再读该列。
+- **统计口径与 `CouponServiceImpl#restoreByOrder` 对齐**：排除 `CANCELLED` / `TIMEOUT` / `FAILED`，排除「`REFUNDED` 且 `paid_amount>0` 且 `refund_amount>=paid_amount`」，只统计 `discount_amount>0`。旧实现不过滤状态，券已退回的订单仍永久占用额度，是真实缺陷（提交 `333995e94`）。
+- **断言口径**：`ReturnResult.error` 返回 **HTTP 200** + `success=false`，负路径断言必须看 `success` 与文案，不能只看状态码。真机验收 6/6 与券规则 5/5 见 `D:\ch\验收报告\05-支付钱包\待支付订单扫码支付验收.md` §九。
+
+## 提现全局配置（2026-12-11 定版）
+
+- **三个全局配置项**（`pay_global_config`，V4.0 增量 DDL，默认值即现网口径）：`withdraw_mode`（`CUSTOM` 仅自定义额度 / `FULL` 仅全额 / `BOTH` 两者都可，**默认 BOTH**）、`withdraw_single_limit`（默认 50）、`withdraw_daily_limit`（默认 200）。`0` 表示该项不限制。
+- **生效限额只有一个来源**：`WalletLimitService#resolveWithdrawLimits(merchantId)` —— 商户 `pay_merchant_wallet_limit` 优先，**商户未配置（NULL）的项才回落全局**；`validateWithdrawLimit` 与 `GET /account/wallet/withdraw-config` 共用它，禁止各算一套。
+- **审批链必须校验限额（2026-12-11 修复的真实缺陷）**：`freezeForWithdraw` 原先完全不调 `validateWithdrawLimit`，自助提现可以绕开单笔/日累计（只有旧直扣 `withdraw` 校验）。现在申请即校验，两条链同口径。
+- **当日累计按净额**：冻结记 `WITHDRAW`、取消/驳回记 `WITHDRAW_CANCEL`，`getTodayAmount` 对提现取差额并 `max(0)`，否则「申请后退款」会把当日额度占满（实测把 200 打满后 1 元都提不出）。
+- **模式校验在控制器**：`FULL` 时金额必须等于可提现余额（`可用 - 券冻结`），否则回「全局配置为仅全额提现，请提取全部可提现金额：X」；超额回「优惠券抵扣部分不可提现…」或「提现金额超过可提现余额…」。
+- **前端**：全局配置页「支付体验与提现规则」段新增提现模式（ReSegmented 三选一）与两个全局限额；钱包详情「提现」弹窗在模式非 CUSTOM 时显示「全部提现」快捷（填入可提现余额），`FULL` 下金额只读并预填。`withdraw-config` 端点给用户端渲染入口用（模式/生效限额/可提现余额）。
+- **坑**：`MerchantWalletLimit` 的缓存是 5 分钟 TTL，**直改库不会立刻生效**（事务内读取绕过缓存所以校验用的是新值，但 `withdraw-config` 会读旧值）；验收要么走 `PUT /merchant/{id}/wallet-limit`（提交后失效缓存），要么接受首次读旧值。`saveOrUpdate` 用 `updateById`，**NULL 字段不会写库**——想清空商户提现限额只能删行后重新插入（插入同样跳过 NULL 列，落到 DDL 默认 NULL）。
+- 真机验收 20/20（默认值/商户优先/FULL 拦截与全额通过/商户缺失回落全局/超全局单笔被拒）+ 前端 7/7（配置页三字段往返、提现弹窗「全部提现」填 96.00），见报告 §十。
+
 ## 服务实例网关：端点级开关与价格端点（2026-12-10）
 
 - **开关粒度 = 一个接口一个开关**（`chat/responses/claude/systemone/gemini/models/pricing` 七个），不再是「协议族」整块开关；关掉的端点回 **404 `endpoint_disabled`**（不是 403——客户端把 403 当鉴权失败会死磕重试）。旧 `openai_enabled`/`cc_enabled` 已迁移删列（`V7.7__init_all_ai.sql`，幂等 `information_schema` 守卫；openai → chat+responses+models，cc → claude+models）。
@@ -234,7 +253,7 @@
   - **`planId` 仍未参与计价**：按套餐打折/包量没有产品规格，未实现；扣费只看用量成本与价目表。
   - 真链路验收：`temp/gw-prompt-accept/gw-billing.mjs`（12/12）+ `gw-billguard.mjs`（7/7）+ `seed-pricing-for.ps1`；注意 PowerShell 参数别写 `-In/-Out`（自动变量会被覆盖成空值，导致 BigDecimal 构造失败）。
   - 门户单测 `AppKeyQuotaGateTest`（7 项）钉住守卫语义；改这段前先跑它。整模块 surefire 157/157、`@Test` 数与 `run` 数必须相等（不等即有用例被静默跳过）。
-- **供应商余额端点断言要跟随实证，不要写死旧 URL（2026-12-11）**：`ProviderCreditEndpoints` 的 mistral 条目已按真实 key 实测改为 `/v1/billing/budget`（`subscription` 只回 `plan_name`、没有 `credit_balance`，不能当余额源）。`ProviderOfficialSiteTest` 曾因此红；修法是让测试跟上实证端点并在注释写明依据，不是把登记表改回旧值。
+- **供应商余额端点/换算比例断言要跟随实证，不要写死旧值（2026-12-11）**：`ProviderCreditEndpoints` 的 mistral 条目已按真实 key 实测改为 `/v1/billing/budget`（`subscription` 只回 `plan_name`、没有 `credit_balance`，不能当余额源）；Moss 积分兜底是 `available_points / 20`（定价页实测 1 元 = 20 积分），不是 `/100`。`ProviderOfficialSiteTest` 与 `MossCreditQueryProviderTest` 都曾因此红；修法是让测试跟上实证并写明依据，**不是把实现改回旧值**。跑完贴 `Tests run/Failures/Errors/Skipped`，`Skipped` 必须能逐条解释（本仓 credit 用例用 `assumeTrue` 等真实凭据，属设计内跳过）。
 
 ## Agent 管理与运行时热重载（2026-12-10 定版）
 
@@ -245,7 +264,8 @@
 - **缺渠道/模型属调用方可修正的错误，必须 400 `INVALID_PARAM`**（`stageManagedAgent` 已包成 `ApiException(INVALID_PARAM, "启用 Agent 前请选择渠道和模型")`）；若线上回 `500 INTERNAL_ERROR`，先怀疑部署版落后于源码，不要改源码去迁就。
 - **构建失败不得影响在跑的实例**：装配在事务内完成、提交后才切换，验收要断言失败前后 `createdAt` 未变。
 - **Agent 管理页依赖 4 个较新的只读端点**：`/api/agents/runtime/providers|configured|baseline|names`。旧部署的 `ApiAgentRuntimeController` 只有 `list/status/create/interrupt/interruptAll/destroy`，页面会拿不到引擎目录与基线配置（404）——这不是前端缺陷，是部署版落后；验收前先确认这 4 个端点可用。
-- 验收报告：`D:\ch\验收报告\Agent管理与运行时热重载验收.md`（热重载 8 场景 + 运维/A-A-模型/编排/删除共 17 项真实链路断言、D1 缺陷定案）；探针 `temp/agent-accept/matrix.ps1`。
+- **保存/注册走 `mode:SINGLE` 能力路由，后端瞬时不可用时会报成「能力缺失」（2026-12-11 实测，注意区分）**：`rebuildAgent`/`register` 调 `AgentProviderFactory.createAgent(preferred, required={mode:SINGLE}, allowFallback)`，候选来自 `capabilityCandidates()` → `providers()` **逐个实例化每个实现**并读 `supportedFeatures()`，实例化失败会被吞成「available=false + features=[]」。所以 194 出现瞬时不可用窗口（同轮读取接口还 502）时，保存会返回 `400 INVALID_PARAM`：显式引擎是「不满足所需能力 mode:SINGLE，且不允许切换实现」，自动模式是「…且没有其它可用实现」——**这不是真缺能力**：窗口恢复后同一 `PUT /managed/{id}` 与 `POST /register` 均 200。排查口径：连续采样 `GET /api/agents/runtime/providers`（`agentscope`/`opencode-server` 应恒为 `available=true` 且含 `mode:SINGLE`，只有 `router` 不含），再用 API 直接 `register` 对照；`serverReady` 不可作为判据（该端点走 `installationAvailability()`，`serverReady` 硬编码 false，会话级 server 由各 Agent 自启）；`POST /engine/prepare` 的 `started=true` 后 2 秒回落、`reason=null` 属可观测性缺口。
+- 验收报告：`D:\ch\验收报告\Agent管理与AgentManager热重载验收.md`（热重载 8 场景 + 17 项真实链路断言 + §七 页面逐控件 97/97）；探针 `temp/agent-accept/matrix.ps1`、`temp/agent-accept/run-all-with-vite.ps1` 与 `test/ai-console/agent-accept.mjs`。
 
 ## 提交
 
@@ -279,7 +299,14 @@
 - **Speedtest 系 HTTP 协议的可行性（2026-12-10 实测+协议破解）**：speedtest.cn 的测速是**纯 HTTP**，且已逆向出完整参数：`GET /download?r=<随机浮点>&size=<字节数>`（**`size` 必须带**，不带只回 8 字节文本 `download`）、`POST /upload?r=<随机浮点>` + `Content-Type: application/octet-stream` + 二进制 body、`GET /hello`（延迟，回 `hello v3.5.5`）；WS（`wss://node-x:51090/ws`）只跑 `PING/PONG` 测延迟不测带宽。协议细节记录在 `docs/speedtest-cn-http-protocol.md`。节点来源：`spiritLHLS/speedtest.cn-CN-ID`（每日更新，三网 CSV 含 `downloadUrl/uploadUrl/pingUrl`）或 Playwright 打开 speedtest.cn 抓 `node-*` 域名。实测：电信节点 20MB/1.45s ≈ 115~187 Mbps、上传 ~14 Mbps 全链路通；但抓到的 10 个节点里仅 4 个能建连、1 个跑满，**存活率约 40%，必须运行期探测**。网页默认 6 并发连接对冲 TCP 慢启动。逆向手法：Playwright 监听 `page.on('websocket')` 拿节点清单 → 逐 chunk 下载前端 JS → grep `?size=` / `"POST"` / `download_base_url` 定位 `chunk/31.*.js` 里的拼装代码。iperf3 协议的联通/移动公共节点确认不存在（全球清单 145 台仅电信 5 台），三网互联网测速走本协议。
 - **代码可直接对接的是标准 Ookla 协议，不是 speedtest.cn 私有 `?size=` 协议（2026-12-11 实证，更正上条口径）**：电信节点同时兼容标准 Ookla 端点——延迟 `GET /speedtest/latency.txt`、下载 `GET /speedtest/random4000x4000.jpg`（31.6 MB，另有 350/1000/2000/5000 各档）、上传 `POST /speedtest/upload.php`（`application/octet-stream`）。**无签名、无 `?size=`、无鉴权**，`curl` 与 Java `HttpClient` 直接可用。实测 `115.169.22.22:8080` 单线程 **452.5 Mbps**。Ookla 官方节点 API `https://www.speedtest.net/api/js/servers?engine=js&limit=100` 返回含 `url/host/sponsor/country/id/distance` 的 JSON，但 2026-12-11 实测中国只剩 2 个（电信上海 `speedtest1.online.sh.cn:8080` id=3633、昆山杜克 `speedtest.dukekunshan.edu.cn:8080`），**联通/移动已从公共列表下架**（`search=China Unicom/China Mobile` 全 0，按坐标搜也拿不到）。联通/移动的 Ookla 域名（`beijing.unicomtest.com`、`5g.shunicomtest.com`、`speedtest.jsqiuying.com`、`speedtest1.sc.chinamobile.com` 等 10 个）实测全部 `000`（TCP 不通）。**360 自带的三网节点抓得到 IP 但用不了**：它们按来源白名单放行，第三方 `curl` 一律 openresty 403（连 `/` 根路径都 403），裸 TCP 服务端不主动发数据，换 Host/UA 无效——别把 360 的 IP 当可用目标。
 - **测速门户落地口径**：互联网目标按「标准 Ookla 协议」实现（比 speedtest.cn 私有协议更通用、无需签名），节点池从 Ookla API 拉取并**运行期探活**（`/speedtest/latency.txt` 200 才纳入）；电信可用，联通/移动无公开节点时明确显示「无可用端点」，不得伪造数据，也不得改用 360 的私有 IP。
-- **Ookla 测速已实现并真实链路验收（2026-12-11）**：`com.chua.starter.monitor.support.speedtest.OoklaSpeedTestProvider`（`@Spi(value="ookla", order=-10)`，monitor 模块 `META-INF/extensions/com.chua.common.support.nativeapi.SpeedTestProvider`，别名 `ookla`）。**内网与互联网按目标类型分流**：`SpeedTestServiceImpl.run` 把目标拆成 LAN / INTERNET 两组，LAN 走 `namedProvider("native")`（iperf3），INTERNET 走 `namedProvider("ookla")`；`capability()` 也改成「任一实现可用即可用」。**不能只用 `NativeServices.get()`**——它返回优先级最高的单一实现（iperf3 order 0 > ookla -10），互联网目标会被错误地交给 iperf3。真实链路（`115.169.22.22:8080`）：**下载 477.37 Mbps / 上传 167.48 Mbps / 延迟 13.9~17.2 ms**，`status=SUCCESS`。门户测试 `OoklaSpeedTestProviderTest` **7/7**（本地 HttpServer 桩：下载/上传正吞吐、403 判失败不伪造、TOTAL 汇总、不可达不抛异常、空目标被契约拒绝、能力版本）。跑法同既有口径，`-Dmaven.test.skip=false -DskipTests=false`。
+- **Ookla 测速已实现并真实链路验收（2026-12-11，双协议 + 三网节点源）**：`com.chua.starter.monitor.support.speedtest.OoklaSpeedTestProvider`（`@Spi(value="ookla", order=-10)`，monitor 模块 `META-INF/extensions/com.chua.common.support.nativeapi.SpeedTestProvider`，别名 `ookla`）。**内网与互联网按目标类型分流**：`SpeedTestServiceImpl.run` 把目标拆成 LAN / INTERNET 两组，LAN 走 `namedProvider("native")`（iperf3），INTERNET 走 `namedProvider("ookla")`；`capability()` 也改成「任一实现可用即可用」。**不能只用 `NativeServices.get()`**——它返回优先级最高的单一实现（iperf3 order 0 > ookla -10），互联网目标会被错误地交给 iperf3。
+  - **同一 provider 内自动识别两种协议 + http/https**：`detectEndpoint()` 按「https+speedtest.cn → http+Ookla → https+Ookla → http+speedtest.cn」顺序探测，命中即锁定 base（含 scheme）。电信公共节点是 `http://host:8080` + 标准 Ookla 端点（`/speedtest/latency.txt`、`/speedtest/random2000x2000.jpg`、`POST /speedtest/upload.php`）；联通/移动是 `https://node-x.speedtest.cn:51090` + speedtest.cn 私有端点（`/hello`、`/download?r=&size=`、`/upload?r=`）。**51090 是 HTTPS 端口，用 http 明文连必超时**。
+  - **下载必须流式读取 + 硬超时**：`fetchBytes` 在 `fetchPool`（守护线程）里 `sendAsync(ofInputStream)` → 按心跳 `budgetMillis` 读循环累加字节；外层 `task.get(budget+3s)` 硬超时后 `cancel` 返回已累计字节。**不能 `ofByteArray` 等完整 body**：低速节点经常忽略 `size` 固定回 2MB+、且中途直接掐断 TLS 流（`BUFFER_UNDERFLOW`），等完整 body 会一直超时；curl 能测就是「读到超时即结算」。中途 `IOException`（掐断）把已读字节照算，不判整次失败。单次预算 = 剩余时长（下限 1.5s），不能强制 8s 否则一次请求吃掉整个测量窗口。
+  - **节点源合并三网**：默认 `speedtest.internet.source=ookla` 时 `loadOoklaCsv()` 合并两处——Ookla 公共 API（2026-12 起中国只剩 2 个电信节点）+ `spiritLHLS/speedtest.cn-CN-ID/main/CN.csv`（三网清单，`host/city/operator` 列，含电信19/联通多/移动11/教育/华数）。按 `host:port` 去重后交运行期探活，provider 自动识别协议。实测节点池 57 个：电信 8 / 联通 20 / 移动 11 / 其他 18。
+  - **门户级端到端实测（`SpeedTestServiceImpl.run`，真实路由非内部类）**：电信 Ookla `115.169.22.22:8080` 318~477 Mbps、延迟 13~77ms；联通 `node-111-20-163-124.speedtest.cn:51090` 0.36~1.24 Mbps；移动 `node-27-185-69-133.speedtest.cn:51090` 0.01~0.06 Mbps —— **联通/移动低是跨网限速（本机在电信），不是代码缺陷**。三目标 `PORTAL_OK=3/3`。
+  - **联通/移动 `:8080` Ookla 节点从电信侧基本全 000**（`beijing.unicomtest.com`/`speedtest.jsqiuying.com`/`csfw.fj.chinamobile.com`/`5g.shunicomtest.com:8088` 等），`:51090` speedtest.cn 节点也从电信侧时通时断、存活率低——公开节点天然不稳定，代码如实返回 FAILED（不伪造）。
+  - 门户测试 `OoklaSpeedTestProviderTest` **7/7**（本地 HttpServer 桩：下载/上传正吞吐、403 判失败不伪造、TOTAL 汇总、不可达不抛异常、空目标被契约拒绝、能力版本）。跑法同既有口径，`-Dmaven.test.skip=false -DskipTests=false`；本机内存紧张时加 `-DargLine=-Xmx384m -XX:MaxMetaspaceSize=256m` 防 `Chunk::new` malloc 崩溃。
+  - **前端设置抽屉互联网来源下拉已补 `ookla` 选项**（`pages/speedtest`：`speedtestApi.ts` 的 `internetSource` 联合类型加 `'ookla'`，`SpeedTestView.vue` 的 `internetSourceOptions` 首项「Ookla 官方节点（自动拉取，含三网）」）。
 - **`SpeedTestResult` 紧凑构造器校验条件曾写反（2026-12-11 修复）**：原为 `if ((status != SUCCESS) != (error == null))`，导致 `SUCCESS + error=null`（合法）被拒、`SUCCESS + error!=null`（非法）放行——Ookla 成功路径必然抛 `IllegalArgumentException: status 与 error 必须一致`。正确写法 `if ((status == SUCCESS) != (error == null))`。改后 utils-common 需 `mvn -o install` 重装本地仓，monitor 才拿得到。
 - **utils 仓 reactor 当前被他会话的模块缺失打断**：`utils-support-parent-starter` 根 POM 登记了 4 个不存在的子模块（`datasearch-sms-jiemahao`、`supabase-starter`、`agnes-starter`、`playwright-osgi-bundle`、`s3-starter`，`git clean` 事故），全仓 `mvn` 直接 `Some problems were encountered while processing the POMs`。单模块构建用 `cd <module> && mvn -o -q install -f pom.xml "-Dmaven.test.skip=true" "-DskipTests=true"` 可绕过；**不要**为了跑测试去改别人的模块清单。另注：该模块既有 `ServerFilterTest` 有 2 项失败（过滤器注册数 45→27 / 纯过滤器 8→7，属他会话在途改动），与本功能无关，不要顺手改。
 - **工作区仓库目录已被重命名**：`spring-api-support-starter` → `spring-support-api-starter`（2026-12-10 23:53）。旧路径脚本/探针会报「路径不存在」，`target/` 也会被并发会话的 `clean` 清掉——编译与探针必须放在同一条命令里完成，中间不留窗口。

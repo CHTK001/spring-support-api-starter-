@@ -73,6 +73,9 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
         fallback.setPaymentAmountAlwaysVisible(false);
         fallback.setPrepayEnabled(false);
         fallback.setPrepayRemainThreshold(new java.math.BigDecimal("0.2000"));
+        fallback.setWithdrawMode(com.chua.payment.support.enums.WithdrawMode.BOTH.name());
+        fallback.setWithdrawSingleLimit(new java.math.BigDecimal("50.00"));
+        fallback.setWithdrawDailyLimit(new java.math.BigDecimal("200.00"));
         return fallback;
     }
 
@@ -110,6 +113,28 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
             }
             entity.setPrepayRemainThreshold(threshold);
         }
+        if (dto.withdrawMode() != null) {
+            if (!com.chua.payment.support.enums.WithdrawMode.isValid(dto.withdrawMode())) {
+                throw new com.chua.payment.support.exception.PaymentException("提现模式不合法，仅支持 CUSTOM / FULL / BOTH");
+            }
+            entity.setWithdrawMode(com.chua.payment.support.enums.WithdrawMode
+                    .parse(dto.withdrawMode()).name());
+        }
+        if (dto.withdrawSingleLimit() != null) {
+            if (dto.withdrawSingleLimit().signum() < 0) {
+                throw new com.chua.payment.support.exception.PaymentException("全局单笔提现上限不能为负数");
+            }
+            entity.setWithdrawSingleLimit(dto.withdrawSingleLimit());
+        }
+        if (dto.withdrawDailyLimit() != null) {
+            if (dto.withdrawDailyLimit().signum() < 0) {
+                throw new com.chua.payment.support.exception.PaymentException("全局日累计提现上限不能为负数");
+            }
+            entity.setWithdrawDailyLimit(dto.withdrawDailyLimit());
+        }
+        if (entity.getWithdrawMode() == null) {
+            entity.setWithdrawMode(com.chua.payment.support.enums.WithdrawMode.BOTH.name());
+        }
         entity.setRemark(dto.remark());
         if (entity.getId() == null) {
             paymentGlobalConfigMapper.insert(entity);
@@ -143,6 +168,13 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
                 entity.getPrepayRemainThreshold() != null
                         ? entity.getPrepayRemainThreshold()
                         : new java.math.BigDecimal("0.2000"),
+                com.chua.payment.support.enums.WithdrawMode.parse(entity.getWithdrawMode()).name(),
+                entity.getWithdrawSingleLimit() != null
+                        ? entity.getWithdrawSingleLimit()
+                        : new java.math.BigDecimal("50.00"),
+                entity.getWithdrawDailyLimit() != null
+                        ? entity.getWithdrawDailyLimit()
+                        : new java.math.BigDecimal("200.00"),
                 entity.getUpdatedAt());
     }
 
