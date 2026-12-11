@@ -45,6 +45,7 @@ import com.chua.payment.support.service.OrderStateMachineService;
 import com.chua.payment.support.service.MerchantPaymentConfigService;
 import com.chua.payment.support.service.PaymentCallbackUrlResolver;
 import com.chua.payment.support.service.PaymentOrderService;
+import com.chua.payment.support.service.PaymentPrepayService;
 import com.chua.payment.support.service.PaymentRefundOrderService;
 import com.chua.payment.support.service.TransactionRecordService;
 import com.chua.payment.support.spi.UserOpenIdResolver;
@@ -114,6 +115,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        * 支付渠道注册表
        */
     private final PaymentChannelRegistry paymentChannelRegistry;
+    /**
+     * 统一预支付服务（预付款回调入金）
+     */
+    private final PaymentPrepayService paymentPrepayService;
       /**
        * 支付退款单服务
        */
@@ -565,6 +570,9 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                * @param latest.getPaidAmount() 实付金额
                */
             recordTransaction(latest, "PAY", latest.getPaidAmount(), 1, thirdPartyOrderNo, null, null, "支付成功");
+            if (latest.getRemark() != null && latest.getRemark().startsWith("PREPAY_TARGET:")) {
+                paymentPrepayService.creditPrepay(latest.getOrderNo());
+            }
             eventPublisher.publishEvent(new PaymentSuccessEvent(
                 this, null, latest.getMerchantId(), latest.getId(),
                 latest.getOrderNo(), latest.getUserId(), latest.getPaidAmount(),

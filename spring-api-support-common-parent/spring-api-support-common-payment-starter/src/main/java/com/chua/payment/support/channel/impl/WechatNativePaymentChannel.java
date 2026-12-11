@@ -3,6 +3,7 @@ package com.chua.payment.support.channel.impl;
 import com.chua.payment.support.channel.PaymentChannel;
 import com.chua.payment.support.channel.PaymentRequest;
 import com.chua.payment.support.channel.PaymentResult;
+import com.chua.payment.support.vo.QrCodeResult;
 import com.chua.payment.support.entity.MerchantChannel;
 import com.chua.payment.support.provider.PaymentProviderGatewayRegistry;
 import com.chua.payment.support.service.MerchantChannelService;
@@ -62,11 +63,31 @@ public class WechatNativePaymentChannel extends WechatJsapiPaymentChannel implem
 
     @Override
     /**
+     * Native 扫码预下单：复用 nativePay 返回的 code_url。
+     * @param channel 通道配置
+     * @param request 请求参数
+     * @return 二维码结果
+     */
+    public QrCodeResult qrcode(MerchantChannel channel, PaymentRequest request) {
+        TencentWechatPayRequest payRequest = buildPayRequest(channel, request);
+        TencentWechatPayResponse response = gateway(providerSpi(channel, null)).nativePay(buildProperties(channel), payRequest);
+        if (!response.success() || !org.springframework.util.StringUtils.hasText(response.payUrl())) {
+            throw new com.chua.payment.support.exception.PaymentException(
+                    "微信扫码预下单失败: " + response.message());
+        }
+        long expireAt = request.expireTime() != null
+                ? request.expireTime().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                : System.currentTimeMillis() + 5 * 60 * 1000L;
+        return new QrCodeResult(request.orderNo(), response.payUrl(), "WECHAT_NATIVE", expireAt);
+    }
+
+    @Override
+    /**
      * 查询支付结果
      * @param channel 参数
      * @param orderNo 字符串
      * @return 返回值
-    */
+     */
     public PaymentResult query(MerchantChannel channel, String orderNo) {
         TencentWechatOrderResponse response = gateway(providerSpi(channel, null)).queryNativeOrder(buildProperties(channel), orderNo);
 

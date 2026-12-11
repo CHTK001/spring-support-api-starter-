@@ -29,6 +29,14 @@ public interface PaymentPrepayService {
     PrepayResult consume(ConsumeRequest request);
 
     /**
+     * 预付款订单回调成功后，把实收金额入金到目标订单的钱包余额（幂等）。
+     *
+     * @param prepayOrderNo 预付款订单号
+     * @return 预支付结果
+     */
+    PrepayResult creditPrepay(String prepayOrderNo);
+
+    /**
      * 查询预支付状态。
      *
      * @param orderNo 订单号

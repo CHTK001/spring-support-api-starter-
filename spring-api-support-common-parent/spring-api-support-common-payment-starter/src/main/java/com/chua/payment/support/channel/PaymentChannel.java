@@ -1,6 +1,7 @@
 package com.chua.payment.support.channel;
 
 import com.chua.payment.support.entity.MerchantChannel;
+import com.chua.payment.support.vo.QrCodeResult;
 
 /**
  * 支付通道接口
@@ -26,6 +27,17 @@ public interface PaymentChannel {
      */
     default OrderCreateResult createOrder(MerchantChannel channel, OrderCreateRequest request) {
         return new OrderCreateResult(true, request.orderNo(), null, null);
+    }
+
+    /**
+     * 为待支付订单生成扫码内容（统一入口，钱包与第三方支付同契约）。
+     *
+     * @param channel 通道配置
+     * @param request 二维码请求
+     * @return 二维码结果
+     */
+    default QrCodeResult qrcode(MerchantChannel channel, PaymentRequest request) {
+        throw new UnsupportedOperationException("该通道不支持扫码支付");
     }
 
     /**

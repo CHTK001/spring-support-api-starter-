@@ -110,8 +110,46 @@ public class PaymentPrepayServiceImpl implements PaymentPrepayService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PrepayResult creditPrepay(String prepayOrderNo) {
+        PaymentOrder prepayOrder = requireOrder(prepayOrderNo);
+        String targetNo = targetOrderNo(prepayOrder.getRemark());
+        PaymentOrder target = requireOrder(targetNo);
+        // 幂等：同一预付款订单只允许入金一次
+        if (walletAccountService.getLog("RECHARGE", target.getMerchantId(), target.getUserId(), prepayOrderNo) != null) {
+            return result(target, BigDecimal.ZERO);
+        }
+        BigDecimal amount = prepayOrder.getPaidAmount() == null ? BigDecimal.ZERO : prepayOrder.getPaidAmount();
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new PaymentException("预付款订单没有实收金额，不能入金");
+        }
+        walletAccountService.recharge(new WalletRechargeDTO(
+                target.getMerchantId(), target.getUserId(), prepayOrderNo, null, amount,
+                "prepay-callback", "预付款回调入金"));
+        target.setPrepayAmount(amount);
+        target.setConsumedAmount(BigDecimal.ZERO);
+        target.setThirdPartyOrderNo(prepayOrderNo);
+        target.setStatus("PAYING");
+        paymentOrderMapper.updateById(target);
+        return result(target, BigDecimal.ZERO);
+    }
+
+    @Override
     public PrepayResult status(String orderNo) {
         return result(requireOrder(orderNo), BigDecimal.ZERO);
+    }
+
+    /**
+     * 从预付款订单备注中解析目标订单号。
+     *
+     * @param remark 备注
+     * @return 目标订单号
+     */
+    private String targetOrderNo(String remark) {
+        if (remark == null || !remark.startsWith("PREPAY_TARGET:")) {
+            throw new PaymentException("订单不是预付款订单：" + remark);
+        }
+        return remark.substring("PREPAY_TARGET:".length()).trim();
     }
 
     /**

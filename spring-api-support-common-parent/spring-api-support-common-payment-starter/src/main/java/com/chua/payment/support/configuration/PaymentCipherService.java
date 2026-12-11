@@ -61,6 +61,22 @@ public class PaymentCipherService {
     }
 
     /**
+     * 用当前支付密钥对数据做 HMAC-SHA256，生成一次性扫码令牌签名。
+     *
+     * @param data 待签名数据
+     * @return Base64 签名
+     */
+    public String hmac(String data) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(requiredEncryptionKey().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new PaymentException("扫码令牌签名失败", e);
+        }
+    }
+
+    /**
      * 对密文进行解密。
      *
      * <p>依次尝试所有候选密钥，任一密钥解密成功即返回明文。</p>

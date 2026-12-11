@@ -3,6 +3,7 @@ package com.chua.payment.support.channel.impl;
 import com.chua.payment.support.channel.PaymentChannel;
 import com.chua.payment.support.channel.PaymentRequest;
 import com.chua.payment.support.channel.PaymentResult;
+import com.chua.payment.support.vo.QrCodeResult;
 import com.chua.payment.support.channel.RefundRequest;
 import com.chua.payment.support.channel.RefundResult;
 import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
@@ -12,6 +13,7 @@ import com.chua.payment.support.provider.PaymentProviderGatewayRegistry;
 import com.chua.payment.support.service.MerchantChannelService;
 import com.chua.starter.aliyun.support.payment.AliyunAlipayGateway;
 import com.chua.starter.aliyun.support.payment.dto.AliyunAlipayPayRequest;
+import com.chua.starter.aliyun.support.payment.dto.AliyunAlipayPrecreateResponse;
 import com.chua.starter.aliyun.support.payment.dto.AliyunAlipayPayResponse;
 import com.chua.starter.aliyun.support.payment.dto.AliyunAlipayRefundRequest;
 import com.chua.starter.aliyun.support.payment.dto.AliyunAlipayRefundResponse;
@@ -84,11 +86,31 @@ public class AlipayWebPaymentChannel extends AbstractMerchantPaymentChannel impl
 
     @Override
       /**
+       * 面对面扫码预下单：返回支付宝原生 code_url，由调用方渲染二维码。
+       * @param channel 通道配置
+       * @param request 请求参数
+       * @return 二维码结果
+       */
+    public QrCodeResult qrcode(MerchantChannel channel, PaymentRequest request) {
+        AliyunAlipayPrecreateResponse response = gateway(providerSpi(channel, null)).precreate(
+                buildClientProperties(channel), buildPayRequest(request, "FAST_INSTANT_TRADE_PAY"));
+        if (!response.success() || !StringUtils.hasText(response.qrCode())) {
+            throw new com.chua.payment.support.exception.PaymentException(
+                    "支付宝扫码预下单失败: " + response.message());
+        }
+        long expireAt = request.expireTime() != null
+                ? request.expireTime().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                : System.currentTimeMillis() + 5 * 60 * 1000L;
+        return new QrCodeResult(request.orderNo(), response.qrCode(), "ALIPAY", expireAt);
+    }
+
+    @Override
+      /**
        * 查询支付结果
        * @param channel 参数
        * @param orderNo 字符串
        * @return 返回值
-      */
+       */
     public PaymentResult query(MerchantChannel channel, String orderNo) {
         AliyunAlipayTradeQueryResponse response = gateway(providerSpi(channel, null)).queryOrder(buildClientProperties(channel), orderNo);
 

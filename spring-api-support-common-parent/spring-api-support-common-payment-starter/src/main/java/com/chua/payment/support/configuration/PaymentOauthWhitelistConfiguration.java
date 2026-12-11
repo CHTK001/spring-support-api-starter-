@@ -29,7 +29,8 @@ public class PaymentOauthWhitelistConfiguration {
      * 支付通知接口的免鉴权路径模式，通知回调不携带用户令牌。
      */
     private static final List<String> PAYMENT_NOTIFY_WHITELIST_PATTERNS = List.of(
-            "/api/notify/**"
+            "/api/notify/**",
+            "/api/qrcode/wallet/confirm"
     );
 
     @Bean

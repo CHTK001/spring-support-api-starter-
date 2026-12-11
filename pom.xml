@@ -448,6 +448,12 @@
                 <artifactId>javase</artifactId>
                 <version>${zxing.version}</version>
             </dependency>
+            <!-- 二维码 SPI 门面：待支付订单扫码内容渲染 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-zxing-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.hikvision.ga</groupId>
                 <artifactId>artemis-http-client</artifactId>

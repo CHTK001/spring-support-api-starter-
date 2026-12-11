@@ -35,7 +35,7 @@ import org.springframework.context.annotation.Import;
 @AutoConfiguration
 @MapperScan("com.chua.payment.support.mapper")
 @ComponentScan("com.chua.payment.support")
-@EnableConfigurationProperties(PaymentStockProperties.class)
+@EnableConfigurationProperties({PaymentStockProperties.class, PaymentQrCodeProperties.class})
 @Import(IdempotentTemplate.class)
 public class PaymentAutoConfiguration {
 

@@ -46,6 +46,11 @@
       <groupId>com.github.binarywang</groupId>
       <artifactId>weixin-java-pay</artifactId>
     </dependency>
+    <!-- 二维码渲染：复用 utils 层 zxing-starter 的 QrCode SPI 门面，前端零依赖直接展示 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-zxing-starter</artifactId>
+    </dependency>
     <!-- 任务调度：支付通知补偿清理任务 -->
     <dependency>
       <groupId>com.chua</groupId>
