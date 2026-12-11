@@ -54,6 +54,11 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
 
     @Override
     public ReturnResult<VerifyCodeSentVO> send(String channel, String bizType, String target) {
+        return send(channel, bizType, target, false);
+    }
+
+    @Override
+    public ReturnResult<VerifyCodeSentVO> send(String channel, String bizType, String target, boolean letters) {
         if (StringUtils.isBlank(target) || StringUtils.isBlank(bizType)) {
             return ReturnResult.illegal("验证目标和业务场景不能为空");
         }
@@ -84,7 +89,7 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
             // 投递期间保留有限租约：不能提前清掉 TTL，否则进程在渠道调用期间崩溃会留下
             // 永不过期的限频占位，永久阻塞该目标的后续发码。租约到期后 CAS 会失败，
             // 迟到的渠道回执也不能覆盖新的验证码状态。
-            String code = randomCode();
+            String code = randomCode(letters);
             provider.send(new VerifyCodeMessage(normalized, bizType, code,
                     Math.toIntExact(properties.ttl().toSeconds())));
             if (!engine.compareAndSet(limitKey, reservation, reservation, properties.sendInterval())) {
