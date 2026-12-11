@@ -83,8 +83,10 @@ public class PaymentPrepayServiceImpl implements PaymentPrepayService {
         }
 
         String operator = defaultOperator(request.operator());
+        // 钱包按业务单号幂等：多次消费必须用不同流水号，否则后续消费被当作重复请求跳过，少扣余额
+        String consumeNo = order.getOrderNo() + "-CONSUME-" + (consumed.intValue() + 1);
         walletAccountService.pay(new WalletPayRequest(
-                order.getMerchantId(), order.getUserId(), amount, order.getOrderNo(),
+                order.getMerchantId(), order.getUserId(), amount, consumeNo,
                 operator, request.reason() == null ? "统一预支付-消费" : request.reason()));
         consumed = consumed.add(amount);
         order.setConsumedAmount(consumed);
