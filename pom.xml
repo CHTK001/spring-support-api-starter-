@@ -39,6 +39,8 @@
         <maven.compiler.target>25</maven.compiler.target>
         <module.version>${project.version}</module.version>
         <utils.version>4.0.0.51</utils.version>
+        <!-- 资源仓库（utils-support-resource-parent）独立版本线：GeoLite2 城市库按此版本托管 -->
+        <utils-support-resource.version>4.0.0.43</utils-support-resource.version>
         <mybatis-plus.version>3.5.18</mybatis-plus.version>
         <statemachine.version>4.0.2</statemachine.version>
         <nullaway.version>0.13.8</nullaway.version>
@@ -516,11 +518,26 @@
             </dependency>
 
             <!-- IP 归属地解析默认实现（plugin.ip.ip-type=ip2region），
-                 由 common-service-starter 声明；备选实现 geoip2 属宿主可选，不在此托管 -->
+                 由 common-service-starter 声明；备选实现 geoip2 由部署壳按需声明，版本在此托管 -->
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-ip2region-starter</artifactId>
                 <version>${utils.version}</version>
+            </dependency>
+
+            <!-- IP 归属地解析备选实现（plugin.ip.ip-type=geoip2 / datasearch 回落），
+                 只由选用它的部署壳声明 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-geoip2-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
+            <!-- MaxMind GeoLite2 城市库资源包（GeoLite2-City.mmdb），由选用 geoip2 的部署壳声明 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-resource-geolite2</artifactId>
+                <version>${utils-support-resource.version}</version>
             </dependency>
 
             <dependency>

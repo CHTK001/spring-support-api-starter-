@@ -8,3 +8,8 @@ plugin:
       allowed-origins:
         - http://127.0.0.1:8096
         - http://localhost:8096
+  # 离线 IP 归属地：默认 ip2region；切 geoip2 后从 classpath 的 GeoLite2-City.mmdb 取真实数据，
+  # 未放数据库时 GeoLite2IpPosition 自动降级为空结果（不报错），datasearch /v2/ip/lookup 同样回落使用。
+  ip:
+    ip-type: geoip2
+    database-file: ""
