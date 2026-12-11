@@ -153,4 +153,16 @@ public class PaymentGlobalConfig {
      * 连接保活时长（毫秒，支付宝 SDK 上限 60000）
      */
     private Long alipayKeepAliveDuration;
+
+    @TableField("pay_global_config_prepay_enabled")
+    /**
+     * 预支付统一流水线开关
+     */
+    private Boolean prepayEnabled;
+
+    @TableField("pay_global_config_prepay_remain_threshold")
+    /**
+     * 预支付剩余阈值：剩余低于预付金额的该比例时结束服务并退还剩余（默认 0.2000）
+     */
+    private java.math.BigDecimal prepayRemainThreshold;
 }

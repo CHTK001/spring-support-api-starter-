@@ -71,6 +71,8 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
         fallback.setPaymentAutoRefreshSeconds(60);
         fallback.setCouponDeductWithdrawable(true);
         fallback.setPaymentAmountAlwaysVisible(false);
+        fallback.setPrepayEnabled(false);
+        fallback.setPrepayRemainThreshold(new java.math.BigDecimal("0.2000"));
         return fallback;
     }
 
@@ -97,6 +99,17 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
         entity.setCouponDeductWithdrawable(dto.couponDeductWithdrawable());
         entity.setPaymentAmountAlwaysVisible(dto.paymentAmountAlwaysVisible() != null ? dto.paymentAmountAlwaysVisible() : false);
         applyAlipaySettings(entity, dto.alipay());
+        if (dto.prepayEnabled() != null) {
+            entity.setPrepayEnabled(dto.prepayEnabled());
+        }
+        if (dto.prepayRemainThreshold() != null) {
+            java.math.BigDecimal threshold = dto.prepayRemainThreshold();
+            if (threshold.compareTo(java.math.BigDecimal.ZERO) <= 0
+                    || threshold.compareTo(java.math.BigDecimal.ONE) > 0) {
+                throw new com.chua.payment.support.exception.PaymentException("预支付剩余阈值必须在 0 到 1 之间");
+            }
+            entity.setPrepayRemainThreshold(threshold);
+        }
         entity.setRemark(dto.remark());
         if (entity.getId() == null) {
             paymentGlobalConfigMapper.insert(entity);
@@ -126,6 +139,10 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
                 entity.getCouponDeductWithdrawable(),
                 entity.getPaymentAmountAlwaysVisible() != null && entity.getPaymentAmountAlwaysVisible(),
                 toAlipaySettingsVO(entity),
+                entity.getPrepayEnabled() != null && entity.getPrepayEnabled(),
+                entity.getPrepayRemainThreshold() != null
+                        ? entity.getPrepayRemainThreshold()
+                        : new java.math.BigDecimal("0.2000"),
                 entity.getUpdatedAt());
     }
 

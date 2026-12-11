@@ -75,6 +75,18 @@ public class PaymentOrder {
      */
     private BigDecimal paidAmount;
 
+    @TableField("pay_order_prepay_amount")
+    /**
+     * 预存金额（统一预支付流水线）
+     */
+    private BigDecimal prepayAmount;
+
+    @TableField("pay_order_consumed_amount")
+    /**
+     * 已消费金额（统一预支付流水线）
+     */
+    private BigDecimal consumedAmount;
+
     @TableField("pay_order_refund_amount")
     /**
      * 退款金额

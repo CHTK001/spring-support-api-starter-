@@ -33,6 +33,8 @@ public record PaymentGlobalConfigVO(
         Boolean couponDeductWithdrawable,
         Boolean paymentAmountAlwaysVisible,
         AlipaySettingsVO alipay,
+        Boolean prepayEnabled,
+        java.math.BigDecimal prepayRemainThreshold,
         LocalDateTime updatedAt) implements Serializable {
 
     private static final long serialVersionUID = 1L; // 序列化版本uid

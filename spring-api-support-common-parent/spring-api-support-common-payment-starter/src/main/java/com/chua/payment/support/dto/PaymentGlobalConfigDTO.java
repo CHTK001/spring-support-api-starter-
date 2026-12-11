@@ -22,5 +22,7 @@ public record PaymentGlobalConfigDTO(
         Boolean couponDeductWithdrawable,
         Boolean paymentAmountAlwaysVisible,
         AlipaySettingsDTO alipay,
+        Boolean prepayEnabled,
+        java.math.BigDecimal prepayRemainThreshold,
         String remark) {
 }
