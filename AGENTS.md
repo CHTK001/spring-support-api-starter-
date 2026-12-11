@@ -136,6 +136,8 @@
 - **口令摘要唯一实现**：`com.chua.starter.common.support.security.PasswordUtils`（`md5Hex(口令+盐)`），system 与 account 共用，禁止各自拼接。
 - **兼容路径**：`LoginAccountBackfill` 启动回填存量用户默认账号（幂等、失败不阻断）；`UserLoginService` 优先按账号查用户与校验，账号不存在/服务异常回落 `sys_user` 旧字段并在成功后懒建账号；账号停用直接拒绝、不回退（防绕过）。开关 `plugin.login.account.enabled`（默认 true）可一键回退旧登录。
 - **第三方登录（已接入）**：GitHub / Gitee / 钉钉 / Google / 企业微信登录优先按 `sys_login_account_third_party` 查账号 → 用户；旧 `sys_user_third_party` / `sys_user_tripartite_bind` 继续兼容，登录成功后懒补账号绑定。首次三方登录建 `user + account + 绑定`、pending-bind 改账号、页面多账号管理仍待做。
+- **实时推送单一广播点、双通道（2026-12-11 定版）**：`AccountEventSseService.broadcast(event, data)` 是唯一广播入口，一次调用同时投 `SseEmitter`（`/api/accounts/events`）与 `SocketSessionTemplate.broadcast("message", json)`（`ObjectProvider` 延迟取用，未装配 socket 时静默降级），信封固定 `{module:"account", event, data, timestamp}`。**不能因为 SSE 无订阅者就提前 return**——否则 socket 通道整条失效。凭据变更/统计走 `CredentialRealtimeService`：`publishChangedAfterCommit(action)` 在**事务提交后**广播（提交前发会让前端回读到旧数据），5 秒轮询只在签名（total/enabled/expired/quotaExhausted/callCountSum/owners/activeOwners/lastUpdatedAt）变化时广播统计，实现「鉴权成功累加 callCount」的实时反映。**只广播数据事实，不做状态推导**（有效/即将到期等五态推导只在前端 `badgeOf` 一处）。
+- **`MailboxCredentialResolverAdapter` / `MailboxAccountSelectionAdapter` 暂不装配（2026-12-11）**：二者 `implements` email-starter 的 `MailboxCredentialResolver` / `MailboxAccountSelection`，而 194 exploded 部署的 `lib` 里没有 `spring-support-email-starter`；若在 `AccountAutoConfiguration` 的 `includeFilters` 里列出，解析 ComponentScan 时直接 `NoClassDefFoundError` **导致整个宿主启动失败**（`Application run failed`，无 8082 监听）。已在 includeFilters 注释掉并留说明，源码与功能保留；宿主补齐 email jar 后取消注释即可恢复。给 account 调整 `includeFilters` 时必须核对「列出的每个类所需依赖是否都在部署产物里」。
 
 ## ColabBook 门户（`spring-api-support-common-colabbook-starter`，2026-12-07）
 
@@ -179,7 +181,7 @@
 
 ## 待支付订单二维码扫码支付（2026-12-11 真机验收定版）
 
-- 统一能力：`PaymentChannel.qrcode(channel, PaymentRequest)` 契约 + `PaymentQrCodeService`（generate/confirmWallet/renderPng）+ `/api/qrcode/{generate,image,wallet/confirm}`。支付宝走真实 `alipay.trade.precreate` 拿 code_url（底层 aliyun starter 的 `precreate`），微信 Native 复用 nativePay 的 payUrl，钱包生成一次性 HMAC 令牌（`WalletQrToken`，订单号+过期+nonce）。钱包确认端点 `@TokenForIgnore` + OAuth 白名单，安全由令牌保证。
+- 统一能力：`PaymentChannel.qrcode(channel, PaymentRequest)` 契约 + `PaymentQrCodeService`（generate/confirmWallet/renderPng）+ 后端端点 `/qrcode/{generate,image,wallet/confirm}`（**不带 `/api`**：支付壳 vite 对 `/api` 做 `rewrite p.replace(/^\/api/,"")` 剥前缀，与 `/order`、`/wallet` 同约定；控制器若写 `/api/qrcode` 会被代理成 `/qrcode/...` → 404，浏览器真点才暴露，curl 直连 `/api/qrcode` 200 会掩盖）。前端 API 仍写 `/api/qrcode/...` 由 vite 剥前缀。支付宝走真实 `alipay.trade.precreate` 拿 code_url（底层 aliyun starter 的 `precreate`），微信 Native 复用 nativePay 的 payUrl，钱包生成一次性 HMAC 令牌（`WalletQrToken`，订单号+过期+nonce）。钱包确认端点 `@TokenForIgnore` + OAuth 白名单，安全由令牌保证。
 - **二维码 PNG 用 `utils-support-zxing-starter` 的 `AbstractQrCode` SPI，不要直接依赖裸 `com.google.zxing:javase`**（用户定版）。API 根 POM 与 payment 模块已托管/声明 `utils-support-zxing-starter`。
 - **SPI 取用两个必踩坑（真机验收才暴露，编译绿发现不了）**：① `ServiceProvider.of(AbstractQrCode.class).getNewExtension((String) null, setting)` 返回 **null**——扩展目录实测 `[DEFAULT, ZXING, DEFAULTQRCODE]`，必须显式 `getNewExtension("zxing", setting)`；② `QrSetting` 必填 `width/height/codeLevel/codePointSetting/codeEyeSetting` 缺一即 NPE（`DefaultQrCode.out` 内 `CodePointSetting.getCodePointColor()`），且 `CodeEyeStyle.NONE` 会让 `DrawEyeResolver` 为 null，须用 `CIRCLE`。可用配置：`RECTANGLE` 点 + `CIRCLE` 眼 + 高对比深墨色（如 `#102030`），实测出真实 PNG。
 - 钱包确认业务链：`walletAccountService.pay` 真实扣余额 → `paymentOrderService.paySuccess` 置 PAID，外层 `PaymentIdempotentSupport`（scene `payment:qrcode:wallet`，key=订单号）防重放；订单状态守卫保证已 PAID 不可重复确认。真机验收 12 项全过，详见 `D:\ch\验收报告\05-支付钱包\待支付订单扫码支付验收.md`。
@@ -231,6 +233,8 @@
   - **余额用尽即拒（2026-12-11 修复）**：`AppKeyQuotaGate#checkBillable` 现在**先判 `AppKeyBilling.metered`**（免计量 Key 余额恒 0 是正常态，直接按余额判会锁死全站免计量 Key），预付 Key 改判 `balance <= 0`（未开透支时）。旧实现只在 `< 0` 时拒，余额扣到 0 后还能白用一次。真链路 `gw-billguard.mjs` 7/7。
   - **`planId` 仍未参与计价**：按套餐打折/包量没有产品规格，未实现；扣费只看用量成本与价目表。
   - 真链路验收：`temp/gw-prompt-accept/gw-billing.mjs`（12/12）+ `gw-billguard.mjs`（7/7）+ `seed-pricing-for.ps1`；注意 PowerShell 参数别写 `-In/-Out`（自动变量会被覆盖成空值，导致 BigDecimal 构造失败）。
+  - 门户单测 `AppKeyQuotaGateTest`（7 项）钉住守卫语义；改这段前先跑它。整模块 surefire 157/157、`@Test` 数与 `run` 数必须相等（不等即有用例被静默跳过）。
+- **供应商余额端点断言要跟随实证，不要写死旧 URL（2026-12-11）**：`ProviderCreditEndpoints` 的 mistral 条目已按真实 key 实测改为 `/v1/billing/budget`（`subscription` 只回 `plan_name`、没有 `credit_balance`，不能当余额源）。`ProviderOfficialSiteTest` 曾因此红；修法是让测试跟上实证端点并在注释写明依据，不是把登记表改回旧值。
 
 ## Agent 管理与运行时热重载（2026-12-10 定版）
 

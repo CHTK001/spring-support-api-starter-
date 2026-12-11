@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Tag(name = "订单二维码", description = "待支付订单生成二维码与钱包扫码确认")
 @RestController
-@RequestMapping("/api/qrcode")
+@RequestMapping("/qrcode")
 @RequiredArgsConstructor
 public class PaymentQrCodeController {
 

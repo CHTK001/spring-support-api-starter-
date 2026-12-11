@@ -87,7 +87,7 @@ public class WalletBalancePaymentChannel extends AbstractMerchantPaymentChannel 
         String token = walletQrToken.create(request.orderNo(), ttlMillis);
         String baseUrl = qrCodeProperties.getBaseUrl();
         String codeUrl = (baseUrl != null && !baseUrl.isBlank() ? trimTrailingSlash(baseUrl) : "")
-                + "/api/qrcode/wallet/confirm?token=" + token;
+                + "/qrcode/wallet/confirm?token=" + token;
         return new QrCodeResult(request.orderNo(), codeUrl, "WALLET", System.currentTimeMillis() + ttlMillis);
     }
 

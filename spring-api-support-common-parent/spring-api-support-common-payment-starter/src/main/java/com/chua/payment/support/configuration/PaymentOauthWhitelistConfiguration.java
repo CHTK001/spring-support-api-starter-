@@ -30,7 +30,7 @@ public class PaymentOauthWhitelistConfiguration {
      */
     private static final List<String> PAYMENT_NOTIFY_WHITELIST_PATTERNS = List.of(
             "/api/notify/**",
-            "/api/qrcode/wallet/confirm"
+            "/qrcode/wallet/confirm"
     );
 
     @Bean
