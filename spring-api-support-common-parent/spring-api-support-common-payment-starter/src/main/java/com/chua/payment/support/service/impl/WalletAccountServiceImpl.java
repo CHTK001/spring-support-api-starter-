@@ -13,13 +13,18 @@ import com.chua.payment.support.dto.WalletTransferDTO;
 import com.chua.payment.support.dto.WalletWithdrawDTO;
 import com.chua.payment.support.dto.WalletWithdrawRequest;
 import com.chua.payment.support.entity.Merchant;
+import com.chua.payment.support.entity.PaymentGlobalConfig;
+import com.chua.payment.support.entity.PaymentOrder;
 import com.chua.payment.support.entity.WalletAccount;
 import com.chua.payment.support.entity.WalletAccountLog;
 import com.chua.payment.support.enums.MerchantStatus;
+import com.chua.payment.support.enums.OrderState;
 import com.chua.payment.support.exception.PaymentException;
 import com.chua.payment.support.lock.PaymentIdempotentSupport;
 import com.chua.payment.support.lock.PaymentLockSupport;
 import com.chua.payment.support.mapper.MerchantMapper;
+import com.chua.payment.support.mapper.PaymentGlobalConfigMapper;
+import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.mapper.WalletAccountLogMapper;
 import com.chua.payment.support.mapper.WalletAccountMapper;
 import com.chua.payment.support.service.WalletAccountService;
@@ -38,7 +43,9 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import com.chua.common.support.utils.IdUtils;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -88,6 +95,14 @@ public class WalletAccountServiceImpl implements WalletAccountService {
      * 账户级业务锁：同一账户的资金变动串行，避免余额 CAS 高并发互相打架
      */
     private final PaymentLockSupport paymentLockSupport;
+    /**
+     * 支付全局配置映射器（券抵扣是否可提现）
+     */
+    private final PaymentGlobalConfigMapper paymentGlobalConfigMapper;
+    /**
+     * 支付订单映射器（统计券抵扣后被冻结的金额）
+     */
+    private final PaymentOrderMapper paymentOrderMapper;
 
     @Override
      /**
@@ -539,11 +554,14 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                             item -> StringUtils.hasText(item.getMerchantName()) ? item.getMerchantName() : "",
                             (left, right) -> left));
         }
+        Map<String, BigDecimal> couponFrozen = loadCouponFrozenByAccount(records);
         List<WalletAccountPageVO> rows = new ArrayList<>(records.size());
         for (WalletAccount account : records) {
             BigDecimal available = account.getAvailableBalance() == null ? BigDecimal.ZERO : account.getAvailableBalance();
             BigDecimal frozen = account.getFrozenBalance() == null ? BigDecimal.ZERO : account.getFrozenBalance();
-            BigDecimal coupon = account.getCouponFrozenAmount() == null ? BigDecimal.ZERO : account.getCouponFrozenAmount();
+            // 券抵扣冻结金额按订单实时推导，不读从未写入的 coupon_frozen_amount 列
+            BigDecimal coupon = couponFrozen.getOrDefault(
+                    accountKey(account.getMerchantId(), account.getUserId()), BigDecimal.ZERO);
             BigDecimal withdrawable = available.subtract(coupon).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
             rows.add(new WalletAccountPageVO(account.getId(), account.getMerchantId(),
                     merchantNames.get(account.getMerchantId()), account.getUserId(), null,
@@ -553,6 +571,100 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         Page<WalletAccountPageVO> result = new Page<>(source.getCurrent(), source.getSize(), source.getTotal());
         result.setRecords(rows);
         return result;
+    }
+
+    @Override
+    /**
+     * 计算优惠券抵扣后被冻结、不可提现的金额
+     * @param merchantId 长整数
+     * @param userId 长整数
+     * @return 返回值
+     */
+    public BigDecimal couponFrozenAmount(Long merchantId, Long userId) {
+        if (merchantId == null || userId == null) {
+            return BigDecimal.ZERO;
+        }
+        return couponFrozenByUser(merchantId, List.of(userId)).getOrDefault(userId, BigDecimal.ZERO);
+    }
+
+    /**
+     * 按账户维度批量加载券抵扣冻结金额。
+     *
+     * @param accounts 账户列表
+     * @return 键为 {@code merchantId:userId} 的冻结金额
+     */
+    private Map<String, BigDecimal> loadCouponFrozenByAccount(List<WalletAccount> accounts) {
+        if (accounts == null || accounts.isEmpty() || couponDeductWithdrawable()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, List<Long>> userIdsByMerchant = accounts.stream()
+                .filter(item -> item.getMerchantId() != null && item.getUserId() != null)
+                .collect(Collectors.groupingBy(WalletAccount::getMerchantId,
+                        Collectors.mapping(WalletAccount::getUserId, Collectors.toList())));
+        Map<String, BigDecimal> result = new HashMap<>();
+        userIdsByMerchant.forEach((merchantId, userIds) -> couponFrozenByUser(merchantId, userIds.stream().distinct().toList())
+                .forEach((userId, amount) -> result.put(accountKey(merchantId, userId), amount)));
+        return result;
+    }
+
+    /**
+     * 账户维度键。
+     *
+     * @param merchantId 商户标识
+     * @param userId     用户标识
+     * @return 键
+     */
+    private String accountKey(Long merchantId, Long userId) {
+        return merchantId + ":" + userId;
+    }
+
+    /**
+     * 券抵扣是否可提现（全局配置缺省或为真时不做抵扣冻结）。
+     *
+     * @return true 表示可提现，无需冻结
+     */
+    private boolean couponDeductWithdrawable() {
+        PaymentGlobalConfig config = paymentGlobalConfigMapper.selectOne(
+                new LambdaQueryWrapper<PaymentGlobalConfig>()
+                        .eq(PaymentGlobalConfig::getConfigKey, "DEFAULT")
+                        .last("limit 1"));
+        return config == null || !Boolean.FALSE.equals(config.getCouponDeductWithdrawable());
+    }
+
+    /**
+     * 统计指定商户下一批用户「券抵扣且仍生效」的金额。
+     *
+     * <p>状态口径与 {@code CouponServiceImpl#restoreByOrder} 一致：已取消 / 超时 / 支付失败、
+     * 以及已全额退款的订单，券已退回，不再占用可提现额度；部分退款仍然占用。</p>
+     *
+     * @param merchantId 商户标识
+     * @param userIds    用户标识集合
+     * @return 每个用户被冻结的券抵扣金额
+     */
+    private Map<Long, BigDecimal> couponFrozenByUser(Long merchantId, Collection<Long> userIds) {
+        if (merchantId == null || userIds == null || userIds.isEmpty() || couponDeductWithdrawable()) {
+            return Collections.emptyMap();
+        }
+        List<PaymentOrder> orders = paymentOrderMapper.selectList(new LambdaQueryWrapper<PaymentOrder>()
+                .select(PaymentOrder::getUserId, PaymentOrder::getDiscountAmount)
+                .eq(PaymentOrder::getMerchantId, merchantId)
+                .in(PaymentOrder::getUserId, userIds)
+                .isNotNull(PaymentOrder::getDiscountAmount)
+                .gt(PaymentOrder::getDiscountAmount, BigDecimal.ZERO)
+                .notIn(PaymentOrder::getStatus,
+                        OrderState.CANCELLED.name(), OrderState.TIMEOUT.name(), OrderState.FAILED.name())
+                .and(w -> w.ne(PaymentOrder::getStatus, OrderState.REFUNDED.name())
+                        .or().isNull(PaymentOrder::getPaidAmount)
+                        .or().le(PaymentOrder::getPaidAmount, BigDecimal.ZERO)
+                        .or().isNull(PaymentOrder::getRefundAmount)
+                        .or().apply("pay_order_refund_amount < pay_order_paid_amount")));
+        Map<Long, BigDecimal> sums = new HashMap<>();
+        for (PaymentOrder order : orders) {
+            if (order.getUserId() != null) {
+                sums.merge(order.getUserId(), order.getDiscountAmount(), BigDecimal::add);
+            }
+        }
+        return sums;
     }
 
     @Override

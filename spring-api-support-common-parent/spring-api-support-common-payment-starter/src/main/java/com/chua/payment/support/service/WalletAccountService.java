@@ -131,6 +131,17 @@ public interface WalletAccountService {
     Page<WalletAccountPageVO> pageAccountViews(int pageNum, int pageSize, Long merchantId);
 
     /**
+     * 计算优惠券抵扣后被冻结、不可提现的金额。
+     * <p>只有全局开关 {@code couponDeductWithdrawable=false} 时才生效；口径与券释放保持一致：
+     * 已取消 / 超时 / 支付失败 / 全额退款的订单，券已退回，不再占用可提现额度。</p>
+     *
+     * @param merchantId 商户标识
+     * @param userId     用户标识
+     * @return 不可提现的券抵扣金额（无则 0）
+     */
+    BigDecimal couponFrozenAmount(Long merchantId, Long userId);
+
+    /**
      * 冻结账户。
      * @param id 标识
      */

@@ -1,6 +1,5 @@
 package com.chua.payment.support.controller.external;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.payment.support.channel.WithdrawRequest;
@@ -11,13 +10,9 @@ import com.chua.payment.support.dto.WalletOrderQueryRequest;
 import com.chua.payment.support.dto.WalletTransferOpDTO;
 import com.chua.payment.support.dto.WalletTransferDTO;
 import com.chua.payment.support.dto.WalletWithdrawDTO;
-import com.chua.payment.support.entity.PaymentGlobalConfig;
-import com.chua.payment.support.entity.PaymentOrder;
 import com.chua.payment.support.entity.WalletAccountLog;
 import com.chua.payment.support.entity.WalletOrder;
 import com.chua.payment.support.entity.WalletWithdrawApproval;
-import com.chua.payment.support.mapper.PaymentGlobalConfigMapper;
-import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.service.WalletAccountService;
 import com.chua.payment.support.service.WalletOrderService;
 import com.chua.payment.support.service.WalletWithdrawApprovalService;
@@ -65,14 +60,6 @@ public class CurrentAccountWalletController {
        * 钱包提现审批服务
        */
     private final WalletWithdrawApprovalService walletWithdrawApprovalService;
-      /**
-       * 支付全局配置映射
-       */
-    private final PaymentGlobalConfigMapper paymentGlobalConfigMapper;
-      /**
-       * 支付订单映射器
-       */
-    private final PaymentOrderMapper paymentOrderMapper;
       /**
        * 登录主体解析器
        */
@@ -170,23 +157,11 @@ public class CurrentAccountWalletController {
 
           // 强校验：用户标识与操作者强制等于当前用户（record 不可变，下方重建实例覆盖）
 
-          // 优惠券抵扣提现校验
-        PaymentGlobalConfig globalConfig = paymentGlobalConfigMapper.selectOne(
-                new LambdaQueryWrapper<PaymentGlobalConfig>()
-                        .eq(PaymentGlobalConfig::getConfigKey, "DEFAULT")
-                        .last("limit 1"));
-        if (globalConfig != null && Boolean.FALSE.equals(globalConfig.getCouponDeductWithdrawable())) {
-            List<PaymentOrder> orders = paymentOrderMapper.selectList(
-                    new LambdaQueryWrapper<PaymentOrder>()
-                            .eq(PaymentOrder::getMerchantId, dto.merchantId())
-                            .eq(PaymentOrder::getUserId, userId)
-                            .isNotNull(PaymentOrder::getDiscountAmount));
-            BigDecimal totalCouponDiscount = orders.stream()
-                    .map(o -> o.getDiscountAmount() != null ? o.getDiscountAmount() : BigDecimal.ZERO)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
+          // 优惠券抵扣提现校验（券抵扣部分默认不可提现，口径与账户列表一致）
+        BigDecimal couponFrozen = walletAccountService.couponFrozenAmount(dto.merchantId(), userId);
+        if (couponFrozen.signum() > 0) {
             WalletAccountVO account = walletAccountService.getAccount(dto.merchantId(), userId);
-            BigDecimal maxWithdrawable = account.availableBalance().subtract(totalCouponDiscount);
+            BigDecimal maxWithdrawable = account.availableBalance().subtract(couponFrozen);
             if (maxWithdrawable.compareTo(BigDecimal.ZERO) < 0) {
                 maxWithdrawable = BigDecimal.ZERO;
             }
