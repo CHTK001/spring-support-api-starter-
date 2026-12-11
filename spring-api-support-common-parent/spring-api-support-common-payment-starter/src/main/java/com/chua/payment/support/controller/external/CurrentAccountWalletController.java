@@ -169,6 +169,28 @@ public class CurrentAccountWalletController {
                 couponFrozen.setScale(2, RoundingMode.HALF_UP), withdrawable));
     }
 
+    @GetMapping("/withdraw/page")
+      /**
+       * 我的提现申请（仅当前登录用户，用户端自助）
+       * @param request 请求
+       * @param pageNum 页码
+       * @param pageSize 每页条数
+       * @param status 审批状态（可空）
+       * @return 提现申请分页
+      */
+    public ReturnPageResult<WalletWithdrawApproval> myWithdrawPage(HttpServletRequest request,
+                                                                   @RequestParam(defaultValue = "1") int pageNum,
+                                                                   @RequestParam(defaultValue = "10") int pageSize,
+                                                                   @RequestParam(required = false) String status) {
+        Long userId = principalResolver.resolveUserId(request);
+        if (userId == null) {
+            return ReturnPageResult.error("未获取到当前账户");
+        }
+        Page<WalletWithdrawApproval> page = walletWithdrawApprovalService
+                .pageApprovalsOfUser(pageNum, pageSize, status, userId);
+        return PageResultUtils.ok(page);
+    }
+
     @PostMapping("/withdraw")
       /**
        * 提现

@@ -202,6 +202,8 @@
 - **审批链必须校验限额（2026-12-11 修复的真实缺陷）**：`freezeForWithdraw` 原先完全不调 `validateWithdrawLimit`，自助提现可以绕开单笔/日累计（只有旧直扣 `withdraw` 校验）。现在申请即校验，两条链同口径。
 - **当日累计按净额**：冻结记 `WITHDRAW`、取消/驳回记 `WITHDRAW_CANCEL`，`getTodayAmount` 对提现取差额并 `max(0)`，否则「申请后退款」会把当日额度占满（实测把 200 打满后 1 元都提不出）。
 - **模式校验在控制器**：`FULL` 时金额必须等于可提现余额（`可用 - 券冻结`），否则回「全局配置为仅全额提现，请提取全部可提现金额：X」；超额回「优惠券抵扣部分不可提现…」或「提现金额超过可提现余额…」。
+- **用户自助页 `/my-wallet`**（`pages/payment/src/views/MyWalletView.vue`，「我的资金」组置顶）：概览 + 提现表单 + 我的申请 + 取消本人 PENDING。**本人数据只能走自助端点**：`GET /account/wallet`（不含 userId）、`GET /account/wallet/withdraw/page`（`pageApprovalsOfUser` 强制 `eq(userId)`，userId 为空直接抛业务异常）、`POST /account/wallet/withdraw/{id}/cancel`（归属校验先于状态校验，非本人回「只能取消自己的提现申请」）。管理端 `/wallet/withdraw-approval/**` 仍是管理员口径，不要让用户端复用它（`denyIfNecessary` 会挡）。
+- **坑**：`fetchWalletAccount(merchantId, userId)` 走的是管理端 `/api/wallet/account`（要 userId）；用户自助必须用 `fetchMyWallet(merchantId)` → `/api/account/wallet`（后端按 token 解析用户），传错会 404 或越权。
 - **前端**：全局配置页「支付体验与提现规则」段新增提现模式（ReSegmented 三选一）与两个全局限额；钱包详情「提现」弹窗在模式非 CUSTOM 时显示「全部提现」快捷（填入可提现余额），`FULL` 下金额只读并预填。`withdraw-config` 端点给用户端渲染入口用（模式/生效限额/可提现余额）。
 - **坑**：`MerchantWalletLimit` 的缓存是 5 分钟 TTL，**直改库不会立刻生效**（事务内读取绕过缓存所以校验用的是新值，但 `withdraw-config` 会读旧值）；验收要么走 `PUT /merchant/{id}/wallet-limit`（提交后失效缓存），要么接受首次读旧值。`saveOrUpdate` 用 `updateById`，**NULL 字段不会写库**——想清空商户提现限额只能删行后重新插入（插入同样跳过 NULL 列，落到 DDL 默认 NULL）。
 - 真机验收 20/20（默认值/商户优先/FULL 拦截与全额通过/商户缺失回落全局/超全局单笔被拒）+ 前端 7/7（配置页三字段往返、提现弹窗「全部提现」填 96.00），见报告 §十。

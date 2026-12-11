@@ -30,6 +30,17 @@ public interface WalletWithdrawApprovalService {
     Page<WalletWithdrawApproval> pageApprovals(int pageNum, int pageSize, String status);
 
     /**
+     * 分页查询指定用户自己的提现审批单（用户端自助使用）。
+     *
+     * @param pageNum 页码
+     * @param pageSize 每页大小
+     * @param status 状态（可空）
+     * @param userId 用户标识（必填，强制按当前登录用户过滤）
+     * @return 审批单分页结果
+     */
+    Page<WalletWithdrawApproval> pageApprovalsOfUser(int pageNum, int pageSize, String status, Long userId);
+
+    /**
      * 根据主键获取审批单。
      * @param id 标识
      * @return 获取到的审批单

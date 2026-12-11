@@ -90,6 +90,28 @@ public class WalletWithdrawApprovalServiceImpl implements WalletWithdrawApproval
 
     @Override
     /**
+     * 分页查询指定用户自己的提现审批单（用户端自助使用，必须带 userId）
+     * @param pageNum 整数
+     * @param pageSize 整数
+     * @param status 字符串
+     * @param userId 用户标识
+     * @return 返回值
+    */
+    public Page<WalletWithdrawApproval> pageApprovalsOfUser(int pageNum, int pageSize, String status, Long userId) {
+        if (userId == null) {
+            throw new PaymentException("用户标识不能为空");
+        }
+        LambdaQueryWrapper<WalletWithdrawApproval> wrapper = new LambdaQueryWrapper<WalletWithdrawApproval>()
+                .eq(WalletWithdrawApproval::getUserId, userId)
+                .orderByDesc(WalletWithdrawApproval::getCreatedAt);
+        if (StringUtils.hasText(status)) {
+            wrapper.eq(WalletWithdrawApproval::getStatus, status);
+        }
+        return approvalMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+    }
+
+    @Override
+    /**
      * 根据主键获取审批单
      * @param id 长整数
      * @return 返回值
