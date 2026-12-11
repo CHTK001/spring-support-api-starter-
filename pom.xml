@@ -81,7 +81,7 @@
         <resilience4j.version>2.4.0</resilience4j.version>
         <swagger.annotations.version>1.6.16</swagger.annotations.version>
         <jakarta.servlet.version>6.1.0</jakarta.servlet.version>
-        <groovy.version>5.0.0</groovy.version>
+        <groovy.version>5.1.1</groovy.version>
         <snakeyaml.version>2.2</snakeyaml.version>
         <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
         <assembly.plugin.version>3.8.0</assembly.plugin.version>
@@ -292,12 +292,6 @@
                 <version>${module.version}</version>
             </dependency>
 
-            <!-- Monitor's APM implementation and extension points -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>spring-support-apm-starter</artifactId>
-                <version>${module.version}</version>
-            </dependency>
             <!-- Monitor's cache capability -->
             <dependency>
                 <groupId>com.chua</groupId>

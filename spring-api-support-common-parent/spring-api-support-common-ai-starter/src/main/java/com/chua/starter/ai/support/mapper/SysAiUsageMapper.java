@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.chua.starter.ai.support.entity.SysAiUsage;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -283,8 +282,6 @@ public interface SysAiUsageMapper extends BaseMapper<SysAiUsage> {
      *
      * @return 有明细数据的日期列表，无数据时为空列表
      */
-    // 拼接值为代码内常量/已校验，无外部输入
-    @Select("SELECT DISTINCT DATE(sys_ai_usage_call_time) FROM sys_ai_usage")
     List<LocalDate> selectDistinctUsageDays();
 
     /**

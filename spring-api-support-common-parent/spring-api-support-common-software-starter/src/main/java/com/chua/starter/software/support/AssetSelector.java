@@ -2,7 +2,6 @@ package com.chua.starter.software.support;
 
 import com.chua.starter.software.support.AssetPicker;
 import com.chua.starter.software.support.PackageScanner;
-import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -88,13 +87,8 @@ public final class AssetSelector {
         if (value == null || value.isBlank()) {
             return null;
         }
-        try {
-            String path = value.contains("://") ? URI.create(value).getPath() : value;
-            return path == null ? null : path.toLowerCase(Locale.ROOT);
-        }
-        catch (IllegalArgumentException e) {
-            return null;
-        }
+        String path = PageAnalyzer.pathOf(value);
+        return path == null ? null : path.toLowerCase(Locale.ROOT);
     }
 
     private static boolean token(String value, String ... tokens) {

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.chua.starter.tenant.entity.SysService;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -35,7 +34,5 @@ public interface SysServiceMapper extends BaseMapper<SysService> {
      *
      * @return 服务 ID 列表
      */
-    // 拼接值为代码内常量/已校验，无外部输入
-    @Select("SELECT sys_service_id FROM sys_service")
     List<Integer> selectAllServiceIdsIncludingDeleted();
 }

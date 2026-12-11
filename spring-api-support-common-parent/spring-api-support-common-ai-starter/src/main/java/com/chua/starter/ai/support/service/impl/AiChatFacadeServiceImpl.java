@@ -32,6 +32,8 @@ import com.chua.starter.ai.support.npm.NpmMiddlewareChatClient;
 import com.chua.starter.ai.support.npm.NpmPluginHostService;
 import com.chua.starter.ai.support.npm.NpmPluginProperties;
 import com.chua.starter.ai.support.entity.SysAiGroup;
+import com.chua.starter.ai.support.entity.SysAiAppKey;
+import com.chua.starter.ai.support.entity.SysAiPricing;
 import com.chua.starter.ai.support.entity.SysAiRole;
 import com.chua.starter.ai.support.entity.SysAiServiceAccessLog;
 import com.chua.starter.ai.support.entity.settings.SysAiModel;
@@ -63,6 +65,7 @@ import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.chua.starter.ai.support.service.SysAiAgentService;
 import com.chua.starter.ai.support.manage.store.SysAiAgent;
 import com.chua.starter.ai.support.service.SysAiGroupRoleResolver;
+import com.chua.starter.ai.support.service.AppKeyBilling;
 import com.chua.starter.ai.support.service.SysAiAppKeyService;
 import com.chua.starter.ai.support.service.SysAiPricingService;
 import com.chua.starter.ai.support.util.AiChatErrorMessages;
@@ -2353,6 +2356,8 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         if (usage == null) {
             return;
         }
+        // 预付余额计量：两个 recordUsage 重载都经这里，扣费只有这一个落点
+        chargeAppKeyByUsage(appKey, usage);
         // totalTokens 缺失时退回 input+output：部分 SPI 客户端只填分项
         long tokens = 0L;
         if (usage.getTotalTokens() != null) {
@@ -2381,6 +2386,82 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         } catch (Exception e) {
             log.warn("[AppKey] Token 配额累计失败 appKey={} tokens={}: {}",
                     appKey, usage.getTotalTokens(), e.getMessage());
+        }
+    }
+
+    /**
+     * 按用量给 appKey 扣费（预付余额计量）。
+     *
+     * <p><b>为什么放在这里</b>：网关（{@code /v1/chat/completions} 等）与服务实例端口都经
+     * {@code recordUsage} 收尾，而两个重载都调用 {@link #accumulateAppKeyTokens}，
+     * 这里是「一把 Key 本次花了多少钱」唯一的统一落点；在过滤器或各协议处理器里各写一处，
+     * 必然出现「某条协议不扣费」。</p>
+     *
+     * <p><b>只对预付 Key 扣</b>：{@link AppKeyBilling#metered} 要求余额 &gt; 0、累计费用 &gt; 0
+     * 或已开透支；否则视为免计量 Key（靠次数 / Token 总量配额管控）。历史 Key 余额默认 0、
+     * 透支默认关，若无条件扣费，第一句话就会把余额打成负数、被 402 全站锁死。</p>
+     *
+     * <p><b>金额口径</b>：{@link AppKeyBilling#chargeOf} 优先取用量自带的 {@code totalCost}
+     * （供应商/拦截器已算好），缺失才按 {@code sys_ai_pricing} 单价重算；币种折算走
+     * {@link AppKeyBilling#toCny}，未配置汇率时按原值记账（不猜汇率）。</p>
+     *
+     * <p>扣费失败只记日志、不影响本轮回复：答案已经生成，账可以补，回复不能重来。</p>
+     *
+     * @param appKey 本次调用所属 appKey，可为空（控制台直连 / 未带 Key）
+     * @param usage  用量，可为空
+     */
+    private void chargeAppKeyByUsage(String appKey, com.chua.common.support.ai.AiUsage usage) {
+        if (appKey == null || appKey.isBlank() || usage == null) {
+            return;
+        }
+        try {
+            SysAiAppKey key = sysAiAppKeyService.getByAppKeyLive(appKey);
+            if (!AppKeyBilling.metered(key)) {
+                return;
+            }
+            SysAiPricing pricing = sysAiPricingService.getLatestPricing(usage.getProvider(), usage.getModel());
+            AppKeyBilling.Charge charge = AppKeyBilling.chargeOf(usage, pricing);
+            if (charge == null || !charge.positive()) {
+                return;
+            }
+            // 汇率从全局设置读（billing/usd_rate、billing/eur_rate）；未配置时按原值记账
+            java.math.BigDecimal amount = AppKeyBilling.toCny(charge,
+                    exchangeRate("usd_rate"), exchangeRate("eur_rate"));
+            if (amount.signum() <= 0) {
+                return;
+            }
+            int updated = sysAiAppKeyService.deduct(appKey, amount,
+                    "usage:" + (usage.getModel() == null ? "" : usage.getModel()));
+            if (updated <= 0) {
+                log.warn("[AppKey] 用量扣费未成功（余额不足且不允许透支）appKey={} amount={} model={}",
+                        appKey, amount.toPlainString(), usage.getModel());
+            }
+        } catch (Exception e) {
+            log.warn("[AppKey] 用量扣费失败 appKey={}: {}", appKey, e.getMessage());
+        }
+    }
+
+    /**
+     * 读取计费汇率（全局设置 {@code billing} 分组）。
+     *
+     * <p>键值来自 {@code sys_ai_global_setting}：{@code usd_rate} = 1 美元兑人民币，
+     * {@code eur_rate} = 1 欧元兑人民币。未配置 / 空值 / 非法数字一律返回 {@code null}，
+     * 由 {@link AppKeyBilling#toCny} 按「不猜汇率、按原值记账」处理。</p>
+     *
+     * @param field 字段名（usd_rate / eur_rate）
+     * @return 汇率；未配置或非法返回 {@code null}
+     */
+    private java.math.BigDecimal exchangeRate(String field) {
+        try {
+            return globalSettingService.getValueDirect("billing", field)
+                    .map(String::trim)
+                    .filter(v -> !v.isEmpty())
+                    .map(java.math.BigDecimal::new)
+                    .filter(v -> v.signum() > 0)
+                    .orElse(null);
+        } catch (Exception e) {
+            log.debug("[AppKey] 读取汇率 {} 失败，按原值记账: {}", field, e.getMessage());
+            return null;
         }
     }
 

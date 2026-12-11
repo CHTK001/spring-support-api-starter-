@@ -79,6 +79,40 @@ public class SpeedTestServiceImpl implements SpeedTestService {
     private static final Duration CSV_TIMEOUT = Duration.ofSeconds(8);
 
     /**
+     * Ookla 官方节点清单接口（返回 url/host/sponsor/country/name 的 JSON 数组）
+     */
+    private static final String OOKLA_SERVERS_API = "https://www.speedtest.net/api/js/servers?engine=js&limit=100";
+
+    /**
+     * speedtest.cn 三网节点清单（电信/联通/移动/教育/华数，每日更新）。
+     *
+     * <p>Ookla 公共 API 2026-12 起中国只剩 2 个电信节点，联通/移动已下架；
+     * 这份清单按运营商列出可用节点（{@code host/city/operator} 三列），
+     * 与 Ookla 节点合并后由 provider 运行期自动识别协议（Ookla / speedtest.cn）。</p>
+     */
+    private static final String CN_NODES_CSV =
+            "https://raw.githubusercontent.com/spiritLHLS/speedtest.cn-CN-ID/main/CN.csv";
+
+    /**
+     * Ookla 接口超时（秒）
+     */
+    private static final int OOKLA_TIMEOUT_SECONDS = 20;
+
+    /**
+     * Ookla 接口要求的浏览器 UA（服务端对默认 UA 返回 403）
+     */
+    private static final String OOKLA_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+
+    /**
+     * 拉取 Ookla 节点清单用的 HTTP 客户端（连接超时回收，供缓存失效后重拉）
+     */
+    private static final java.net.http.HttpClient OOKLA_HTTP_CLIENT = java.net.http.HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+            .build();
+
+    /**
      * 默认测速时长（秒）。
      */
     private static final int DEFAULT_DURATION_SECONDS = 10;
@@ -156,7 +190,7 @@ public class SpeedTestServiceImpl implements SpeedTestService {
                 configService.getInt(KEY_PARALLELISM, DEFAULT_PARALLELISM),
                 configService.getString(KEY_LAN_TARGETS, ""),
                 configService.getBoolean(KEY_INTERNET_ENABLED, false),
-                configService.getString(KEY_INTERNET_SOURCE, "builtin"),
+                configService.getString(KEY_INTERNET_SOURCE, "ookla"),
                 configService.getString(KEY_INTERNET_URL, ""),
                 configService.getString(KEY_INTERNET_FILE, DEFAULT_CSV_FILE),
                 configService.getInt(KEY_INTERNET_LIMIT, 0)));
@@ -194,8 +228,8 @@ public class SpeedTestServiceImpl implements SpeedTestService {
         String source = settings.internetSource();
         if (source != null && !source.isBlank()
                 && !"builtin".equalsIgnoreCase(source) && !"url".equalsIgnoreCase(source)
-                && !"file".equalsIgnoreCase(source)) {
-            return ReturnResult.error("互联网目标来源只能是 builtin / url / file");
+                && !"file".equalsIgnoreCase(source) && !"ookla".equalsIgnoreCase(source)) {
+            return ReturnResult.error("互联网目标来源只能是 ookla / builtin / url / file");
         }
         String url = settings.internetUrl();
         if ("url".equalsIgnoreCase(source) && url != null && !url.isBlank()
@@ -236,7 +270,7 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             writeConfig(KEY_INTERNET_ENABLED, String.valueOf(settings.internetEnabled()), "是否启用互联网测速目标");
         }
         if (source != null && !source.isBlank()) {
-            writeConfig(KEY_INTERNET_SOURCE, source.trim().toLowerCase(Locale.ROOT), "互联网目标来源 builtin/url/file");
+            writeConfig(KEY_INTERNET_SOURCE, source.trim().toLowerCase(Locale.ROOT), "互联网目标来源 ookla/builtin/url/file");
         }
         if (url != null) {
             writeConfig(KEY_INTERNET_URL, url.trim(), "自定义互联网目标 CSV 地址");
@@ -311,13 +345,17 @@ public class SpeedTestServiceImpl implements SpeedTestService {
 
     @Override
     public ReturnResult<SpeedTestCapabilityVO> capability() {
-        SpeedTestProvider provider = NativeServices.get(SpeedTestProvider.class);
+        SpeedTestProvider lanProvider = namedProvider("native");
+        SpeedTestProvider internetProvider = namedProvider("ookla");
+        boolean available = lanProvider != null || internetProvider != null;
+        String version = lanProvider != null ? safeVersion(lanProvider)
+                : (internetProvider != null ? safeVersion(internetProvider) : null);
         List<SpeedTestTargetVO> lan = lanTargets();
         boolean internetEnabled = configService.getBoolean(KEY_INTERNET_ENABLED, false);
         int internetCount = internetEnabled ? resolveInternetTargets().size() : 0;
         return ReturnResult.ok(new SpeedTestCapabilityVO(
-                provider != null,
-                provider != null ? safeVersion(provider) : null,
+                available,
+                version,
                 lan,
                 internetEnabled,
                 internetCount,
@@ -339,10 +377,6 @@ public class SpeedTestServiceImpl implements SpeedTestService {
 
     @Override
     public ReturnResult<SpeedTestReportVO> run(SpeedTestRunRequest request) {
-        SpeedTestProvider provider = NativeServices.get(SpeedTestProvider.class);
-        if (provider == null) {
-            return ReturnResult.error("测速原生能力未装配：请安装 utils-support-native-iperf 制品后重启");
-        }
         List<SpeedTestTargetVO> targets = new ArrayList<>();
         if (request != null && request.targets() != null && !request.targets().isEmpty()) {
             targets.addAll(request.targets());
@@ -372,14 +406,78 @@ public class SpeedTestServiceImpl implements SpeedTestService {
         if (parallelism <= 0) {
             return ReturnResult.error("并发数必须为正数");
         }
-        List<SpeedTestTarget> contractTargets = new ArrayList<>(targets.size());
+        List<SpeedTestTarget> lanTargetsContract = new ArrayList<>();
+        List<SpeedTestTarget> internetTargetsContract = new ArrayList<>();
         for (SpeedTestTargetVO vo : targets) {
-            contractTargets.add(new SpeedTestTarget(vo.ip(), vo.port(), vo.label(),
-                    vo.category(), TargetType.valueOf(vo.category())));
+            SpeedTestTarget contract = new SpeedTestTarget(vo.ip(), vo.port(), vo.label(),
+                    vo.category(), TargetType.valueOf(vo.category()));
+            if (contract.type() == TargetType.INTERNET) {
+                internetTargetsContract.add(contract);
+            } else {
+                lanTargetsContract.add(contract);
+            }
         }
-        SpeedTestReport report = provider.measure(new SpeedTestRequest(
-                contractTargets, Duration.ofSeconds(duration), direction, mode, parallelism));
+        Duration testDuration = Duration.ofSeconds(duration);
+        List<SpeedTestResult> merged = new ArrayList<>(contractTargetsSize(lanTargetsContract, internetTargetsContract));
+        if (!lanTargetsContract.isEmpty()) {
+            SpeedTestProvider lanProvider = namedProvider("native");
+            if (lanProvider == null) {
+                return ReturnResult.error("内网测速需要 utils-support-native-iperf 制品（iperf3 原生桥），请安装后重启");
+            }
+            SpeedTestReport lanReport = lanProvider.measure(new SpeedTestRequest(
+                    lanTargetsContract, testDuration, direction, mode, parallelism));
+            merged.addAll(lanReport.results());
+        }
+        if (!internetTargetsContract.isEmpty()) {
+            SpeedTestProvider internetProvider = namedProvider("ookla");
+            if (internetProvider == null) {
+                return ReturnResult.error("互联网测速需要 Ookla HTTP 测速实现（monitor 内置），当前未装配");
+            }
+            SpeedTestReport internetReport = internetProvider.measure(new SpeedTestRequest(
+                    internetTargetsContract, testDuration, direction, mode, parallelism));
+            merged.addAll(internetReport.results());
+        }
+        SpeedTestReport report = mode == SpeedTestMode.TOTAL
+                ? new SpeedTestReport(List.of(), SpeedTestSummary.of(merged))
+                : new SpeedTestReport(merged, SpeedTestSummary.empty());
         return ReturnResult.ok(toReportVO(report));
+    }
+
+    /**
+     * 按 SPI 名取测速实现（无参构造）。
+     *
+     * <p>{@link NativeServices#get(Class)} 只返回优先级最高的那一个，
+     * 而内网（iperf3）与互联网（Ookla）是两套实现，必须按名分别取。</p>
+     *
+     * @param name SPI 名（{@code native} / {@code ookla}）
+     * @return 实现；未注册或实例化失败返回 {@code null}
+     */
+    private SpeedTestProvider namedProvider(String name) {
+        try {
+            SpeedTestProvider provider = com.chua.common.support.spi.ServiceProvider
+                    .of(SpeedTestProvider.class)
+                    .getExtension(name);
+            if (provider != null && provider.available()) {
+                return provider;
+            }
+        } catch (Exception e) {
+            log.warn("取测速实现失败 [{}]: {}", name, e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * 合并前预估结果容量，避免集合反复扩容。
+     *
+     * @param groups 目标分组
+     * @return 目标总数
+     */
+    private static int contractTargetsSize(List<SpeedTestTarget>... groups) {
+        int total = 0;
+        for (List<SpeedTestTarget> group : groups) {
+            total += group.size();
+        }
+        return total;
     }
 
     /**
@@ -430,7 +528,7 @@ public class SpeedTestServiceImpl implements SpeedTestService {
      * @return 互联网目标列表；开关关闭、拉取失败且无缓存时为空
      */
     private List<SpeedTestTargetVO> resolveInternetTargets() {
-        String source = configService.getString(KEY_INTERNET_SOURCE, "builtin");
+        String source = configService.getString(KEY_INTERNET_SOURCE, "ookla");
         String file = configService.getString(KEY_INTERNET_FILE, DEFAULT_CSV_FILE);
         String customUrl = configService.getString(KEY_INTERNET_URL, "");
         int limit = Math.max(0, configService.getInt(KEY_INTERNET_LIMIT, 0));
@@ -489,6 +587,9 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             }
         }
         String url;
+        if ("ookla".equalsIgnoreCase(source)) {
+            return loadOoklaCsv();
+        }
         if ("url".equalsIgnoreCase(source)) {
             if (customUrl == null || customUrl.isBlank()) {
                 log.warn("互联网目标来源为 url 但未配置 speedtest.internet.url");
@@ -505,6 +606,197 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             log.warn("拉取互联网测速目标 CSV 失败 url={}: {}", url, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * 合并两处来源的中国测速节点，转成 CSV（ip,port,city,supplier）。
+     *
+     * <p>来源一：Ookla 公共 API 的 {@code country=China} 节点（2026-12 起只剩电信）。
+     * 来源二：{@link #CN_NODES_CSV} 三网清单（电信/联通/移动/教育/华数）。
+     * 两者都按 {@code host:port} 拆列，{@code operator/city} 进 supplier/city 列；
+     * 去重后交给运行期探活（provider 自动识别 Ookla / speedtest.cn 协议）。</p>
+     *
+     * <p>任一来源失败不影响另一处——单个拉不到时仍返回能拿到的那部分；两处都空才返回 {@code null}。</p>
+     *
+     * @return CSV 原文；两处都失败返回 {@code null}
+     */
+    private String loadOoklaCsv() {
+        StringBuilder csv = new StringBuilder("ip,port,city,supplier\n");
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        int count = 0;
+        count += appendOoklaApiNodes(csv, seen);
+        count += appendSpeedtestCnNodes(csv, seen);
+        if (count == 0) {
+            log.warn("Ookla 与 speedtest.cn 两处节点源均未返回中国节点");
+            return null;
+        }
+        log.info("测速节点源合并完成，去重后 {} 个", count);
+        return csv.toString();
+    }
+
+    /**
+     * 追加 Ookla 公共 API 的中国节点（当前基本只剩电信）。
+     *
+     * @param csv  目标 CSV
+     * @param seen 去重集合（host:port）
+     * @return 追加条数
+     */
+    private int appendOoklaApiNodes(StringBuilder csv, java.util.Set<String> seen) {
+        try {
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
+                            java.net.URI.create(OOKLA_SERVERS_API))
+                    .timeout(java.time.Duration.ofSeconds(OOKLA_TIMEOUT_SECONDS))
+                    .header("User-Agent", OOKLA_USER_AGENT)
+                    .GET()
+                    .build();
+            java.net.http.HttpResponse<String> response = OOKLA_HTTP_CLIENT.send(request,
+                    java.net.http.HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8));
+            if (response.statusCode() != 200) {
+                log.warn("Ookla 节点 API 返回 {}", response.statusCode());
+                return 0;
+            }
+            com.fasterxml.jackson.databind.JsonNode root =
+                    new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body());
+            if (root == null || !root.isArray()) {
+                log.warn("Ookla 节点 API 响应不是数组");
+                return 0;
+            }
+            int count = 0;
+            for (com.fasterxml.jackson.databind.JsonNode node : root) {
+                if (!"China".equalsIgnoreCase(node.path("country").asText(""))) {
+                    continue;
+                }
+                String host = node.path("host").asText("");
+                if (appendHostRow(csv, seen, host,
+                        sanitizeCsvField(node.path("name").asText("")),
+                        sanitizeCsvField(node.path("sponsor").asText("")))) {
+                    count++;
+                }
+            }
+            log.info("Ookla 节点 API 返回中国节点 {} 个", count);
+            return count;
+        } catch (Exception e) {
+            log.warn("拉取 Ookla 节点失败: {}", e.getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * 追加 {@link #CN_NODES_CSV} 三网节点清单（电信/联通/移动/教育/华数）。
+     *
+     * <p>该 CSV 表头含 {@code host/city/operator}；{@code host} 形如 {@code node-x.speedtest.cn:51090}
+     * 或 {@code xxx.speedtest.jsinfo.net:8080}，{@code operator} 是运营商名。</p>
+     *
+     * @param csv  目标 CSV
+     * @param seen 去重集合（host:port）
+     * @return 追加条数
+     */
+    private int appendSpeedtestCnNodes(StringBuilder csv, java.util.Set<String> seen) {
+        try {
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
+                            java.net.URI.create(CN_NODES_CSV))
+                    .timeout(java.time.Duration.ofSeconds(OOKLA_TIMEOUT_SECONDS))
+                    .header("User-Agent", OOKLA_USER_AGENT)
+                    .GET()
+                    .build();
+            java.net.http.HttpResponse<String> response = OOKLA_HTTP_CLIENT.send(request,
+                    java.net.http.HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8));
+            if (response.statusCode() != 200) {
+                log.warn("speedtest.cn 三网节点清单返回 {}", response.statusCode());
+                return 0;
+            }
+            String[] lines = response.body().split("\\r?\\n");
+            if (lines.length < 2) {
+                return 0;
+            }
+            int hostCol = -1;
+            int cityCol = -1;
+            int operatorCol = -1;
+            String[] header = lines[0].split(",", -1);
+            for (int i = 0; i < header.length; i++) {
+                String h = header[i].trim().toLowerCase(Locale.ROOT);
+                switch (h) {
+                    case "host" -> hostCol = i;
+                    case "city" -> cityCol = i;
+                    case "operator" -> operatorCol = i;
+                    default -> {
+                    }
+                }
+            }
+            if (hostCol < 0) {
+                log.warn("speedtest.cn 三网节点清单缺少 host 列");
+                return 0;
+            }
+            int count = 0;
+            for (int i = 1; i < lines.length; i++) {
+                String line = lines[i].trim();
+                if (line.isEmpty()) {
+                    continue;
+                }
+                String[] cols = line.split(",", -1);
+                if (hostCol >= cols.length) {
+                    continue;
+                }
+                String host = cols[hostCol].trim();
+                String city = cityCol >= 0 && cityCol < cols.length ? sanitizeCsvField(cols[cityCol]) : "";
+                String supplier = operatorCol >= 0 && operatorCol < cols.length
+                        ? sanitizeCsvField(cols[operatorCol]) : "";
+                if (appendHostRow(csv, seen, host, city, supplier)) {
+                    count++;
+                }
+            }
+            log.info("speedtest.cn 三网节点清单返回 {} 个", count);
+            return count;
+        } catch (Exception e) {
+            log.warn("拉取 speedtest.cn 三网节点失败: {}", e.getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * 把 {@code host:port} 拆成 ip/port 两列追加到 CSV，按 {@code host:port} 去重。
+     *
+     * @param csv      目标 CSV
+     * @param seen     去重集合
+     * @param hostPort {@code host:port}
+     * @param city     城市
+     * @param supplier 运营商
+     * @return 追加成功返回 true
+     */
+    private static boolean appendHostRow(StringBuilder csv, java.util.Set<String> seen,
+                                         String hostPort, String city, String supplier) {
+        if (hostPort == null) {
+            return false;
+        }
+        String host = hostPort.trim();
+        int colon = host.lastIndexOf(':');
+        if (colon <= 0 || colon == host.length() - 1) {
+            return false;
+        }
+        String ip = host.substring(0, colon).trim();
+        String port = host.substring(colon + 1).trim();
+        if (ip.isEmpty() || port.isEmpty()) {
+            return false;
+        }
+        if (!seen.add(ip + ":" + port)) {
+            return false;
+        }
+        csv.append(ip).append(',').append(port).append(',')
+                .append(city).append(',').append(supplier).append('\n');
+        return true;
+    }
+
+    /**
+     * 去掉字段中的逗号与换行，避免破坏 CSV 列结构。
+     *
+     * @param raw 原始文本
+     * @return 清理后的文本
+     */
+    private static String sanitizeCsvField(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return raw.replace(',', ' ').replace('\r', ' ').replace('\n', ' ').trim();
     }
 
     /**

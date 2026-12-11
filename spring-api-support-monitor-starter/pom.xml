@@ -69,11 +69,7 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-control-starter</artifactId>
         </dependency>
-        <!-- APM：部署环境启用统一观测与系统指标 API -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-apm-starter</artifactId>
-        </dependency>
+        <!-- APM 已移除：观测/链路改由 logger-opentelemetry / logger-skywalking 提供 -->
         <!-- 实时推送协议：前端 socket 客户端使用 Socket.IO -->
         <dependency>
             <groupId>com.chua</groupId>

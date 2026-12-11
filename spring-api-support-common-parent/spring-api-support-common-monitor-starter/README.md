@@ -76,7 +76,7 @@ flowchart LR
 
 核心数据表 14 张：`ms_monitor` / `_config` / `_task` / `_metric_config` / `_gateway` / `_metric` / `_metric_statistics` / `_metric_cpu|memory|disk|network|jvm` / `_redis_metric` / `_redis_metric_statistics`；DDL 见 `src/main/resources/db/init/V5.4__init_all_monitor.sql`，另含告警；维护计划、服务节点和节点操作日志统一归 server-starter 的 `V3.4__init_all_server.sql`。抓包两表唯一建表入口为 tshark-starter 的 `V1.0__init_all_tshark.sql`；备份历史表 `ms_backup_history` 与同步任务表 `ms_sync_task*` 的唯一建表入口在 datapool-starter 的 `V3.2__init_all_datapool.sql`；monitor 不重复定义。
 
-主机文件、网卡、画像、系统运维、维护计划、服务节点与发现由 server 提供；文件桶资产和网关由 filesystem 提供；Redis 数据源管理由 datapool 提供；APM 操作日志与系统指标由 apm 提供。本模块通过服务契约使用这些能力，不重复实现其业务。
+主机文件、网卡、画像、系统运维、维护计划、服务节点与发现由 server 提供；文件桶资产和网关由 filesystem 提供；Redis 数据源管理由 datapool 提供。APM 模块已整体移除（2026-12-11）：操作日志与 `/api/apm/**` 系统指标不再提供，链路追踪走 Logger 的两个桥接模块。本模块通过服务契约使用这些能力，不重复实现其业务。
 
 依赖边界的现存例外：AI 诊断仍直接消费 `AiChatFacadeService`，因此声明 ai-starter 并承接其传递依赖。抓包报文库登记和 SQLite 存储已整体归 tshark-starter；本模块不再保留抓包的实体、Mapper、服务、定时任务或事件发布方法。
 
@@ -367,7 +367,7 @@ plugin:
 
 不适用 / 慎用：
 
-- 只想要轻量指标埋点：本模块偏平台型，依赖面大（20+ starter）；埋点场景用 APM / Micrometer。
+- 只想要轻量指标埋点：本模块偏平台型，依赖面大（20+ starter）；埋点场景用 Micrometer，链路追踪用 Logger 的 OTel/SkyWalking 桥接。
 - `LOCAL` 采集只在服务器本机可用（走 metrics-starter / OSHI），非 SERVER 类型不适用，macOS 跳过；`TERMINAL`/`HTTP`/`PROMETHEUS` 依赖外部环境可达，失败表现为 `CollectResult.fail(...)`（日志 `reason=`），不是异常。
 
 与相邻模块的取舍：

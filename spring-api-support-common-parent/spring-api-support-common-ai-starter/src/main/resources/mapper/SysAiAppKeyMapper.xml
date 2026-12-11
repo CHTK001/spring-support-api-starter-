@@ -157,8 +157,12 @@
 
     <!--
         原子扣费：余额减少、累计费用增加，一条 SQL 完成，避免并发下丢失更新。
-        「余额不为负」与「是否允许透支」的判断也放在 WHERE 里，与扣减在同一行锁内完成：
-        余额已为负且未开透支时受影响行数为 0，调用方据此判定「没扣成」。
+        「扣减后余额不为负」与「是否允许透支」的判断也放在 WHERE 里，与扣减在同一行锁内完成：
+        扣完会变负且未开透支时受影响行数为 0，调用方据此判定「没扣成」。
+
+        ⚠️ 守卫必须判「扣减后」（balance - amount >= 0），不能判「扣减前」（balance >= 0）：
+        后者在余额刚好被扣到 0 后仍满足 0 >= 0，会再放行一次把余额扣成负数
+        （2026-12-11 实测：余额 5、10 路并发各扣 1 → 原始写法成功 6 次、余额 -1）。
     -->
     <update id="deductBalance">
         UPDATE sys_ai_app_key
@@ -166,7 +170,8 @@
             sys_ai_app_key_total_cost = COALESCE(sys_ai_app_key_total_cost, 0) + #{amount}
         WHERE sys_ai_app_key_app_key = #{appKey}
           AND sys_ai_app_key_delete = 0
-          AND (COALESCE(sys_ai_app_key_balance, 0) &gt;= 0 OR COALESCE(sys_ai_app_key_overdraft_enabled, 0) = 1)
+          AND (COALESCE(sys_ai_app_key_balance, 0) - #{amount} &gt;= 0
+               OR COALESCE(sys_ai_app_key_overdraft_enabled, 0) = 1)
     </update>
 
     <!--
@@ -189,14 +194,17 @@
     </update>
 
     <!--
-        原子扣费（按主键）：「余额不为负 / 允许透支」与扣减在同一行锁内完成。
+        原子扣费（按主键）：「扣减后余额不为负 / 允许透支」与扣减在同一行锁内完成。
+        守卫同 {@link #deductBalance}：必须判 balance - amount >= 0，判 balance >= 0
+        会在余额扣到 0 后再放行一次、扣成负数。
     -->
     <update id="deductBalanceById">
         UPDATE sys_ai_app_key
         SET sys_ai_app_key_balance = COALESCE(sys_ai_app_key_balance, 0) - #{amount},
             sys_ai_app_key_total_cost = COALESCE(sys_ai_app_key_total_cost, 0) + #{amount}
         WHERE sys_ai_app_key_id = #{id}
-          AND (COALESCE(sys_ai_app_key_balance, 0) &gt;= 0 OR COALESCE(sys_ai_app_key_overdraft_enabled, 0) = 1)
+          AND (COALESCE(sys_ai_app_key_balance, 0) - #{amount} &gt;= 0
+               OR COALESCE(sys_ai_app_key_overdraft_enabled, 0) = 1)
     </update>
 
 </mapper>

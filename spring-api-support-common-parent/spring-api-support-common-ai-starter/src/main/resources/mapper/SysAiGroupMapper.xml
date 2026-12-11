@@ -19,4 +19,9 @@
         ORDER BY sys_ai_group_sort ASC, create_time DESC
     </select>
 
+    <!-- 读取分组配置的模型清单原串（JSON 数组），供鉴权与 /v1/models 使用 -->
+    <select id="selectGroupModels" resultType="java.lang.String">
+        SELECT sys_ai_group_models FROM sys_ai_group WHERE sys_ai_group_id = #{groupId}
+    </select>
+
 </mapper>

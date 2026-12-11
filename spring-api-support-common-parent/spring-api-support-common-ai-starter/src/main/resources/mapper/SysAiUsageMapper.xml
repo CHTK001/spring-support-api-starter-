@@ -361,4 +361,9 @@
         </foreach>
     </insert>
 
+    <!-- 有明细数据的日期列表，供日汇总表自愈 -->
+    <select id="selectDistinctUsageDays" resultType="java.time.LocalDate">
+        SELECT DISTINCT DATE(sys_ai_usage_call_time) FROM sys_ai_usage
+    </select>
+
 </mapper>

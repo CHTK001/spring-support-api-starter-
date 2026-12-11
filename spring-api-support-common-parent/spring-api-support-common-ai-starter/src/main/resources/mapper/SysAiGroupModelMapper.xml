@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chua.starter.ai.support.mapper.SysAiGroupModelMapper">
+
+    <!-- 取分组关联到的模型编码（sys_ai_group_model → sys_ai_module），无关联时返回空列表 -->
+    <select id="selectGroupModelCodes" resultType="java.lang.String">
+        SELECT m.`sys_ai_module_model_id` FROM `sys_ai_group_model` gm
+        JOIN `sys_ai_module` m ON m.`sys_ai_module_id` = gm.`sys_ai_module_id`
+        WHERE gm.`sys_ai_group_id` = #{groupId} AND m.`sys_ai_module_model_id` IS NOT NULL
+    </select>
+
+</mapper>

@@ -92,6 +92,12 @@ public class SoftwareController {
         return ReturnResult.ok(this.catalogService.checkSoftwareAsync(id, download, directoryId));
     }
 
+    @Operation(summary="\u4e0b\u8f7d\u8f6f\u4ef6\u7684\u6700\u65b0\u7248\u672c")
+    @PostMapping(value={"/{id}/download-latest"})
+    public ReturnResult<SwJob> downloadLatest(@PathVariable Long id, @RequestParam(required=false) Long directoryId) {
+        return ReturnResult.ok(this.catalogService.downloadLatestAsync(id, directoryId));
+    }
+
     @Generated
     public SoftwareController(SoftwareCatalogService catalogService) {
         this.catalogService = catalogService;

@@ -18,11 +18,23 @@ import java.util.regex.Pattern;
 public final class PageAnalyzer {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern A_HREF = Pattern.compile("<a[^>]+href=[\"']([^\"'#]+)[\"']", 2);
+    private static final Pattern EMBEDDED_URL = Pattern.compile("https?://[^\\s\"'<>()\\\\]+", 2);
     private static final Pattern TITLE = Pattern.compile("<title[^>]*>(.*?)</title>", 34);
 
     private PageAnalyzer() {
     }
 
+    /**
+     * 提取页面里的链接。
+     *
+     * <p>除了 {@code <a href>}，还会扫描正文里内嵌的绝对安装包地址——不少国内厂商的下载按钮
+     * 由脚本从 JSON 里取值（如 {@code "windows":{"baidu":"https://...exe"}}），只认 a 标签会
+     * 得出「页面没有安装包」的错误结论。</p>
+     *
+     * @param baseUrl 页面地址（用于解析相对链接）
+     * @param html    页面内容
+     * @return 链接列表
+     */
     public static List<String> extractLinks(String baseUrl, String html) {
         LinkedHashSet<String> links = new LinkedHashSet<String>();
         if (html == null || html.isBlank()) {
@@ -41,7 +53,34 @@ public final class PageAnalyzer {
             }
             catch (IllegalArgumentException illegalArgumentException) {}
         }
+        String text = html.replace("\\/", "/").replace("\\u0026", "&");
+        Matcher embedded = EMBEDDED_URL.matcher(text);
+        while (embedded.find()) {
+            String value = trimUrl(embedded.group());
+            if (value == null) continue;
+            links.add(value);
+        }
         return new ArrayList<String>(links);
+    }
+
+    /**
+     * 去掉 URL 尾部的标点与转义残留，只保留安装包直链。
+     *
+     * @param raw 原始匹配文本
+     * @return 规范化 URL，非安装包返回 null
+     */
+    private static String trimUrl(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String value = raw.trim();
+        while (!value.isEmpty() && ",;)]}、，。；".indexOf(value.charAt(value.length() - 1)) >= 0) {
+            value = value.substring(0, value.length() - 1);
+        }
+        if (value.isEmpty() || !PackageScanner.PACKAGE_EXTENSIONS.contains(AssetPicker.extension(value))) {
+            return null;
+        }
+        return value;
     }
 
     public static Set<String> extractVersions(String text) {
@@ -96,7 +135,7 @@ public final class PageAnalyzer {
         for (String name : productNames) {
             String suffix;
             String normalized = PageAnalyzer.normalizeProduct(name);
-            if (normalized.isEmpty() || !parsedName.startsWith(normalized) || !(suffix = parsedName.substring(normalized.length())).isEmpty() && !suffix.matches("(?:(?:user|system)?(?:setup|installer|install|portable)|x8664|amd64|arm64|aarch64|win64|win32)+")) continue;
+            if (normalized.isEmpty() || !parsedName.startsWith(normalized) || !(suffix = parsedName.substring(normalized.length())).isEmpty() && !suffix.matches("(?:(?:user|system)?(?:setup|installer|install|portable|release)|x8664|amd64|arm64|aarch64|win64|win32)+")) continue;
             return true;
         }
         return false;
@@ -177,16 +216,54 @@ public final class PageAnalyzer {
         return name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "");
     }
 
-    private static String pathOf(String url) {
+    /**
+     * 取 URL 的路径部分（小写化由调用方决定）。
+     *
+     * <p>文件名可能带未编码的 {@code [ ]} 等字符（如 {@code _sogou_pinyin_[Release]_1.2.3.exe}），
+     * 此时 {@link URI#create(String)} 会抛异常，退化为手工切分而不是判定为「不是安装包」。</p>
+     *
+     * @param url 地址
+     * @return 路径，解析失败返回 null
+     */
+    public static String pathOf(String url) {
         if (url == null || url.isBlank()) {
             return null;
         }
+        if (!url.contains("://")) {
+            return url;
+        }
         try {
-            return url.contains("://") ? URI.create(url).getPath() : url;
+            return URI.create(url).getPath();
         }
         catch (IllegalArgumentException e) {
-            return null;
+            // 文件名里带未编码的 [ ] 等字符（如 _sogou_pinyin_[Release]_1.2.3.exe）时 URI 解析失败，
+            // 退化为手工切分，不能因此判定「不是安装包」
+            return manualPath(url);
         }
+    }
+
+    /**
+     * 手工截取 URL 路径（scheme://authority/path?query#fragment）。
+     *
+     * @param url 地址
+     * @return 路径；无路径时返回 {@code /}
+     */
+    private static String manualPath(String url) {
+        int scheme = url.indexOf("://");
+        int start = url.indexOf('/', scheme + 3);
+        if (start < 0) {
+            return "/";
+        }
+        int end = url.length();
+        int query = url.indexOf('?', start);
+        if (query >= 0 && query < end) {
+            end = query;
+        }
+        int fragment = url.indexOf('#', start);
+        if (fragment >= 0 && fragment < end) {
+            end = fragment;
+        }
+        return url.substring(start, end);
     }
 }
 

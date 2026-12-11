@@ -8,12 +8,15 @@ import com.chua.starter.software.entity.SwVersion;
 import com.chua.starter.software.service.SoftwareJobService;
 import com.chua.starter.software.service.SoftwareSettingService;
 import com.chua.starter.software.support.FileNameParser;
+import com.chua.starter.software.support.SoftwareAccelerator;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.List;
 import lombok.Generated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,13 +27,14 @@ public class SoftwareDownloadService {
     @Generated
     private static final Logger log = LoggerFactory.getLogger(SoftwareDownloadService.class);
     private final SoftwareSettingService settingService;
+    private final SoftwareAccelerator accelerator;
 
-    public SoftwareDownloadService(SoftwareSettingService settingService) {
+    public SoftwareDownloadService(SoftwareSettingService settingService, SoftwareAccelerator accelerator) {
         this.settingService = settingService;
+        this.accelerator = accelerator;
     }
 
     public DownloadOutcome download(SwSoftware software, SwVersion version, SwDirectory dir, SoftwareJobService.JobContext ctx) throws IOException {
-        long size;
         String url = version.getDownloadUrl();
         if (url == null || url.isBlank()) {
             throw new IOException("\u7248\u672c\u7f3a\u5c11\u4e0b\u8f7d\u76f4\u94fe: " + version.getVersion());
@@ -41,6 +45,46 @@ public class SoftwareDownloadService {
         }
         String remoteName = SoftwareDownloadService.resolveFileName(version, url);
         String fileName = this.applyNameStyle(software, version, remoteName);
+        List<String> candidates = this.accelerator.candidates(url);
+        IOException failure = null;
+        for (int index = 0; index < candidates.size(); index++) {
+            String candidate = candidates.get(index);
+            try {
+                DownloadOutcome outcome = this.downloadOne(software, version, targetDir, fileName, candidate, ctx);
+                if (index > 0) {
+                    log.info("[software-download] \u5df2\u6539\u7528\u5019\u9009\u5730\u5740\u5b8c\u6210\u4e0b\u8f7d: {} {}", version.getVersion(), SoftwareDownloadService.hostOf(candidate));
+                    ctx.note("\u52a0\u901f\u56de\u9000\u540e\u4e0b\u8f7d\u6210\u529f\uff1a" + version.getVersion());
+                }
+                return outcome;
+            }
+            catch (IOException e) {
+                failure = e;
+                if (ctx.cancelled()) {
+                    throw e;
+                }
+                this.cleanup(targetDir, fileName);
+                if (index + 1 < candidates.size()) {
+                    log.warn("[software-download] \u4e0b\u8f7d\u5730\u5740\u5931\u8d25\uff0c\u6539\u7528\u4e0b\u4e00\u4e2a\u5019\u9009: {} ({})", SoftwareDownloadService.hostOf(candidate), e.getMessage());
+                }
+            }
+        }
+        throw failure == null ? new IOException("\u4e0b\u8f7d\u5931\u8d25: \u65e0\u53ef\u7528\u5730\u5740") : failure;
+    }
+
+    /**
+     * 按单一地址下载一次；失败抛出 {@link IOException}，由调用方决定是否换下一个候选地址。
+     *
+     * @param software 软件
+     * @param version  版本
+     * @param targetDir 目标目录
+     * @param fileName  落盘文件名
+     * @param url       本次使用的下载地址
+     * @param ctx       任务上下文（进度与取消）
+     * @return 下载结果
+     * @throws IOException 下载失败
+     */
+    private DownloadOutcome downloadOne(SwSoftware software, SwVersion version, Path targetDir, String fileName, String url, SoftwareJobService.JobContext ctx) throws IOException {
+        long size;
         int segments = this.settingService.getBoolean("software.download.segmented") ? this.settingService.getInt("software.download.segments") : 1;
         Downloader downloader = Downloader.create().url(url).target(targetDir).filename(fileName).concurrency(segments).partPrefix(this.settingService.get("software.download.part-prefix")).connectTimeout(this.settingService.getInt("software.http.connect-timeout-seconds") * 1000).readTimeout(this.settingService.getInt("software.http.read-timeout-seconds") * 1000).forceDownload(false).showProgress(false).progressListener((downloaded, total) -> ctx.progress(downloaded, total)).cancelCheck(() -> ctx.cancelled());
         Proxy proxy = this.resolveProxy();
@@ -70,6 +114,46 @@ public class SoftwareDownloadService {
             size = -1L;
         }
         return new DownloadOutcome(file.toAbsolutePath().toString(), size, result.isSkipped());
+    }
+
+    /**
+     * 候选地址切换前清理上一轮残留：目标文件与分片临时文件，避免「半截文件被当成已存在」跳过下载。
+     *
+     * @param targetDir 目标目录
+     * @param fileName  目标文件名
+     */
+    private void cleanup(Path targetDir, String fileName) {
+        String prefix = this.settingService.get("software.download.part-prefix");
+        if (prefix == null) {
+            prefix = "temp_";
+        }
+        try {
+            Files.deleteIfExists(targetDir.resolve(fileName));
+        }
+        catch (IOException e) {
+            log.debug("[software-download] \u5220\u9664\u6b8b\u7559\u6587\u4ef6\u5931\u8d25: {}", e.getMessage());
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(targetDir)) {
+            for (Path path : stream) {
+                String name = path.getFileName().toString();
+                if (name.startsWith(prefix) && name.contains(fileName)) {
+                    Files.deleteIfExists(path);
+                }
+            }
+        }
+        catch (IOException e) {
+            log.debug("[software-download] \u6e05\u7406\u5206\u7247\u6b8b\u7559\u5931\u8d25: {}", e.getMessage());
+        }
+    }
+
+    private static String hostOf(String url) {
+        try {
+            String host = java.net.URI.create(url).getHost();
+            return host == null ? url : host;
+        }
+        catch (RuntimeException e) {
+            return url;
+        }
     }
 
     private static String resolveFileName(SwVersion version, String url) {

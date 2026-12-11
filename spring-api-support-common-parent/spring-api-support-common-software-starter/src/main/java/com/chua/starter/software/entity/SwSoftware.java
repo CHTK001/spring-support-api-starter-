@@ -1,6 +1,7 @@
 package com.chua.starter.software.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDateTime;
@@ -27,4 +28,10 @@ public class SwSoftware {
     private Integer status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    /**
+     * 最新版本是否已下载（非持久化字段，分页时填充，用于卡片「可升级 / 已备份」标记）。
+     */
+    @TableField(exist = false)
+    private Boolean latestDownloaded;
 }

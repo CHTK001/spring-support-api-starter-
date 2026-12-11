@@ -1,6 +1,8 @@
 # spring-api-support-monitor-starter
 
-服务器监控中心应用模块（启动类 `MonitorServerApplication`），装配服务器/组件布局与系统指标（APM）代理接口。ACME 完整业务由 `spring-api-support-common-server-starter` 提供，本模块通过依赖装配，不再持有 ACME 控制器、服务、持久层、任务或建表脚本。证书页位于前端 `pages/server`，管理接口统一使用 `/v1/cert/**`。
+服务器监控中心应用模块（启动类 `MonitorServerApplication`），装配服务器/组件布局。ACME 完整业务由 `spring-api-support-common-server-starter` 提供，本模块通过依赖装配，不再持有 ACME 控制器、服务、持久层、任务或建表脚本。证书页位于前端 `pages/server`，管理接口统一使用 `/v1/cert/**`。
+
+> **APM 已移除（2026-12-11 用户决定）**：`spring-support-apm-*` 整族删除，本模块不再提供 `/api/apm/**`（系统指标代理）与 APM 操作日志；下文涉及 APM 的内容仅作历史参考。链路追踪统一走 Logger（`spring-support-logger-opentelemetry-starter` / `spring-support-logger-skywalking-starter`）。
 
 > 历史说明：Docker 软件库（在线搜索/私有仓库同步）功能于 2026-07-28 暂时移除，相关接口（`/v1/system/soft/*`）暂不可用，后续按需恢复。
 

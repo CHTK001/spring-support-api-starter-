@@ -51,9 +51,8 @@ graph TB
         CPAY["common-payment-starter<br/>支付业务"]
         CMON["common-monitor-starter<br/>指标 / 告警 / 采集"]
         CACC["common-account-starter<br/>账号 / 渠道 / 凭据"]
-        CSRV["common-server-starter<br/>服务器资产 / 运维 / 发布"]
+        CSRV["common-server-starter<br/>服务器资产 / 运维 / 发布 / MCP 工具"]
         CAI["common-ai-starter<br/>对话 / Agent / 模型网关"]
-        CSMCP["common-server-mcp-starter<br/>服务器资产 MCP 工具"]
     end
 
     subgraph BASE["基础层"]
@@ -113,9 +112,8 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 │   ├── spring-api-support-common-payment-starter        # 核心层：支付业务
 │   ├── spring-api-support-common-monitor-starter        # 核心层：监控、告警与指标采集
 │   ├── spring-api-support-common-account-starter        # 核心层：账号、渠道与凭据（AppKey / AK-SK）
-│   ├── spring-api-support-common-server-starter         # 核心层：服务器资产、运维与发布
-│   ├── spring-api-support-common-ai-starter             # 核心层：完整 AI 业务与诊断端点
-│   └── spring-api-support-common-server-mcp-starter     # 核心层：服务器资产 MCP 工具
+│   ├── spring-api-support-common-server-starter         # 核心层：服务器资产、运维与发布（含 MCP 工具适配）
+│   └── spring-api-support-common-ai-starter             # 核心层：完整 AI 业务与诊断端点
 ├── spring-api-support-oauth-starter/                  # 应用层：OAuth 单点登录服务端
 ├── spring-api-support-system-starter/                 # 应用层：平台端
 ├── spring-api-support-monitor-starter/                # 应用层：服务器监控 / ACME 证书
@@ -151,7 +149,6 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-common-account-starter` | 核心层 | 账号与渠道：服务凭据（AppKey / AK-SK / 密钥库）、模型目录、信箱与发送日志 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-account-starter/README.md) |
 | `spring-api-support-common-server-starter` | 核心层 | 服务器资产与运维：主机、远程终端、ACME、发布与排期 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-server-starter/README.md) |
 | `spring-api-support-common-ai-starter` | 核心层 | 完整 AI 业务：对话、Agent、RAG、生成、模型网关与只读诊断 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-ai-starter/README.md) |
-| `spring-api-support-common-server-mcp-starter` | 核心层 | 经服务器业务契约贡献 MCP 工具，通用传输由 parent 的 mcp 提供 | — | [📖 MCP 接入规则](../spring-support-parent-starter/AGENTS.md#mcp-服务端模块2026-11-30-定版) |
 
 ## 依赖关系
 
@@ -172,8 +169,7 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 - `spring-support-docker-starter`（位于 parent）**不依赖本层任何模块**；本层以 **`provided`** 引用它（工作台 Docker 页签 + 上下文签发是必要功能）：主机地址/端口/凭据由本层主机台账签发短时加密上下文（`POST /ms/server/host/{id}/docker-context`），Docker 接口经 `X-Docker-Host-Token` 携带；签发器与命令面在 `DockerHostSupportConfiguration` 里按 `@ConditionalOnClass` 注册，宿主未装配 Docker 时整体跳过
 - `common-ai-starter` → `spring-api-support-common-account-starter`，渠道能力经契约消费；AI 诊断端点已内置，不另装桥接模块
 - `common-account-starter` → `spring-support-socket-starter`，新邮件 Socket 推送已内置，宿主未开启 Socket 时保留 SSE
-- `common-server-starter` → `spring-support-job-starter`，发布排期适配已内置
-- `common-server-mcp-starter` → `spring-api-support-common-server-starter`、`spring-support-mcp-starter`，业务与通用 MCP 传输不倒置
+- `common-server-starter` → `spring-support-job-starter`，发布排期适配已内置；MCP 工具适配（`com.chua.starter.server.mcp.*`）已并入本模块，通用传输由 parent 的 `spring-support-mcp-starter` 提供
 - `spring-support-oauth-third-starter` → `spring-support-oauth-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`、Nimbus/JustAuth（不反向依赖 API）
 - `common-tenant-starter` → `spring-support-mybatis-starter`、`spring-support-sync-starter`、`spring-support-datasource-starter`
 

@@ -33,10 +33,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import lombok.Generated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -71,7 +73,44 @@ public class SoftwareCatalogService {
     }
 
     public Page<SwSoftware> pageSoftware(int pageNum, int pageSize, String keyword, String platform, String architecture, String tag, Integer status) {
-        return (Page)this.softwareMapper.selectPage((IPage)new Page((long)pageNum, (long)pageSize), ((((((Wrappers.<SwSoftware>lambdaQuery().and(keyword != null && !keyword.isBlank(), wrapper -> ((wrapper.like(SwSoftware::getName, (Object)keyword)).or()).like(SwSoftware::getDisplayName, (Object)keyword))).eq(platform != null && !platform.isBlank(), SwSoftware::getPlatform, (Object)platform)).eq(architecture != null && !architecture.isBlank(), SwSoftware::getArchitecture, (Object)architecture)).like(tag != null && !tag.isBlank(), SwSoftware::getTags, (Object)("\"" + tag + "\""))).eq(status != null, SwSoftware::getStatus, (Object)status)).orderByAsc(SwSoftware::getName)).orderByAsc(SwSoftware::getPlatform));
+        Page<SwSoftware> page = (Page)this.softwareMapper.selectPage((IPage)new Page((long)pageNum, (long)pageSize), ((((((Wrappers.<SwSoftware>lambdaQuery().and(keyword != null && !keyword.isBlank(), wrapper -> ((wrapper.like(SwSoftware::getName, (Object)keyword)).or()).like(SwSoftware::getDisplayName, (Object)keyword))).eq(platform != null && !platform.isBlank(), SwSoftware::getPlatform, (Object)platform)).eq(architecture != null && !architecture.isBlank(), SwSoftware::getArchitecture, (Object)architecture)).like(tag != null && !tag.isBlank(), SwSoftware::getTags, (Object)("\"" + tag + "\""))).eq(status != null, SwSoftware::getStatus, (Object)status)).orderByAsc(SwSoftware::getName)).orderByAsc(SwSoftware::getPlatform));
+        this.fillLatestDownloaded(page.getRecords());
+        return page;
+    }
+
+    /**
+     * 填充「最新版本是否已下载」：卡片据此显示「可升级 / 已备份」。
+     *
+     * <p>单条 SQL 取本页软件里 downloaded=1 的版本键集合，再按 {@code 软件id + latestVersion} 比对，
+     * 避免逐行查询。</p>
+     *
+     * @param records 当前页软件
+     */
+    private void fillLatestDownloaded(List<SwSoftware> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        List<Long> ids = new ArrayList<>();
+        for (SwSoftware row : records) {
+            if (row.getId() != null) {
+                ids.add(row.getId());
+            }
+        }
+        if (ids.isEmpty()) {
+            return;
+        }
+        Set<String> downloaded = new HashSet<>();
+        List<SwVersion> versions = this.versionMapper.selectList(Wrappers.<SwVersion>lambdaQuery()
+                .select(SwVersion::getSoftwareId, SwVersion::getVersion, SwVersion::getDownloaded)
+                .in(SwVersion::getSoftwareId, ids)
+                .eq(SwVersion::getDownloaded, 1));
+        for (SwVersion version : versions) {
+            downloaded.add(version.getSoftwareId() + ":" + version.getVersion());
+        }
+        for (SwSoftware row : records) {
+            String latest = row.getLatestVersion();
+            row.setLatestDownloaded(latest != null && !latest.isBlank() && downloaded.contains(row.getId() + ":" + latest));
+        }
     }
 
     public SwSoftware getSoftware(Long id) {
@@ -295,6 +334,48 @@ public class SoftwareCatalogService {
         return result;
     }
 
+    /**
+     * 下载某软件的最新版本（文件不存在时由后端按直链抓取）。
+     *
+     * @param softwareId  软件主键
+     * @param directoryId 目标目录
+     * @return 下载任务
+     */
+    public SwJob downloadLatestAsync(Long softwareId, Long directoryId) {
+        SwSoftware software = this.getSoftware(softwareId);
+        String latest = software.getLatestVersion();
+        if (latest == null || latest.isBlank()) {
+            throw new IllegalArgumentException("该软件还没有可下载的版本，请先执行「检查更新」");
+        }
+        SwVersion version = (SwVersion)this.versionMapper.selectOne(Wrappers.<SwVersion>lambdaQuery()
+                .eq(SwVersion::getSoftwareId, softwareId)
+                .eq(SwVersion::getVersion, latest)
+                .last("limit 1"));
+        if (version == null) {
+            throw new IllegalArgumentException("未找到最新版本记录，请先执行「检查更新」");
+        }
+        return this.downloadAsync(List.of(version.getId()), directoryId);
+    }
+
+    /**
+     * 静默检查全部已启用提供商（时间轮调度用，不生成任务记录）。
+     *
+     * @return 命中版本总数
+     */
+    public int checkAllQuiet() {
+        List<SwProvider> providers = this.providerService.listEnabled();
+        int found = 0;
+        for (SwProvider provider : providers) {
+            try {
+                found += this.checkOne(provider).found;
+            } catch (Exception e) {
+                log.debug("[software-check] 定时检查失败: provider={}, error={}", provider.getName(), e.getMessage());
+            }
+        }
+        this.eventService.publishCatalog("check-scheduled");
+        return found;
+    }
+
     public SwJob downloadAsync(List<Long> versionIds, Long directoryId) {
         if (versionIds == null || versionIds.isEmpty()) {
             throw new IllegalArgumentException("\u8bf7\u9009\u62e9\u8981\u4e0b\u8f7d\u7684\u7248\u672c");
@@ -346,6 +427,9 @@ public class SoftwareCatalogService {
             }
             ctx.result(summary.toJson());
             this.eventService.publishCatalog("download");
+            if (summary.succeeded == 0 && summary.failed > 0) {
+                throw new IllegalStateException("\u4e0b\u8f7d\u5931\u8d25\uff1a" + String.join("\uff1b", summary.failures));
+            }
         });
     }
 
@@ -427,18 +511,38 @@ public class SoftwareCatalogService {
     }
 
     private SwDirectory resolveDirectory(Long directoryId) {
+        SwDirectory dir;
         if (directoryId != null) {
-            SwDirectory dir = this.directoryService.get(directoryId);
+            dir = this.directoryService.get(directoryId);
             if (dir == null) {
                 throw new IllegalArgumentException("\u76ee\u5f55\u4e0d\u5b58\u5728: " + directoryId);
             }
-            return dir;
+        } else {
+            List<SwDirectory> dirs = this.directoryService.listEnabled();
+            if (dirs.isEmpty()) {
+                throw new IllegalStateException("\u5c1a\u672a\u914d\u7f6e\u53ef\u7528\u7684\u8f6f\u4ef6\u76ee\u5f55");
+            }
+            dir = dirs.get(0);
         }
-        List<SwDirectory> dirs = this.directoryService.listEnabled();
-        if (dirs.isEmpty()) {
-            throw new IllegalStateException("\u5c1a\u672a\u914d\u7f6e\u53ef\u7528\u7684\u8f6f\u4ef6\u76ee\u5f55");
+        this.ensureDirectory(dir);
+        return dir;
+    }
+
+    /**
+     * 目录配置指向的磁盘路径不存在时按配置自动创建（首次备份无需先去服务器建目录）。
+     *
+     * @param dir 目录配置
+     */
+    private void ensureDirectory(SwDirectory dir) {
+        String path = dir.getPath();
+        if (path == null || path.isBlank()) {
+            throw new IllegalStateException("\u8f6f\u4ef6\u76ee\u5f55\u672a\u586b\u5199\u8def\u5f84: " + dir.getName());
         }
-        return dirs.get(0);
+        try {
+            Files.createDirectories(Path.of(path));
+        } catch (IOException e) {
+            throw new IllegalStateException("\u8f6f\u4ef6\u76ee\u5f55\u4e0d\u53ef\u7528: " + path + "\uff08" + e.getMessage() + "\uff09");
+        }
     }
 
     private SwSoftware findOrCreateSoftware(SwProvider provider) {

@@ -66,8 +66,10 @@ class ProviderOfficialSiteTest {
         assertNotNull(mistral, "mistral 应已登记官方余额接口");
         assertTrue(mistral.getHosts().contains("api.mistral.ai"),
                 "hosts 应包含官方主机 api.mistral.ai");
-        assertEquals("https://api.mistral.ai/v1/billing/subscription", mistral.getUrl(),
-                "余额接口 URL 应与登记表一致");
+        // 端点取 /v1/billing/budget：2026-12-04 真实 key 实测 200 且带 vibe_budget.initial_budget；
+        // /v1/billing/subscription 同 key 只回 plan_name 没有 credit_balance，不能作为余额来源。
+        assertEquals("https://api.mistral.ai/v1/billing/budget", mistral.getUrl(),
+                "余额接口 URL 应与登记表一致（以实测可用端点为准）");
         assertNotNull(ProviderCreditEndpoints.byHost("https://api.mistral.ai/v1"),
                 "按官方站点主机名应能反查到登记项");
         assertNotNull(ProviderCreditEndpoints.find("deepseek"),

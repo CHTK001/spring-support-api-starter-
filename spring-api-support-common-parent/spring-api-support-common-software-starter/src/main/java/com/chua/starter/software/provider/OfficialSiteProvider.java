@@ -22,12 +22,29 @@ implements SoftwareProvider {
     @Generated
     private static final Logger log = LoggerFactory.getLogger(OfficialSiteProvider.class);
 
+    /**
+     * 360 软件宝库详情页由 {@code baoku} 专用实现解析：本实现对这类页面也能抠出直链，
+     * 但会把商品/渠道号当成版本号（实测 {@code 2000004989}），必须让专属实现独占。
+     */
+    private static final java.util.regex.Pattern BAOKU_DETAIL =
+            java.util.regex.Pattern.compile("^https?://baoku\\.360\\.cn/[a-z]+/\\d+\\.html$", 2);
+
     public String name() {
         return "official-site";
     }
 
     public boolean supports(SoftwareProviderConfig config) {
-        return config != null && (config.officialSite() != null && !config.officialSite().isBlank() || config.releasePage() != null && !config.releasePage().isBlank());
+        if (config == null) {
+            return false;
+        }
+        if (OfficialSiteProvider.isBaokuDetail(config.releasePage()) || OfficialSiteProvider.isBaokuDetail(config.officialSite())) {
+            return false;
+        }
+        return config.officialSite() != null && !config.officialSite().isBlank() || config.releasePage() != null && !config.releasePage().isBlank();
+    }
+
+    private static boolean isBaokuDetail(String page) {
+        return page != null && BAOKU_DETAIL.matcher(page.trim()).matches();
     }
 
     public List<SoftwareVersionInfo> listVersions(SoftwareProviderConfig config, SoftwareHttp http) throws IOException {

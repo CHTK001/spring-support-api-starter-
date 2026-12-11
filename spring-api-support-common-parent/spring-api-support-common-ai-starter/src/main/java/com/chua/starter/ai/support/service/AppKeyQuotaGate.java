@@ -151,7 +151,15 @@ public final class AppKeyQuotaGate {
     }
 
     /**
-     * 计费守卫：余额为负且不允许透支时拒绝发起新请求。
+     * 计费守卫：预付 Key 的余额用尽（&lt;= 0）且不允许透支时，拒绝发起新请求。
+     *
+     * <p><b>先判「是否预付计量」</b>：免计量 Key（余额 0、未花过钱、未开透支）靠次数 / Token
+     * 总量配额管控，余额恒为 0 是它们的正常状态 —— 若直接按余额判定，会把全站免计量 Key
+     * 在第一句话之前就锁死。</p>
+     *
+     * <p><b>判 {@code <= 0} 而不是 {@code < 0}</b>：余额刚好扣到 0 后再放行一次，
+     * 等于白送一次调用且扣不成钱（扣费 SQL 不允许扣成负数，只会记 WARN）。
+     * 预付语义下「余额 0」就是没额度了。</p>
      *
      * <p>{@code overdraftEnabled=1} 时允许透支（余额继续走负，账单照记）；
      * 这与「总量配额」是两件事：前者算钱，后者算 Token。</p>
@@ -163,12 +171,16 @@ public final class AppKeyQuotaGate {
         if (key == null) {
             return Deny.INSUFFICIENT_BALANCE;
         }
-        BigDecimal balance = key.getBalance() != null ? key.getBalance() : BigDecimal.ZERO;
+        // 免计量 Key（余额 0、累计费用 0、未开透支）不受余额限制
+        if (!AppKeyBilling.metered(key)) {
+            return Deny.NONE;
+        }
         // overdraftEnabled 在库里是 int（1 = 允许透支）。历史实现里网关侧写成
         // Boolean.TRUE.equals(Integer)，恒为 false —— 「允许透支」开关从未生效过，
         // 这里按 int 判定，与实例端口口径一致。
         boolean overdraft = Integer.valueOf(1).equals(key.getOverdraftEnabled());
-        if (balance.compareTo(BigDecimal.ZERO) < 0 && !overdraft) {
+        BigDecimal balance = key.getBalance() != null ? key.getBalance() : BigDecimal.ZERO;
+        if (!overdraft && balance.compareTo(BigDecimal.ZERO) <= 0) {
             return Deny.INSUFFICIENT_BALANCE;
         }
         return Deny.NONE;

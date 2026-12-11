@@ -8,4 +8,9 @@
         DELETE FROM sys_service WHERE ${tenantIdColumn} = #{tenantId}
     </delete>
 
+    <!-- 平台服务 ID 列表（含逻辑删除），供租户库清理 -->
+    <select id="selectAllServiceIdsIncludingDeleted" resultType="java.lang.Integer">
+        SELECT sys_service_id FROM sys_service
+    </select>
+
 </mapper>

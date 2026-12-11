@@ -6,13 +6,22 @@ import com.chua.common.support.network.client.HttpClient;
 import com.chua.common.support.network.client.HttpClientFactory;
 import com.chua.common.support.network.http.HttpMethod;
 import com.chua.starter.common.support.software.SoftwareHttp;
+import com.chua.starter.software.service.SoftwareSettingService;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import lombok.Generated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+/**
+ * {@link SoftwareHttp} 的宿主实现：统一 UA、超时、重定向与 GitHub 令牌。
+ *
+ * <p>GitHub API 匿名限流为每小时 60 次，配置 {@code software.github.token}
+ * 后对 {@code api.github.com} 请求自动附带 {@code Authorization: Bearer}，
+ * 提到 5000 次/小时；其它站点不加，避免把令牌发给第三方。</p>
+ */
 @Component
 public class SoftwareHttpClient
 implements SoftwareHttp {
@@ -20,8 +29,14 @@ implements SoftwareHttp {
     private static final Logger log = LoggerFactory.getLogger(SoftwareHttpClient.class);
     private static final int DEFAULT_MAX_PAGE_BYTES = 0x400000;
     private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    private static final String GITHUB_HOST = "api.github.com";
+    private final SoftwareSettingService settingService;
     private int connectTimeoutMillis = 10000;
     private int readTimeoutMillis = 30000;
+
+    public SoftwareHttpClient(SoftwareSettingService settingService) {
+        this.settingService = settingService;
+    }
 
     public String getText(String url, int maxBytes) throws IOException {
         ClientResponse response = this.request(url, HttpMethod.GET);
@@ -84,7 +99,41 @@ implements SoftwareHttp {
         request.setFollowRedirects(true);
         request.header("User-Agent", USER_AGENT);
         request.header("Accept", "application/json, text/html, */*");
+        String token = this.githubToken();
+        if (!token.isEmpty() && this.isGithubApi(url)) {
+            request.header("Authorization", "Bearer " + token);
+            request.header("X-GitHub-Api-Version", "2022-11-28");
+        }
         return client.execute(request);
+    }
+
+    /**
+     * GitHub 令牌：来自设置 {@code software.github.token}，未配置返回空串。
+     *
+     * @return 令牌
+     */
+    private String githubToken() {
+        try {
+            String token = this.settingService.get(SoftwareSettingService.KEY_GITHUB_TOKEN);
+            return token == null ? "" : token.trim();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * 是否 GitHub API（只对该域发送令牌，避免泄漏给第三方站点）。
+     *
+     * @param url 请求地址
+     * @return 是否 GitHub API
+     */
+    private boolean isGithubApi(String url) {
+        try {
+            String host = URI.create(url).getHost();
+            return host != null && GITHUB_HOST.equalsIgnoreCase(host);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     public void setConnectTimeoutMillis(int connectTimeoutMillis) {
