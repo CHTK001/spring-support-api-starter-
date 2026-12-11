@@ -268,7 +268,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         }
 
         try {
-            for (int i = 0; i < 5; i++) {
+            {
                 WalletAccount account = requireAccount(dto.merchantId(), dto.userId(), false);
                  /**
                   * 校验账户已启用
@@ -276,26 +276,19 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                   */
                 ensureAccountEnabled(account);
 
-                BigDecimal availBefore = scale(account.getAvailableBalance());
-                BigDecimal frozenBefore = scale(account.getFrozenBalance());
                 BigDecimal delta = scale(dto.amount());
-
-                if (availBefore.compareTo(delta) < 0) {
-                    throw new PaymentException("钱包余额不足");
-                }
-
-                BigDecimal availAfter = availBefore.subtract(delta);
-                BigDecimal frozenAfter = frozenBefore.add(delta);
-
+                // 冻结：可用余额→冻结余额的原子转移，条件保证不透支，不依赖读到的快照。
                 int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
                         .eq(WalletAccount::getId, account.getId())
-                        .eq(WalletAccount::getAvailableBalance, availBefore)
-                        .eq(WalletAccount::getFrozenBalance, frozenBefore)
-                        .set(WalletAccount::getAvailableBalance, availAfter)
-                        .set(WalletAccount::getFrozenBalance, frozenAfter));
+                        .ge(WalletAccount::getAvailableBalance, delta)
+                        .setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance - " + delta.toPlainString())
+                        .setSql("pay_wallet_account_frozen_balance = pay_wallet_account_frozen_balance + " + delta.toPlainString()));
                 if (updated <= 0) {
-                    continue;
+                    throw new PaymentException("钱包余额不足");
                 }
+                WalletAccount latest = walletAccountMapper.selectById(account.getId());
+                BigDecimal availAfter = scale(latest.getAvailableBalance());
+                BigDecimal availBefore = availAfter.add(delta);
 
                 WalletAccountLog log = new WalletAccountLog();
                 log.setMerchantId(dto.merchantId());
@@ -309,12 +302,8 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                 log.setOperator(StringUtils.hasText(dto.operator()) ? dto.operator() : "system");
                 log.setRemark(remark);
                 walletAccountLogMapper.insert(log);
-
-                WalletAccount refreshed = walletAccountMapper.selectById(account.getId());
-                return toVO(refreshed);
+                return toVO(latest);
             }
-
-            throw new PaymentException("钱包余额更新失败，请稍后重试");
         } finally {
             idempotentTemplate.release(idempotentKey);
         }
@@ -345,41 +334,32 @@ public class WalletAccountServiceImpl implements WalletAccountService {
             throw new PaymentException("提现已确认到账，请勿重复操作");
         }
 
-        for (int i = 0; i < 5; i++) {
-            WalletAccount account = requireAccount(merchantId, userId, false);
-            BigDecimal frozenBefore = scale(account.getFrozenBalance());
-            BigDecimal delta = scale(amount);
-
-            if (frozenBefore.compareTo(delta) < 0) {
-                throw new PaymentException("冻结余额不足");
-            }
-
-            BigDecimal frozenAfter = frozenBefore.subtract(delta);
-
-            int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
-                    .eq(WalletAccount::getId, account.getId())
-                    .eq(WalletAccount::getFrozenBalance, frozenBefore)
-                    .set(WalletAccount::getFrozenBalance, frozenAfter));
-            if (updated <= 0) {
-                continue;
-            }
-
-            WalletAccountLog log = new WalletAccountLog();
-            log.setMerchantId(merchantId);
-            log.setUserId(userId);
-            log.setBizType("WITHDRAW_CONFIRM");
-            log.setBizNo(bizNo);
-            log.setChangeType("OUT");
-            log.setChangeAmount(delta);
-            log.setBalanceBefore(frozenBefore);
-            log.setBalanceAfter(frozenAfter);
-            log.setOperator("system");
-            log.setRemark("提现到账确认");
-            walletAccountLogMapper.insert(log);
-            return;
+        WalletAccount account = requireAccount(merchantId, userId, false);
+        BigDecimal delta = scale(amount);
+        // 确认提现：扣减冻结余额的原子更新，条件保证冻结余额足够，不依赖读到的快照。
+        int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
+                .eq(WalletAccount::getId, account.getId())
+                .ge(WalletAccount::getFrozenBalance, delta)
+                .setSql("pay_wallet_account_frozen_balance = pay_wallet_account_frozen_balance - " + delta.toPlainString()));
+        if (updated <= 0) {
+            throw new PaymentException("冻结余额不足");
         }
+        WalletAccount latest = walletAccountMapper.selectById(account.getId());
+        BigDecimal frozenAfter = scale(latest.getFrozenBalance());
+        BigDecimal frozenBefore = frozenAfter.add(delta);
 
-        throw new PaymentException("钱包余额更新失败，请稍后重试");
+        WalletAccountLog log = new WalletAccountLog();
+        log.setMerchantId(merchantId);
+        log.setUserId(userId);
+        log.setBizType("WITHDRAW_CONFIRM");
+        log.setBizNo(bizNo);
+        log.setChangeType("OUT");
+        log.setChangeAmount(delta);
+        log.setBalanceBefore(frozenBefore);
+        log.setBalanceAfter(frozenAfter);
+        log.setOperator("system");
+        log.setRemark("提现到账确认");
+        walletAccountLogMapper.insert(log);
     }
 
     @Override
@@ -412,28 +392,21 @@ public class WalletAccountServiceImpl implements WalletAccountService {
             throw new PaymentException("提现已取消，请勿重复操作");
         }
 
-        for (int i = 0; i < 5; i++) {
+        {
             WalletAccount account = requireAccount(merchantId, userId, false);
-            BigDecimal availBefore = scale(account.getAvailableBalance());
-            BigDecimal frozenBefore = scale(account.getFrozenBalance());
             BigDecimal delta = scale(amount);
-
-            if (frozenBefore.compareTo(delta) < 0) {
-                throw new PaymentException("冻结余额不足");
-            }
-
-            BigDecimal availAfter = availBefore.add(delta);
-            BigDecimal frozenAfter = frozenBefore.subtract(delta);
-
+            // 取消提现：冻结余额→可用余额的原子转移，条件保证冻结余额足够，不依赖读到的快照。
             int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
                     .eq(WalletAccount::getId, account.getId())
-                    .eq(WalletAccount::getAvailableBalance, availBefore)
-                    .eq(WalletAccount::getFrozenBalance, frozenBefore)
-                    .set(WalletAccount::getAvailableBalance, availAfter)
-                    .set(WalletAccount::getFrozenBalance, frozenAfter));
+                    .ge(WalletAccount::getFrozenBalance, delta)
+                    .setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance + " + delta.toPlainString())
+                    .setSql("pay_wallet_account_frozen_balance = pay_wallet_account_frozen_balance - " + delta.toPlainString()));
             if (updated <= 0) {
-                continue;
+                throw new PaymentException("冻结余额不足");
             }
+            WalletAccount latest = walletAccountMapper.selectById(account.getId());
+            BigDecimal availAfter = scale(latest.getAvailableBalance());
+            BigDecimal availBefore = availAfter.subtract(delta);
 
             WalletAccountLog log = new WalletAccountLog();
             log.setMerchantId(merchantId);
@@ -449,8 +422,6 @@ public class WalletAccountServiceImpl implements WalletAccountService {
             walletAccountLogMapper.insert(log);
             return;
         }
-
-        throw new PaymentException("钱包余额更新失败，请稍后重试");
     }
 
     @Override
@@ -743,44 +714,53 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         if (existing != null) {
             return requireAccount(merchantId, userId, createIfAbsent);
         }
-        for (int i = 0; i < 5; i++) {
-            WalletAccount account = requireAccount(merchantId, userId, createIfAbsent);
-             /**
-              * 校验账户已启用
-              * @param account 账户
-              */
-            ensureAccountEnabled(account);
-            BigDecimal before = scale(account.getAvailableBalance());
-            BigDecimal delta = scale(amount);
-            BigDecimal after = increase ? before.add(delta) : before.subtract(delta);
-            if (!increase && before.compareTo(delta) < 0) {
+        WalletAccount account = requireAccount(merchantId, userId, createIfAbsent);
+        ensureAccountEnabled(account);
+        BigDecimal delta = scale(amount);
+
+        // 原子更新余额：以库内当前值为准（available_balance = available_balance ± delta），
+        // 不依赖读到的快照做 CAS；扣减时用 WHERE available_balance >= delta 保证不透支。
+        // 这样避免同一事务内 MyBatis 一级缓存返回旧余额、导致并发下合法请求被误判失败，
+        // 也不靠加大重试次数掩盖并发冲突。
+        LambdaUpdateWrapper<WalletAccount> update = new LambdaUpdateWrapper<WalletAccount>()
+                .eq(WalletAccount::getId, account.getId());
+        if (increase) {
+            update.setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance + " + delta.toPlainString());
+        } else {
+            update.setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance - " + delta.toPlainString())
+                    .ge(WalletAccount::getAvailableBalance, delta);
+        }
+        int updated = walletAccountMapper.update(null, update);
+        if (updated <= 0) {
+            WalletAccount current = walletAccountMapper.selectById(account.getId());
+            if (current == null) {
+                throw new PaymentException("钱包账户不存在");
+            }
+            if (!increase && scale(current.getAvailableBalance()).compareTo(delta) < 0) {
                 throw new PaymentException("钱包余额不足");
             }
-
-            int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
-                    .eq(WalletAccount::getId, account.getId())
-                    .eq(WalletAccount::getAvailableBalance, before)
-                    .set(WalletAccount::getAvailableBalance, after));
-            if (updated <= 0) {
-                continue;
-            }
-
-            WalletAccountLog log = new WalletAccountLog();
-            log.setMerchantId(merchantId);
-            log.setUserId(userId);
-            log.setBizType(bizType);
-            log.setBizNo(bizNo);
-            log.setChangeType(increase ? "IN" : "OUT");
-            log.setChangeAmount(delta);
-            log.setBalanceBefore(before);
-            log.setBalanceAfter(after);
-            log.setOperator(StringUtils.hasText(operator) ? operator : "system");
-            log.setRemark(remark);
-            walletAccountLogMapper.insert(log);
-
-            return walletAccountMapper.selectById(account.getId());
+            throw new PaymentException("钱包余额更新失败，请稍后重试");
         }
-        throw new PaymentException("钱包余额更新失败，请稍后重试");
+
+        // update 会刷新一级缓存，selectById 取到更新后的真实余额用于写流水。
+        WalletAccount latest = walletAccountMapper.selectById(account.getId());
+        BigDecimal after = scale(latest.getAvailableBalance());
+        BigDecimal before = increase ? after.subtract(delta) : after.add(delta);
+
+        WalletAccountLog log = new WalletAccountLog();
+        log.setMerchantId(merchantId);
+        log.setUserId(userId);
+        log.setBizType(bizType);
+        log.setBizNo(bizNo);
+        log.setChangeType(increase ? "IN" : "OUT");
+        log.setChangeAmount(delta);
+        log.setBalanceBefore(before);
+        log.setBalanceAfter(after);
+        log.setOperator(StringUtils.hasText(operator) ? operator : "system");
+        log.setRemark(remark);
+        walletAccountLogMapper.insert(log);
+
+        return latest;
     }
 
      /**
