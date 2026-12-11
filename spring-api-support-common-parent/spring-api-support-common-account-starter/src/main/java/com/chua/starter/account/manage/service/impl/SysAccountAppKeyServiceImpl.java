@@ -7,6 +7,7 @@ import com.chua.starter.account.common.ApiErrorCode;
 import com.chua.starter.account.common.ApiException;
 import com.chua.starter.account.manage.mapper.SysAccountAppKeyMapper;
 import com.chua.starter.account.manage.cache.AccountAppKeyCache;
+import com.chua.starter.account.manage.event.CredentialRealtimeService;
 import com.chua.starter.account.manage.security.AccountSecretCodec;
 import com.chua.starter.account.manage.service.SysAccountAppKeyService;
 import com.chua.starter.account.manage.store.SysAccountAppKey;
@@ -73,6 +74,11 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
      * 读缓存（认证行 + 管理面列表）
      */
     private final AccountAppKeyCache appKeyCache;
+
+    /**
+     * 凭据实时推送（变更广播 + 统计，事务提交后触发）
+     */
+    private final CredentialRealtimeService credentialRealtime;
 
     /**
      * {@inheritDoc}
@@ -142,6 +148,7 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
                 key.getAppKeyId(), key.getAppKey(), key.getOwner());
         mask(key);
         key.setPlainSecret(plainSecret);
+        credentialRealtime.publishChangedAfterCommit("create");
         return key;
     }
 
@@ -179,6 +186,7 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         appKeyMapper.updateById(existing);
         appKeyCache.clear();
         log.info("[account] 更新访问密钥: id={}", existing.getAppKeyId());
+        credentialRealtime.publishChangedAfterCommit("update");
         return mask(existing);
     }
 
@@ -198,6 +206,7 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         log.info("[account] 轮换访问密钥: id={}", existing.getAppKeyId());
         mask(existing);
         existing.setPlainSecret(plainSecret);
+        credentialRealtime.publishChangedAfterCommit("rotate");
         return existing;
     }
 
@@ -212,6 +221,9 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         int rows = appKeyMapper.deleteById(appKeyId);
         appKeyCache.clear();
         log.info("[account] 删除访问密钥: id={}, rows={}", appKeyId, rows);
+        if (rows > 0) {
+            credentialRealtime.publishChangedAfterCommit("delete");
+        }
         return rows > 0;
     }
 
@@ -358,6 +370,7 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         appKeyMapper.updateById(patch);
         appKeyCache.clear();
         log.info("[account] 重置访问密钥调用次数: id={}, 原已用={}", appKeyId, existing.getCallCount());
+        credentialRealtime.publishChangedAfterCommit("reset");
         return mask(requireKey(appKeyId));
     }
 

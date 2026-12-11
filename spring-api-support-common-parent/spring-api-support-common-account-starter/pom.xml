@@ -46,6 +46,12 @@
       <artifactId>spring-support-email-starter</artifactId>
       <optional>true</optional>
     </dependency>
+    <!-- 实时推送：账号/凭据事件经 SocketSessionTemplate 广播，协议实现由部署壳选择；
+         未装配 socket-starter 时 ObjectProvider 取不到 Bean，自动退化为仅 SSE -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-socket-starter</artifactId>
+    </dependency>
     <!-- 单元测试：账号归属隔离 / 加密 / 掩码回归，走 H2 真库 + MyBatis-Plus 真实 Mapper。
          刻意不用 spring-boot-starter-test：它会传递引入 mockito-core，
          而 AGENTS.md §3 与 example-p3c-review 规约四十禁止 mockito / @MockBean / 打桩 Mapper。

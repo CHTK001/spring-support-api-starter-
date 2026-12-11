@@ -3,6 +3,7 @@ package com.chua.starter.account.configuration;
 import com.chua.starter.account.manage.event.AccountEventController;
 import com.chua.starter.account.manage.event.AccountEventSseService;
 import com.chua.starter.account.manage.event.AccountRealtimeEventListener;
+import com.chua.starter.account.manage.event.CredentialRealtimeService;
 import com.chua.starter.account.manage.controller.AccountAppKeyController;
 import com.chua.starter.account.manage.controller.AccountAkSkController;
 import com.chua.starter.account.manage.controller.AccountOpenApiProbeController;
@@ -21,8 +22,10 @@ import com.chua.starter.account.manage.service.impl.SysAccountCookieServiceImpl;
 import com.chua.starter.account.manage.service.impl.SysAccountCreditConfigServiceImpl;
 import com.chua.starter.account.manage.service.impl.SysAccountSecretServiceImpl;
 import com.chua.starter.account.manage.service.impl.ManageAccountServiceImpl;
-import com.chua.starter.account.manage.mailbox.MailboxAccountSelectionAdapter;
-import com.chua.starter.account.manage.mailbox.MailboxCredentialResolverAdapter;
+// 邮件域契约实现（依赖 email-starter 的 MailboxCredentialResolver / MailboxAccountSelection，
+// 该 jar 未随 194 exploded 部署；旧部署亦未装配，待宿主补齐 email-starter 后恢复）
+// import com.chua.starter.account.manage.mailbox.MailboxAccountSelectionAdapter;
+// import com.chua.starter.account.manage.mailbox.MailboxCredentialResolverAdapter;
 import com.chua.starter.account.manage.service.impl.SysLoginAccountServiceImpl;
 import com.chua.starter.account.manage.support.AccountApiExceptionAdvice;
 import lombok.extern.slf4j.Slf4j;
@@ -86,11 +89,16 @@ import javax.sql.DataSource;
                         // 账号页统一 SSE 事件推送（manage.event 归 manage 包扫描覆盖）
                         AccountEventController.class,
                         AccountEventSseService.class,
+                        // 凭据实时推送：变更广播 + 5 秒静默统计（SSE + Socket 双通道）
+                        CredentialRealtimeService.class,
                         // 消息模块实时事件桥接：新邮件/新短信经 SSE 推送到账号页
                         AccountRealtimeEventListener.class,
-                        // 邮件域契约实现：把账号台账映射成邮件域视图并交付凭据（email-starter 声明契约）
-                        MailboxCredentialResolverAdapter.class,
-                        MailboxAccountSelectionAdapter.class
+                        // 邮件域契约实现：把账号台账映射成邮件域视图并交付凭据（email-starter 声明契约）。
+                        // 暂不装配：194 exploded 部署的 lib 里没有 spring-support-email-starter，
+                        // 解析 includeFilters 时会 NoClassDefFoundError(MailboxCredentialResolver) 导致整个宿主启动失败。
+                        // 宿主补齐 email-starter 后取消下面两行注释即可恢复（源码与功能均保留）。
+                        // MailboxCredentialResolverAdapter.class,
+                        // MailboxAccountSelectionAdapter.class
                 })
 )
 @MapperScan({

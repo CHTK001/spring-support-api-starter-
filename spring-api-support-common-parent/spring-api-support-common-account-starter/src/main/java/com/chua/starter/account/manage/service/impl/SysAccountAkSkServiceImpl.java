@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.chua.starter.account.manage.event.CredentialRealtimeService;
 
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -82,6 +83,11 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
 
     private final AkSkNonceStore nonceStore;
 
+    /**
+     * 凭据实时推送（变更广播 + 统计，事务提交后触发）
+     */
+    private final CredentialRealtimeService credentialRealtime;
+
     @Override
     public List<SysAccountAkSk> list(String keyword) {
         String owner = AccountUserContext.currentUserId();
@@ -140,6 +146,7 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         log.info("[account] 新增 AK/SK: id={}, ak={}, owner={}", row.getAkSkId(), row.getAk(), row.getOwner());
         mask(row);
         row.setPlainSk(plainSk);
+        credentialRealtime.publishChangedAfterCommit("create");
         return row;
     }
 
@@ -166,6 +173,7 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         akSkMapper.updateById(existing);
         akSkCache.clear();
         log.info("[account] 更新 AK/SK: id={}", existing.getAkSkId());
+        credentialRealtime.publishChangedAfterCommit("update");
         return mask(existing);
     }
 
@@ -182,6 +190,7 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         log.info("[account] 轮换 AK/SK: id={}", existing.getAkSkId());
         mask(existing);
         existing.setPlainSk(plainSk);
+        credentialRealtime.publishChangedAfterCommit("rotate");
         return existing;
     }
 
@@ -193,6 +202,9 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         int rows = akSkMapper.deleteById(akSkId);
         akSkCache.clear();
         log.info("[account] 删除 AK/SK: id={}, rows={}", akSkId, rows);
+        if (rows > 0) {
+            credentialRealtime.publishChangedAfterCommit("delete");
+        }
         return rows > 0;
     }
 
@@ -326,6 +338,7 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         akSkMapper.updateById(patch);
         akSkCache.clear();
         log.info("[account] 重置 AK/SK 调用次数: id={}, 原已用={}", akSkId, existing.getCallCount());
+        credentialRealtime.publishChangedAfterCommit("reset");
         return mask(requireRow(akSkId));
     }
 

@@ -1,9 +1,12 @@
 package com.chua.starter.account.manage.event;
 
+import com.chua.socket.support.session.SocketSessionTemplate;
 import com.chua.starter.common.support.text.json.Json;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -50,6 +53,23 @@ public class AccountEventSseService {
      * 订阅发号器
      */
     private final AtomicLong seq = new AtomicLong();
+
+    /**
+     * 宿主 Socket 会话模板（延迟解析）。
+     *
+     * <p>用 {@link ObjectProvider} 而非直接注入：宿主未启用 socket 时为 {@code null}，
+     * 自动退化为仅 SSE，不会因为缺少 Bean 导致启动失败。</p>
+     */
+    private final ObjectProvider<SocketSessionTemplate> socketTemplateProvider;
+
+    /**
+     * 创建事件推送服务。
+     *
+     * @param socketTemplateProvider 会话模板提供者（required=false，兼容未装配 socket 的宿主）
+     */
+    public AccountEventSseService(@Autowired(required = false) ObjectProvider<SocketSessionTemplate> socketTemplateProvider) {
+        this.socketTemplateProvider = socketTemplateProvider;
+    }
 
     /**
      * 心跳线程（守护线程，随进程退出）
@@ -103,14 +123,32 @@ public class AccountEventSseService {
     /**
      * 向所有在线订阅广播事件。
      *
-     * @param event 事件名（{@code new-mail} / {@code new-sms} / {@code account-changed}）
+     * <p>单点双通道：同一次广播同时投递到</p>
+     * <ol>
+     *   <li><b>SSE</b>：本类维护的 {@link SseEmitter} 订阅者（{@code /api/accounts/events}）</li>
+     *   <li><b>Socket</b>：宿主的 {@link SocketSessionTemplate}（前端 {@code useSocketService()} 监听）</li>
+     * </ol>
+     * <p>任一通道为空都继续投递另一通道——不能因为 SSE 无订阅者就跳过 Socket。</p>
+     *
+     * @param event 事件名（{@code new-mail} / {@code new-sms} / {@code account-changed} / {@code credential-changed} 等）
      * @param data  事件数据
      */
     public void broadcast(String event, Object data) {
+        String json = Json.toJson(payload(event, data));
+        broadcastSse(event, json);
+        broadcastSocket(json);
+    }
+
+    /**
+     * 投递到 SSE 订阅者；无订阅者直接跳过。
+     *
+     * @param event 事件名
+     * @param json  已序列化的信封
+     */
+    private void broadcastSse(String event, String json) {
         if (emitters.isEmpty()) {
             return;
         }
-        String json = Json.toJson(payload(event, data));
         for (Map.Entry<String, SseEmitter> entry : emitters.entrySet()) {
             SseEmitter emitter = entry.getValue();
             try {
@@ -121,6 +159,28 @@ public class AccountEventSseService {
                 emitters.remove(entry.getKey());
                 log.debug("[account-sse] 推送失败，移除订阅: id={}, error={}", entry.getKey(), e.getMessage());
             }
+        }
+    }
+
+    /**
+     * 投递到宿主 Socket；未装配 socket 时静默跳过。
+     *
+     * <p>与设备 / 支付模块同一约定：传输事件名 {@code message}，体为
+     * {@code {module, event, data, timestamp}}，前端统一经
+     * {@code socketService.subscribe("account", event, handler)} 接收。</p>
+     *
+     * @param json 已序列化的信封
+     */
+    private void broadcastSocket(String json) {
+        SocketSessionTemplate template = socketTemplateProvider == null ? null : socketTemplateProvider.getIfAvailable();
+        if (template == null) {
+            return;
+        }
+        try {
+            template.broadcast("message", json);
+        } catch (Exception e) {
+            // 实时通道故障不能影响业务主流程
+            log.debug("[account-socket] 广播失败: {}", e.getMessage());
         }
     }
 
