@@ -254,7 +254,7 @@
 - **扣费 SQL 的余额守卫必须判「扣减后」（2026-12-11 修复）**：`deductBalance` / `deductBalanceById` 原先写 `balance >= 0`，余额扣到 0 后 `0 >= 0` 仍成立会再放行一次、把余额扣成负数（实测余额 5、10 路并发各扣 1 → 成功 6 次、余额 -1）。定版：`COALESCE(balance,0) - #{amount} >= 0 OR overdraft_enabled = 1`；开了透支才不限。验证走 `temp/gw-prompt-accept/{run-deduct-probe.ps1,run-mapper-deduct.ps1}`（SQL A/B + 产品 mapper XML 真链路）。
 - **Key 余额按用量自动扣费：已实现（2026-12-11），落点只有一个**——`AiChatFacadeServiceImpl#accumulateAppKeyTokens` 开头调 `chargeAppKeyByUsage`。`recordUsage` 的同步/流式两个重载都经它，所以一段代码覆盖网关与服务实例端口；**不要在过滤器或各协议处理器里各写一处**（必然漏协议）。
   - 只对 `AppKeyBilling.metered(key)` 为真的 Key 扣：余额 > 0、累计费用 > 0 或已开透支。历史 Key 余额默认 0、透支默认关，无条件扣会把第一句话就打成负数、被 402 全站锁死。
-  - 金额：`chargeOf` **优先用用量自带 `totalCost`**（供应商回传），缺失才按 `sys_ai_pricing` 重算；`toCny` 的汇率从 `sys_ai_global_setting` 的 `billing/usd_rate`、`billing/eur_rate` 读，**未配置按原值记账**（不猜汇率；没有页面入口，只能写库）。
+  - 金额：`chargeOf` **优先用用量自带 `totalCost`**（供应商回传），缺失才按 `sys_ai_pricing` 重算。币种折算走 `toCny`，汇率**复用已有 `global/usage_rate_usd` / `usage_rate_eur`**（用量设置页可编辑，默认 7.1 / 7.8，种子未落库时代码回退该默认）——不要另造 `billing` 分组，否则页面改了汇率而扣费读不到。
   - 扣费走 `sysAiAppKeyService.deduct`（原子扣减 + 记 CONSUME 流水）；失败只记 WARN，不影响已生成的回复。
   - **余额用尽即拒（2026-12-11 修复）**：`AppKeyQuotaGate#checkBillable` 现在**先判 `AppKeyBilling.metered`**（免计量 Key 余额恒 0 是正常态，直接按余额判会锁死全站免计量 Key），预付 Key 改判 `balance <= 0`（未开透支时）。旧实现只在 `< 0` 时拒，余额扣到 0 后还能白用一次。真链路 `gw-billguard.mjs` 7/7。
   - **`planId` 仍未参与计价**：按套餐打折/包量没有产品规格，未实现；扣费只看用量成本与价目表。

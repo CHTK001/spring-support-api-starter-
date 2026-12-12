@@ -377,8 +377,31 @@ public class ComServer extends AbstractServer {
         InputStream in = conn.socket.getInputStream();
         OutputStream out = conn.socket.getOutputStream();
 
-        byte[] buf = new byte[8192];
-        int read = in.read(buf);
+        // 循环读到完整请求头（分片到达时只读一次会丢 Connection 头）；
+        // Obscura 可能不发结尾空行，以 Key 行到达为提前退出条件
+        byte[] buf = new byte[16384];
+        int read = 0;
+        long deadline = System.currentTimeMillis() + 5000;
+        while (read < buf.length) {
+            int n = in.read(buf, read, buf.length - read);
+            if (n <= 0) {
+                break;
+            }
+            read += n;
+            String probe = new String(buf, 0, read, StandardCharsets.UTF_8);
+            String lower = probe.toLowerCase();
+            if (probe.indexOf("\r\n\r\n") >= 0 || lower.contains("sec-websocket-key:")) {
+                if (probe.indexOf("\r\n\r\n") < 0) {
+                    try { Thread.sleep(50); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                    int extra = in.available() > 0 ? in.read(buf, read, buf.length - read) : 0;
+                    if (extra > 0) read += extra;
+                }
+                break;
+            }
+            if (System.currentTimeMillis() > deadline) {
+                break;
+            }
+        }
         if (read <= 0) {
             conn.closed.set(true);
             return false;

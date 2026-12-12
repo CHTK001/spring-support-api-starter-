@@ -30,6 +30,7 @@ public class PaymentOauthWhitelistConfiguration {
      */
     private static final List<String> PAYMENT_NOTIFY_WHITELIST_PATTERNS = List.of(
             "/api/notify/**",
+            "/notify/**",
             "/qrcode/wallet/confirm"
     );
 
@@ -45,20 +46,16 @@ public class PaymentOauthWhitelistConfiguration {
             try {
                 Class<?> propertiesType = ReflectUtils.forName("com.chua.starter.oauth.client.support.properties.AuthClientProperties");
                 Object authClientProperties = applicationContext.getBean(propertiesType);
-                List<String> whitelist = (List<String>) ReflectUtils.invoke(authClientProperties, "getWhitelist", List.class);
-                List<String> updatedWhitelist = whitelist == null ? new ArrayList<>() : new ArrayList<>(whitelist);
 
                 boolean changed = false;
                 for (String pattern : PAYMENT_NOTIFY_WHITELIST_PATTERNS) {
-                    if (!updatedWhitelist.contains(pattern)) {
-                        updatedWhitelist.add(pattern);
-                        changed = true;
-                        log.info("[Payment][OAuth] 已将路径加入白名单: {}", pattern);
-                    }
+                    // 走动态白名单 addWhitelist(String)：setWhitelist(List) 曾因反射传 List.class 而静默失败（404/403 误判为回调验签不过）
+                    ReflectUtils.invoke(authClientProperties, "addWhitelist", void.class, String.class, pattern);
+                    changed = true;
+                    log.info("[Payment][OAuth] 已将路径加入白名单: {}", pattern);
                 }
-
-                if (changed) {
-                    ReflectUtils.invoke(authClientProperties, "setWhitelist", void.class, List.class, updatedWhitelist);
+                if (!changed) {
+                    log.info("[Payment][OAuth] 白名单无变更");
                 }
             } catch (Exception e) {
                 log.warn("[Payment][OAuth] 注入白名单失败: {}", e.getMessage());

@@ -891,14 +891,14 @@ public class ApiProviderController {
             "moonshot", "mistral", "xiaomi-mimo", "stepfun", "commandcode", "ollama", "aihubmix",
             // direct 实现：余额端点明确收渠道 Key 的 Bearer（逐条核对实现源码的鉴权口径）
             "sub2api", "new-api", "coarena", "runcrate", "ppio", "zai", "modelscope",
-            // OpenCode 官方用量聚合：docs 与实现均注「Bearer <API key>」/「同一把 API Key」，
-            // 与控制台现金余额（opencode-console，需控制台会话 Cookie）是两条独立口径
+            // OpenCode 官方用量聚合（datasearch 实现读 CreditQuery.token 的 API Key Bearer）；
+            // 与控制台现金余额（opencode-console，需控制台会话 Cookie）是两条独立口径。
+            // AI 侧同名实现读连接 credentials.access_token，走 ApiChannelAuthController
+            // 的连接查询路径，不经面板候选链，故不在此登记，以免误判为可复用
             "opencode",
-            // Minimax 渠道口径：端点注释「Bearer + 客户端标识头」。注意与 minimax-platform
-            // （门户截获的会话令牌）同名不同实现——平台令牌类不可复用，渠道 Key 类可复用
-            "minimax",
-            // Lobsterai（网易有道）：端点注释「（Bearer）」，令牌走渠道 Key 的 Bearer 口径
-            "lobsterai",
+            // 100milionseek 每日配额：GET {base}/v1/models 的 x-quota-* 响应头，Bearer Key 鉴权，
+            // 面板经 CreditHttp.exchange(query, url) 填 token 后可查（候选链需显式 credit_kind）
+            "100milionseek",
             // deepseek 双口径：sk- 令牌走官方接口，认渠道 Key（见类注释）
             "deepseek"
     );
