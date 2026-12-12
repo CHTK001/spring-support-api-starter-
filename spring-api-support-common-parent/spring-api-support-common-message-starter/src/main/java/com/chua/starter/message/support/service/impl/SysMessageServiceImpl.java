@@ -374,6 +374,7 @@ public class SysMessageServiceImpl implements SysMessageService {
                         .content(buildContentWithTrack(trackToken, request.content()))
                         .contentType(provider.getSysMessageProviderType())
                         .templateParams(toParamMap(request.params()))
+                        .extra(channelExtra(provider, channel))
                         .build());
                 if (response == null) {
                     response = MessageResponse.failure("消息渠道未返回投递结果");
@@ -555,6 +556,7 @@ public class SysMessageServiceImpl implements SysMessageService {
             return ReturnResult.error("模板未配置渠道");
         }
         MessagePush messagePush;
+        SysMessageProvider templateProvider = null;
         String externalTemplateId = null;
         if (CHANNEL_EMAIL.equalsIgnoreCase(channel)) {
             try {
@@ -576,6 +578,7 @@ public class SysMessageServiceImpl implements SysMessageService {
         } else {
             Integer providerId = template.getSysMessageProviderId();
             SysMessageProvider provider = providerId == null ? null : sysMessageProviderMapper.selectById(providerId);
+            templateProvider = provider;
             if (provider == null) {
                 return ReturnResult.error("不支持的消息渠道: " + channel);
             }
@@ -610,7 +613,8 @@ public class SysMessageServiceImpl implements SysMessageService {
             try {
                 response = messagePush.send(MessageRequest.builder()
                         .to(to).subject(subject).content(content).contentType(CONTENT_TYPE_TEXT)
-                        .templateId(externalTemplateId).templateParams(toParamMap(renderParams)).build());
+                        .templateId(externalTemplateId).templateParams(toParamMap(renderParams))
+                        .extra(channelExtra(templateProvider, channel)).build());
                 if (response == null) {
                     response = MessageResponse.failure("渠道无返回");
                 }
@@ -755,6 +759,48 @@ public class SysMessageServiceImpl implements SysMessageService {
             params.forEach((key, value) -> result.put(key, value == null ? "" : String.valueOf(value)));
         }
         return result;
+    }
+
+    /**
+     * 构建渠道扩展参数（最终写入 {@link MessageRequest#getExtra()}）。
+     *
+     * <p>仅 {@code hook/webhook} 使用：endpoint 取提供商的
+     * {@code sysMessageProviderWebhookUrl}，其次 {@code Endpoint}，其次 {@code ApiAddress}；
+     * secret 取 {@code sysMessageProviderAppSecret}。其余渠道返回 {@code null}，不改变原行为。</p>
+     *
+     * @param provider     消息提供商
+     * @param routeChannel 归一化后的渠道名
+     * @return 扩展参数；无扩展返回 {@code null}
+     */
+    private Map<String, Object> channelExtra(SysMessageProvider provider, String routeChannel) {
+        if (provider == null || !("hook".equalsIgnoreCase(routeChannel) || "webhook".equalsIgnoreCase(routeChannel))) {
+            return null;
+        }
+        Map<String, Object> extra = new LinkedHashMap<>(4);
+        String url = firstNotBlank(provider.getSysMessageProviderWebhookUrl(),
+                provider.getSysMessageProviderEndpoint(), provider.getSysMessageProviderApiAddress());
+        if (StringUtils.isNotBlank(url)) {
+            extra.put("endpoint", url);
+        }
+        if (StringUtils.isNotBlank(provider.getSysMessageProviderAppSecret())) {
+            extra.put("secret", provider.getSysMessageProviderAppSecret());
+        }
+        return extra.isEmpty() ? null : extra;
+    }
+
+    /**
+     * 取第一个非空字符串。
+     *
+     * @param values 候选值
+     * @return 第一个非空值；全空返回 {@code null}
+     */
+    private String firstNotBlank(String... values) {
+        for (String value : values) {
+            if (StringUtils.isNotBlank(value)) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private String normalizeChannel(String channel) {
