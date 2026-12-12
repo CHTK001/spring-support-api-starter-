@@ -450,6 +450,58 @@ public class WalletAccountServiceImpl implements WalletAccountService {
     @Override
     @Transactional(rollbackFor = Exception.class)
      /**
+      * 提现失败退还（审批通过扣冻结后打款未成时退回可用余额）
+      *
+      * <p>幂等：同一业务单号只留痕一次，再次调用直接返回，不重复加回可用余额。</p>
+      *
+      * @param merchantId 商户标识
+      * @param userId 用户标识
+      * @param bizNo 业务单号
+      * @param amount 金额
+      */
+    public void refundWithdraw(Long merchantId, Long userId, String bizNo, BigDecimal amount) {
+        if (merchantId == null || userId == null || bizNo == null || bizNo.isEmpty() || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new PaymentException("参数不完整");
+        }
+        BigDecimal delta = scale(amount);
+        Long existingLog = walletAccountLogMapper.selectCount(new LambdaQueryWrapper<WalletAccountLog>()
+                .eq(WalletAccountLog::getMerchantId, merchantId)
+                .eq(WalletAccountLog::getUserId, userId)
+                .eq(WalletAccountLog::getBizType, "WITHDRAW_REFUND")
+                .eq(WalletAccountLog::getBizNo, bizNo));
+        if (existingLog != null && existingLog > 0) {
+            return;
+        }
+
+        WalletAccount account = requireAccount(merchantId, userId, false);
+        BigDecimal deltaValue = delta;
+        int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
+                .eq(WalletAccount::getId, account.getId())
+                .setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance + " + deltaValue.toPlainString()));
+        if (updated <= 0) {
+            throw new PaymentException("钱包账户更新失败");
+        }
+        WalletAccount latest = walletAccountMapper.selectById(account.getId());
+        BigDecimal availAfter = scale(latest.getAvailableBalance());
+        BigDecimal availBefore = availAfter.subtract(deltaValue);
+
+        WalletAccountLog log = new WalletAccountLog();
+        log.setMerchantId(merchantId);
+        log.setUserId(userId);
+        log.setBizType("WITHDRAW_REFUND");
+        log.setBizNo(bizNo);
+        log.setChangeType("IN");
+        log.setChangeAmount(deltaValue);
+        log.setBalanceBefore(availBefore);
+        log.setBalanceAfter(availAfter);
+        log.setOperator("system");
+        log.setRemark("提现到账失败退还");
+        walletAccountLogMapper.insert(log);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+     /**
       * 确保钱包账户存在
       *
       * @param merchantId 商户标识

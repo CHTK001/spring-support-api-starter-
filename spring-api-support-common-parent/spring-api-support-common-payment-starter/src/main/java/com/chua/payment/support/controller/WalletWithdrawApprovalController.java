@@ -215,9 +215,13 @@ public class WalletWithdrawApprovalController {
             return ReturnResult.error("钱包订单不存在");
         }
         final String failReason = StringUtils.hasText(reason) ? reason : "商户处理失败";
+        if (!"PROCESSING".equals(order.getStatus())) {
+            return ReturnResult.error("仅处理中的订单可以确认失败");
+        }
         walletOrderService.markFailed(orderNo, responsePayload, failReason);
-        return ReturnResult.ok("提现失败已记录");
-    }
+            // 打款未成：退还已扣冻结金额（留痕 WITHDRAW_REFUND，幂等）
+        walletAccountService.refundWithdraw(order.getMerchantId(), order.getUserId(), orderNo, order.getAmount());
+        return ReturnResult.ok("提现失败已记录，金额已退回可用余额");    }
 
     /**
      * 权限校验

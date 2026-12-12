@@ -91,6 +91,19 @@ public interface WalletAccountService {
     void cancelWithdraw(WalletCancelWithdrawRequest request);
 
     /**
+     * 提现失败退还（冻结已扣、打款未成时退回可用余额）。
+     *
+     * <p>与 {@link #cancelWithdraw} 的唯一区别：本方法写留痕流水 {@code WITHDRAW_REFUND}，
+     * 表示资金已在审批后离开冻结、现退用户；失败时必须保证退还只发生一次（按业务单号查留痕）。</p>
+     *
+     * @param merchantId 商户标识
+     * @param userId     用户标识
+     * @param bizNo      业务单号（提现单号）
+     * @param amount     金额
+     */
+    void refundWithdraw(Long merchantId, Long userId, String bizNo, BigDecimal amount);
+
+    /**
      * 确保账户存在，不存在则初始化。
      * @param merchantId 商户标识
      * @param userId 用户标识

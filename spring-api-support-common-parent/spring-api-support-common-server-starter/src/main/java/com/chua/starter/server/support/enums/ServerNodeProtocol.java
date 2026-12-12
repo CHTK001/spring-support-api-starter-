@@ -62,7 +62,16 @@ public enum ServerNodeProtocol {
      * 无 backend 地址语义：config 需含 {@code token}（Agent 认证）、
      * {@code agentTimeoutMs}（心跳超时，缺省 30000）。</p>
      */
-    COM_PROXY("COM_PROXY", "com-proxy", 19091, "com-proxy", false, "串口代理服务器");
+    COM_PROXY("COM_PROXY", "com-proxy", 19091, "com-proxy", false, "串口代理服务器"),
+
+    /**
+     * 本机串口服务器（设备插在 monitor 主机上，节点进程直接打开本机串口供 ComClient 直连）。
+     * <p>由 {@code ServerNodeRegistry} 直接构造 {@code ComServer}，
+     * 无 backend 与 token 语义：config 需含 {@code device}（如 COM3 / /dev/ttyUSB0），
+     * 串口参数可选 {@code baudRate/dataBits/parity/stopBits/flowControl}；
+     * 串口打开失败时节点启动直接失败并给可读原因，不许“RUNNING 但串口没开”。</p>
+     */
+    COM("COM", "com", 19090, "com", false, "本机串口服务器");
 
     /**
      * 存储编码

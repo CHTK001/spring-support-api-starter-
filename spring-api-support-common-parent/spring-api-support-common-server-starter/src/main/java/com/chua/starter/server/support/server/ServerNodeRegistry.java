@@ -12,6 +12,9 @@ import com.chua.common.support.network.frp.FrpConfig;
 import com.chua.common.support.network.frp.FrpServer;
 import com.chua.common.support.network.com.ComProxyConfig;
 import com.chua.common.support.network.com.ComProxyServer;
+import com.chua.starter.server.support.config.SerialProperties;
+import com.chua.starter.server.support.terminal.SerialConnectionFactory;
+import com.chua.starter.server.support.terminal.com.ComServer;
 import com.chua.common.support.reflection.ReflectUtils;
 import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.spi.definition.ServiceDefinition;
@@ -444,6 +447,7 @@ public class ServerNodeRegistry {
             case ROOM -> buildRoomServer(node, config, setting, descriptors, managed);
             case FRP -> buildFrpServer(node, config, descriptors, managed);
             case COM_PROXY -> buildComProxyServer(node, config, setting, descriptors, managed);
+            case COM -> buildComServer(node, config, setting, descriptors, managed);
             // 补充 default 兜底：枚举扩展时不再静默漏处理
             default -> throw new IllegalStateException("未预期的取值: " + protocol);
         };
@@ -648,6 +652,40 @@ public class ServerNodeRegistry {
             }
         }
         ComProxyServer server = new ComProxyServer(setting, builder.build());
+        attachFilters(server, node, descriptors, setting, managed);
+        return server;
+    }
+
+    /**
+     * 构建本机串口服务器并挂载插件。
+     *
+     * <p>与 COM_PROXY 同路：由注册表直接构造 {@link ComServer}（不走 SPI 动态协议）。
+     * 协议配置从节点 config 读取：{@code device} 为本机串口设备（必填，如 COM3 / /dev/ttyUSB0），
+     * {@code baudRate/dataBits/parity/stopBits/flowControl} 为可选串口参数（缺省回落 {@link SerialProperties} 默认值）；
+     * 串口在 {@code ComServer.doStart} 打开，打开失败即启动失败进 ERROR，不许“RUNNING 但串口没开”。</p>
+     *
+     * @param node        节点定义
+     * @param config      协议配置
+     * @param setting     通用服务器配置
+     * @param descriptors 插件描述
+     * @param managed     托管过滤器收集器
+     * @return 服务器实例
+     */
+    private Server buildComServer(MsServerNode node, Map<String, Object> config, ServerSetting setting,
+                                  List<ServerFilterDescriptor> descriptors, List<ServerFilter> managed) {
+        Object device = config.get("device");
+        if (device == null || String.valueOf(device).isBlank()) {
+            throw new IllegalArgumentException(
+                    "COM 节点 [" + node.getName() + "] 缺少串口设备 config.device，请在节点配置中填写（如 COM3）");
+        }
+        SerialProperties properties = new SerialProperties();
+        applyInt(properties::setBaudRate, config, "baudRate");
+        applyInt(properties::setDataBits, config, "dataBits");
+        applyInt(properties::setStopBits, config, "stopBits");
+        applyInt(properties::setParity, config, "parity");
+        applyInt(properties::setFlowControl, config, "flowControl");
+        ComServer server = new ComServer(setting, String.valueOf(device).trim(),
+                new SerialConnectionFactory(properties));
         attachFilters(server, node, descriptors, setting, managed);
         return server;
     }
@@ -1189,6 +1227,7 @@ public class ServerNodeRegistry {
             case ROOM -> "ws";
             case FRP -> "frp";
             case COM_PROXY -> "ws";
+            case COM -> "ws";
             // 补充 default 兜底：枚举扩展时不再静默漏处理
             default -> throw new IllegalStateException("未预期的取值: " + protocol);
         };
