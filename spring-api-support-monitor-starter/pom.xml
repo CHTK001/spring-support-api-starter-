@@ -69,7 +69,18 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-control-starter</artifactId>
         </dependency>
-        <!-- APM 已移除：观测/链路改由 logger-opentelemetry / logger-skywalking 提供 -->
+        <!-- Logger 链路桥接：观测/链路改由这两个模块提供（部署壳显式引入）。
+             opentelemetry 提供进程内 SDK 装配与请求级 server Span；
+             skywalking 只绑定 OAP 地址。是否真正外发由 plugin.logger.opentelemetry.endpoint 决定，
+             留空走进程内存本地查询。 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-logger-opentelemetry-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-logger-skywalking-starter</artifactId>
+        </dependency>
         <!-- 实时推送协议：前端 socket 客户端使用 Socket.IO -->
         <dependency>
             <groupId>com.chua</groupId>

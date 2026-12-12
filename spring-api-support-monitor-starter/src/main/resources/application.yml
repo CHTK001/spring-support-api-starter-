@@ -42,6 +42,19 @@ plugin:
       engine: datasource-bean
       # 原始日志保留时长（小时）
       retention-hours: 72
+    # Logger 链路桥接（spring-support-logger-opentelemetry-starter / sky-walking 桥）：
+    # 宿主已引入桥模块；endpoint 留空 = Span 只进进程内存本地查询，
+    # 填写后 OTLP/HTTP 批量外发，本地查询关闭（Span 去接收端查，
+    # 如 SkyWalking OAP 的 OTLP/HTTP 12800 或 Collector 4318）。
+    opentelemetry:
+      enabled: true
+      service-name: monitor
+      sampler: always_on
+      # endpoint: http://127.0.0.1:4318   # 可选：OTel Collector / SkyWalking OAP
+      # connector: http                  # http | skywalking-11.0 | skywalking-10
+      # instrument-http: true            # 是否为每个 HTTP 请求生成 server Span
+      # ignore-paths:
+      #   - /actuator
   api:
     platform:
       name: MONITOR
@@ -65,6 +78,15 @@ plugin:
 # ===========================================
 management:
   health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+    group:
+      liveness:
+        include: livenessState
+      readiness:
+        include: readinessState,db
     redis:
       # Spring Boot 内置 Redis 健康指示器存在无超时挂死问题：
       # Lettuce 的 async/reactive API 不受命令超时（spring-boot#15542），

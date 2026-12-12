@@ -292,6 +292,20 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- Logger 链路桥接：仅由部署壳按需引入，版本只在父 POM 托管。
+                 otlp 侧额外提供进程内 SDK 装配与请求级 server Span；
+                 skywalking 侧只把 OAP 地址写进程级设置，引擎与上下文 SPI 由 utils 提供。 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-logger-opentelemetry-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-logger-skywalking-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <!-- Monitor's cache capability -->
             <dependency>
                 <groupId>com.chua</groupId>
