@@ -38,6 +38,9 @@ public class SoftwareAccelerator {
 
     private static final String CUSTOM = "custom";
 
+    /** CDN 前缀加速：任意下载地址（含 CSDN 文件直链）套一层加速前缀，不走登录态。 */
+    private static final String CDN = "cdn";
+
     private final SoftwareSettingService settingService;
 
     public SoftwareAccelerator(SoftwareSettingService settingService) {
@@ -73,7 +76,7 @@ public class SoftwareAccelerator {
         if (name.isEmpty() || OFF.equals(name) || "off".equals(name)) {
             return false;
         }
-        if (CUSTOM.equals(name)) {
+        if (CUSTOM.equals(name) || CDN.equals(name)) {
             return !base().isEmpty();
         }
         if (!AcceleratePortal.enabled()) {
@@ -94,7 +97,7 @@ public class SoftwareAccelerator {
         }
         LinkedHashSet<String> out = new LinkedHashSet<>();
         String name = name();
-        if (CUSTOM.equals(name)) {
+        if (CUSTOM.equals(name) || CDN.equals(name)) {
             addAccelerated(out, new CustomUrlAccelerator(base()), url);
         } else {
             addAccelerated(out, null, url);
@@ -127,7 +130,7 @@ public class SoftwareAccelerator {
      * @return true 表示可用
      */
     private boolean known(String name) {
-        if (CUSTOM.equals(name)) {
+        if (CUSTOM.equals(name) || CDN.equals(name)) {
             return true;
         }
         for (String registered : AcceleratePortal.names()) {

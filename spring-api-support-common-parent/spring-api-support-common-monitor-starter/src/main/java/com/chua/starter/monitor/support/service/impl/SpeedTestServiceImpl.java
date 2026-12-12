@@ -84,23 +84,27 @@ public class SpeedTestServiceImpl implements SpeedTestService {
     private static final String OOKLA_SERVERS_API = "https://www.speedtest.net/api/js/servers?engine=js&limit=100";
 
     /**
-     * speedtest.cn 分运营商节点清单目录（电信/联通/移动各一份，每日更新）。
+     * 分运营商节点清单：{CSV 地址, 运营商名(null=用行内 operator 列)}。
      *
-     * <p>Ookla 公共 API 2026-12 起中国只剩 2 个电信节点，联通/移动已下架；
-     * 该仓库按运营商各维护一份清单（{@code telecom.csv}/{@code unicom.csv}/{@code mobile.csv}，
-     * 含 {@code host/city} 列）。用文件本身代表运营商（比 operator 列可靠），
-     * 与 Ookla 节点合并后由 provider 运行期自动识别协议（Ookla / speedtest.cn）。</p>
+     * <p>加入两仓库六份 + cn 版合并表：</p>
+     * <ul>
+     *   <li>{@code speedtest.net-CN-ID}：Ookla 标准协议节点（{@code CN_Telecom.csv} / {@code CN_Unicom.csv} /
+     *       {@code CN_Mobile.csv}，主机形如 {@code xxx.prod.hosts.ooklaserver.net:8080}，原生 Ookla 名多）；
+     *       Ookla 公共 API 只剩电信，但此仓库仍保留联通（上海 5G / 北京）与移动（苏州）Ookla 节点。</li>
+     *   <li>{@code speedtest.cn-CN-ID}：speedtest.cn 私有协议节点（{@code telecom.csv} / {@code unicom.csv} /
+     *       {@code mobile.csv}，{@code host:51090}）+ 合并表 {@code CN.csv}
+     *       （含 {@code node-111-20-163-124} 等分表里没有的走私节点，运营商取行内 operator 列）。</li>
+     * </ul>
+     * <p>provider 自动识别协议；按 {@code host:port} 去重。</p>
      */
-    private static final String CN_NODES_BASE =
-            "https://raw.githubusercontent.com/spiritLHLS/speedtest.cn-CN-ID/main/";
-
-    /**
-     * 分运营商节点清单文件名 → 运营商名
-     */
-    private static final String[][] CN_CARRIER_FILES = {
-            {"telecom.csv", "电信"},
-            {"unicom.csv", "联通"},
-            {"mobile.csv", "移动"}
+    private static final Object[][] CN_CARRIER_FILES = {
+            {"https://raw.githubusercontent.com/spiritLHLS/speedtest.net-CN-ID/main/CN_Telecom.csv", "电信"},
+            {"https://raw.githubusercontent.com/spiritLHLS/speedtest.net-CN-ID/main/CN_Unicom.csv", "联通"},
+            {"https://raw.githubusercontent.com/spiritLHLS/speedtest.net-CN-ID/main/CN_Mobile.csv", "移动"},
+            {"https://raw.githubusercontent.com/spiritLHLS/speedtest.cn-CN-ID/main/telecom.csv", "电信"},
+            {"https://raw.githubusercontent.com/spiritLHLS/speedtest.cn-CN-ID/main/unicom.csv", "联通"},
+            {"https://raw.githubusercontent.com/spiritLHLS/speedtest.cn-CN-ID/main/mobile.csv", "移动"},
+            {"https://raw.githubusercontent.com/spiritLHLS/speedtest.cn-CN-ID/main/CN.csv", null}
     };
 
     /**
@@ -632,8 +636,11 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             bySupplier.computeIfAbsent(supplierOf(t.label()), k -> new ArrayList<>()).add(t);
         }
         List<SpeedTestTargetVO> result = new ArrayList<>(targets.size());
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
-                Math.min(NODE_PROBE_PARALLELISM, Math.max(1, targets.size())), r -> {
+        java.util.concurrent.ExecutorService pool = new java.util.concurrent.ThreadPoolExecutor(
+                Math.min(NODE_PROBE_PARALLELISM, Math.max(1, targets.size())),
+                Math.min(NODE_PROBE_PARALLELISM, Math.max(1, targets.size())),
+                0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
                     Thread th = new Thread(r, "speedtest-probe");
                     th.setDaemon(true);
                     return th;
@@ -778,16 +785,16 @@ public class SpeedTestServiceImpl implements SpeedTestService {
     }
 
     /**
-     * 合并两处来源的中国测速节点，转成 CSV（ip,port,city,supplier）。
+     * 合并三处来源的中国测速节点，转成 CSV（ip,port,city,supplier）。
      *
-     * <p>来源一：Ookla 公共 API 的 {@code country=China} 节点（2026-12 起只剩电信）。
-     * 来源二：{@link #CN_NODES_BASE} 下的分运营商清单（telecom/unicom/mobile）。
-     * 两者都按 {@code host:port} 拆列，{@code operator/city} 进 supplier/city 列；
+     * <p>来源：Ookla 公共 API 的 {@code country=China} 节点 + {@code speedtest.net-CN-ID} 的三份分运营商清单
+     * （Ookla 标准协议：电信/联通/移动）+ {@code speedtest.cn-CN-ID} 的三份分运营商清单
+     * （speedtest.cn 私有协议 {@code :51090}）。两者都按 {@code host:port} 拆列，运营商直接写进 supplier 列；
      * 去重后交给运行期探活（provider 自动识别 Ookla / speedtest.cn 协议）。</p>
      *
-     * <p>任一来源失败不影响另一处——单个拉不到时仍返回能拿到的那部分；两处都空才返回 {@code null}。</p>
+     * <p>任一来源失败不影响其余——单个拉不到时仍返回能拿到的那部分；全空才返回 {@code null}。</p>
      *
-     * @return CSV 原文；两处都失败返回 {@code null}
+     * @return CSV 原文；全部失败返回 {@code null}
      */
     private String loadOoklaCsv() {
         StringBuilder csv = new StringBuilder("ip,port,city,supplier\n");
@@ -796,7 +803,7 @@ public class SpeedTestServiceImpl implements SpeedTestService {
         count += appendOoklaApiNodes(csv, seen);
         count += appendSpeedtestCnNodes(csv, seen);
         if (count == 0) {
-            log.warn("Ookla 与 speedtest.cn 两处节点源均未返回中国节点");
+            log.warn("Ookla API 与 spiritLHLS 两仓库均未返回中国节点");
             return null;
         }
         log.info("测速节点源合并完成，去重后 {} 个", count);
@@ -851,10 +858,10 @@ public class SpeedTestServiceImpl implements SpeedTestService {
     }
 
     /**
-     * 追加 {@link #CN_NODES_BASE} 下的分运营商节点清单（telecom/unicom/mobile，各自带运营商名）。
+     * 追加两仓库六份分运营商节点清单（net 版 Ookla 标准协议 + cn 版私有协议，各带运营商名）。
      *
-     * <p>该 CSV 表头含 {@code host/city/operator}；{@code host} 形如 {@code node-x.speedtest.cn:51090}
-     * 或 {@code xxx.speedtest.jsinfo.net:8080}，{@code operator} 是运营商名。</p>
+     * <p>每行 {@code host} 形如 {@code xxx.prod.hosts.ooklaserver.net:8080}（net 版）
+     * 或 {@code node-x.speedtest.cn:51090}（cn 版），运营商直接取数组里的名字。</p>
      *
      * @param csv  目标 CSV
      * @param seen 去重集合（host:port）
@@ -862,24 +869,25 @@ public class SpeedTestServiceImpl implements SpeedTestService {
      */
     private int appendSpeedtestCnNodes(StringBuilder csv, java.util.Set<String> seen) {
         int total = 0;
-        for (String[] carrierFile : CN_CARRIER_FILES) {
-            String file = carrierFile[0];
-            String carrier = carrierFile[1];
-            total += appendCarrierNodes(csv, seen, CN_NODES_BASE + file, carrier);
+        for (Object[] carrierFile : CN_CARRIER_FILES) {
+            String url = (String) carrierFile[0];
+            String carrier = (String) carrierFile[1];
+            total += appendCarrierNodes(csv, seen, url, carrier);
         }
         return total;
     }
 
     /**
-     * 拉取单个分运营商 CSV（telecom/unicom/mobile），把 {@code host/city} 行追加进合并 CSV。
+     * 拉取单个分运营商 CSV（telecom/unicom/mobile 或 CN_Telecom/CN_Unicom/CN_Mobile），
+     * 把 {@code host/city} 行追加进合并 CSV。
      *
-     * <p>运营商直接取文件名对应的名字（{@code telecom.csv}→电信），不依赖 {@code operator} 列
-     * ——该列在合并前偶有错位/乱码，按文件判定更可靠。</p>
+     * <p>运营商直接取数组里写定的名字（文件名对应），不依赖 CSV 的 operator/supplier 列
+     * ——该列在合并前偶有错位/乱码，按清单判定更可靠。</p>
      *
      * @param csv     目标合并 CSV
      * @param seen    去重集合（host:port）
      * @param url     分运营商 CSV 地址
-     * @param carrier 运营商名（电信/联通/移动）
+     * @param carrier 运营商名覆盖（电信/联通/移动）；{@code null} 表示取行内 {@code operator} 列（CN.csv 合并表）
      * @return 追加条数
      */
     private int appendCarrierNodes(StringBuilder csv, java.util.Set<String> seen, String url, String carrier) {
@@ -902,12 +910,15 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             }
             int hostCol = -1;
             int cityCol = -1;
+            int operatorCol = -1;
             String[] header = lines[0].split(",", -1);
             for (int i = 0; i < header.length; i++) {
                 String h = header[i].trim().toLowerCase(Locale.ROOT);
                 switch (h) {
                     case "host" -> hostCol = i;
                     case "city" -> cityCol = i;
+                    case "operator" -> operatorCol = i;
+                    case "supplier" -> operatorCol = i;
                     default -> {
                     }
                 }
@@ -928,7 +939,11 @@ public class SpeedTestServiceImpl implements SpeedTestService {
                 }
                 String host = cols[hostCol].trim();
                 String city = cityCol >= 0 && cityCol < cols.length ? sanitizeCsvField(cols[cityCol]) : "";
-                if (appendHostRow(csv, seen, host, city, carrier)) {
+                String rowCarrier = carrier;
+                if (rowCarrier == null && operatorCol >= 0 && operatorCol < cols.length) {
+                    rowCarrier = sanitizeCsvField(cols[operatorCol]);
+                }
+                if (appendHostRow(csv, seen, host, city, rowCarrier == null ? "" : rowCarrier)) {
                     count++;
                 }
             }

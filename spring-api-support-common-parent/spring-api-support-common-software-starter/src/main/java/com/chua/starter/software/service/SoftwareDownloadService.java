@@ -127,22 +127,44 @@ public class SoftwareDownloadService {
         if (prefix == null) {
             prefix = "temp_";
         }
-        try {
-            Files.deleteIfExists(targetDir.resolve(fileName));
-        }
-        catch (IOException e) {
-            log.debug("[software-download] \u5220\u9664\u6b8b\u7559\u6587\u4ef6\u5931\u8d25: {}", e.getMessage());
-        }
+        this.deleteWithRetry(targetDir.resolve(fileName));
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(targetDir)) {
             for (Path path : stream) {
                 String name = path.getFileName().toString();
                 if (name.startsWith(prefix) && name.contains(fileName)) {
-                    Files.deleteIfExists(path);
+                    this.deleteWithRetry(path);
                 }
             }
         }
         catch (IOException e) {
             log.debug("[software-download] \u6e05\u7406\u5206\u7247\u6b8b\u7559\u5931\u8d25: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * 删除失败（文件被占用）时短暂重试：上一次分片下载的线程可能还在收尾，立即删会撞文件锁。
+     *
+     * @param path 待删文件
+     */
+    private void deleteWithRetry(Path path) {
+        for (int attempt = 0; attempt < 6; attempt++) {
+            try {
+                Files.deleteIfExists(path);
+                return;
+            }
+            catch (IOException e) {
+                if (attempt == 5) {
+                    log.debug("[software-download] \u5220\u9664\u6b8b\u7559\u6587\u4ef6\u5931\u8d25: {} ({})", path, e.getMessage());
+                    return;
+                }
+                try {
+                    Thread.sleep(300L);
+                }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
         }
     }
 
