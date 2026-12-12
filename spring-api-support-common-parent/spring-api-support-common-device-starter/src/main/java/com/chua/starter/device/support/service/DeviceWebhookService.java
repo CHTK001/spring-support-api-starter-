@@ -42,6 +42,13 @@ public interface DeviceWebhookService {
     void disableAppKey(String id);
 
     /**
+     * 启用一套已停用的 appKey（恢复入站推送）。
+     *
+     * @param id 主键
+     */
+    void enableAppKey(String id);
+
+    /**
      * 删除一套 appKey。
      *
      * @param id 主键

@@ -217,7 +217,7 @@ public class SysOnlineServiceImpl implements SysOnlineService {
             enriched.add(new OnlineUserVO(
                     user.userId(), user.username(), user.nickname(), user.deptName(),
                     user.loginIp(), user.loginAddress(), user.browser(), user.os(),
-                    user.loginTime(), user.lastAccessTime(), user.token(), user.loginType(),
+                    user.loginTime(), user.lastAccessTime(), user.loginType(),
                     buildLoginIps(user, ipStats.get(user.username())),
                     buildLoginDays(dayStats.get(user.username()))));
         }
@@ -464,7 +464,7 @@ public class SysOnlineServiceImpl implements SysOnlineService {
                 info.getOs(),
                 loginTime,
                 lastAccessTime,
-                info.getToken(),
+                // 不透传 token：在在线列表响应里回明文令牌等于把会话凭据发给每个能看列表的人
                 info.getLoginType(),
                 List.of(),
                 List.of());

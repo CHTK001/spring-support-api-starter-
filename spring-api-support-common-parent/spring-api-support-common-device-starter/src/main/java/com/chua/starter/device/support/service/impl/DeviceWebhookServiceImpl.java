@@ -141,6 +141,16 @@ public class DeviceWebhookServiceImpl implements DeviceWebhookService {
     }
 
     @Override
+    public void enableAppKey(String id) {
+        DeviceWebhookAppKey entity = appKeyMapper.selectById(id);
+        if (entity == null) {
+            throw new IllegalArgumentException("appKey 不存在: " + id);
+        }
+        entity.setDeviceWebhookAppkeyEnabled(1);
+        appKeyMapper.updateById(entity);
+    }
+
+    @Override
     public void deleteAppKey(String id) {
         appKeyMapper.deleteById(id);
     }

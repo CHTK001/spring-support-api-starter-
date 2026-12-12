@@ -79,6 +79,13 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
     private static final Set<String> HOT_RELOAD_VALUE_TYPES = Set.of("string", "number", "boolean", "json");
     private static final long THIRD_PARTY_AUTH_STATE_TTL_MILLIS = 15 * 60 * 1000L;
     /**
+     * 传输加密开关名：响应加密依赖请求侧协商材料（keylog 临时公钥经请求头携带），
+     * 请求关闭时后端不产出响应信封，单独打开响应开关不会加密任何响应。
+     * 前端系统配置页/配置管理页已有同一判定，此处是直连 API 的权威兜底。
+     */
+    private static final String CODEC_REQUEST_OPEN = "CodecRequestOpen";
+    private static final String CODEC_RESPONSE_OPEN = "CodecResponseOpen";
+    /**
      * 绑定场景的三方登录类型标识（与各平台回调控制器的 binder 分支一致）
      */
     private static final String THIRD_PARTY_BIND_TYPE = "0";
@@ -349,6 +356,16 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         String validateError = validateSettingValue(sysSetting.getSysSettingValue(), validateRule);
         if (null != validateError) {
             return ReturnResult.error(validateError);
+        }
+        // 敏感行提交掩码值表示「未改动」而非把真实密钥改成六个星号：恢复库内真实值，
+        // 后续按 id 更新不会写值列（updateExplicit 对真实值仍会写一次同值，无副作用）。
+        if (SENSITIVE_MASK.equals(sysSetting.getSysSettingValue())) {
+            sysSetting.setSysSettingValue(sysSetting1.getSysSettingValue());
+        }
+        // 响应加密依赖请求加密：本次要把响应开关置为开、而合并后的请求开关未开时整单拒绝。
+        String codecError = codecDependencyError(sysSetting1, sysSetting);
+        if (null != codecError) {
+            return ReturnResult.error(codecError);
         }
         SysSetting version = findVersionSetting();
         List<SysSetting> sysSettings = new LinkedList<>();
@@ -722,6 +739,21 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
                 ? Collections.emptyMap()
                 : baseMapper.selectBatchIds(updateIds).stream()
                         .collect(Collectors.toMap(SysSetting::getSysSettingId, it -> it, (a, b) -> a));
+
+        // 敏感行提交掩码值表示「未改动」：恢复库内真实值，避免把真实密钥覆盖成掩码。
+        for (SysSetting setting : sysSettings) {
+            if (setting.getSysSettingId() != null && SENSITIVE_MASK.equals(setting.getSysSettingValue())) {
+                SysSetting old = oldValueMap.get(setting.getSysSettingId());
+                if (old != null) {
+                    setting.setSysSettingValue(old.getSysSettingValue());
+                }
+            }
+        }
+        // 响应加密依赖请求加密：按合并后的最终值整批判定，违规整单拒绝、不落库。
+        String codecError = codecDependencyError(sysSettings, oldValueMap);
+        if (null != codecError) {
+            return ReturnResult.error(codecError);
+        }
 
         SysSetting version = findVersionSetting();
         if (null != version) {
@@ -1468,6 +1500,82 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
      * 敏感配置在列表/详情中展示的掩码值
     */
     public static final String SENSITIVE_MASK = "******";
+
+    /**
+     * 传输加密依赖判定（单条更新）：目标行与库内旧行合并后，响应开而请求未开即返回可读原因。
+     *
+     * @param oldRow 库内旧行
+     * @param newRow 本次更新行
+     * @return 违规说明；通过返回 {@code null}
+     */
+    private String codecDependencyError(SysSetting oldRow, SysSetting newRow) {
+        return codecDependencyError(List.of(newRow), Map.of(oldRow.getSysSettingId(), oldRow));
+    }
+
+    /**
+     * 传输加密依赖判定（批量更新）：按 id 合并本次值与库内旧值后判定。
+     *
+     * <p>响应加密需要请求侧协商材料（keylog 临时公钥经请求头携带），请求关闭时后端必然
+     * 不产出响应信封。仅在本次把响应开关置为开启（或其最终值为开）且请求最终未开启时拦截；
+     * 历史存量「响应开、请求关」不因无关配置的保存被误伤，只拦会制造或延续该组合的写入。</p>
+     *
+     * @param candidates 本次待更新行（值可为部分字段）
+     * @param oldById    库内旧行（按 id）
+     * @return 违规说明；通过返回 {@code null}
+     */
+    private String codecDependencyError(List<SysSetting> candidates, Map<Integer, SysSetting> oldById) {
+        SysSetting responseCandidate = null;
+        SysSetting responseOld = null;
+        SysSetting requestCandidate = null;
+        SysSetting requestOld = null;
+        for (SysSetting candidate : candidates) {
+            if (candidate == null) {
+                continue;
+            }
+            if (CODEC_RESPONSE_OPEN.equals(candidate.getSysSettingName())) {
+                responseCandidate = candidate;
+                responseOld = candidate.getSysSettingId() == null ? null : oldById.get(candidate.getSysSettingId());
+            } else if (CODEC_REQUEST_OPEN.equals(candidate.getSysSettingName())) {
+                requestCandidate = candidate;
+                requestOld = candidate.getSysSettingId() == null ? null : oldById.get(candidate.getSysSettingId());
+            }
+        }
+        // 本次完全没碰任一开关：不判定。库内存量的无效组合不因无关配置保存被误伤，
+        // 但一旦本次触碰任一开关，就按合并后的最终值整单判定。
+        if (responseCandidate == null && requestCandidate == null) {
+            return null;
+        }
+        if (responseCandidate == null) {
+            responseOld = findStoredSetting(CODEC_RESPONSE_OPEN);
+        }
+        if (requestCandidate == null) {
+            requestOld = findStoredSetting(CODEC_REQUEST_OPEN);
+        }
+        if (!isOn(mergedValue(responseCandidate, responseOld))) {
+            return null;
+        }
+        return isOn(mergedValue(requestCandidate, requestOld))
+                ? null
+                : "响应体加密依赖请求体加密：请先开启「请求体加密」，或关闭「响应体加密」后再保存。";
+    }
+
+    private SysSetting findStoredSetting(String name) {
+        return baseMapper.selectOne(Wrappers.<SysSetting>lambdaQuery()
+                .eq(SysSetting::getSysSettingName, name)
+                .eq(SysSetting::getSysSettingStatus, 1)
+                .last("LIMIT 1"));
+    }
+
+    private String mergedValue(SysSetting candidate, SysSetting oldRow) {
+        if (candidate != null && candidate.getSysSettingValue() != null) {
+            return candidate.getSysSettingValue();
+        }
+        return oldRow == null ? null : oldRow.getSysSettingValue();
+    }
+
+    private boolean isOn(String value) {
+        return "true".equalsIgnoreCase(StringUtils.trimToEmpty(value));
+    }
 
     /**
      * 校验配置值是否满足正则规则。规则为空、值为空或为掩码占位时不校验。

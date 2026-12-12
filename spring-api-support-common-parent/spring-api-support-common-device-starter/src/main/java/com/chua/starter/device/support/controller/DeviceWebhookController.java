@@ -94,6 +94,18 @@ public class DeviceWebhookController {
     }
 
     /**
+     * 启用 appKey（恢复已停用的入站推送）。
+     *
+     * @param id 主键
+     * @return 空结果
+     */
+    @PostMapping("/appkeys/{id}/enable")
+    public ReturnResult<Void> enableAppKey(@PathVariable String id) {
+        webhookService.enableAppKey(id);
+        return ReturnResult.ok();
+    }
+
+    /**
      * 删除 appKey。
      *
      * @param id 主键
