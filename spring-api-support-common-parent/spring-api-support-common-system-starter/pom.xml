@@ -68,6 +68,11 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-message-starter</artifactId>
     </dependency>
+    <!-- 邮件域契约与编排（MailboxService / MailProbeTarget / EmailProbe）：邮箱验证与验证码投递直接引用，本模块直声明不靠 message 传递 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-email-starter</artifactId>
+    </dependency>
     <!-- Socket 会话契约（SocketSessionTemplate）：反馈、装饰、握手鉴权只需接口，实现由部署壳选择 -->
     <dependency>
       <groupId>com.chua</groupId>
