@@ -73,10 +73,12 @@ public final class OoklaSpeedTestProvider implements SpeedTestProvider {
     private static final String CN_DOWNLOAD = "/download";
     private static final String CN_UPLOAD = "/upload";
     /**
-     * speedtest.cn 的单次下载量（256 KB）：节点可能只有 1~2 Mbps，
-     * 块太大时单次请求会超过超时预算，测速直接失败。测速靠循环多次累加。
+     * speedtest.cn 单次下载量（8 MB）：节点忽略 size 时会返回自身固定大小，
+     * 给 size 时按此值流式返回。块太小（如 256KB）单次请求的握手/建连开销占比过高，
+     * 会严重低估真实带宽（实测同一节点 256KB 只测出 5~15 Mbps，8MB 能测到 ~36 Mbps）。
+     * 读取仍按 {@code budgetMillis} 截止，慢节点读到预算用完即结算，块大不会卡死。
      */
-    private static final int CN_BLOCK_BYTES = 256 * 1024;
+    private static final int CN_BLOCK_BYTES = 8 * 1024 * 1024;
 
     /**
      * 单次协议探测超时（秒）：4 个候选最坏 4×4=16s，仍小于 measure 的预算
@@ -104,7 +106,9 @@ public final class OoklaSpeedTestProvider implements SpeedTestProvider {
      * 下载读取用线程池：低速/半死节点会让 {@code InputStream.read} 永久阻塞，
      * 必须能在外层硬超时后取消任务。守护线程避免拖住 JVM 退出。
      */
-    private final ExecutorService fetchPool = Executors.newCachedThreadPool(r -> {
+    private final ExecutorService fetchPool = new java.util.concurrent.ThreadPoolExecutor(
+            0, Integer.MAX_VALUE, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.SynchronousQueue<>(), r -> {
         Thread t = new Thread(r, "ookla-fetch");
         t.setDaemon(true);
         return t;
@@ -128,7 +132,9 @@ public final class OoklaSpeedTestProvider implements SpeedTestProvider {
         List<SpeedTestTarget> targets = request.targets();
         int parallelism = Math.min(Math.max(request.parallelism(), 1), targets.size());
         List<SpeedTestResult> results = new ArrayList<>(targets.size());
-        ExecutorService pool = Executors.newFixedThreadPool(parallelism, r -> {
+        ExecutorService pool = new java.util.concurrent.ThreadPoolExecutor(
+                parallelism, parallelism, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
             Thread t = new Thread(r, "ookla-speedtest");
             t.setDaemon(true);
             return t;

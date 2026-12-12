@@ -331,8 +331,8 @@ public class SysLoginServiceImpl implements SysLoginService {
                 LOGIN_TENANT_ID.set(pending.tenantId());
             }
             SysUser user = simpleSysUserService.getById(pending.userId());
-            if (!usableLoginUser(user) || !Objects.equals(user.getSysUserPhone(), pending.target())) {
-                return ReturnResult.error("账号或绑定手机号已变化，请重新登录");
+            if (!usableLoginUser(user) || !Objects.equals(boundTargetOf(user, pending.channel()), pending.target())) {
+                return ReturnResult.error("账号或已绑定目标已变化，请重新登录");
             }
             var verified = secondFactorService.consume(challengeToken, code);
             if (verified == null || !Objects.equals(verified.userId(), pending.userId())
@@ -341,8 +341,8 @@ public class SysLoginServiceImpl implements SysLoginService {
             }
             // 核销涉及共享 KV，期间账号可能已被停用、删除或改号，签发前必须重新读取。
             user = simpleSysUserService.getById(verified.userId());
-            if (!usableLoginUser(user) || !Objects.equals(user.getSysUserPhone(), verified.target())) {
-                return ReturnResult.error("账号或绑定手机号已变化，请重新登录");
+            if (!usableLoginUser(user) || !Objects.equals(boundTargetOf(user, verified.channel()), verified.target())) {
+                return ReturnResult.error("账号或已绑定目标已变化，请重新登录");
             }
             LoginAuthResult token = issueVerifiedToken(user, verified.authType(), verified.ext());
             if (token == null || StringUtils.isBlank(token.getToken())) {
@@ -362,6 +362,17 @@ public class SysLoginServiceImpl implements SysLoginService {
     private boolean usableLoginUser(SysUser user) {
         return user != null && Integer.valueOf(SystemConstant.USER_STATUS_ENABLED).equals(user.getSysUserStatus())
                 && Integer.valueOf(SystemConstant.NOT_DELETED).equals(user.getSysUserDelete());
+    }
+
+    /**
+     * 按二次认证渠道取当前已绑定目标，用于核销前后的一致性校验。
+     *
+     * @param user    账号
+     * @param channel 渠道（SMS / EMAIL）
+     * @return 已绑定手机号或邮箱，可能为 null
+     */
+    private String boundTargetOf(SysUser user, String channel) {
+        return "EMAIL".equalsIgnoreCase(channel) ? user.getSysUserEmail() : user.getSysUserPhone();
     }
 
     /**

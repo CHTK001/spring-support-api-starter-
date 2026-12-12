@@ -150,7 +150,7 @@ public class SecondFactorService {
      */
     public Pending consume(String token, String code) {
         if (StringUtils.isBlank(token) || token.length() > 100 || code == null
-                || code.length() != verifyProperties.length() || !code.matches("[0-9]+")) {
+                || code.length() != verifyProperties.length()) {
             return null;
         }
         var engine = storage.engine();
@@ -160,13 +160,21 @@ public class SecondFactorService {
         if (pending == null || pending.processing() || pending.attempts() >= verifyProperties.maxAttempts()) {
             return null;
         }
+        // 邮箱 OTP 为字母数字混排（后端 LETTER_DIGITS），统一转大写后比对；短信仍为纯数字。
+        String submitted = "EMAIL".equals(pending.channel()) ? code.trim().toUpperCase(java.util.Locale.ROOT) : code.trim();
+        boolean formatOk = "EMAIL".equals(pending.channel())
+                ? submitted.matches("^[A-Z0-9]+$")
+                : submitted.matches("^[0-9]+$");
+        if (!formatOk) {
+            return null;
+        }
         Pending reserved = new Pending(pending.userId(), pending.tenantId(), pending.channel(), pending.target(),
                 pending.authType(), pending.ext(), pending.expiresAt(), pending.attempts() + 1, true);
         String next = Json.toJson(reserved);
         if (!engine.compareAndSet(key, value, next, null)) {
             return null;
         }
-        if (!verifyCodeService.verify(pending.channel(), biz(token), pending.target(), code)) {
+        if (!verifyCodeService.verify(pending.channel(), biz(token), pending.target(), submitted)) {
             Pending retry = new Pending(pending.userId(), pending.tenantId(), pending.channel(), pending.target(),
                     pending.authType(), pending.ext(), pending.expiresAt(), reserved.attempts(), false);
             engine.compareAndSet(key, next, reserved.attempts() >= verifyProperties.maxAttempts()
@@ -188,7 +196,8 @@ public class SecondFactorService {
         }
         Pending pending = Json.fromJson(value, Pending.class);
         return pending != null && pending.userId() != null && pending.authType() != null
-                && "SMS".equals(pending.channel()) && pending.expiresAt() > System.currentTimeMillis() ? pending : null;
+                && ("SMS".equals(pending.channel()) || "EMAIL".equals(pending.channel()))
+                && pending.expiresAt() > System.currentTimeMillis() ? pending : null;
     }
 
     /** @return 不在存储键中暴露挑战原文 */

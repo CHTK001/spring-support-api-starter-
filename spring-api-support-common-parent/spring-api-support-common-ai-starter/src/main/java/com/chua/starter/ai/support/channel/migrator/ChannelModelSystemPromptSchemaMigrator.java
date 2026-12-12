@@ -142,7 +142,7 @@ public class ChannelModelSystemPromptSchemaMigrator implements ApplicationRunner
      */
     private synchronized void scheduleRetry() {
         if (retryExecutor == null) {
-            retryExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            retryExecutor = new java.util.concurrent.ScheduledThreadPoolExecutor(1, r -> {
                 Thread thread = new Thread(r, "channel-model-prompt-schema-retry");
                 thread.setDaemon(true);
                 return thread;

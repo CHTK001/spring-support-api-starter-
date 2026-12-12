@@ -59,9 +59,9 @@ public class SecondFactorController {
 
     /**
      * @param challengeToken 服务端签发的挑战
-     * @param code 短信验证码
+     * @param code 验证码：短信为纯数字、邮箱为字母数字混排（统一转大写）
      */
     public record CompleteRequest(@NotBlank @Size(max = 100) String challengeToken,
-                                  @NotBlank @Pattern(regexp = "\\d{4,6}") String code) {
+                                  @NotBlank @Pattern(regexp = "[A-Za-z0-9]{4,6}") String code) {
     }
 }

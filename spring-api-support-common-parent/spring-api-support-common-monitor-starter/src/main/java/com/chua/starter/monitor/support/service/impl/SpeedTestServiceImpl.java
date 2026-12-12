@@ -182,6 +182,29 @@ public class SpeedTestServiceImpl implements SpeedTestService {
      */
     private static final String KEY_INTERNET_LIMIT = "speedtest.internet.limit";
 
+    /**
+     * 每运营商保留的节点数（按 TCP 连接延迟取最低的 N 个，0 或负数表示不筛选）。
+     *
+     * <p>公开节点存活率低，全测多半连不通；按运营商各取最低延迟的几个节点去测，
+     * 命中率和数值都显著更好（对齐 spiritLHLS ecsspeed 的 select_nearest 做法）。</p>
+     */
+    private static final String KEY_INTERNET_TOP_N = "speedtest.internet.top-n";
+
+    /**
+     * 每个运营商默认保留的节点数
+     */
+    private static final int DEFAULT_INTERNET_TOP_N = 2;
+
+    /**
+     * 节点延迟探测并发度
+     */
+    private static final int NODE_PROBE_PARALLELISM = 12;
+
+    /**
+     * 节点 TCP 连接探测超时（毫秒）
+     */
+    private static final int NODE_PROBE_TIMEOUT_MS = 1500;
+
     private final MonitorConfigService configService;
 
     private final StringRedisTemplate redis;
@@ -395,7 +418,7 @@ public class SpeedTestServiceImpl implements SpeedTestService {
         }
         boolean withInternet = request == null || request.withInternet() == null || request.withInternet();
         if (withInternet && configService.getBoolean(KEY_INTERNET_ENABLED, false)) {
-            targets.addAll(resolveInternetTargets());
+            targets.addAll(selectNearestForRun(resolveInternetTargets()));
         }
         if (targets.isEmpty()) {
             return ReturnResult.error("未配置测速目标：请在 speedtest.lan.targets 配置内网目标，或开启互联网目标");
@@ -541,7 +564,6 @@ public class SpeedTestServiceImpl implements SpeedTestService {
         String source = configService.getString(KEY_INTERNET_SOURCE, "ookla");
         String file = configService.getString(KEY_INTERNET_FILE, DEFAULT_CSV_FILE);
         String customUrl = configService.getString(KEY_INTERNET_URL, "");
-        int limit = Math.max(0, configService.getInt(KEY_INTERNET_LIMIT, 0));
         String cacheKey = CACHE_KEY_INTERNET + source + ":" + ("url".equalsIgnoreCase(source) ? customUrl : file);
 
         String cached = null;
@@ -551,7 +573,8 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             log.warn("读互联网测速目标缓存失败: {}", e.getMessage());
         }
         if (cached != null && !cached.isBlank()) {
-            List<SpeedTestTargetVO> parsed = limitTargets(parseCsv(cached), limit);
+            List<SpeedTestTargetVO> parsed = limitTargets(parseCsv(cached), Math.max(0,
+                    configService.getInt(KEY_INTERNET_LIMIT, 0)));
             if (!parsed.isEmpty()) {
                 return parsed;
             }
@@ -570,7 +593,143 @@ public class SpeedTestServiceImpl implements SpeedTestService {
         } catch (Exception e) {
             log.warn("写互联网测速目标缓存失败: {}", e.getMessage());
         }
-        return limitTargets(targets, limit);
+        return limitTargets(targets, Math.max(0, configService.getInt(KEY_INTERNET_LIMIT, 0)));
+    }
+
+    /**
+     * 测速前对互联网目标做「按运营商选最低延迟 N 个」筛选（{@code speedtest.internet.top-n}，
+     * 默认 2，{@code <=0} 关闭）。
+     *
+     * <p>只在实际测速时调用，不进入 {@link #capability()} / {@link #targets()} 的列表路径，
+     * 避免每开一次页面就全网探测一遍。公开节点存活率低，按运营商保留延迟最低的几个再测，
+     * 命中率与数值都更好（对齐 spiritLHLS ecsspeed 的 select_nearest）。</p>
+     *
+     * @param internet 互联网目标（VO）
+     * @return 筛选后的互联网目标
+     */
+    private List<SpeedTestTargetVO> selectNearestForRun(List<SpeedTestTargetVO> internet) {
+        int topN = configService.getInt(KEY_INTERNET_TOP_N, DEFAULT_INTERNET_TOP_N);
+        if (topN <= 0 || internet.size() <= topN) {
+            return internet;
+        }
+        return selectNearestPerSupplier(internet, topN);
+    }
+
+    /**
+     * 按运营商分组，各取 HTTP {@code /hello} 延迟最低的 {@code topN} 个节点。
+     *
+     * <p>用应用层 /hello 延迟（https 优先、回落 http）而不是裸 TCP 建连——很多节点
+     * 能完成 TCP 握手但应用层不响应，按 TCP 排序会挑到「假活」节点。运营商从标签最后一个
+     * 「 · 」之后取；Ookla API 节点是英文 sponsor，归「其他」组、不参与运营商内淘汰。</p>
+     *
+     * @param targets 目标
+     * @param topN    每运营商保留数
+     * @return 筛选后的目标（保持运营商分组顺序）
+     */
+    private List<SpeedTestTargetVO> selectNearestPerSupplier(List<SpeedTestTargetVO> targets, int topN) {
+        java.util.Map<String, List<SpeedTestTargetVO>> bySupplier = new java.util.LinkedHashMap<>();
+        for (SpeedTestTargetVO t : targets) {
+            bySupplier.computeIfAbsent(supplierOf(t.label()), k -> new ArrayList<>()).add(t);
+        }
+        List<SpeedTestTargetVO> result = new ArrayList<>(targets.size());
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
+                Math.min(NODE_PROBE_PARALLELISM, Math.max(1, targets.size())), r -> {
+                    Thread th = new Thread(r, "speedtest-probe");
+                    th.setDaemon(true);
+                    return th;
+                });
+        try {
+            for (List<SpeedTestTargetVO> group : bySupplier.values()) {
+                if (group.size() <= topN) {
+                    result.addAll(group);
+                    continue;
+                }
+                List<java.util.concurrent.Future<Long>> futures = new ArrayList<>(group.size());
+                for (SpeedTestTargetVO t : group) {
+                    futures.add(pool.submit(() -> helloLatency(t.ip(), t.port())));
+                }
+                List<Long> latencies = new ArrayList<>(group.size());
+                for (int i = 0; i < group.size(); i++) {
+                    try {
+                        latencies.add(futures.get(i).get(NODE_PROBE_TIMEOUT_MS + 2000L,
+                                java.util.concurrent.TimeUnit.MILLISECONDS));
+                    } catch (Exception e) {
+                        latencies.add(Long.MAX_VALUE);
+                    }
+                }
+                List<Integer> order = new ArrayList<>(group.size());
+                for (int i = 0; i < group.size(); i++) {
+                    order.add(i);
+                }
+                order.sort((a, b) -> Long.compare(latencies.get(a), latencies.get(b)));
+                for (int i = 0; i < Math.min(topN, group.size()); i++) {
+                    result.add(group.get(order.get(i)));
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        log.info("互联网目标按运营商筛选：{} → {} 个（每运营商 top {}）", targets.size(), result.size(), topN);
+        return result;
+    }
+
+    /**
+     * 探测节点应用层 /hello 延迟（https 优先，回落 http）。
+     *
+     * @param host 主机
+     * @param port 端口
+     * @return 毫秒；两者都不通返回 {@link Long#MAX_VALUE}
+     */
+    private static long helloLatency(String host, int port) {
+        long https = probeLatencyOnce("https", host, port);
+        if (https != Long.MAX_VALUE) {
+            return https;
+        }
+        return probeLatencyOnce("http", host, port);
+    }
+
+    /**
+     * 单次 {@code scheme://host:port/hello} 探测，返回耗时或失败。
+     *
+     * @param scheme http/https
+     * @param host   主机
+     * @param port   端口
+     * @return 2xx 时返回毫秒，否则 {@link Long#MAX_VALUE}
+     */
+    private static long probeLatencyOnce(String scheme, String host, int port) {
+        java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofMillis(NODE_PROBE_TIMEOUT_MS))
+                .version(java.net.http.HttpClient.Version.HTTP_1_1)
+                .build();
+        long start = System.nanoTime();
+        try {
+            java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder(
+                            java.net.URI.create(scheme + "://" + host + ":" + port + "/hello"))
+                    .timeout(java.time.Duration.ofMillis(NODE_PROBE_TIMEOUT_MS))
+                    .GET()
+                    .build();
+            int code = client.send(req, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
+            long ms = (System.nanoTime() - start) / 1_000_000L;
+            return code / 100 == 2 ? ms : Long.MAX_VALUE;
+        } catch (Exception e) {
+            return Long.MAX_VALUE;
+        } finally {
+            client.shutdownNow();
+        }
+    }
+
+    /**
+     * 从标签取运营商名：取最后一个「 · 」之后的内容；没有则整段。
+     *
+     * @param label 标签（形如「杭州 · 联通」）
+     * @return 运营商（如「联通」）
+     */
+    private static String supplierOf(String label) {
+        if (label == null) {
+            return "其他";
+        }
+        int idx = label.lastIndexOf(" · ");
+        return idx >= 0 ? label.substring(idx + 3).trim() : label.trim();
     }
 
     /**
