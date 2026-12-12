@@ -412,10 +412,18 @@ public class PaymentNotifyProcessServiceImpl implements PaymentNotifyProcessServ
             return;
         }
         if (normalizedType.contains("ALIPAY") || "ALIPAY".equalsIgnoreCase(notifyLog.getChannelType())) {
-            paymentNotifyService.handleAlipayPayNotify(
-                    notifyLog.getChannelId(),
-                    notifyLog.getOrderNo(),
-                    parseParams(notifyLog.getRequestParams()));
+            Map<String, String> params = parseParams(notifyLog.getRequestParams());
+            if (refundNotify || normalizedType.contains("REFUND") || params.containsKey("out_request_no")) {
+                paymentNotifyService.handleAlipayRefundNotify(
+                        notifyLog.getChannelId(),
+                        notifyLog.getRefundNo(),
+                        params);
+            } else {
+                paymentNotifyService.handleAlipayPayNotify(
+                        notifyLog.getChannelId(),
+                        notifyLog.getOrderNo(),
+                        params);
+            }
             return;
         }
         throw new PaymentException("不支持的回调重放类型: " + notifyLog.getNotifyType());

@@ -139,7 +139,7 @@ public class AlipayWebPaymentChannel extends AbstractMerchantPaymentChannel impl
       */
     public RefundResult refund(MerchantChannel channel, RefundRequest request) {
         AliyunAlipayRefundResponse response = gateway(providerSpi(channel, null)).refund(buildClientProperties(channel)
-            , buildRefundRequest(request));
+            , buildRefundRequest(channel, request));
 
         RefundResult result = new RefundResult(response.success(), response.refundNo(), response.tradeNo(),
                 response.message(), response.refundAmount(), normalizeRefundStatus(response.refundStatus()), response.rawResponse());
@@ -155,7 +155,7 @@ public class AlipayWebPaymentChannel extends AbstractMerchantPaymentChannel impl
       */
     public RefundResult queryRefund(MerchantChannel channel, RefundRequest request) {
         AliyunAlipayRefundResponse response = gateway(providerSpi(channel, null)).queryRefund(buildClientProperties(channel)
-            , buildRefundRequest(request));
+            , buildRefundRequest(channel, request));
 
         RefundResult result = new RefundResult(response.success(), response.refundNo(), response.tradeNo(),
                 response.message(), response.refundAmount(), normalizeRefundStatus(response.refundStatus()), response.rawResponse());
@@ -253,12 +253,14 @@ public class AlipayWebPaymentChannel extends AbstractMerchantPaymentChannel impl
        * @param request 请求参数
        * @return 构建好的退款请求
        */
-    protected AliyunAlipayRefundRequest buildRefundRequest(RefundRequest request) {
+    protected AliyunAlipayRefundRequest buildRefundRequest(MerchantChannel channel, RefundRequest request) {
+        String notifyUrl = firstNonBlank(extText(channel, "refundNotifyUrl"), request.notifyUrl(), channel.getNotifyUrl());
         AliyunAlipayRefundRequest refundRequest = new AliyunAlipayRefundRequest(
                 request.orderNo(),
                 request.refundNo(),
                 request.refundAmount(),
-                request.reason()
+                request.reason(),
+                notifyUrl
         );
         return refundRequest;
     }

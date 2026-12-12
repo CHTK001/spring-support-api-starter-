@@ -21,6 +21,7 @@ import com.chua.payment.support.service.PaymentOrderService;
 import com.chua.payment.support.service.PaymentRefundOrderService;
 import com.chua.starter.aliyun.support.payment.dto.AliyunAlipayNotifyRequest;
 import com.chua.starter.aliyun.support.payment.dto.AliyunAlipayPayNotifyPayload;
+import com.chua.starter.aliyun.support.payment.dto.AliyunAlipayRefundNotifyPayload;
 import com.chua.starter.aliyun.support.properties.AliyunAlipayProperties;
 import com.chua.starter.tencent.support.payment.dto.TencentWechatNotifyRequest;
 import com.chua.starter.tencent.support.payment.dto.TencentWechatPayNotifyPayload;
@@ -315,6 +316,60 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
             case "WAIT_BUYER_PAY" -> log.info("支付宝支付通知保持处理中 orderNo={}", order.getOrderNo());
             default -> log.info("支付宝通知未触发状态更新 orderNo={}, tradeStatus={}", order.getOrderNo(), tradeStatus);
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    /**
+     * 处理支付宝退款结果通知（trade_status_sync + out_request_no/refund_fee/gmt_refund）。
+     *
+     * <p>支付宝退款无独立 notify_type：退款成功后交易通知带 {@code refund_fee>0}、
+     * {@code gmt_refund} 与 {@code fund_change=Y}。{@code fund_change=Y} 才收口成功；
+     * {@code TRADE_CLOSED} 且未退款时按失败收口；其余保持处理中。</p>
+     *
+     * @param channelId 渠道标识
+     * @param refundNo 路径退款单号（可空，由通知体 out_request_no 决定）
+     * @param params 参数
+     */
+    public void handleAlipayRefundNotify(Long channelId, String refundNo, Map<String, String> params) {
+        MerchantChannel channel = requireEnabledChannel(channelId, "ALIPAY");
+        AliyunAlipayRefundNotifyPayload payload = providerGatewayRegistry.aliyunAlipayGateway(providerSpi(channel, null))
+                .verifyAndParseRefundNotify(buildAlipayProperties(channel), buildAlipayNotifyRequest(params));
+
+        validateNotifyRefundNo(refundNo, payload.refundNo());
+        PaymentRefundOrder refundOrder = resolveRefundOrder(
+                firstNonBlank(refundNo, payload.refundNo()), null, payload.orderNo());
+        PaymentOrder order = requireOrder(refundOrder.getOrderNo());
+        validateRefundChannel(refundOrder, channel);
+        validateOrderChannel(order, channel);
+        validateRefundOrderMapping(refundOrder, payload.orderNo());
+        validateAlipayIdentity(channel, payload.appId(), payload.sellerId());
+
+        BigDecimal refundFee = payload.refundFee() != null ? payload.refundFee() : refundOrder.getRefundAmount();
+        if (!StringUtils.hasText(payload.tradeStatus())) {
+            throw new PaymentException("支付宝退款通知缺少 trade_status");
+        }
+        boolean fundChanged = "Y".equalsIgnoreCase(payload.fundChange());
+        if (fundChanged) {
+            paymentOrderService.refundSuccess(new RefundSuccessDTO(
+                    refundOrder.getRefundNo(),
+                    refundFee,
+                    firstNonBlank(payload.tradeNo(), refundOrder.getThirdPartyRefundNo()),
+                    "alipay-refund-notify",
+                    toJson(payload.rawParams()),
+                    "支付宝退款回调成功"));
+            return;
+        }
+        if ("TRADE_CLOSED".equals(payload.tradeStatus())) {
+            paymentOrderService.refundFail(
+                    refundOrder.getRefundNo(),
+                    toJson(payload.rawParams()),
+                    "alipay-refund-notify",
+                    "支付宝交易已关闭，退款未到账");
+            return;
+        }
+        log.info("支付宝退款通知保持处理中 refundNo={}, tradeStatus={}, fundChange={}",
+                refundOrder.getRefundNo(), payload.tradeStatus(), payload.fundChange());
     }
 
      /**

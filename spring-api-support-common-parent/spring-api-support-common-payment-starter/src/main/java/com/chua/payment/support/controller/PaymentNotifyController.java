@@ -397,6 +397,56 @@ public class PaymentNotifyController {
     }
 
     /**
+     * 处理支付宝退款结果通知（按 通道标识 路由，退款通知与支付通知同报文形态，
+     * 以 out_request_no/refund_fee/fund_change 识别退款）。
+     *
+     * @param channelId 支付通道标识
+     * @param params    支付宝回调参数集合
+     * @param request   原始 HTTP 请求
+     * @return "success" 或 "failure"
+     */
+    @PostMapping(value = "/alipay/refund/{channelId}", produces = MediaType.TEXT_PLAIN_VALUE)
+    public String handleAlipayRefundNotify(@PathVariable Long channelId,
+                                           @RequestParam Map<String, String> params,
+                                           HttpServletRequest request) {
+        return handleAlipayRefundNotify(channelId, null, params, request);
+    }
+
+    /**
+     * 处理支付宝退款结果通知（带 退款单号，可直接路由到对应退款单）。
+     *
+     * @param channelId 支付通道标识
+     * @param refundNo  商户退款单号
+     * @param params    支付宝回调参数集合
+     * @param request   原始 HTTP 请求
+     * @return "success" 或 "failure"
+     */
+    @PostMapping(value = "/alipay/refund/{channelId}/{refundNo}", produces = MediaType.TEXT_PLAIN_VALUE)
+    public String handleAlipayRefundNotify(@PathVariable Long channelId,
+                                           @PathVariable String refundNo,
+                                           @RequestParam Map<String, String> params,
+                                           HttpServletRequest request) {
+        try {
+            var channel = merchantChannelService.getChannel(channelId);
+            var notifyLog = paymentNotifyProcessService.logNotify(new LogNotifyDTO(
+                    "ALIPAY_REFUND",
+                    channel.merchantId(),
+                    channelId,
+                    channel.channelType(),
+                    channel.channelSubType(),
+                    null,
+                    refundNo,
+                    request,
+                    null));
+            paymentNotifyProcessService.processRefundNotify(notifyLog);
+            return "success";
+        } catch (Exception e) {
+            log.error("支付宝退款通知处理失败: channelId={}, refundNo={}", channelId, refundNo, e);
+            return "failure";
+        }
+    }
+
+    /**
      * 根据订单号和商户标识查询支付订单，若不存在则抛出异常
      *
      * @param orderNo    订单号

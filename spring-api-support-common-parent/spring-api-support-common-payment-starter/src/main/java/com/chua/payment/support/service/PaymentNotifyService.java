@@ -31,4 +31,12 @@ public interface PaymentNotifyService {
      * @param params 参数
      */
     void handleAlipayPayNotify(Long channelId, String orderNo, Map<String, String> params);
+
+    /**
+     * 处理支付宝退款结果通知。
+     * @param channelId 渠道标识
+     * @param refundNo 退款单号（路径，可空，由通知体 out_biz_no 决定）
+     * @param params 参数
+     */
+    void handleAlipayRefundNotify(Long channelId, String refundNo, Map<String, String> params);
 }
