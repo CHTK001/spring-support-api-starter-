@@ -64,8 +64,31 @@ public class WalletNotifyServiceImpl implements WalletNotifyService {
         switch (normalizedStatus) {
             case "SUCCESS" -> handleSuccess(walletOrder, dto.thirdPartyOrderNo(), dto.payload(), dto.reason());
             case "PROCESSING" -> walletOrderService.markProcessing(dto.orderNo(), dto.thirdPartyOrderNo(), dto.payload());
-            case "FAILED" -> walletOrderService.markFailed(dto.orderNo(), dto.payload(), StringUtils.hasText(dto.reason()) ? dto.reason() : "钱包回调失败");
+            case "FAILED" -> handleFailure(walletOrder, dto.payload(), dto.reason());
             default -> throw new PaymentException("不支持的钱包回调状态: " + dto.status());
+        }
+    }
+
+    /**
+     * 处理失败通知：与「提现到账确认失败」同一资金语义。
+     *
+     * <p>提现单从审批通过起已扣减冻结余额（{@code WITHDRAW_CONFIRM}），失败必须退还并留痕 {@code WITHDRAW_REFUND}，
+     * 只标记 FAILED 不退钱等于资金吞没。充值/转账失败不涉及资金退还，只改状态。
+     * 已是终态（SUCCESS/FAILED）直接返回，避免重复通知覆盖已记账结果。</p>
+     *
+     * @param walletOrder 钱包订单
+     * @param payload     通知报文
+     * @param reason      失败原因
+     */
+    private void handleFailure(WalletOrder walletOrder, String payload, String reason) {
+        if ("SUCCESS".equalsIgnoreCase(walletOrder.getStatus()) || "FAILED".equalsIgnoreCase(walletOrder.getStatus())) {
+            return;
+        }
+        String failReason = StringUtils.hasText(reason) ? reason : "钱包回调失败";
+        walletOrderService.markFailed(walletOrder.getOrderNo(), payload, failReason);
+        if ("WITHDRAW".equals(normalizeOrderType(walletOrder.getOrderType()))) {
+            walletAccountService.refundWithdraw(walletOrder.getMerchantId(), walletOrder.getUserId(),
+                    walletOrder.getOrderNo(), walletOrder.getAmount());
         }
     }
 

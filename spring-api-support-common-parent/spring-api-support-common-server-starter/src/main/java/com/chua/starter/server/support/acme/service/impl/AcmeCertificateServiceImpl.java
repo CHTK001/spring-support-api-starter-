@@ -165,9 +165,38 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
         if (account.getAcmeAccountId() == null) {
             accountMapper.insert(account);
         } else {
+            // 私钥与 EAB HMAC 只入不出：前端编辑时通常不回传这两项（详情不返回），
+            // 若按请求体整体 updateById，会以 null 覆盖库里的真实凭据，导致后续签发恒失败。
+            // 空 = 不改；显式传非空才替换。
+            preserveExistingSecrets(account);
             accountMapper.updateById(account);
         }
         return ReturnResult.ok(account.getAcmeAccountId());
+    }
+
+    /**
+     * 编辑账户时保留既有私钥与 EAB HMAC。
+     *
+     * <p>请求体未带到这两项（空）时从库里补回，避免整对象更新把凭据清空；
+     * 显式传非空视为替换新凭据。</p>
+     *
+     * @param account 本次待保存的账户
+     */
+    private void preserveExistingSecrets(MonitorAcmeAccount account) {
+        if (StringUtils.isNotEmpty(account.getAcmeAccountPrivateKeyPem())
+            && StringUtils.isNotEmpty(account.getAcmeAccountEabHmacKey())) {
+            return;
+        }
+        MonitorAcmeAccount existing = accountMapper.selectById(account.getAcmeAccountId());
+        if (existing == null) {
+            return;
+        }
+        if (StringUtils.isEmpty(account.getAcmeAccountPrivateKeyPem())) {
+            account.setAcmeAccountPrivateKeyPem(existing.getAcmeAccountPrivateKeyPem());
+        }
+        if (StringUtils.isEmpty(account.getAcmeAccountEabHmacKey())) {
+            account.setAcmeAccountEabHmacKey(existing.getAcmeAccountEabHmacKey());
+        }
     }
 
     /**
@@ -861,8 +890,20 @@ public class AcmeCertificateServiceImpl implements AcmeCertificateService {
         if (cert == null) {
             return ReturnResult.illegal("证书不存在: " + certId);
         }
-        if (!STATUS_VALIDATING.equals(cert.getAcmeCertStatus())) {
+        // 待处理（pending）包含两类：一类是刚建好记录、保险线程尚未在跑的真·待处理，
+        // 另一类是进程重启遗留的在途证书（其异步线程随 JVM 已死，永远停在 pending）。
+        // 后者只能靠人工重新验证救回——该路径会重新读取订单/部署模式并重建验证信息，
+        // 因此 pending 与 failed 同样放行；运行中的 validating 保持原路径。
+        String status = cert.getAcmeCertStatus();
+        if (!STATUS_VALIDATING.equals(status)
+                && !STATUS_PENDING.equals(status)
+                && !STATUS_FAILED.equals(status)) {
             return ReturnResult.illegal("证书状态不是待验证，无法重新验证");
+        }
+        // 提交后状态推进到 validating，避免重复点击并发起两条重试线程
+        if (STATUS_PENDING.equals(status) || STATUS_FAILED.equals(status)) {
+            cert.setAcmeCertStatus(STATUS_VALIDATING);
+            certificateMapper.updateById(cert);
         }
 
  // 获取当前用户标识用于消息推送

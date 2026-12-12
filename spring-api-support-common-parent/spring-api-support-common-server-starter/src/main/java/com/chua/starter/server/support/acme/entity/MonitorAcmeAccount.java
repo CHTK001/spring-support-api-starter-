@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.chua.starter.mybatis.pojo.SysBase;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -83,6 +84,7 @@ public class MonitorAcmeAccount extends SysBase {
      * 账户私钥（PEM）- 可选，若外部托管则为空
     */
     @TableField("acme_account_private_key_pem")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @ApiModelProperty("账户私钥（PEM）")
     @Schema(description = "账户私钥（PEM）")
     /**
@@ -116,6 +118,7 @@ public class MonitorAcmeAccount extends SysBase {
      * EAB HMAC 键 (基础64 编码)
     */
     @TableField("acme_account_eab_hmac_key")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @ApiModelProperty("EAB HMAC Key")
     @Schema(description = "EAB HMAC Key (Base64 编码)")
     /**

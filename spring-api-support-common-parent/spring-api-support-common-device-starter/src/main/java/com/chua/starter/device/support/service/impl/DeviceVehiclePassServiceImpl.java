@@ -7,6 +7,8 @@ import com.chua.starter.device.support.entity.DeviceVehiclePass;
 import com.chua.starter.device.support.mapper.DeviceBarrierGateMapper;
 import com.chua.starter.device.support.mapper.DeviceVehiclePassMapper;
 import com.chua.starter.device.support.model.VehiclePassPullResult;
+import com.chua.starter.device.support.model.VehiclePassStats;
+import com.chua.starter.device.support.model.VehiclePassStatsQuery;
 import com.chua.starter.device.support.service.DeviceVehiclePassService;
 import com.chua.starter.device.support.timeseries.DeviceSeriesRecorder;
 import com.chua.starter.device.spi.DeviceSession;
@@ -79,6 +81,48 @@ public class DeviceVehiclePassServiceImpl implements DeviceVehiclePassService {
         Page<DeviceVehiclePass> query = new Page<>(Math.max(page, 1), Math.max(size, 1));
         return PageResult.copy(passMapper.selectPage(query,
                 buildQuery(deviceId, gateId, direction, plateNo, start, end)));
+    }
+
+    @Override
+    public VehiclePassStats stats(VehiclePassStatsQuery query) {
+        if (query == null) {
+            return VehiclePassStats.empty();
+        }
+        LambdaQueryWrapper<DeviceVehiclePass> base = buildStatsQuery(query);
+        // 每次统计从查询条件源头重建，避免共享 wrapper 被 count() 追加条件污染且无 order 语义
+        long total = count(query, null);
+        long inCount = count(query, "in");
+        long outCount = count(query, "out");
+        long gateCount = countDistinctGates(query);
+        return new VehiclePassStats(total, inCount, outCount, gateCount);
+    }
+
+    private long count(VehiclePassStatsQuery query, String direction) {
+        LambdaQueryWrapper<DeviceVehiclePass> wrapper = buildStatsQuery(query);
+        if (direction != null) {
+            wrapper.eq(DeviceVehiclePass::getDeviceVehiclePassDirection, direction);
+        }
+        Long n = passMapper.selectCount(wrapper);
+        return n == null ? 0 : n;
+    }
+
+    private long countDistinctGates(VehiclePassStatsQuery query) {
+        LambdaQueryWrapper<DeviceVehiclePass> wrapper = buildStatsQuery(query);
+        // 只投影车闸列；distinct 在内存做，避免 load 全部实体（条件仍在库侧过滤）。
+        wrapper.select(DeviceVehiclePass::getDeviceVehiclePassGateId);
+        return passMapper.selectList(wrapper).stream()
+                .map(DeviceVehiclePass::getDeviceVehiclePassGateId)
+                .filter(gateId -> gateId != null && !gateId.isBlank())
+                .distinct()
+                .count();
+    }
+
+    /** 统计专用查询：与分页共用筛选语义，但去掉 orderByDesc，避免 count 携带无意义排序。 */
+    private LambdaQueryWrapper<DeviceVehiclePass> buildStatsQuery(VehiclePassStatsQuery query) {
+        LambdaQueryWrapper<DeviceVehiclePass> wrapper = buildQuery(query.deviceId(), query.gateId(), query.direction(),
+                query.plateNo(), query.start(), query.end());
+        wrapper.getExpression().getOrderBy().clear();
+        return wrapper;
     }
 
     @Override

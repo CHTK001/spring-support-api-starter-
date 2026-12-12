@@ -1144,7 +1144,66 @@ public class ServerManageServiceImpl implements ServerManageService {
                 filters,
                 runtime == null ? "STOPPED" : runtime.status(),
                 runtime == null ? null : runtime.getError(),
-                runtime == null ? null : runtime.getServerUrl());
+                runtime == null ? null : runtime.getServerUrl(),
+                serialStateOf(node, config, runtime));
+    }
+
+    /**
+     * 串口类节点运行态快照（仅 com/com-proxy 非空，其余协议返回 null）。
+     *
+     * <p>字段：{@code device}（com 为本机设备，com-proxy 为展示名可空）、
+     * {@code serialOpen}、{@code agentOnline}（仅 com-proxy）、
+     * {@code tokenConfigured}（仅 com-proxy 是否已配置令牌，不回明文）、
+     * {@code clientCount}、{@code lastError}。节点未运行返回带 device/tokenConfigured 的离线快照。</p>
+     *
+     * @param node    节点定义
+     * @param config  已解析的节点配置
+     * @param runtime 运行时（可为 null）
+     * @return 状态映射；非串口协议返回 null
+     */
+    private Map<String, Object> serialStateOf(MsServerNode node, Map<String, Object> config, RuntimeServer runtime) {
+        String value = node.getProtocol() == null ? "" : node.getProtocol().trim().toLowerCase();
+        boolean isCom = "com".equals(value);
+        boolean isProxy = "com-proxy".equals(value);
+        if (!isCom && !isProxy) {
+            return null;
+        }
+        java.util.LinkedHashMap<String, Object> state = new java.util.LinkedHashMap<>();
+        Object device = config != null ? config.get("device") : null;
+        state.put("device", device == null ? "" : String.valueOf(device));
+        if (isProxy) {
+            Object token = config != null ? config.get("token") : null;
+            state.put("tokenConfigured", token != null && !String.valueOf(token).isBlank());
+        }
+        if (runtime == null || runtime.getServer() == null) {
+            state.put("serialOpen", false);
+            if (isProxy) {
+                state.put("agentOnline", false);
+            }
+            state.put("clientCount", 0);
+            state.put("lastError", runtime == null ? null : runtime.getError());
+            return state;
+        }
+        Object server = runtime.getServer();
+        if (server instanceof com.chua.starter.server.support.terminal.com.ComServer comServer) {
+            state.put("serialOpen", comServer.isSerialOpen());
+            state.put("clientCount", comServer.clientCount());
+            String lastError = comServer.getLastSerialError();
+            state.put("lastError", lastError == null || lastError.isBlank() ? null : lastError);
+        } else if (server instanceof com.chua.common.support.network.com.ComProxyServer proxy) {
+            state.put("serialOpen", proxy.isAgentOnline());
+            state.put("agentOnline", proxy.isAgentOnline());
+            state.put("clientCount", proxy.clientCount());
+            state.put("lastError", null);
+        } else {
+            state.put("serialOpen", false);
+            if (isProxy) {
+                state.put("agentOnline", false);
+            }
+            state.put("clientCount", 0);
+            state.put("lastError", null);
+        }
+        return state;
     }
 
     /**

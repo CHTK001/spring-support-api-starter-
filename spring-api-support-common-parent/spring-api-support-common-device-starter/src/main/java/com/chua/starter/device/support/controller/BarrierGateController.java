@@ -3,6 +3,8 @@ package com.chua.starter.device.support.controller;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.device.support.entity.DeviceBarrierGate;
 import com.chua.starter.device.support.entity.DeviceVehiclePass;
+import com.chua.starter.device.support.model.VehiclePassStats;
+import com.chua.starter.device.support.model.VehiclePassStatsQuery;
 import com.chua.starter.device.support.service.DeviceBarrierGateService;
 import com.chua.starter.device.support.service.DeviceSessionManager;
 import com.chua.starter.device.support.service.DeviceVehiclePassCursorService;
@@ -224,5 +226,16 @@ public class BarrierGateController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
         return passService.pagePasses(page, size, deviceId, gateId, direction, plateNo, start, end);
+    }
+
+    /**
+     * 过车记录筛选统计（与分页列表同一套筛选条件）：总数 / 入场 / 出场 / 涉及车闸。
+     *
+     * <p>统计卡片与分页列表共用此端点，保证筛选后四个数字与列表口径一致，
+     * 不受前端当前页、每页条数影响。</p>
+     */
+    @GetMapping("/pass/stats")
+    public ReturnResult<VehiclePassStats> passStats(VehiclePassStatsQuery query) {
+        return ReturnResult.ok(passService.stats(query));
     }
 }

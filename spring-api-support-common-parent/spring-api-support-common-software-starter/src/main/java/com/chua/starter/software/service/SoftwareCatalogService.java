@@ -33,9 +33,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -79,10 +81,11 @@ public class SoftwareCatalogService {
     }
 
     /**
-     * 填充「最新版本是否已下载」：卡片据此显示「可升级 / 已备份」。
+     * 填充版本数与「最新版本是否已下载」：卡片据此显示「版本数 / 可升级 / 已备份」。
      *
-     * <p>单条 SQL 取本页软件里 downloaded=1 的版本键集合，再按 {@code 软件id + latestVersion} 比对，
-     * 避免逐行查询。</p>
+     * <p>单条 SQL 取本页软件的全部版本键与下载标记、文件路径，内存里聚合版本数并逐行判定：
+     * 版本数 = 该软件在 `sw_version` 里的行数（不是下载文件数）；已备份 = 最新版本已下载
+     * 且落盘文件仍存在（文件被删/路径失效时纠正为可升级，避免假阳性）。</p>
      *
      * @param records 当前页软件
      */
@@ -99,17 +102,26 @@ public class SoftwareCatalogService {
         if (ids.isEmpty()) {
             return;
         }
-        Set<String> downloaded = new HashSet<>();
         List<SwVersion> versions = this.versionMapper.selectList(Wrappers.<SwVersion>lambdaQuery()
-                .select(SwVersion::getSoftwareId, SwVersion::getVersion, SwVersion::getDownloaded)
-                .in(SwVersion::getSoftwareId, ids)
-                .eq(SwVersion::getDownloaded, 1));
+                .select(SwVersion::getSoftwareId, SwVersion::getVersion, SwVersion::getDownloaded, SwVersion::getFilePath)
+                .in(SwVersion::getSoftwareId, ids));
+        Map<Long, Integer> versionCounts = new HashMap<>();
+        Map<String, SwVersion> byKey = new HashMap<>();
         for (SwVersion version : versions) {
-            downloaded.add(version.getSoftwareId() + ":" + version.getVersion());
+            versionCounts.merge(version.getSoftwareId(), 1, Integer::sum);
+            byKey.put(version.getSoftwareId() + ":" + version.getVersion(), version);
         }
         for (SwSoftware row : records) {
+            row.setFileCount(versionCounts.getOrDefault(row.getId(), 0));
             String latest = row.getLatestVersion();
-            row.setLatestDownloaded(latest != null && !latest.isBlank() && downloaded.contains(row.getId() + ":" + latest));
+            boolean downloaded = false;
+            if (latest != null && !latest.isBlank()) {
+                SwVersion matched = byKey.get(row.getId() + ":" + latest);
+                downloaded = matched != null && matched.getDownloaded() != null && matched.getDownloaded() == 1
+                        && matched.getFilePath() != null && !matched.getFilePath().isBlank()
+                        && Files.isRegularFile(Path.of(matched.getFilePath()));
+            }
+            row.setLatestDownloaded(downloaded);
         }
     }
 

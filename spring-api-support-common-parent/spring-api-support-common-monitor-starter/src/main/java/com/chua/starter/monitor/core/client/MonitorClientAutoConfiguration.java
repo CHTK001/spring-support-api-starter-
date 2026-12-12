@@ -1,5 +1,7 @@
 package com.chua.starter.monitor.core.client;
 
+import com.chua.common.support.reflection.ReflectUtils;
+import com.chua.common.support.reflection.ReflectUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -55,10 +57,10 @@ public class MonitorClientAutoConfiguration {
     private MonitorMetricCollector defaultCollector() {
         try {
             Class.forName("oshi.SystemInfo", false, MonitorClientAutoConfiguration.class.getClassLoader());
-            return (MonitorMetricCollector) Class.forName(
+            return ReflectUtils.newInstance(Class.forName(
                             "com.chua.starter.monitor.core.client.OshiMetricCollector",
                             true, MonitorClientAutoConfiguration.class.getClassLoader())
-                    .getDeclaredConstructor().newInstance();
+                    .getDeclaredConstructor());
         } catch (Throwable e) {
             log.info("[monitor-client] OSHI 不可用（{}），本机指标采集停用，仅保留心跳与能力探测；"
                             + "如需本机指标请添加依赖 com.github.oshi:oshi-core",

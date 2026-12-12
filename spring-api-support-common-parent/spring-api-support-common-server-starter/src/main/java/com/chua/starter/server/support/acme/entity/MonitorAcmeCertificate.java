@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.chua.starter.mybatis.pojo.SysBase;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.annotations.ApiModel;
 import io.swagger.annotations.ApiModelProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -128,6 +129,7 @@ public class MonitorAcmeCertificate extends SysBase {
      * 证书PEM（含链）
     */
     @TableField("acme_cert_chain_pem")
+    @JsonIgnore
     @ApiModelProperty("证书PEM（含链）")
     @Schema(description = "证书PEM（含链）")
     /**
@@ -139,6 +141,7 @@ public class MonitorAcmeCertificate extends SysBase {
      * 私钥PEM
     */
     @TableField("acme_cert_key_pem")
+    @JsonIgnore
     @ApiModelProperty("私钥PEM")
     @Schema(description = "私钥PEM")
     /**

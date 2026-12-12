@@ -466,6 +466,16 @@ public class AcmeCertificateAsyncService {
                         return;
                     }
 
+                    // 提交后可能已被人工处置（删除/吊销/续签已改到终态），此时不再复活订单；
+                    // 仅 validating/pending 视为可驱动状态。
+                    String liveStatus = cert.getAcmeCertStatus();
+                    if (!AcmeCertificateSupport.STATUS_VALIDATING.equals(liveStatus)
+                            && !AcmeCertificateSupport.STATUS_PENDING.equals(liveStatus)
+                            && !AcmeCertificateSupport.STATUS_FAILED.equals(liveStatus)) {
+                        log.info("[ACME-ASYNC] 重新验证跳过，证书已处于终态: certId={}, status={}", certId, liveStatus);
+                        return;
+                    }
+
                     MonitorAcmeAccount account = accountMapper.selectById(cert.getAcmeAccountId());
                     if (account == null) {
                         updateCertStatus(cert, AcmeCertificateSupport.STATUS_FAILED, "ACME账户不存在");
@@ -540,7 +550,8 @@ public class AcmeCertificateAsyncService {
 
                                 // 本机模式下重新下单的 token 需重新写入缓存，否则 CA 回查验证文件会 404
                                 String deployMode = StringUtils.defaultString(cert.getAcmeCertDeployMode(), AcmeCertificateSupport.DEPLOY_MODE_MANUAL);
-                                if (AcmeCertificateSupport.DEPLOY_MODE_LOCAL.equals(deployMode)) {
+                                if (AcmeCertificateSupport.DEPLOY_MODE_LOCAL.equals(deployMode)
+                                        || AcmeCertificateSupport.DEPLOY_MODE_SSH.equals(deployMode)) {
                                     for (AcmeValidationInfo info : validationInfos) {
                                         if (AcmeCertificateSupport.CHALLENGE_HTTP_01.equals(info.challengeType())
                                                 && StringUtils.isNotEmpty(info.token())) {

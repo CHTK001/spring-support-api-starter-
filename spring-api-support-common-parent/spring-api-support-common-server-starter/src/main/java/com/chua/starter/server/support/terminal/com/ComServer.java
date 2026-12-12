@@ -33,7 +33,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 用 jSerialComm 打开本机串口，把字节与控制面直供浏览器 ComClient，不经 PC Agent。
  *
  * <p>与 {@code ComProxyServer} 同一帧契约（二进制 = 串口字节、文本 JSON {@code c} 为命令名），
- * 只少一跳：Client 以 {@code /client?nodeId=} 接入，串口在本进程内持有。</p>
+ * 只少一跳：Client 以 {@code /client?nodeId=&ticket=} 接入（票据由管理端签发，同代理口径），
+ * 串口在本进程内持有。</p>
  *
  * <ul>
  *   <li>串口在 {@link #doStart()} 打开：打开失败（设备不存在/被占用/参数不支持）直接抛错，
@@ -69,6 +70,24 @@ public class ComServer extends AbstractServer {
      * 串口工厂（参数来自节点 config 映射出的 SerialProperties）。
      */
     private final SerialConnectionFactory factory;
+
+    /**
+     * 节点标识（服务管理落库 id，票据签名用；独立构造时 0）。
+     */
+    @Getter
+    private volatile long nodeId = 0;
+
+    /**
+     * 票据签名密钥（节点启动时由注册表注入，缺省派生串）。
+     */
+    @Getter
+    private volatile String ticketSecret = "";
+
+    /**
+     * RX 历史环形缓冲（Client 接入回放，1 MiB 上限）。
+     */
+    private final ComProxyFrames.HistoryRing history = new ComProxyFrames.HistoryRing(
+            ComProxyFrames.HistoryRing.DEFAULT_MAX_BYTES);
 
     /**
      * 监听
@@ -112,6 +131,17 @@ public class ComServer extends AbstractServer {
         super(setting == null ? defaultSetting() : setting);
         this.device = device == null ? "" : device.trim();
         this.factory = factory;
+    }
+
+    /**
+     * 注入节点标识与票据密钥（注册表构建时调用）。
+     *
+     * @param nodeId       节点标识
+     * @param ticketSecret 票据签名密钥
+     */
+    public void bindTicket(long nodeId, String ticketSecret) {
+        this.nodeId = nodeId;
+        this.ticketSecret = ticketSecret == null ? "" : ticketSecret;
     }
 
     /**
@@ -248,6 +278,7 @@ public class ComServer extends AbstractServer {
                     continue;
                 }
                 byte[] copy = Arrays.copyOf(buffer, len);
+                history.append(copy);
                 broadcastClientsBinary(copy);
             }
         }, "com-serial-reader");
@@ -325,6 +356,7 @@ public class ComServer extends AbstractServer {
             clients.add(conn);
             conn.sendText("{\"c\":\"state\",\"state\":\"open\"}");
             reportSignalsTo(conn);
+            replayHistory(conn);
             readLoop(conn);
         } catch (IOException e) {
             log.debug("[com] client closed: {}", e.getMessage());
@@ -366,8 +398,31 @@ public class ComServer extends AbstractServer {
             return false;
         }
         String target = requestLine.contains(" ") ? requestLine.split(" ")[1] : requestLine;
-        String path = target.contains("?") ? target.substring(0, target.indexOf('?')) : target;
+        String path = target;
+        java.util.Map<String, String> query = new java.util.concurrent.ConcurrentHashMap<>();
+        int q = target.indexOf('?');
+        if (q >= 0) {
+            path = target.substring(0, q);
+            for (String pair : target.substring(q + 1).split("&")) {
+                int eq = pair.indexOf('=');
+                if (eq > 0) {
+                    query.put(pair.substring(0, eq), percentDecode(pair.substring(eq + 1)));
+                }
+            }
+        }
         if (!path.endsWith(ComProxyConfig.CLIENT_PATH)) {
+            conn.closed.set(true);
+            return false;
+        }
+        // Client 票据：管理端短时票据（nodeId 匹配 + 未过期 + HMAC 一致）
+        long expectNodeId = parseLongOr(query.get("nodeId"), nodeId);
+        String secret = ticketSecret == null || ticketSecret.isBlank()
+                ? "com:" + expectNodeId : ticketSecret;
+        if (!ComProxyFrames.validTicket(secret, expectNodeId, query.get("ticket"),
+                System.currentTimeMillis())) {
+            out.write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n"
+                    .getBytes(StandardCharsets.US_ASCII));
+            out.flush();
             conn.closed.set(true);
             return false;
         }
@@ -707,6 +762,69 @@ public class ComServer extends AbstractServer {
         } catch (IOException ignored) {
             // 读循环收口
         }
+    }
+
+    /**
+     * 回放 RX 历史给刚接入的 Client（best-effort，失败不阻断接入）。
+     *
+     * @param conn Client 连接
+     */
+    private void replayHistory(Conn conn) {
+        try {
+            List<ComProxyFrames.HistoryRing.Entry> snapshot = history.snapshot();
+            for (ComProxyFrames.HistoryRing.Entry entry : snapshot) {
+                conn.sendBinary(entry.bytes());
+            }
+            long dropped = history.dropped();
+            if (dropped > 0) {
+                conn.sendText("{\"c\":\"log\",\"missed\":" + dropped + "}");
+            }
+        } catch (IOException ignored) {
+            log.debug("[com] 历史回放失败已忽略");
+        }
+    }
+
+    /**
+     * 解析长整型查询值，失败回落缺省。
+     *
+     * @param value 原值
+     * @param def   缺省值
+     * @return 解析结果
+     */
+    private static long parseLongOr(String value, long def) {
+        if (value == null || value.isBlank()) {
+            return def;
+        }
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    /**
+     * 百分号解码（查询值）。
+     *
+     * @param value 原值
+     * @return 解码值
+     */
+    private static String percentDecode(String value) {
+        if (value == null || !value.contains("%")) {
+            return value == null ? "" : value;
+        }
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch == '%' && i + 2 < value.length()) {
+                sb.append((char) Integer.parseInt(value.substring(i + 1, i + 3), 16));
+                i += 2;
+            } else if (ch == '+') {
+                sb.append(' ');
+            } else {
+                sb.append(ch);
+            }
+        }
+        return sb.toString();
     }
 
     /**

@@ -35,6 +35,8 @@ public class SoftwareSettingService {
     public static final String KEY_GITHUB_TOKEN = "software.github.token";
     public static final String NAME_STYLE_ORIGINAL = "original";
     public static final String NAME_STYLE_PARSED = "parsed";
+    /** 脱敏占位：回显给前端的掩码值，保存时原样带回表示不改。 */
+    public static final String MASK = "********";
     private static final Map<String, SettingDef> DEFS = SoftwareSettingService.definitions();
     private final SwSettingMapper settingMapper;
 
@@ -49,7 +51,11 @@ public class SoftwareSettingService {
         LinkedHashMap<String, String> result = new LinkedHashMap<String, String>();
         for (SettingDef def : DEFS.values()) {
             String value = (String)stored.get(def.key());
-            result.put(def.key(), value == null || value.isBlank() ? def.defaultValue() : value);
+            String resolved = value == null || value.isBlank() ? def.defaultValue() : value;
+            if (KEY_GITHUB_TOKEN.equals(def.key())) {
+                resolved = resolved == null || resolved.isBlank() ? "" : MASK;
+            }
+            result.put(def.key(), resolved);
         }
         return result;
     }
@@ -100,6 +106,9 @@ public class SoftwareSettingService {
             for (Map.Entry<String, String> entry : values.entrySet()) {
                 SettingDef def = DEFS.get(entry.getKey());
                 if (def == null) {
+                    continue;
+                }
+                if (KEY_GITHUB_TOKEN.equals(def.key()) && MASK.equals(entry.getValue() == null ? "" : entry.getValue().trim())) {
                     continue;
                 }
                 String normalized = def.normalize(entry.getValue());

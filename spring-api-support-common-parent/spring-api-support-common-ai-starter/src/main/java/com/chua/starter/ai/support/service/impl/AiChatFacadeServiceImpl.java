@@ -2444,11 +2444,20 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         }
         try {
             SysAiAppKey key = sysAiAppKeyService.getByAppKeyLive(appKey);
+            log.warn("[AppKeyDiag] meteredCheck appKey={} found={} metered={} provider={} model={}",
+                    appKey, key != null, key == null ? null : AppKeyBilling.metered(key),
+                    usage.getProvider(), usage.getModel());
             if (!AppKeyBilling.metered(key)) {
                 return;
             }
             SysAiPricing pricing = sysAiPricingService.getLatestPricing(usage.getProvider(), usage.getModel());
             AppKeyBilling.Charge charge = AppKeyBilling.chargeOf(usage, pricing);
+            log.warn("[AppKeyDiag] charge appKey={} pricing={} charge={} totalCost={} inTok={} outTok={}",
+                    appKey, pricing == null ? "null" : pricing.getProvider() + ":" + pricing.getModel()
+                            + " in=" + pricing.getInputPricePer1k() + " out=" + pricing.getOutputPricePer1k()
+                            + " cur=" + pricing.getCurrency(),
+                    charge == null ? "null" : charge.amount() + charge.currency(),
+                    usage.getTotalCost(), usage.getInputTokens(), usage.getOutputTokens());
             if (charge == null || !charge.positive()) {
                 return;
             }

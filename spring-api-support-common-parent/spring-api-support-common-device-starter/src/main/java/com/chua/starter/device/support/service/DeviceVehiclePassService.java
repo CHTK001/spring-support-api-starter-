@@ -2,6 +2,8 @@ package com.chua.starter.device.support.service;
 
 import com.chua.starter.device.support.entity.DeviceVehiclePass;
 import com.chua.starter.device.support.model.VehiclePassPullResult;
+import com.chua.starter.device.support.model.VehiclePassStats;
+import com.chua.starter.device.support.model.VehiclePassStatsQuery;
 import com.chua.starter.device.spi.DeviceSession;
 import com.chua.starter.device.spi.model.TimeRange;
 import com.chua.starter.mybatis.entity.PageResult;
@@ -54,6 +56,16 @@ public interface DeviceVehiclePassService {
      */
     PageResult<DeviceVehiclePass> pagePasses(int page, int size, String deviceId, String gateId, String direction,
                                              String plateNo, LocalDateTime start, LocalDateTime end);
+
+    /**
+     * 按筛选条件统计过车记录（总数 / 入场 / 出场 / 涉及车闸）。
+     *
+     * <p>与分页同一套筛选条件，统计结果与前端分页的页码、每页条数无关。</p>
+     *
+     * @param query 统计参数（字段可空，与 {@link #pagePasses} 同名同义）
+     * @return 统计结果
+     */
+    VehiclePassStats stats(VehiclePassStatsQuery query);
 
     /**
      * 从平台会话拉取过车记录并落库（按 车闸+车牌+时间 去重）。

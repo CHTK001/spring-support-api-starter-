@@ -305,6 +305,57 @@
                 <artifactId>spring-support-logger-skywalking-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
+            <!-- logger-opentelemetry 桥传递的 utils 层 OTel 封装：API 仓不参与 parent reactor，
+                 缺版本条目会让桥的 POM invalid、传递依赖静默失效（实测 NoClassDefFound） -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-opentelemetry-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- OpenTelemetry 整族对齐（与 spring 根同口径）：Boot BOM 默认 1.62.0，
+                 而 utils 的 sdk-common 是 1.68；仅钉 api/sdk 不够，
+                 聚合包带入的 sdk-common/metrics/logs/context/common 必须同族到 1.68，
+                 否则 sdk-trace 1.68 找不到 SemConvConstants/SdkResourceProvider。 -->
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-api</artifactId>
+                <version>1.66.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-sdk</artifactId>
+                <version>1.66.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-sdk-trace</artifactId>
+                <version>1.68.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-sdk-common</artifactId>
+                <version>1.68.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-sdk-metrics</artifactId>
+                <version>1.68.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-sdk-logs</artifactId>
+                <version>1.68.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-context</artifactId>
+                <version>1.68.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.opentelemetry</groupId>
+                <artifactId>opentelemetry-common</artifactId>
+                <version>1.68.0</version>
+            </dependency>
 
             <!-- Monitor's cache capability -->
             <dependency>
