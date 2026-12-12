@@ -136,12 +136,62 @@ CREATE TABLE IF NOT EXISTS `sw_job` (
     `error` VARCHAR(2048) NULL DEFAULT NULL COMMENT '失败 / 取消原因',
     `params` TEXT NULL COMMENT '提交参数（JSON）',
     `result` TEXT NULL COMMENT '结果（JSON）',
+    `async_task_id` VARCHAR(128) NULL DEFAULT NULL COMMENT 'asynctask 任务标识（融合后执行底座的任务号）',
+    `async_trace_id` VARCHAR(128) NULL DEFAULT NULL COMMENT 'asynctask 链路标识',
+    `retry_of` BIGINT NULL DEFAULT NULL COMMENT '来源任务标识（重试链）',
+    `retry_round` INT NULL DEFAULT NULL COMMENT '重试轮次（首任务为1）',
     `created_at` DATETIME NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `started_at` DATETIME NULL DEFAULT NULL COMMENT '开始时间',
     `finished_at` DATETIME NULL DEFAULT NULL COMMENT '结束时间',
     PRIMARY KEY (`id`),
     INDEX `sw_job_idx_state` (`state`),
-    INDEX `sw_job_idx_created` (`created_at`)
+    INDEX `sw_job_idx_created` (`created_at`),
+    INDEX `sw_job_idx_async` (`async_task_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='软件资源任务表';
+
+-- 存量库增量：融合与重试字段（information_schema 守卫，可重复执行）
+SET @sw_job_async_task_id_exists = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sw_job' AND COLUMN_NAME = 'async_task_id'
+);
+SET @sw_job_async_task_id_sql = IF(@sw_job_async_task_id_exists = 0,
+    'ALTER TABLE `sw_job` ADD COLUMN `async_task_id` VARCHAR(128) NULL DEFAULT NULL COMMENT ''asynctask 任务标识''',
+    'SELECT 1');
+PREPARE sw_job_async_task_id_stmt FROM @sw_job_async_task_id_sql;
+EXECUTE sw_job_async_task_id_stmt;
+DEALLOCATE PREPARE sw_job_async_task_id_stmt;
+
+SET @sw_job_async_trace_id_exists = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sw_job' AND COLUMN_NAME = 'async_trace_id'
+);
+SET @sw_job_async_trace_id_sql = IF(@sw_job_async_trace_id_exists = 0,
+    'ALTER TABLE `sw_job` ADD COLUMN `async_trace_id` VARCHAR(128) NULL DEFAULT NULL COMMENT ''asynctask 链路标识''',
+    'SELECT 1');
+PREPARE sw_job_async_trace_id_stmt FROM @sw_job_async_trace_id_sql;
+EXECUTE sw_job_async_trace_id_stmt;
+DEALLOCATE PREPARE sw_job_async_trace_id_stmt;
+
+SET @sw_job_retry_of_exists = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sw_job' AND COLUMN_NAME = 'retry_of'
+);
+SET @sw_job_retry_of_sql = IF(@sw_job_retry_of_exists = 0,
+    'ALTER TABLE `sw_job` ADD COLUMN `retry_of` BIGINT NULL DEFAULT NULL COMMENT ''来源任务标识（重试链）''',
+    'SELECT 1');
+PREPARE sw_job_retry_of_stmt FROM @sw_job_retry_of_sql;
+EXECUTE sw_job_retry_of_stmt;
+DEALLOCATE PREPARE sw_job_retry_of_stmt;
+
+SET @sw_job_retry_round_exists = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sw_job' AND COLUMN_NAME = 'retry_round'
+);
+SET @sw_job_retry_round_sql = IF(@sw_job_retry_round_exists = 0,
+    'ALTER TABLE `sw_job` ADD COLUMN `retry_round` INT NULL DEFAULT NULL COMMENT ''重试轮次（首任务为1）''',
+    'SELECT 1');
+PREPARE sw_job_retry_round_stmt FROM @sw_job_retry_round_sql;
+EXECUTE sw_job_retry_round_stmt;
+DEALLOCATE PREPARE sw_job_retry_round_stmt;
 
 SET FOREIGN_KEY_CHECKS = 1;

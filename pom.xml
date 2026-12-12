@@ -375,6 +375,18 @@
                 <artifactId>spring-support-datapool-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
+            <!-- 异步任务执行底座装配（software 等业务模块的任务融合依赖） -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-asynctask-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 异步任务执行底座核心（纯 Java） -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-asynctask-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
             <!-- Unified tunnel API used by monitor -->
             <dependency>
                 <groupId>com.chua</groupId>

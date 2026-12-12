@@ -3,8 +3,12 @@ package com.chua.starter.ai.support.controller;
 import com.chua.starter.ai.support.manage.common.ApiResult;
 import com.chua.starter.ai.support.service.AiPluginCatalogService;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
+import com.chua.starter.ai.support.service.SysAiUserSettingService;
 import com.chua.starter.ai.support.service.impl.CustomLocalToolRegistrar;
+import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.common.support.annotations.Permission;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -51,9 +55,119 @@ public class PluginsController {
     private final CustomLocalToolRegistrar customToolRegistrar;
 
     /**
-     * 插件状态存储分组
+     * 用户覆盖设置服务（插件数据落点，按账号隔离）。
+     */
+    private final SysAiUserSettingService userSettingService;
+
+    /**
+     * JSON 序列化（插件数据值以 JSON 文本落库，读取时还原）。
+     */
+    private final ObjectMapper objectMapper;
+
+    /**
+     * 插件开关状态存储分组
      */
     private static final String PLUGIN_GROUP = "plugins";
+
+    /**
+     * 插件运行时数据分组前缀（按账号覆盖层存储，与插件启停开关的全局层分开）。
+     */
+    private static final String PLUGIN_DATA_GROUP_PREFIX = "plugin-data:";
+
+    /**
+     * 读取当前账号的插件数据（整包）。
+     *
+     * <p>插件数据按账号隔离：落 {@code sys_ai_user_setting} 的用户覆盖层，
+     * 分组为 {@code plugin-data:{pluginId}}，字段即数据键。值以 JSON 文本存储，
+     * 读取时还原为对象；非 JSON 历史值原样以字符串返回。</p>
+     *
+     * @param pluginId 插件 ID
+     * @return 数据键值映射（无数据时空对象）
+     */
+    @GetMapping("/{pluginId}/data")
+    public ApiResult<Map<String, Object>> getPluginData(@PathVariable String pluginId) {
+        String userId = AiUserContext.requireUserId();
+        Map<String, Object> data = new LinkedHashMap<>();
+        for (Map<String, Object> row : userSettingService.listOverrides(userId, pluginDataGroup(pluginId))) {
+            Object field = row.get("field");
+            if (field == null) {
+                continue;
+            }
+            data.put(String.valueOf(field), decodePluginValue((String) row.get("value")));
+        }
+        return ApiResult.ok(data);
+    }
+
+    /**
+     * 写入单个插件数据键。
+     *
+     * @param pluginId 插件 ID
+     * @param key      数据键
+     * @param body     请求体，{@code value} 为要写入的值（任意 JSON）
+     * @return 是否写入成功
+     */
+    @PutMapping("/{pluginId}/data/{key}")
+    public ApiResult<Boolean> setPluginData(@PathVariable String pluginId,
+                                            @PathVariable String key,
+                                            @RequestBody(required = false) Map<String, Object> body) {
+        if (key == null || key.isBlank() || body == null || !body.containsKey("value")) {
+            return ApiResult.ok(false);
+        }
+        String userId = AiUserContext.requireUserId();
+        userSettingService.upsertValue(userId, pluginDataGroup(pluginId), key,
+                encodePluginValue(body.get("value")), "JSON", "插件运行时数据");
+        return ApiResult.ok(true);
+    }
+
+    /**
+     * 删除单个插件数据键。
+     *
+     * @param pluginId 插件 ID
+     * @param key      数据键
+     * @return 是否删除成功（键不存在时亦为 true，幂等）
+     */
+    @DeleteMapping("/{pluginId}/data/{key}")
+    public ApiResult<Boolean> deletePluginData(@PathVariable String pluginId,
+                                               @PathVariable String key) {
+        String userId = AiUserContext.requireUserId();
+        userSettingService.deleteValue(userId, pluginDataGroup(pluginId), key);
+        return ApiResult.ok(true);
+    }
+
+    private static String pluginDataGroup(String pluginId) {
+        return PLUGIN_DATA_GROUP_PREFIX + (pluginId == null ? "" : pluginId.trim());
+    }
+
+    /**
+     * 插件数据值编码：对象/数组/数字/布尔以 JSON 文本落库，字符串原样，null 存空串。
+     */
+    private String encodePluginValue(Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof String text) {
+            return text;
+        }
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("插件数据值无法序列化: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 插件数据值解码：能解析为 JSON 的还原成对象，其余原样以字符串返回。
+     */
+    private Object decodePluginValue(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return raw;
+        }
+        try {
+            return objectMapper.readValue(raw, Object.class);
+        } catch (Exception e) {
+            return raw;
+        }
+    }
 
     /**
      * 更新全局插件状态

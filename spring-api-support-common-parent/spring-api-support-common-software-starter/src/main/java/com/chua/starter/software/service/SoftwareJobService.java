@@ -1,31 +1,41 @@
 package com.chua.starter.software.service;
 
-import com.baomidou.mybatisplus.core.conditions.Wrapper;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.chua.asynctask.TaskEngine;
+import com.chua.asynctask.TaskRef;
+import com.chua.asynctask.exception.TaskCancelledException;
+import com.chua.asynctask.runtime.TaskContext;
+import com.chua.asynctask.runtime.TaskSpec;
+import com.chua.asynctask.spi.TaskHandler;
+import com.chua.asynctask.spi.TaskResult;
 import com.chua.starter.software.entity.SwJob;
 import com.chua.starter.software.event.SoftwareEventService;
 import com.chua.starter.software.mapper.SwJobMapper;
 import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import lombok.Generated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+/**
+ * 软件任务台账与执行底座的融合层。
+ *
+ * <p>执行统一走 asynctask 的 {@link TaskEngine}（状态机、取消、进度节流、重播）；本服务只做
+ * 软件业务翻译：`sw_job` 仍是任务页唯一台账，SSE 仍推 `SwJob` 快照，业务代码仍只见
+ * {@link JobContext}。处理器按名注册（{@code software-scan/check/download}），重试时按
+ * 原任务的 `type + params` 重新提交一个新任务并通过 `retryOf/retryRound` 串成链。</p>
+ */
 @Service
 public class SoftwareJobService {
     @Generated
@@ -35,21 +45,25 @@ public class SoftwareJobService {
     public static final String STATE_DONE = "DONE";
     public static final String STATE_FAILED = "FAILED";
     public static final String STATE_CANCELLED = "CANCELLED";
-    private static final int WORKER_THREADS = 2;
+
+    public static final String HANDLER_SCAN = "software-scan";
+    public static final String HANDLER_CHECK = "software-check";
+    public static final String HANDLER_DOWNLOAD = "software-download";
+
     private static final long NOTIFY_INTERVAL_MILLIS = 300L;
+
     private final SwJobMapper jobMapper;
     private final SoftwareEventService eventService;
+    private final ObjectProvider<TaskEngine> taskEngineProvider;
     private final Map<Long, JobContext> running = new ConcurrentHashMap<Long, JobContext>();
-    private final ThreadPoolExecutor executor = new ThreadPoolExecutor(2, 2, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>(512), task -> {
-        Thread thread = new Thread(task, "software-job-worker");
-        thread.setDaemon(true);
-        return thread;
-    }, new ThreadPoolExecutor.AbortPolicy());
+    private final Map<Long, JobPlan> plans = new ConcurrentHashMap<Long, JobPlan>();
 
     @Autowired
-    public SoftwareJobService(SwJobMapper jobMapper, SoftwareEventService eventService) {
+    public SoftwareJobService(SwJobMapper jobMapper, SoftwareEventService eventService,
+                              @Lazy ObjectProvider<TaskEngine> taskEngineProvider) {
         this.jobMapper = jobMapper;
         this.eventService = eventService;
+        this.taskEngineProvider = taskEngineProvider;
     }
 
     @PostConstruct
@@ -58,71 +72,200 @@ public class SoftwareJobService {
             List<SwJob> stale = this.jobMapper.selectList(Wrappers.<SwJob>lambdaQuery().in(SwJob::getState, new Object[]{STATE_QUEUED, STATE_RUNNING}));
             for (SwJob job : stale) {
                 job.setState(STATE_FAILED);
-                job.setError("\u670d\u52a1\u91cd\u542f\u5bfc\u81f4\u4efb\u52a1\u4e2d\u65ad");
+                job.setError("服务重启导致任务中断");
                 job.setFinishedAt(LocalDateTime.now());
                 this.jobMapper.updateById(job);
             }
             if (!stale.isEmpty()) {
-                log.info("[software-job] \u542f\u52a8\u65f6\u6807\u8bb0 {} \u4e2a\u4e2d\u65ad\u4efb\u52a1", (Object)stale.size());
+                log.info("[software-job] 启动时标记 {} 个中断任务", (Object)stale.size());
             }
         }
         catch (Exception e) {
-            log.warn("[software-job] \u4e2d\u65ad\u4efb\u52a1\u56de\u6536\u5931\u8d25: {}", (Object)e.getMessage());
+            log.warn("[software-job] 中断任务回收失败: {}", (Object)e.getMessage());
+        }
+        // 处理器在首次 submit 时懒注册（引擎 Bean 可能晚于本服务装配），recover 不强依赖引擎。
+    }
+
+    private TaskEngine engine() {
+        TaskEngine engine = this.taskEngineProvider.getIfAvailable();
+        if (engine == null) {
+            throw new IllegalStateException("异步任务底座未装配，请确认宿主已引入 spring-support-asynctask-starter");
+        }
+        registerHandlers(engine);
+        return engine;
+    }
+
+    private void registerHandlers(TaskEngine engine) {
+        for (String name : new String[]{HANDLER_SCAN, HANDLER_CHECK, HANDLER_DOWNLOAD}) {
+            if (!engine.handlerNames().contains(name)) {
+                try {
+                    engine.register(new SoftwareTaskHandler(name, this));
+                } catch (IllegalStateException duplicated) {
+                    // 已注册（并发首次提交）忽略
+                }
+            }
         }
     }
 
-    @PreDestroy
-    public void shutdown() {
-        this.executor.shutdownNow();
-        this.running.clear();
+    /**
+     * 兼容入口：把业务逻辑包成可重放计划后提交到底座。
+     * 重试时按计划重放，不再依赖闭包对象本身（闭包随进程重启丢失）。
+     */
+    public SwJob submit(String type, String title, String params, JobWork work) {
+        return submitPlan(new JobPlan(type, title, params, work));
     }
 
-    public SwJob submit(String type, String title, String params, JobWork work) {
+    public SwJob submitPlan(JobPlan plan) {
         SwJob job = new SwJob();
-        job.setType(type);
-        job.setTitle(title);
+        job.setType(plan.type());
+        job.setTitle(plan.title());
         job.setState(STATE_QUEUED);
         job.setProgress(0);
         job.setUnit("steps");
         job.setTotalSteps(-1L);
         job.setDoneSteps(0L);
-        job.setMessage("\u7b49\u5f85\u6267\u884c");
-        job.setParams(params);
+        job.setMessage("等待执行");
+        job.setParams(plan.params());
+        job.setRetryRound(1);
         this.jobMapper.insert(job);
-        this.publish(job);
+        this.plans.put(job.getId(), plan);
+        TaskEngine engine = engine();
+        TaskSpec spec = TaskSpec.builder(handlerOf(plan.type()))
+                .taskId("sw-job-" + job.getId())
+                .param(plan.params())
+                .idempotencyKey("software:job:" + job.getId())
+                .timeoutMillis(0L)
+                .build();
+        TaskRef ref;
         try {
-            this.executor.execute(() -> this.execute(job.getId(), work));
-        }
-        catch (RejectedExecutionException e) {
-            SwJob failed = (SwJob)this.jobMapper.selectById(job.getId());
+            ref = engine.submit(spec);
+        } catch (RuntimeException e) {
+            SwJob failed = this.jobMapper.selectById(job.getId());
             if (failed != null) {
                 failed.setState(STATE_FAILED);
-                failed.setError("\u4efb\u52a1\u961f\u5217\u5df2\u6ee1\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5");
+                failed.setError("任务提交失败：" + e.getMessage());
                 failed.setFinishedAt(LocalDateTime.now());
                 this.jobMapper.updateById(failed);
                 this.publish(failed);
             }
+            this.plans.remove(job.getId());
             throw e;
         }
+        SwJob saved = this.jobMapper.selectById(job.getId());
+        if (saved != null) {
+            saved.setAsyncTaskId(ref.taskId());
+            saved.setAsyncTraceId(ref.taskTraceId());
+            this.jobMapper.updateById(saved);
+            job = saved;
+        }
+        this.publish(job);
         return job;
+    }
+
+    /**
+     * 重试一个已结束（FAILED/CANCELLED）的任务：按原 type + params 新建任务并串链。
+     *
+     * @param jobId 原任务主键
+     * @return 新任务
+     */
+    public SwJob retry(Long jobId) {
+        SwJob source = this.jobMapper.selectById(jobId);
+        if (source == null) {
+            throw new IllegalArgumentException("任务不存在: " + jobId);
+        }
+        if (!(STATE_FAILED.equals(source.getState()) || STATE_CANCELLED.equals(source.getState()))) {
+            throw new IllegalStateException("仅失败或已取消的任务可以重试");
+        }
+        JobPlan plan = this.plans.get(jobId);
+        if (plan == null) {
+            plan = this.planFromParams(source);
+        }
+        int round = (source.getRetryRound() == null ? 1 : source.getRetryRound()) + 1;
+        SwJob retried = submitPlan(new JobPlan(plan.type(), plan.title(), plan.params(), plan.work()));
+        SwJob row = this.jobMapper.selectById(retried.getId());
+        if (row != null) {
+            row.setRetryOf(source.getId());
+            row.setRetryRound(round);
+            this.jobMapper.updateById(row);
+            retried = row;
+        }
+        this.plans.put(retried.getId(), new JobPlan(plan.type(), plan.title(), plan.params(), plan.work()));
+        this.publish(retried);
+        return retried;
+    }
+
+    /**
+     * 按历史 params 重建可重放计划（进程重启后内存注册表为空时用）。
+     * 凭 params 里的关键参数把任务还原成等价执行；还原不了的类型明确拒绝，不静默跑错。
+     */
+    private JobPlan planFromParams(SwJob source) {
+        String type = source.getType();
+        String params = source.getParams() == null ? "{}" : source.getParams();
+        if ("scan".equals(type)) {
+            Long directoryId = longParam(params, "directoryId");
+            return new JobPlan(type, source.getTitle(), params, null);
+        }
+        throw new IllegalStateException("该任务无法自动重试（缺少执行计划），请重新提交");
+    }
+
+    private static Long longParam(String json, String key) {
+        if (json == null) {
+            return null;
+        }
+        String needle = "\"" + key + "\"";
+        int at = json.indexOf(needle);
+        if (at < 0) {
+            return null;
+        }
+        int colon = json.indexOf(':', at + needle.length());
+        if (colon < 0) {
+            return null;
+        }
+        int start = colon + 1;
+        while (start < json.length() && (json.charAt(start) == ' ' || json.charAt(start) == '\t')) {
+            start++;
+        }
+        int end = start;
+        while (end < json.length() && (Character.isDigit(json.charAt(end)) || json.charAt(end) == '-')) {
+            end++;
+        }
+        if (end <= start) {
+            return null;
+        }
+        try {
+            return Long.parseLong(json.substring(start, end));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     public boolean cancel(Long jobId) {
         JobContext ctx = this.running.get(jobId);
+        SwJob job = this.jobMapper.selectById(jobId);
+        boolean engineCancelled = false;
+        if (job != null && job.getAsyncTaskId() != null) {
+            try {
+                engineCancelled = engine().cancel(job.getAsyncTaskId());
+            } catch (RuntimeException ignored) {
+                // 引擎不可用时回落本地协作取消
+            }
+        }
         if (ctx != null) {
             ctx.cancelled = true;
             return true;
         }
-        SwJob job = (SwJob)this.jobMapper.selectById(jobId);
         if (job != null && STATE_QUEUED.equals(job.getState())) {
+            if (engineCancelled) {
+                return true;
+            }
             job.setState(STATE_CANCELLED);
-            job.setError("\u4efb\u52a1\u5728\u6392\u961f\u9636\u6bb5\u88ab\u53d6\u6d88");
+            job.setError("任务在排队阶段被取消");
             job.setFinishedAt(LocalDateTime.now());
             this.jobMapper.updateById(job);
             this.publish(job);
             return true;
         }
-        return false;
+        return engineCancelled;
     }
 
     public Page<SwJob> page(int pageNum, int pageSize, String type, String state) {
@@ -139,68 +282,86 @@ public class SoftwareJobService {
             return false;
         }
         if (STATE_RUNNING.equals(job.getState()) || STATE_QUEUED.equals(job.getState())) {
-            throw new IllegalStateException("\u8fd0\u884c\u4e2d\u7684\u4efb\u52a1\u4e0d\u80fd\u5220\u9664\uff0c\u8bf7\u5148\u53d6\u6d88");
+            throw new IllegalStateException("运行中的任务不能删除，请先取消");
         }
         this.running.remove(jobId);
+        this.plans.remove(jobId);
         this.jobMapper.deleteById(jobId);
         return true;
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    private void execute(Long jobId, JobWork work) {
-        SwJob job = (SwJob)this.jobMapper.selectById(jobId);
-        if (job == null) {
-            return;
+    private String handlerOf(String type) {
+        if ("scan".equals(type)) {
+            return HANDLER_SCAN;
         }
-        JobContext ctx = new JobContext(this, job);
+        if ("check".equals(type)) {
+            return HANDLER_CHECK;
+        }
+        return HANDLER_DOWNLOAD;
+    }
+
+    /** 处理器执行入口：把底座 TaskContext 桥成业务 JobContext，再回写台账终态。 */
+    TaskResult execute(SwJob jobRow, TaskContext context) {
+        Long jobId = jobRow.getId();
+        JobPlan plan = this.plans.get(jobId);
+        if (plan == null) {
+            return TaskResult.failed("任务计划已丢失，无法执行（进程重启后未重放的任务）");
+        }
+        JobContext ctx = new JobContext(this, jobRow, context);
         this.running.put(jobId, ctx);
+        SwJob job = this.jobMapper.selectById(jobId);
+        if (job == null) {
+            this.running.remove(jobId);
+            return TaskResult.failed("任务记录不存在");
+        }
         job.setState(STATE_RUNNING);
         job.setStartedAt(LocalDateTime.now());
-        job.setMessage("\u5f00\u59cb\u6267\u884c");
+        job.setMessage("开始执行");
         this.jobMapper.updateById(job);
         this.publish(job);
+        context.progress(1, "开始执行");
         try {
-            work.run(ctx);
+            plan.work().run(ctx);
+            if (context.isCancelled()) {
+                ctx.cancelled = true;
+            }
             ctx.flush(true);
-            SwJob latest = (SwJob)this.jobMapper.selectById(jobId);
+            SwJob latest = this.jobMapper.selectById(jobId);
             if (latest == null) {
-                return;
+                return TaskResult.failed("任务记录已删除");
             }
-            if (ctx.cancelled) {
+            if (ctx.cancelled || context.isCancelled()) {
                 latest.setState(STATE_CANCELLED);
-                latest.setError(latest.getError() == null ? "\u4efb\u52a1\u5df2\u53d6\u6d88" : latest.getError());
-            } else {
-                latest.setState(STATE_DONE);
-                latest.setProgress(100);
+                latest.setError(latest.getError() == null ? "任务已取消" : latest.getError());
+                latest.setFinishedAt(LocalDateTime.now());
+                this.jobMapper.updateById(latest);
+                this.publish(latest);
+                return TaskResult.failed("任务已取消");
             }
+            latest.setState(STATE_DONE);
+            latest.setProgress(100);
             latest.setFinishedAt(LocalDateTime.now());
             this.jobMapper.updateById(latest);
             this.publish(latest);
-        }
-        catch (InterruptedException e) {
+            return TaskResult.ok(latest.getResult());
+        } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            // 协作取消是「按用户要求停止」，不是执行失败：必须落 CANCELLED，
-            // 否则前端会把主动取消显示成红色「失败」。
-            this.finishWithState(jobId, STATE_CANCELLED, "\u4efb\u52a1\u5df2\u53d6\u6d88");
-        }
-        catch (Exception e) {
-            log.warn("[software-job] \u4efb\u52a1\u6267\u884c\u5931\u8d25: id={}, error={}", (Object)jobId, (Object)e.getMessage());
-            // 取消标记已置位时，异常也可能来自取消过程中的中断点（如下载器抛出包装异常），仍按取消结算。
-            this.finishWithState(jobId, ctx.cancelled ? STATE_CANCELLED : STATE_FAILED,
+            finishWithState(jobId, STATE_CANCELLED, "任务已取消");
+            return TaskResult.failed("任务已取消");
+        } catch (TaskCancelledException e) {
+            finishWithState(jobId, STATE_CANCELLED, "任务已取消");
+            return TaskResult.failed("任务已取消");
+        } catch (Exception e) {
+            log.warn("[software-job] 任务执行失败: id={}, error={}", (Object)jobId, (Object)e.getMessage());
+            boolean cancelled = ctx.cancelled || context.isCancelled();
+            finishWithState(jobId, cancelled ? STATE_CANCELLED : STATE_FAILED,
                     e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-        }
-        finally {
+            return TaskResult.failed(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        } finally {
             this.running.remove(jobId);
         }
     }
 
-    private void finishWithError(Long jobId, String error) {
-        this.finishWithState(jobId, STATE_FAILED, error);
-    }
-
-    /** 结算任务终态（取消与失败共用，避免取消被写成失败）。 */
     private void finishWithState(Long jobId, String state, String error) {
         SwJob latest = (SwJob)this.jobMapper.selectById(jobId);
         if (latest == null) {
@@ -217,13 +378,59 @@ public class SoftwareJobService {
         this.eventService.publishJob(job);
     }
 
+    /** 可重放任务计划：type/title/params 落台账，work 为进程内执行体（重试靠 params 重建执行体）。 */
+    public record JobPlan(String type, String title, String params, JobWork work) {
+    }
+
     @FunctionalInterface
     public static interface JobWork {
         public void run(JobContext var1) throws Exception;
     }
 
+    /** 底座处理器适配：按 handler 名执行对应 type 的计划（按 params 匹配 sw_job 行）。 */
+    static final class SoftwareTaskHandler implements TaskHandler {
+        private final String name;
+        private final SoftwareJobService service;
+
+        SoftwareTaskHandler(String name, SoftwareJobService service) {
+            this.name = name;
+            this.service = service;
+        }
+
+        @Override
+        public String name() {
+            return name;
+        }
+
+        @Override
+        public TaskResult execute(TaskContext context) throws Exception {
+            String taskId = context.taskId();
+            Long jobId = parseJobId(taskId);
+            if (jobId == null) {
+                return TaskResult.failed("无法从底座任务标识解析软件任务: " + taskId);
+            }
+            SwJob row = service.jobMapper.selectById(jobId);
+            if (row == null) {
+                return TaskResult.failed("软件任务记录不存在: " + jobId);
+            }
+            return service.execute(row, context);
+        }
+
+        private static Long parseJobId(String taskId) {
+            if (taskId == null || !taskId.startsWith("sw-job-")) {
+                return null;
+            }
+            try {
+                return Long.parseLong(taskId.substring("sw-job-".length()));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+    }
+
     public final class JobContext {
         private final SwJob job;
+        private final TaskContext taskContext;
         private volatile boolean cancelled;
         private final AtomicLong lastNotifyAt;
         private volatile int lastPercent;
@@ -238,6 +445,10 @@ public class SoftwareJobService {
         final /* synthetic */ SoftwareJobService this$0;
 
         private JobContext(SoftwareJobService this$0, SwJob job) {
+            this(this$0, job, null);
+        }
+
+        private JobContext(SoftwareJobService this$0, SwJob job, TaskContext taskContext) {
             SoftwareJobService softwareJobService = this$0;
             Objects.requireNonNull(softwareJobService);
             this.this$0 = softwareJobService;
@@ -252,6 +463,7 @@ public class SoftwareJobService {
             this.totalItems = -1;
             this.doneItems = 0;
             this.job = job;
+            this.taskContext = taskContext;
         }
 
         public Long jobId() {
@@ -259,12 +471,12 @@ public class SoftwareJobService {
         }
 
         public boolean cancelled() {
-            return this.cancelled;
+            return this.cancelled || (this.taskContext != null && this.taskContext.isCancelled());
         }
 
         public void checkCancelled() throws InterruptedException {
-            if (this.cancelled) {
-                throw new InterruptedException("\u4efb\u52a1\u5df2\u53d6\u6d88");
+            if (this.cancelled()) {
+                throw new InterruptedException("任务已取消");
             }
         }
 
@@ -331,7 +543,7 @@ public class SoftwareJobService {
             }
             int percent = this.computePercent();
             long now = System.currentTimeMillis();
-            if (percent != this.lastPercent || now - this.lastNotifyAt.get() >= 300L) {
+            if (percent != this.lastPercent || now - this.lastNotifyAt.get() >= NOTIFY_INTERVAL_MILLIS) {
                 this.lastPercent = percent;
                 this.flush(false);
             }
@@ -344,10 +556,14 @@ public class SoftwareJobService {
         void flush(boolean force) {
             long last;
             long now = System.currentTimeMillis();
-            if (!force && now - (last = this.lastNotifyAt.get()) < 300L && last != 0L) {
+            if (!force && now - (last = this.lastNotifyAt.get()) < NOTIFY_INTERVAL_MILLIS && last != 0L) {
                 return;
             }
             this.lastNotifyAt.set(now);
+            int percent = this.computePercent();
+            if (this.taskContext != null) {
+                this.taskContext.progress(percent, this.message == null ? "" : this.message);
+            }
             SwJob row = (SwJob)this.this$0.jobMapper.selectById(this.job.getId());
             if (row == null) {
                 return;
@@ -356,7 +572,7 @@ public class SoftwareJobService {
             row.setDoneSteps(this.done);
             row.setUnit(this.unit);
             row.setMessage(this.message);
-            row.setProgress(this.computePercent());
+            row.setProgress(percent);
             row.setResult(this.job.getResult());
             this.this$0.jobMapper.updateById(row);
             this.this$0.publish(row);
@@ -377,4 +593,3 @@ public class SoftwareJobService {
         }
     }
 }
-

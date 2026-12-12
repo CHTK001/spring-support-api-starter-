@@ -42,6 +42,11 @@
       <artifactId>spring-boot-webmvc</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- 异步任务执行底座装配：统一执行器/取消/进度/重试语义（scan/check/download 融合进来） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-asynctask-starter</artifactId>
+    </dependency>
   </dependencies>
   <build>
     <resources>
