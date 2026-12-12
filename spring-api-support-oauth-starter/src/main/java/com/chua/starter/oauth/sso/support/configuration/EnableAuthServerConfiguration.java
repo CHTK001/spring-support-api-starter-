@@ -89,7 +89,8 @@ import java.util.Properties;
         ThirdPartyBinderProperties.class,
         CasProperties.class,
         ThirdPartyLoginProperties.class,
-        OauthSecurityProperties.class
+        OauthSecurityProperties.class,
+        OauthProtocolServersProperties.class
 })
 /**
  * OAuth 认证服务器自动配置，负责整合登录、CAS、第三方登录等能力。
