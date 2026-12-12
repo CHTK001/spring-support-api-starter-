@@ -57,19 +57,21 @@ public class WalletWithdrawApprovalController {
      * @param pageNum 页码（默认 1）
      * @param pageSize 每页条数（默认 10）
      * @param status 审批状态（可空）
+     * @param merchantId 商户标识（可空，为空查全部商户）
      * @return 分页结果
      */
     @GetMapping("/page")
     public ReturnPageResult<WalletWithdrawApproval> page(HttpServletRequest request,
                                                             @RequestParam(defaultValue = "1") int pageNum,
                                                             @RequestParam(defaultValue = "10") int pageSize,
-                                                            @RequestParam(required = false) String status) {
+                                                            @RequestParam(required = false) String status,
+                                                            @RequestParam(required = false) Long merchantId) {
         ReturnResult<Void> denied = denyIfNecessary(request);
         if (denied != null) {
             return ReturnPageResult.error(denied.getMsg());
         }
 
-        Page<WalletWithdrawApproval> page = walletWithdrawApprovalService.pageApprovals(pageNum, pageSize, status);
+        Page<WalletWithdrawApproval> page = walletWithdrawApprovalService.pageApprovals(pageNum, pageSize, status, merchantId);
         return PageResultUtils.ok(page);
     }
 
@@ -196,7 +198,7 @@ public class WalletWithdrawApprovalController {
      *
      * @param orderNo 钱包订单号
      * @param responsePayload 第三方响应报文（可空）
-     * @param reason 失败原因（可空）
+     * @param reason 失败原因（管理员确认失败时必填；三方回调可空，后端回落默认文案）
      * @param request 请求
      * @return 处理结果
      */
@@ -214,7 +216,10 @@ public class WalletWithdrawApprovalController {
         if (order == null) {
             return ReturnResult.error("钱包订单不存在");
         }
-        final String failReason = StringUtils.hasText(reason) ? reason : "商户处理失败";
+        if (!StringUtils.hasText(reason)) {
+            return ReturnResult.error("失败原因不能为空");
+        }
+        final String failReason = reason.trim();
         if (!"PROCESSING".equals(order.getStatus())) {
             return ReturnResult.error("仅处理中的订单可以确认失败");
         }

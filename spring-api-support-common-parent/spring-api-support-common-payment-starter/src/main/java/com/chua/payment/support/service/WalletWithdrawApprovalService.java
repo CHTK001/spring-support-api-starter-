@@ -25,9 +25,10 @@ public interface WalletWithdrawApprovalService {
      * @param pageNum 页码
      * @param pageSize 每页大小
      * @param status 状态
+     * @param merchantId 商户标识（可空，为空查全部商户）
      * @return 审批单分页结果
      */
-    Page<WalletWithdrawApproval> pageApprovals(int pageNum, int pageSize, String status);
+    Page<WalletWithdrawApproval> pageApprovals(int pageNum, int pageSize, String status, Long merchantId);
 
     /**
      * 分页查询指定用户自己的提现审批单（用户端自助使用）。

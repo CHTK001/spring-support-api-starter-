@@ -512,14 +512,14 @@ public class ServerFilterFactory {
         try {
             // 无参构造缺省需回落 (ServerSetting) 构造，
             // ReflectUtils.instantiate 静默返回 null 无法区分缺省与失败
-            return clazz.getDeclaredConstructor().newInstance();
+            return ReflectUtils.newInstance(clazz.getDeclaredConstructor());
         } catch (NoSuchMethodException ignored) {
               // 尝试 (服务端setting) 构造
         }
         try {
             // 需按接口类型精确匹配构造器并在缺省时抛出明确异常，
             // ReflectUtils 按实参类型推断不可靠
-            return clazz.getDeclaredConstructor(ServerSetting.class).newInstance(setting);
+            return ReflectUtils.newInstance(clazz.getDeclaredConstructor(ServerSetting.class), setting);
         } catch (NoSuchMethodException e) {
             throw new IllegalArgumentException(clazz.getName() + " 缺少无参或 (ServerSetting) 构造器");
         }

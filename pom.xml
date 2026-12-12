@@ -629,6 +629,18 @@
                 <version>${utils.version}</version>
             </dependency>
 
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-modbus-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-mqtt-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
             <!-- 分库分表运行时：由部署壳按实际数据源形态选择，版本随 utils 体系 -->
             <dependency>
                 <groupId>com.chua</groupId>

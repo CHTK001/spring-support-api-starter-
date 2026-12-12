@@ -79,9 +79,12 @@ public class WalletWithdrawApprovalServiceImpl implements WalletWithdrawApproval
      * @param status 字符串
      * @return 返回值
     */
-    public Page<WalletWithdrawApproval> pageApprovals(int pageNum, int pageSize, String status) {
+    public Page<WalletWithdrawApproval> pageApprovals(int pageNum, int pageSize, String status, Long merchantId) {
         LambdaQueryWrapper<WalletWithdrawApproval> wrapper = new LambdaQueryWrapper<WalletWithdrawApproval>()
                 .orderByDesc(WalletWithdrawApproval::getCreatedAt);
+        if (merchantId != null) {
+            wrapper.eq(WalletWithdrawApproval::getMerchantId, merchantId);
+        }
         if (StringUtils.hasText(status)) {
             wrapper.eq(WalletWithdrawApproval::getStatus, status);
         }

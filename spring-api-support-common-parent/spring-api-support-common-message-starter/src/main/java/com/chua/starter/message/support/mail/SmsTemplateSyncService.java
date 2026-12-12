@@ -3,6 +3,7 @@ package com.chua.starter.message.support.mail;
 import com.chua.common.support.task.message.MessagePush;
 import com.chua.common.support.task.message.TemplateInfo;
 import com.chua.common.support.utils.StringUtils;
+import com.chua.starter.email.support.mail.MailboxService;
 import com.chua.starter.account.common.ApiErrorCode;
 import com.chua.starter.account.common.ApiException;
 import com.chua.starter.message.support.template.MessageTemplateService;

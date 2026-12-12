@@ -17,7 +17,6 @@ import com.chua.starter.software.support.PackageScanner;
 import com.chua.starter.software.support.ParsedPackage;
 import com.chua.starter.software.support.VersionComparator;
 import java.io.IOException;
-import java.lang.invoke.CallSite;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -219,7 +218,7 @@ public class SoftwareDirectoryService {
         List<Path> files = PackageScanner.scan(root, Boolean.TRUE.equals(dir.getRecursive()));
         ctx.setTotal(files.size());
         HashMap<String, SwSoftware> softwareCache = new HashMap<String, SwSoftware>();
-        HashMap<CallSite, SwVersion> versionCache = new HashMap<CallSite, SwVersion>();
+        HashMap<String, SwVersion> versionCache = new HashMap<String, SwVersion>();
         HashSet<Long> touchedSoftware = new HashSet<Long>();
         HashSet<String> seenFiles = new HashSet<String>();
         int created = 0;
@@ -257,7 +256,7 @@ public class SoftwareDirectoryService {
                     version.setDownloaded(0);
                     version.setSizeBytes(-1L);
                 }
-                versionCache.put((CallSite)((Object)versionKey), version);
+                versionCache.put(versionKey, version);
             }
             boolean existed = version.getId() != null;
             try {

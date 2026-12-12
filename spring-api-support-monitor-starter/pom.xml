@@ -15,6 +15,12 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-api-support-common-monitor-starter</artifactId>
         </dependency>
+        <!-- 设备域完整业务：设备/通道/车闸/门禁/告警与时序记录（/api/device/**），前端 @pages/device 挂在本宿主 8848。
+             此前宿主未声明该依赖，exploded lib 里也就没有 device jar，整组接口 404。 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-api-support-common-device-starter</artifactId>
+        </dependency>
         <!-- 软件资源维护：软件目录扫描、提供商模板、版本目录、可续传下载与任务管理，
               API 前缀 /ms/software/**，前端 @pages/software 挂在本宿主 8848 -->
         <dependency>
