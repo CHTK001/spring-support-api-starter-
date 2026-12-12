@@ -622,7 +622,7 @@ public class SpeedTestServiceImpl implements SpeedTestService {
      * 合并两处来源的中国测速节点，转成 CSV（ip,port,city,supplier）。
      *
      * <p>来源一：Ookla 公共 API 的 {@code country=China} 节点（2026-12 起只剩电信）。
-     * 来源二：{@link #CN_NODES_CSV} 三网清单（电信/联通/移动/教育/华数）。
+     * 来源二：{@link #CN_NODES_BASE} 下的分运营商清单（telecom/unicom/mobile）。
      * 两者都按 {@code host:port} 拆列，{@code operator/city} 进 supplier/city 列；
      * 去重后交给运行期探活（provider 自动识别 Ookla / speedtest.cn 协议）。</p>
      *
@@ -692,7 +692,7 @@ public class SpeedTestServiceImpl implements SpeedTestService {
     }
 
     /**
-     * 追加 {@link #CN_NODES_CSV} 三网节点清单（电信/联通/移动/教育/华数）。
+     * 追加 {@link #CN_NODES_BASE} 下的分运营商节点清单（telecom/unicom/mobile，各自带运营商名）。
      *
      * <p>该 CSV 表头含 {@code host/city/operator}；{@code host} 形如 {@code node-x.speedtest.cn:51090}
      * 或 {@code xxx.speedtest.jsinfo.net:8080}，{@code operator} 是运营商名。</p>
@@ -702,9 +702,31 @@ public class SpeedTestServiceImpl implements SpeedTestService {
      * @return 追加条数
      */
     private int appendSpeedtestCnNodes(StringBuilder csv, java.util.Set<String> seen) {
+        int total = 0;
+        for (String[] carrierFile : CN_CARRIER_FILES) {
+            String file = carrierFile[0];
+            String carrier = carrierFile[1];
+            total += appendCarrierNodes(csv, seen, CN_NODES_BASE + file, carrier);
+        }
+        return total;
+    }
+
+    /**
+     * 拉取单个分运营商 CSV（telecom/unicom/mobile），把 {@code host/city} 行追加进合并 CSV。
+     *
+     * <p>运营商直接取文件名对应的名字（{@code telecom.csv}→电信），不依赖 {@code operator} 列
+     * ——该列在合并前偶有错位/乱码，按文件判定更可靠。</p>
+     *
+     * @param csv     目标合并 CSV
+     * @param seen    去重集合（host:port）
+     * @param url     分运营商 CSV 地址
+     * @param carrier 运营商名（电信/联通/移动）
+     * @return 追加条数
+     */
+    private int appendCarrierNodes(StringBuilder csv, java.util.Set<String> seen, String url, String carrier) {
         try {
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
-                            java.net.URI.create(CN_NODES_CSV))
+                            java.net.URI.create(url))
                     .timeout(java.time.Duration.ofSeconds(OOKLA_TIMEOUT_SECONDS))
                     .header("User-Agent", OOKLA_USER_AGENT)
                     .GET()
@@ -712,7 +734,7 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             java.net.http.HttpResponse<String> response = OOKLA_HTTP_CLIENT.send(request,
                     java.net.http.HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8));
             if (response.statusCode() != 200) {
-                log.warn("speedtest.cn 三网节点清单返回 {}", response.statusCode());
+                log.warn("speedtest.cn 分运营商节点清单 {} 返回 {}", carrier, response.statusCode());
                 return 0;
             }
             String[] lines = response.body().split("\\r?\\n");
@@ -721,20 +743,18 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             }
             int hostCol = -1;
             int cityCol = -1;
-            int operatorCol = -1;
             String[] header = lines[0].split(",", -1);
             for (int i = 0; i < header.length; i++) {
                 String h = header[i].trim().toLowerCase(Locale.ROOT);
                 switch (h) {
                     case "host" -> hostCol = i;
                     case "city" -> cityCol = i;
-                    case "operator" -> operatorCol = i;
                     default -> {
                     }
                 }
             }
             if (hostCol < 0) {
-                log.warn("speedtest.cn 三网节点清单缺少 host 列");
+                log.warn("speedtest.cn {} 节点清单缺少 host 列", carrier);
                 return 0;
             }
             int count = 0;
@@ -749,16 +769,14 @@ public class SpeedTestServiceImpl implements SpeedTestService {
                 }
                 String host = cols[hostCol].trim();
                 String city = cityCol >= 0 && cityCol < cols.length ? sanitizeCsvField(cols[cityCol]) : "";
-                String supplier = operatorCol >= 0 && operatorCol < cols.length
-                        ? sanitizeCsvField(cols[operatorCol]) : "";
-                if (appendHostRow(csv, seen, host, city, supplier)) {
+                if (appendHostRow(csv, seen, host, city, carrier)) {
                     count++;
                 }
             }
-            log.info("speedtest.cn 三网节点清单返回 {} 个", count);
+            log.info("speedtest.cn {} 节点清单返回 {} 个", carrier, count);
             return count;
         } catch (Exception e) {
-            log.warn("拉取 speedtest.cn 三网节点失败: {}", e.getMessage());
+            log.warn("拉取 speedtest.cn {} 节点失败: {}", carrier, e.getMessage());
             return 0;
         }
     }

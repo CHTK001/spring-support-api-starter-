@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.chua.payment.support.entity.Coupon;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * 用户优惠券 Mapper
@@ -21,6 +20,5 @@ public interface CouponMapper extends BaseMapper<Coupon> {
      * @param templateId 模板标识
      * @return 历史发放数量
      */
-    @Select("SELECT COUNT(*) FROM pay_coupon WHERE pay_coupon_template_id = #{templateId} FOR UPDATE")
     long countIssuedForUpdate(@Param("templateId") Long templateId);
 }
