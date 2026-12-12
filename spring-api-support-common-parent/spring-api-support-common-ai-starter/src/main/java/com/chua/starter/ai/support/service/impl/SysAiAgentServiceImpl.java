@@ -103,7 +103,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
 
     @Override
     public SysAiAgent findAgentByName(String name) {
-        if (name == null || name.isBlank()) return null;
+        if (name == null || name.isBlank()) {
+            return null;
+        }
         return agentMapper.selectOne(new LambdaQueryWrapper<SysAiAgent>()
                 .eq(SysAiAgent::getName, name.trim()).isNull(SysAiAgent::getParentId));
     }
@@ -121,7 +123,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
             AgentMode mode = AgentRuntimeProfile.fromManaged(master).execution().mode();
             if (com.chua.common.support.ai.agent.AgentTaskOrchestrator.supports(mode)) {
                 subs = orderedSubAgents(master, subs);
-                if (subs.isEmpty()) throw new IllegalArgumentException("编排至少需要一个已启用的子 Agent");
+                if (subs.isEmpty()) {
+                    throw new IllegalArgumentException("编排至少需要一个已启用的子 Agent");
+                }
             }
             for (SysAiAgent sub : subs) {
                 AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(sub);
@@ -134,8 +138,12 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                     client = leaf;
                     resources.add(leaf);
                 }
-                if (client == null) throw new IllegalArgumentException("子 Agent 模型不可用: " + sub.getName());
-                if (runtime instanceof OpencodeServerAgent) resources.add(client);
+                if (client == null) {
+                    throw new IllegalArgumentException("子 Agent 模型不可用: " + sub.getName());
+                }
+                if (runtime instanceof OpencodeServerAgent) {
+                    resources.add(client);
+                }
                 var definition = AgentDefinition.builder().id(sub.getAgentId()).name(sub.getName())
                         .description(sub.getDescription()).role(sub.getRole()).instruction(sub.getInstruction())
                         .systemPrompt(sub.getSystemPrompt()).leader(false).memory(profile.memory())
@@ -145,7 +153,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
             }
             var released = new java.util.concurrent.atomic.AtomicBoolean();
             return () -> {
-                if (released.compareAndSet(false, true)) closeResources(resources);
+                if (released.compareAndSet(false, true)) {
+                    closeResources(resources);
+                }
             };
         } catch (RuntimeException | Error failure) {
             try { closeResources(resources); }
@@ -329,7 +339,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
          * @param false false
          */
         applyBody(entity, body, false);
-        if (body.containsKey("enabled")) entity.setEnabled(bool(body, "enabled", true));
+        if (body.containsKey("enabled")) {
+            entity.setEnabled(bool(body, "enabled", true));
+        }
         if (body.containsKey("sort_order")) {
             entity.setSortOrder(intv(body, "sort_order", entity.getSortOrder()));
         }
@@ -388,14 +400,24 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
     private void clearInheritedCatalogSelections(SysAiAgent entity, Map<String, Object> body) {
         boolean clearMcp = body.containsKey("mcp_ids") && body.get("mcp_ids") == null;
         boolean clearSkills = body.containsKey("skill_ids") && body.get("skill_ids") == null;
-        if (!clearMcp && !clearSkills) return;
+        if (!clearMcp && !clearSkills) {
+            return;
+        }
         LambdaUpdateWrapper<SysAiAgent> clear = new LambdaUpdateWrapper<SysAiAgent>()
                 .eq(SysAiAgent::getAgentId, entity.getAgentId());
-        if (clearMcp) clear.set(SysAiAgent::getMcpIds, null);
-        if (clearSkills) clear.set(SysAiAgent::getSkillIds, null);
+        if (clearMcp) {
+            clear.set(SysAiAgent::getMcpIds, null);
+        }
+        if (clearSkills) {
+            clear.set(SysAiAgent::getSkillIds, null);
+        }
         agentMapper.update(null, clear);
-        if (clearMcp) entity.setMcpIds(null);
-        if (clearSkills) entity.setSkillIds(null);
+        if (clearMcp) {
+            entity.setMcpIds(null);
+        }
+        if (clearSkills) {
+            entity.setSkillIds(null);
+        }
     }
 
     // ==================== 编排图 ====================
@@ -488,7 +510,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
     @Override
     public Map<String, Object> runOrchestration(String agentId, String input) {
         SysAiAgent master = requireAgent(agentId);
-        if (!Boolean.TRUE.equals(master.getEnabled())) throw new IllegalStateException("主 Agent 已停用");
+        if (!Boolean.TRUE.equals(master.getEnabled())) {
+            throw new IllegalStateException("主 Agent 已停用");
+        }
         AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(master);
         AgentMode configuredMode = profile.execution().mode();
         String mode = configuredMode != null ? configuredMode.name()
@@ -531,10 +555,14 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                 var iterator = events.iterator();
                 while (iterator.hasNext()) {
                     var event = iterator.next();
-                    if (event == null || event.getType() == null) continue;
+                    if (event == null || event.getType() == null) {
+                        continue;
+                    }
                     switch (event.getType()) {
                         case REASONING_DELTA -> {
-                            if (event.getDelta() != null) output.append(event.getDelta());
+                            if (event.getDelta() != null) {
+                                output.append(event.getDelta());
+                            }
                         }
                         case TOOL_START -> {
                             if (event.getToolName() != null && event.getToolName().startsWith("delegate_")) {
@@ -561,20 +589,28 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                 }
             }
             agentRunService.checkCancelled(run == null ? null : run.runId());
-            if (!complete) throw new IllegalStateException("Agent 未返回完成结果");
+            if (!complete) {
+                throw new IllegalStateException("Agent 未返回完成结果");
+            }
             Map<String, String> ordered = new LinkedHashMap<>();
             for (var definition : prepared.agent().getSubAgents()) {
-                if (outputs.containsKey(definition.getId())) ordered.put(definition.getId(), outputs.get(definition.getId()));
+                if (outputs.containsKey(definition.getId())) {
+                    ordered.put(definition.getId(), outputs.get(definition.getId()));
+                }
             }
             outputs.forEach(ordered::putIfAbsent);
-            if (ordered.isEmpty()) ordered.put(master.getAgentId(), output.toString());
+            if (ordered.isEmpty()) {
+                ordered.put(master.getAgentId(), output.toString());
+            }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("agentId", master.getAgentId());
             result.put("mode", mode);
             result.put("nodes", ordered.size());
             result.put("outputs", ordered);
             result.put("finalOutput", output.toString());
-            if (run != null) result.put("runId", run.runId());
+            if (run != null) {
+                result.put("runId", run.runId());
+            }
             return result;
         }
     }
@@ -590,8 +626,12 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
         subs.forEach(sub -> byId.put(sub.getAgentId(), sub));
         Optional<String> nodesJson = globalSettingService.getValue("orchestration", "graph_" + master.getAgentId() + "_nodes");
         Optional<String> edgesJson = globalSettingService.getValue("orchestration", "graph_" + master.getAgentId() + "_edges");
-        if (nodesJson.isEmpty() && edgesJson.isEmpty()) return subs;
-        if (nodesJson.isEmpty() || edgesJson.isEmpty()) throw new IllegalStateException("编排图不完整");
+        if (nodesJson.isEmpty() && edgesJson.isEmpty()) {
+            return subs;
+        }
+        if (nodesJson.isEmpty() || edgesJson.isEmpty()) {
+            throw new IllegalStateException("编排图不完整");
+        }
         try {
             @SuppressWarnings({"rawtypes", "unchecked"})
             List<Map<String, Object>> nodes = (List<Map<String, Object>>) (List) Json.fromJsonToList(nodesJson.get(), Map.class);
@@ -760,7 +800,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
          * rebuildAgent。
          * @param agent Agent
          */
-        if (agentManager.get(agentId) == null) rebuildAgent(agent);
+        if (agentManager.get(agentId) == null) {
+            rebuildAgent(agent);
+        }
 
  // Agent-as-模型：包装为 对话客户端 注册到对话注册中心
         Agent runtime = agentRegistry.getByName(agent.getName());
@@ -926,7 +968,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                     .filter(sub -> Boolean.TRUE.equals(sub.getEnabled())).toList() : List.of();
             if (com.chua.common.support.ai.agent.AgentTaskOrchestrator.supports(mode)) {
                 subs = orderedSubAgents(agent, subs);
-                if (subs.isEmpty()) throw new IllegalArgumentException("编排中没有可执行的子 Agent");
+                if (subs.isEmpty()) {
+                    throw new IllegalArgumentException("编排中没有可执行的子 Agent");
+                }
             }
             for (SysAiAgent sub : subs) {
                 if (!Boolean.TRUE.equals(sub.getEnabled())) {
@@ -943,7 +987,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                         .mcp(AgentRuntimeProfile.resolve(subProfile.mcp(), false, false))
                         .planning(subProfile.planning())
                         .memory(subProfile.memory());
-                if (subProfile.maxToolIterations() > 0) subBuilder.maxToolIterations(subProfile.maxToolIterations());
+                if (subProfile.maxToolIterations() > 0) {
+                    subBuilder.maxToolIterations(subProfile.maxToolIterations());
+                }
                 if (sub.getSystemPrompt() != null && !sub.getSystemPrompt().isBlank()) {
                     subBuilder.systemPrompt(sub.getSystemPrompt());
                 }
@@ -952,12 +998,16 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
 
             AgentDefinition definition = masterBuilder.build();
             agentInstance.definition(definition);
-            if (!opencodeRuntime) definition.getAgents().forEach(agentInstance::subAgent);
+            if (!opencodeRuntime) {
+                definition.getAgents().forEach(agentInstance::subAgent);
+            }
             String executionWorkspace = workspacePathResolver.managedAgentWorkspace(agent.getAgentId()).toString();
             agentInstance.workspace(executionWorkspace).sessionId("managed-" + agent.getAgentId());
             var decisionClient = executionConfigurer.configure(agentInstance, profile, mode, executionWorkspace,
                     "managed-" + agent.getAgentId());
-            if (decisionClient != null) resources.add(decisionClient);
+            if (decisionClient != null) {
+                resources.add(decisionClient);
+            }
             // 切片四：挂上无状态风险裁决门——低风险放行、高危转人工确认、
             // 非管理员 shell 类工具拒绝；裁决异常 fail-close 转确认。
             if (agentInstance.supportedFeatures().contains("decision-risk")
@@ -1007,27 +1057,37 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                 throw new IllegalArgumentException("所选 Agent 运行时不支持平台技能");
             }
             var mcp = agentMcpRuntimeService.configure(agentInstance, mcpEnabled, profile.mcpServers(), null);
-            if (mcp != null) resources.add(mcp::close);
+            if (mcp != null) {
+                resources.add(mcp::close);
+            }
             return new PreparedAgent(agentInstance, List.copyOf(resources),
                     new java.util.concurrent.atomic.AtomicBoolean());
         } catch (com.chua.starter.ai.support.manage.common.ApiException e) {
-            if (released.compareAndSet(false, true)) closeStaged(instance, resources);
+            if (released.compareAndSet(false, true)) {
+                closeStaged(instance, resources);
+            }
             throw e;
         } catch (IllegalArgumentException e) {
             // 配置类原因（渠道不可用、模式与委派不匹配、技能不被支持等）属于调用方可修正的问题，
             // 按 400 返回并保留原因，避免变成 500「系统繁忙」后无从排查。
-            if (released.compareAndSet(false, true)) closeStaged(instance, resources);
+            if (released.compareAndSet(false, true)) {
+                closeStaged(instance, resources);
+            }
             log.warn("[Agent] 构建 Agent 被配置拒绝: agentId={} name={} reason={}",
                     agent.getAgentId(), agent.getName(), e.getMessage());
             throw new com.chua.starter.ai.support.manage.common.ApiException(
                     com.chua.starter.ai.support.manage.common.ApiErrorCode.INVALID_PARAM,
                     "Agent 构建失败: " + e.getMessage());
         } catch (Exception e) {
-            if (released.compareAndSet(false, true)) closeStaged(instance, resources);
+            if (released.compareAndSet(false, true)) {
+                closeStaged(instance, resources);
+            }
             log.error("[Agent] 构建 Agent 失败: agentId={} name={}", agent.getAgentId(), agent.getName(), e);
             throw new IllegalStateException("Agent 构建失败: " + e.getMessage(), e);
         } catch (Error failure) {
-            if (released.compareAndSet(false, true)) closeStaged(instance, resources);
+            if (released.compareAndSet(false, true)) {
+                closeStaged(instance, resources);
+            }
             throw failure;
         }
     }
@@ -1042,12 +1102,16 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                                  java.util.concurrent.atomic.AtomicBoolean released) implements AutoCloseable {
         /** 已发布后，实例本身由管理器关闭。 */
         void releaseResources() {
-            if (released.compareAndSet(false, true)) closeResources(resources);
+            if (released.compareAndSet(false, true)) {
+                closeResources(resources);
+            }
         }
 
         @Override
         public void close() {
-            if (released.compareAndSet(false, true)) closeStaged(agent, resources);
+            if (released.compareAndSet(false, true)) {
+                closeStaged(agent, resources);
+            }
         }
     }
 
@@ -1079,7 +1143,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
 
             @Override
             public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) rolledBack.run();
+                if (status != STATUS_COMMITTED) {
+                    rolledBack.run();
+                }
             }
         });
     }
@@ -1106,8 +1172,12 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                     // 名称与模型注册均成功后才切换管理器，旧实例在此之前保持可用。
                     agentRegistry.registerInstance(record.getName(), instance, new String[]{"custom"},
                             new String[]{"chat", "tools", "skills", "routing"}, false);
-                    if (model != null) chatClientRegistry.registerAgentModel(model, new AgentChatClient(instance), "chat", "tools", "skills", "routing");
-                    if (oldName != null && !oldName.equals(record.getName())) agentRegistry.unregister(oldName, false);
+                    if (model != null) {
+                        chatClientRegistry.registerAgentModel(model, new AgentChatClient(instance), "chat", "tools", "skills", "routing");
+                    }
+                    if (oldName != null && !oldName.equals(record.getName())) {
+                        agentRegistry.unregister(oldName, false);
+                    }
                     agentManager.register(record.getAgentId(), instance, resources);
                 } catch (RuntimeException | Error failure) {
                     rollbackRuntimeStep(failure,
@@ -1155,7 +1225,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
         try {
             rollback.run();
         } catch (RuntimeException | Error rollbackFailure) {
-            if (primary != rollbackFailure) primary.addSuppressed(rollbackFailure);
+            if (primary != rollbackFailure) {
+                primary.addSuppressed(rollbackFailure);
+            }
             log.warn("[Agent] 运行时发布回滚失败 action={}", action, rollbackFailure);
         }
     }
@@ -1195,7 +1267,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
      */
     private void removeRegisteredModel(SysAiAgent agent) {
         String registered = registeredModels.remove(agent.getAgentId());
-        if (registered != null) chatClientRegistry.unregisterAgentModel(registered);
+        if (registered != null) {
+            chatClientRegistry.unregisterAgentModel(registered);
+        }
     }
 
     /**
@@ -1310,7 +1384,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                 throw new com.chua.starter.ai.support.manage.common.ApiException(
                         com.chua.starter.ai.support.manage.common.ApiErrorCode.INVALID_PARAM, "请选择完整的渠道和模型");
             }
-            if (hasModel) modelClientResolver.validateBinding(entity.getProviderId(), entity.getModel());
+            if (hasModel) {
+                modelClientResolver.validateBinding(entity.getProviderId(), entity.getModel());
+            }
         }
     }
 
@@ -1336,7 +1412,9 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
         Map<String, Object> strategy = new LinkedHashMap<>(agent.getStrategy() != null ? agent.getStrategy() : Map.of());
         // JSON 数字经过 JavaScript 会失真，两个预算字段都以十进制文本输出。
         for (String key : List.of("max_total_tokens", "max_tokens")) {
-            if (strategy.get(key) != null) strategy.put(key, strategy.get(key).toString());
+            if (strategy.get(key) != null) {
+                strategy.put(key, strategy.get(key).toString());
+            }
         }
         map.put("strategy", strategy);
         map.put("enabled", agent.getEnabled());
@@ -1392,8 +1470,12 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
      */
     private static String strategyStr(SysAiAgent agent, String key, String def) {
         Object v = agent.getStrategy() != null ? agent.getStrategy().get(key) : null;
-        if (v == null) return def;
-        if (!(v instanceof String text) || text.isBlank()) throw new IllegalArgumentException(key + " 必须为非空文本");
+        if (v == null) {
+            return def;
+        }
+        if (!(v instanceof String text) || text.isBlank()) {
+            throw new IllegalArgumentException(key + " 必须为非空文本");
+        }
         return text.trim();
     }
 
@@ -1417,8 +1499,12 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
      */
     private static boolean bool(Map<String, Object> map, String key, boolean def) {
         Object v = map.get(key);
-        if (v == null) return def;
-        if (v instanceof Boolean value) return value;
+        if (v == null) {
+            return def;
+        }
+        if (v instanceof Boolean value) {
+            return value;
+        }
         if (v instanceof String text && ("true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text))) {
             return Boolean.parseBoolean(text);
         }
@@ -1449,12 +1535,20 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
      */
     private static List<String> stringList(Map<String, Object> map, String key) {
         Object v = map.get(key);
-        if (v == null) return null;
-        if (!(v instanceof List<?> list)) throw new IllegalArgumentException(key + " 必须为字符串数组或 null");
+        if (v == null) {
+            return null;
+        }
+        if (!(v instanceof List<?> list)) {
+            throw new IllegalArgumentException(key + " 必须为字符串数组或 null");
+        }
         List<String> out = new ArrayList<>(4); // 元素数量不可预估
         for (Object o : list) {
-            if (!(o instanceof String text) || text.isBlank()) throw new IllegalArgumentException(key + " 不得包含空项或非字符串");
-            if (!out.contains(text.trim())) out.add(text.trim());
+            if (!(o instanceof String text) || text.isBlank()) {
+                throw new IllegalArgumentException(key + " 不得包含空项或非字符串");
+            }
+            if (!out.contains(text.trim())) {
+                out.add(text.trim());
+            }
         }
         return out;
     }

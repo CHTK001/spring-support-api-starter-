@@ -959,11 +959,16 @@ public class ApiProviderController {
         String primary = chain.isEmpty() ? null : chain.get(0);
         // 账密登录仅当候选链里存在可登录 SPI（或已显式配置登录页）时可用
         boolean canLogin = findLoginUrl(entity, extra) != null;
+        // keyReusable 按整条候选链判定：主口径不可复用时若回落链里有可复用实现，
+        // 留空继承渠道 Key 至少能查到那一条的读数；host/registry 按登记表 Bearer 类判定。
+        boolean reusable = chain.stream().anyMatch(kind ->
+                API_KEY_REUSABLE_KINDS.contains(kind)
+                || (("host".equals(kind) || "registry".equals(kind)) && isHostBearerReusable(entity, extra)));
         return ApiResult.ok(new CreditKindSpec(primary,
                 primary == null ? null : creditKindLabel(primary),
                 List.copyOf(chain), List.copyOf(chainLabels),
                 isCreditKindLockedProvider(entity), canLogin, creditLevel(entity, extra),
-                primary != null && API_KEY_REUSABLE_KINDS.contains(primary)));
+                reusable));
     }
 
     /**

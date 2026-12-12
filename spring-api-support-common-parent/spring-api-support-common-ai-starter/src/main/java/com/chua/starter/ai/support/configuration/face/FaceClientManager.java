@@ -709,12 +709,22 @@ public class FaceClientManager {
     /**
      * 按特征模型输出契约确定建库维度。未知模型才采用手工配置。
      *
+     * <p>配置维度与模型声明不一致时只告警、不改口径：实际采用模型声明维度，
+     * 配置值仅作未知模型的兜底。历史上 share 配置为 512 而模型实际输出 256，
+     * 建库按 512、查询按 256 直接抛「维度不匹配」，整条底库链路全断还看不到原因。</p>
+     *
      * @return 正整数向量维度
      */
     public int featureDimension() {
-        int declared = FeatureModelMetadata.dimensionOf(resolveFaceModel("feature_model"));
-        int dimension = declared > 0 ? declared
-                : settingReader.getInt(GROUP, "feature_dimension", DEFAULT_FEATURE_DIMENSION);
+        String model = resolveFaceModel("feature_model");
+        int declared = FeatureModelMetadata.dimensionOf(model);
+        int configured = settingReader.getInt(GROUP, "feature_dimension", DEFAULT_FEATURE_DIMENSION);
+        int dimension = declared > 0 ? declared : configured;
+        if (declared > 0 && configured > 0 && declared != configured) {
+            log.warn("[Face] 特征维度配置与模型声明不一致：模型={} 声明={} 维，配置={} 维，实际采用声明维度；"
+                    + "配置值仅作未知模型兜底，请在人脸识别配置中订正或清空",
+                    model, declared, configured);
+        }
         if (dimension <= 0) {
             throw new IllegalArgumentException("人脸特征维度必须为正整数，请检查特征模型与维度配置");
         }

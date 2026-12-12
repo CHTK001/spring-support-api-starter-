@@ -354,7 +354,9 @@ public class ReidLibraryLinkService {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", row.getVectorId());
             // 两个特征标识都透出：前端/排障要能分辨这行「认不认得出人」（人脸特征）
-            // 与「搜不搜得到轨迹」（ReID 特征）
+            // 与「搜不搜得到轨迹」（ReID 特征）。vectorId 即 ReID 特征向量标识，
+            // 单独透出 reidVectorId 供徽标按真字段判断，不再靠恒亮的假状态。
+            item.put("reidVectorId", row.getVectorId());
             item.put("faceVectorId", row.getFaceVectorId());
             item.put("matchType", row.getMatchType());
             item.put("trackId", row.getTrackId());

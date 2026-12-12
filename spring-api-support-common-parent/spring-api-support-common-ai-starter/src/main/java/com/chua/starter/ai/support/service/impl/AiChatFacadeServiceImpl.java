@@ -2424,9 +2424,11 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
             if (charge == null || !charge.positive()) {
                 return;
             }
-            // 汇率从全局设置读（billing/usd_rate、billing/eur_rate）；未配置时按原值记账
+            // 汇率复用用量页已有的 global/usage_rate_*（定义默认 7.1/7.8，种子未落库时回退该默认），
+            // 不再另造 billing 分组，避免同一汇率两份值互相打架
             java.math.BigDecimal amount = AppKeyBilling.toCny(charge,
-                    exchangeRate("usd_rate"), exchangeRate("eur_rate"));
+                    exchangeRate("global", "usage_rate_usd", "7.1"),
+                    exchangeRate("global", "usage_rate_eur", "7.8"));
             if (amount.signum() <= 0) {
                 return;
             }
@@ -2442,26 +2444,34 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
     }
 
     /**
-     * 读取计费汇率（全局设置 {@code billing} 分组）。
+     * 读取计费汇率（全局设置，与用量页同源）。
      *
-     * <p>键值来自 {@code sys_ai_global_setting}：{@code usd_rate} = 1 美元兑人民币，
-     * {@code eur_rate} = 1 欧元兑人民币。未配置 / 空值 / 非法数字一律返回 {@code null}，
-     * 由 {@link AppKeyBilling#toCny} 按「不猜汇率、按原值记账」处理。</p>
+     * <p>复用 {@code global} 分组的 {@code usage_rate_usd} / {@code usage_rate_eur}
+     * （{@code UsageGlobalSettingProvider} 定义、用量设置页可编辑，默认 7.1 / 7.8），
+     * 不另建 {@code billing} 分组，避免同一汇率两份值互相打架。</p>
      *
-     * @param field 字段名（usd_rate / eur_rate）
-     * @return 汇率；未配置或非法返回 {@code null}
+     * <p><b>种子未落库时回退到定义默认值，而不是按原值记账</b>：
+     * {@link SysAiGlobalSettingService#getValueDirect} 只读库内行，而定义默认值要靠启动期
+     * {@code GlobalSettingInitializer} 才写库；老库或进程未跑初始化器时库里没有行，
+     * 用量页会按定义展示 7.1、后端却按 1 记账，两处口径就此分叉（与「页面能改、
+     * 后端不生效」同类）。因此这里在无行时用定义默认值，让两边从第一天起就是同一个数。</p>
+     *
+     * @param group           分组（global）
+     * @param field           字段名（usage_rate_usd / usage_rate_eur）
+     * @param definedDefault  定义中的默认汇率
+     * @return 汇率；始终为正数（库里的非法值回退到定义默认值）
      */
-    private java.math.BigDecimal exchangeRate(String field) {
+    private java.math.BigDecimal exchangeRate(String group, String field, String definedDefault) {
         try {
-            return globalSettingService.getValueDirect("billing", field)
+            return globalSettingService.getValueDirect(group, field)
                     .map(String::trim)
                     .filter(v -> !v.isEmpty())
                     .map(java.math.BigDecimal::new)
                     .filter(v -> v.signum() > 0)
-                    .orElse(null);
+                    .orElseGet(() -> new java.math.BigDecimal(definedDefault));
         } catch (Exception e) {
-            log.debug("[AppKey] 读取汇率 {} 失败，按原值记账: {}", field, e.getMessage());
-            return null;
+            log.debug("[AppKey] 读取汇率 {}:{} 失败，回退定义默认 {}: {}", group, field, definedDefault, e.getMessage());
+            return new java.math.BigDecimal(definedDefault);
         }
     }
 
