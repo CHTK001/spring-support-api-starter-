@@ -72,6 +72,171 @@ public class SoftwareCatalogService {
         this.jobService = jobService;
         this.eventService = eventService;
         this.httpClient = httpClient;
+        // 重启后内存计划丢失时按 params 重建执行体（重试链与历史任务共用）。
+        jobService.setPlanRebuilder(this::rebuildPlanFromParams);
+    }
+
+    /** 按历史任务 params 重建可重放计划（scan 由目录服务重建，check/download 在此重建）。 */
+    SoftwareJobService.JobPlan rebuildPlanFromParams(SwJob source) {
+        String type = source.getType();
+        String params = source.getParams() == null ? "{}" : source.getParams();
+        if ("check".equals(type)) {
+            Long providerId = longParam(params, "providerId");
+            Long softwareId = longParam(params, "softwareId");
+            boolean download = boolParam(params, "download");
+            Long directoryId = longParam(params, "directoryId");
+            if (softwareId != null) {
+                return new SoftwareJobService.JobPlan(type, source.getTitle(), params,
+                        ctx -> runCheckSoftware(ctx, softwareId, download, directoryId));
+            }
+            if (providerId != null) {
+                SwProvider provider = this.providerService.get(providerId);
+                if (provider == null) {
+                    return null;
+                }
+                return new SoftwareJobService.JobPlan(type, source.getTitle(), params,
+                        ctx -> runCheckProviders(ctx, List.of(provider), download, directoryId, "check-provider:" + provider.getName()));
+            }
+            return new SoftwareJobService.JobPlan(type, source.getTitle(), params,
+                    ctx -> runCheckProviders(ctx, this.providerService.listEnabled(), download, directoryId, "check-all"));
+        }
+        if ("download".equals(type)) {
+            List<Long> versionIds = longListParam(params, "versionIds");
+            Long directoryId = longParam(params, "directoryId");
+            if (versionIds == null || versionIds.isEmpty()) {
+                return null;
+            }
+            return new SoftwareJobService.JobPlan(type, source.getTitle(), params,
+                    ctx -> runDownload(ctx, versionIds, directoryId));
+        }
+        return directoryService.rebuildScanPlan(source);
+    }
+
+    private void runCheckProviders(SoftwareJobService.JobContext ctx, List<SwProvider> providers,
+                                   boolean download, Long directoryId, String catalogReason) throws Exception {
+        ctx.setTotal(providers.size());
+        CheckSummary summary = new CheckSummary();
+        for (SwProvider provider : providers) {
+            ctx.checkCancelled();
+            ctx.step("检查：" + provider.getName());
+            try {
+                CheckResult result = this.checkOne(provider);
+                summary.merge(result);
+            } catch (Exception e) {
+                ++summary.failed;
+                log.debug("[software-check] 提供商 {} 检查失败: {}", (Object)provider.getName(), (Object)e.getMessage());
+                ctx.note("检查失败：" + provider.getName() + " - " + e.getMessage());
+            }
+        }
+        if (download) {
+            summary.downloaded = this.downloadPending(ctx, providers, directoryId);
+        }
+        ctx.result(summary.toJson());
+        this.eventService.publishCatalog(catalogReason);
+    }
+
+    private void runCheckSoftware(SoftwareJobService.JobContext ctx, Long softwareId, boolean download, Long directoryId) throws Exception {
+        SwSoftware software = this.getSoftware(softwareId);
+        SwProvider provider = this.providerService.match(software.getName());
+        if (provider == null) {
+            throw new IllegalArgumentException("未找到匹配的提供商: " + software.getName());
+        }
+        ctx.setTotal(1L);
+        CheckResult result = this.checkOne(provider);
+        ctx.step("检查完成：" + software.getName());
+        CheckSummary summary = new CheckSummary();
+        summary.merge(result);
+        if (download) {
+            summary.downloaded = this.downloadPending(ctx, List.of(provider), directoryId);
+        }
+        ctx.result(summary.toJson());
+        this.eventService.publishCatalog("check-software:" + software.getName());
+    }
+
+    private static Long longParam(String json, String key) {
+        if (json == null) {
+            return null;
+        }
+        String needle = "\"" + key + "\"";
+        int at = json.indexOf(needle);
+        if (at < 0) {
+            return null;
+        }
+        int colon = json.indexOf(':', at + needle.length());
+        if (colon < 0) {
+            return null;
+        }
+        int start = colon + 1;
+        while (start < json.length() && (json.charAt(start) == ' ' || json.charAt(start) == '\t')) {
+            start++;
+        }
+        if (json.startsWith("null", start)) {
+            return null;
+        }
+        int end = start;
+        while (end < json.length() && (Character.isDigit(json.charAt(end)) || json.charAt(end) == '-')) {
+            end++;
+        }
+        if (end <= start) {
+            return null;
+        }
+        try {
+            return Long.parseLong(json.substring(start, end));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static boolean boolParam(String json, String key) {
+        if (json == null) {
+            return false;
+        }
+        String needle = "\"" + key + "\"";
+        int at = json.indexOf(needle);
+        if (at < 0) {
+            return false;
+        }
+        int colon = json.indexOf(':', at + needle.length());
+        if (colon < 0) {
+            return false;
+        }
+        String rest = json.substring(colon + 1).trim();
+        return rest.startsWith("true");
+    }
+
+    private static List<Long> longListParam(String json, String key) {
+        if (json == null) {
+            return null;
+        }
+        String needle = "\"" + key + "\"";
+        int at = json.indexOf(needle);
+        if (at < 0) {
+            return null;
+        }
+        int open = json.indexOf('[', at + needle.length());
+        if (open < 0) {
+            return null;
+        }
+        int close = json.indexOf(']', open);
+        if (close < 0) {
+            return null;
+        }
+        String body = json.substring(open + 1, close).trim();
+        if (body.isEmpty()) {
+            return List.of();
+        }
+        ArrayList<Long> ids = new ArrayList<>();
+        for (String part : body.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                try {
+                    ids.add(Long.parseLong(trimmed));
+                } catch (NumberFormatException ignored) {
+                    // 非数字片段跳过（宁可少下也不猜）
+                }
+            }
+        }
+        return ids;
     }
 
     public Page<SwSoftware> pageSoftware(int pageNum, int pageSize, String keyword, String platform, String architecture, String tag, Integer status) {
@@ -227,67 +392,34 @@ public class SoftwareCatalogService {
 
     public SwJob checkAllAsync(boolean download, Long directoryId) {
         List<SwProvider> providers = this.providerService.listEnabled();
-        return this.jobService.submit("check", "\u68c0\u67e5\u5168\u90e8\u63d0\u4f9b\u5546\uff08" + providers.size() + " \u4e2a\uff09", "{\"providerId\":null,\"download\":" + download + "}", ctx -> {
-            ctx.setTotal(providers.size());
-            CheckSummary summary = new CheckSummary();
-            for (SwProvider provider : providers) {
-                ctx.checkCancelled();
-                ctx.step("\u68c0\u67e5\uff1a" + provider.getName());
-                try {
-                    CheckResult result = this.checkOne(provider);
-                    summary.merge(result);
-                }
-                catch (Exception e) {
-                    ++summary.failed;
-                    log.debug("[software-check] \u63d0\u4f9b\u5546 {} \u68c0\u67e5\u5931\u8d25: {}", (Object)provider.getName(), (Object)e.getMessage());
-                    ctx.note("\u68c0\u67e5\u5931\u8d25\uff1a" + provider.getName() + " - " + e.getMessage());
-                }
-            }
-            if (download) {
-                summary.downloaded = this.downloadPending(ctx, providers, directoryId);
-            }
-            ctx.result(summary.toJson());
-            this.eventService.publishCatalog("check-all");
-        });
+        String params = "{\"providerId\":null,\"download\":" + download + ",\"directoryId\":" + directoryId + "}";
+        return this.jobService.submitPlan(new SoftwareJobService.JobPlan("check",
+                "检查全部提供商（" + providers.size() + " 个）", params,
+                ctx -> runCheckProviders(ctx, providers, download, directoryId, "check-all")));
     }
 
     public SwJob checkProviderAsync(Long providerId, boolean download, Long directoryId) {
         SwProvider provider = this.providerService.get(providerId);
         if (provider == null) {
-            throw new IllegalArgumentException("\u63d0\u4f9b\u5546\u4e0d\u5b58\u5728: " + providerId);
+            throw new IllegalArgumentException("提供商不存在: " + providerId);
         }
-        return this.jobService.submit("check", "\u68c0\u67e5\u63d0\u4f9b\u5546\uff1a" + provider.getName(), "{\"providerId\":" + providerId + ",\"download\":" + download + "}", ctx -> {
-            ctx.setTotal(1L);
-            CheckResult result = this.checkOne(provider);
-            ctx.step("\u68c0\u67e5\u5b8c\u6210\uff1a" + provider.getName());
-            CheckSummary summary = new CheckSummary();
-            summary.merge(result);
-            if (download) {
-                summary.downloaded = this.downloadPending(ctx, List.of(provider), directoryId);
-            }
-            ctx.result(summary.toJson());
-            this.eventService.publishCatalog("check-provider:" + provider.getName());
-        });
+        String params = "{\"providerId\":" + providerId + ",\"download\":" + download + ",\"directoryId\":" + directoryId + "}";
+        return this.jobService.submitPlan(new SoftwareJobService.JobPlan("check",
+                "检查提供商：" + provider.getName(), params,
+                ctx -> runCheckProviders(ctx, List.of(provider), download, directoryId, "check-provider:" + provider.getName())));
     }
 
     public SwJob checkSoftwareAsync(Long softwareId, boolean download, Long directoryId) {
         SwSoftware software = this.getSoftware(softwareId);
         SwProvider provider = this.providerService.match(software.getName());
         if (provider == null) {
-            throw new IllegalArgumentException("\u672a\u627e\u5230\u5339\u914d\u7684\u63d0\u4f9b\u5546: " + software.getName());
+            throw new IllegalArgumentException("未找到匹配的提供商: " + software.getName());
         }
-        return this.jobService.submit("check", "\u68c0\u67e5\u8f6f\u4ef6\uff1a" + software.getName(), "{\"softwareId\":" + softwareId + ",\"providerId\":" + provider.getId() + "}", ctx -> {
-            ctx.setTotal(1L);
-            CheckResult result = this.checkOne(provider);
-            ctx.step("\u68c0\u67e5\u5b8c\u6210\uff1a" + software.getName());
-            CheckSummary summary = new CheckSummary();
-            summary.merge(result);
-            if (download) {
-                summary.downloaded = this.downloadPending(ctx, List.of(provider), directoryId);
-            }
-            ctx.result(summary.toJson());
-            this.eventService.publishCatalog("check-software:" + software.getName());
-        });
+        String params = "{\"softwareId\":" + softwareId + ",\"providerId\":" + provider.getId()
+                + ",\"download\":" + download + ",\"directoryId\":" + directoryId + "}";
+        return this.jobService.submitPlan(new SoftwareJobService.JobPlan("check",
+                "检查软件：" + software.getName(), params,
+                ctx -> runCheckSoftware(ctx, softwareId, download, directoryId)));
     }
 
     @Transactional(rollbackFor={Exception.class})
@@ -394,18 +526,18 @@ public class SoftwareCatalogService {
 
     public SwJob downloadAsync(List<Long> versionIds, Long directoryId) {
         if (versionIds == null || versionIds.isEmpty()) {
-            throw new IllegalArgumentException("\u8bf7\u9009\u62e9\u8981\u4e0b\u8f7d\u7684\u7248\u672c");
+            throw new IllegalArgumentException("请选择要下载的版本");
         }
         ArrayList<SwVersion> versions = new ArrayList<SwVersion>();
         for (Long versionId : versionIds) {
             SwVersion version = (SwVersion)this.versionMapper.selectById(versionId);
             if (version == null) {
-                throw new IllegalArgumentException("\u7248\u672c\u4e0d\u5b58\u5728: " + versionId);
+                throw new IllegalArgumentException("版本不存在: " + versionId);
             }
             versions.add(version);
         }
         SwDirectory dir = this.resolveDirectory(directoryId);
-        String title = versions.size() == 1 ? "\u4e0b\u8f7d\uff1a" + ((SwVersion)versions.get(0)).getVersion() : "\u6279\u91cf\u4e0b\u8f7d\uff08" + versions.size() + " \u4e2a\u7248\u672c\uff09";
+        String title = versions.size() == 1 ? "下载：" + ((SwVersion)versions.get(0)).getVersion() : "批量下载（" + versions.size() + " 个版本）";
         StringBuilder params = new StringBuilder("{\"versionIds\":[");
         for (int i = 0; i < versionIds.size(); ++i) {
             if (i > 0) {
@@ -414,43 +546,55 @@ public class SoftwareCatalogService {
             params.append(versionIds.get(i));
         }
         params.append("],\"directoryId\":").append(dir.getId()).append('}');
-        return this.jobService.submit("download", title, params.toString(), ctx -> {
-            DownloadSummary summary = new DownloadSummary();
-            if (versions.size() > 1) {
-                ctx.beginItems(versions.size());
-            } else {
-                ctx.setUnit("bytes");
+        return this.jobService.submitPlan(new SoftwareJobService.JobPlan("download", title, params.toString(),
+                ctx -> this.runDownload(ctx, versionIds, dir.getId())));
+    }
+
+    private void runDownload(SoftwareJobService.JobContext ctx, List<Long> versionIds, Long directoryId) throws Exception {
+        ArrayList<SwVersion> versions = new ArrayList<SwVersion>();
+        for (Long versionId : versionIds) {
+            SwVersion version = (SwVersion)this.versionMapper.selectById(versionId);
+            if (version == null) {
+                throw new IllegalArgumentException("版本不存在: " + versionId);
             }
-            for (SwVersion version : versions) {
-                ctx.checkCancelled();
-                SwSoftware software = (SwSoftware)this.softwareMapper.selectById(version.getSoftwareId());
-                String label = software == null ? String.valueOf(version.getSoftwareId()) : software.getName();
-                ctx.note("\u4e0b\u8f7d\uff1a" + label + " " + version.getVersion());
-                try {
-                    SoftwareDownloadService.DownloadOutcome outcome = this.downloadService.download(software, version, dir, ctx);
-                    this.applyDownloaded(version, outcome);
-                    ++summary.succeeded;
-                    if (versions.size() <= 1) {
-                        continue;
-                    }
-                    ctx.itemDone("\u5b8c\u6210\uff1a" + label + " " + version.getVersion());
+            versions.add(version);
+        }
+        SwDirectory dir = this.resolveDirectory(directoryId);
+        DownloadSummary summary = new DownloadSummary();
+        if (versions.size() > 1) {
+            ctx.beginItems(versions.size());
+        } else {
+            ctx.setUnit("bytes");
+        }
+        for (SwVersion version : versions) {
+            ctx.checkCancelled();
+            SwSoftware software = (SwSoftware)this.softwareMapper.selectById(version.getSoftwareId());
+            String label = software == null ? String.valueOf(version.getSoftwareId()) : software.getName();
+            ctx.note("下载：" + label + " " + version.getVersion());
+            try {
+                SoftwareDownloadService.DownloadOutcome outcome = this.downloadService.download(software, version, dir, ctx);
+                this.applyDownloaded(version, outcome);
+                ++summary.succeeded;
+                if (versions.size() <= 1) {
+                    continue;
                 }
-                catch (Exception e) {
-                    ++summary.failed;
-                    summary.failures.add(label + " " + version.getVersion() + "\uff1a" + e.getMessage());
-                    log.info("[software-download] \u4e0b\u8f7d\u5931\u8d25: version={}, error={}", (Object)version.getVersion(), (Object)e.getMessage());
-                    if (versions.size() <= 1) {
-                        continue;
-                    }
-                    ctx.itemDone("\u5931\u8d25\uff1a" + label + " " + version.getVersion());
+                ctx.itemDone("完成：" + label + " " + version.getVersion());
+            }
+            catch (Exception e) {
+                ++summary.failed;
+                summary.failures.add(label + " " + version.getVersion() + "：" + e.getMessage());
+                log.info("[software-download] 下载失败: version={}, error={}", (Object)version.getVersion(), (Object)e.getMessage());
+                if (versions.size() <= 1) {
+                    continue;
                 }
+                ctx.itemDone("失败：" + label + " " + version.getVersion());
             }
-            ctx.result(summary.toJson());
-            this.eventService.publishCatalog("download");
-            if (summary.succeeded == 0 && summary.failed > 0) {
-                throw new IllegalStateException("\u4e0b\u8f7d\u5931\u8d25\uff1a" + String.join("\uff1b", summary.failures));
-            }
-        });
+        }
+        ctx.result(summary.toJson());
+        this.eventService.publishCatalog("download");
+        if (summary.succeeded == 0 && summary.failed > 0) {
+            throw new IllegalStateException("下载失败：" + String.join("；", summary.failures));
+        }
     }
 
     @Transactional(rollbackFor={Exception.class})
@@ -480,12 +624,83 @@ public class SoftwareCatalogService {
     public boolean deleteVersion(Long versionId) {
         SwVersion version = (SwVersion)this.versionMapper.selectById(versionId);
         if (version == null) {
-            throw new IllegalArgumentException("\u7248\u672c\u4e0d\u5b58\u5728: " + versionId);
+            throw new IllegalArgumentException("版本不存在: " + versionId);
         }
         this.versionMapper.deleteById(versionId);
         this.refreshSoftwareLatest(version.getSoftwareId());
         this.eventService.publishCatalog("version-delete");
         return true;
+    }
+
+    /**
+     * 批量删除已下载文件（只删落盘文件，保留版本记录）。
+     *
+     * @param versionIds 版本主键集合
+     * @return 实际清掉文件状态的行数
+     */
+    @Transactional(rollbackFor={Exception.class})
+    public int deleteVersionFiles(List<Long> versionIds) {
+        if (versionIds == null || versionIds.isEmpty()) {
+            return 0;
+        }
+        int affected = 0;
+        Set<Long> touched = new HashSet<>();
+        for (Long versionId : versionIds) {
+            SwVersion version = (SwVersion)this.versionMapper.selectById(versionId);
+            if (version == null) {
+                continue;
+            }
+            if (version.getFilePath() != null && !version.getFilePath().isBlank()) {
+                try {
+                    Files.deleteIfExists(Path.of(version.getFilePath(), new String[0]));
+                } catch (IOException e) {
+                    throw new IllegalStateException("删除文件失败: " + e.getMessage());
+                }
+                version.setDownloaded(0);
+                version.setFilePath(null);
+                this.versionMapper.updateById(version);
+                touched.add(version.getSoftwareId());
+                ++affected;
+            }
+        }
+        for (Long softwareId : touched) {
+            this.refreshSoftwareLatest(softwareId);
+        }
+        if (affected > 0) {
+            this.eventService.publishCatalog("version-file-delete-batch");
+        }
+        return affected;
+    }
+
+    /**
+     * 批量删除版本记录（只删记录，不动落盘文件；需删文件请先批量删文件）。
+     *
+     * @param versionIds 版本主键集合
+     * @return 实际删除行数
+     */
+    @Transactional(rollbackFor={Exception.class})
+    public int deleteVersions(List<Long> versionIds) {
+        if (versionIds == null || versionIds.isEmpty()) {
+            return 0;
+        }
+        Set<Long> touched = new HashSet<>();
+        int affected = 0;
+        for (Long versionId : versionIds) {
+            SwVersion version = (SwVersion)this.versionMapper.selectById(versionId);
+            if (version == null) {
+                continue;
+            }
+            touched.add(version.getSoftwareId());
+            this.versionMapper.deleteById(versionId);
+            ++affected;
+        }
+        for (Long softwareId : touched) {
+            this.refreshSoftwareLatest(softwareId);
+        }
+        if (affected > 0) {
+            this.eventService.publishCatalog("version-delete-batch");
+        }
+        return affected;
     }
 
     private int downloadPending(SoftwareJobService.JobContext ctx, List<SwProvider> providers, Long directoryId) throws InterruptedException {

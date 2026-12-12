@@ -10,16 +10,18 @@ import com.chua.starter.account.common.ApiException;
 import com.chua.starter.message.support.mail.MailboxService;
 import com.chua.starter.message.support.mail.SmsTemplateSyncService;
 import com.chua.starter.message.support.template.MessageTemplateService;
-import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.message.support.entity.SysMessageTemplate;
 import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import com.chua.starter.entity.service.SysMessage;
 import com.chua.starter.entity.system.SysMessageLog;
+import com.chua.starter.entity.system.SysMessageRecipient;
 import com.chua.starter.entity.system.SysRole;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserRole;
 import com.chua.starter.message.support.service.SysMessageStationService;
 import com.chua.starter.system.async.MessageLogAsyncWriter;
+import com.chua.starter.system.mapper.SysMessageRecipientMapper;
 import com.chua.starter.system.mapper.SysRoleMapper;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.system.mapper.SysUserRoleMapper;
@@ -182,11 +184,11 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
         if (CollectionUtils_isEmpty(request.target())) {
             return ReturnResult.illegal("接收人不能为空");
         }
-        SysAiChannelMessageTemplate template = accountTemplateService.getById(request.sysMessageTemplateId());
+        SysMessageTemplate template = accountTemplateService.getById(request.sysMessageTemplateId());
         if (null == template) {
             return ReturnResult.error("模板不存在");
         }
-        if (!Boolean.TRUE.equals(template.getTemplateEnabled())) {
+        if (!Integer.valueOf(1).equals(template.getSysMessageTemplateStatus())) {
             return ReturnResult.error("模板已停用");
         }
         return doSendByTemplate(template, request.target(), request.subject(), request.params());
@@ -200,15 +202,15 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
         if (null == request || StringUtils.isBlank(request.templateCode())) {
             return ReturnResult.illegal("模板编码不能为空");
         }
-        SysAiChannelMessageTemplate template = accountTemplateService.findByCode(request.templateCode().trim());
+        SysMessageTemplate template = accountTemplateService.findByCode(request.templateCode().trim());
         if (null == template) {
             return ReturnResult.error("模板不存在");
         }
-        if (!Boolean.TRUE.equals(template.getTemplateEnabled())) {
+        if (!Integer.valueOf(1).equals(template.getSysMessageTemplateStatus())) {
             return ReturnResult.error("模板已停用");
         }
         // 解析接收人：角色解析 + 手工兜底合并去重
-        String channel = trimToNull(template.getTemplateKind());
+        String channel = trimToNull(template.getSysMessageChannel());
         List<String> targets = resolveRecipients(channel, request.roleKeys(), request.targets(), request.target());
         if (CollectionUtils_isEmpty(targets)) {
             return ReturnResult.illegal("未解析到有效接收人(请选择角色或填写接收人)");
@@ -340,11 +342,11 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
      * @param params         模板变量
      * @return 每个接收人的发送结果
      */
-    private ReturnResult<List<MessageResponse>> doSendByTemplate(SysAiChannelMessageTemplate template,
+    private ReturnResult<List<MessageResponse>> doSendByTemplate(SysMessageTemplate template,
                                                                   List<String> targets,
                                                                   String overrideSubject,
                                                                   Map<String, Object> params) {
-        String channel = trimToNull(template.getTemplateKind());
+        String channel = trimToNull(template.getSysMessageChannel());
         if (null == channel) {
             return ReturnResult.error("模板未配置渠道");
         }
@@ -358,7 +360,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
             }
         } else if (CHANNEL_SMS.equalsIgnoreCase(channel)) {
             // 运营商模板码即模板库编码（同步来源即运营商码）
-            externalTemplateId = trimToNull(template.getTemplateCode());
+            externalTemplateId = trimToNull(template.getSysMessageExternalCode() == null
+                    ? template.getSysMessageTemplateCode() : template.getSysMessageExternalCode());
             if (null == externalTemplateId) {
                 return ReturnResult.error("短信模板必须配置外部运营商模板码");
             }
@@ -374,11 +377,11 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
             return ReturnResult.error("消息渠道初始化失败: " + channel);
         }
 
-        String subjectTemplate = StringUtils.isNotBlank(overrideSubject) ? overrideSubject : template.getTemplateSubject();
+        String subjectTemplate = StringUtils.isNotBlank(overrideSubject) ? overrideSubject : template.getSysMessageTemplateTitle();
         // 注入内置变量(日期/时间)后按模板库口径整体渲染一次
         Map<String, Object> renderParams = injectBuiltInVars(params);
         Map<String, Object> rendered = accountTemplateService.render(channel, subjectTemplate,
-                template.getTemplateContent(), renderParams);
+                template.getSysMessageTemplateContent(), renderParams);
         String subject = String.valueOf(rendered.get("subject"));
         String content = String.valueOf(rendered.get("content"));
         // 先在站内消息中心留痕并取得消息ID，再逐接收人发送并写送达记录
@@ -450,7 +453,7 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
      * @param content  渲染后内容
      * @return 站内消息记录，写入失败时返回 null
      */
-    private SysMessage recordPlatformMessage(SysAiChannelMessageTemplate template, String channel,
+    private SysMessage recordPlatformMessage(SysMessageTemplate template, String channel,
                                              String subject, String content) {
         try {
             SysMessage message = new SysMessage();
@@ -466,8 +469,8 @@ public class SysMessagePushServiceImpl implements SysMessagePushService {
             message.setSysMessageSendTime(LocalDateTime.now());
             message.setSysMessageStatus(SysMessage.Status.SENT);
             message.setSysMessageBizType("message:" + channel.toLowerCase());
-            message.setSysMessageBizId(template.getTemplateId() == null
-                    ? null : String.valueOf(template.getTemplateId()));
+            message.setSysMessageBizId(template.getSysMessageTemplateId() == null
+                    ? null : String.valueOf(template.getSysMessageTemplateId()));
             sysMessageService.save(message);
             return message;
         } catch (Exception e) {

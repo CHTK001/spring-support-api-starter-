@@ -196,16 +196,33 @@ public class SoftwareJobService {
 
     /**
      * 按历史 params 重建可重放计划（进程重启后内存注册表为空时用）。
-     * 凭 params 里的关键参数把任务还原成等价执行；还原不了的类型明确拒绝，不静默跑错。
+     * 凭 params 里的关键参数把任务还原成等价执行；还原不了时明确拒绝，不静默跑错。
      */
     private JobPlan planFromParams(SwJob source) {
-        String type = source.getType();
-        String params = source.getParams() == null ? "{}" : source.getParams();
-        if ("scan".equals(type)) {
-            Long directoryId = longParam(params, "directoryId");
-            return new JobPlan(type, source.getTitle(), params, null);
+        JobPlan rebuilt = rebuildFromParams(source);
+        if (rebuilt != null) {
+            return rebuilt;
         }
         throw new IllegalStateException("该任务无法自动重试（缺少执行计划），请重新提交");
+    }
+
+    /** 计划重建钩子：由业务服务按 type+params 重建执行体（JobService 本身不知道业务）。 */
+    private volatile java.util.function.Function<SwJob, JobPlan> planRebuilder;
+
+    public void setPlanRebuilder(java.util.function.Function<SwJob, JobPlan> rebuilder) {
+        this.planRebuilder = rebuilder;
+    }
+
+    JobPlan rebuildFromParams(SwJob source) {
+        java.util.function.Function<SwJob, JobPlan> rebuilder = this.planRebuilder;
+        if (rebuilder == null) {
+            return null;
+        }
+        try {
+            return rebuilder.apply(source);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     private static Long longParam(String json, String key) {
@@ -305,6 +322,13 @@ public class SoftwareJobService {
         Long jobId = jobRow.getId();
         JobPlan plan = this.plans.get(jobId);
         if (plan == null) {
+            // 进程重启后内存计划丢失时按 params 重建（重试链与历史任务共用同一重建口）。
+            plan = rebuildFromParams(jobRow);
+            if (plan != null) {
+                this.plans.put(jobId, plan);
+            }
+        }
+        if (plan == null || plan.work() == null) {
             return TaskResult.failed("任务计划已丢失，无法执行（进程重启后未重放的任务）");
         }
         JobContext ctx = new JobContext(this, jobRow, context);

@@ -5,6 +5,7 @@ import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import com.chua.starter.software.dto.DownloadRequest;
+import com.chua.starter.software.dto.VersionBatchRequest;
 import com.chua.starter.software.dto.VersionQuery;
 import com.chua.starter.software.entity.SwJob;
 import com.chua.starter.software.entity.SwVersion;
@@ -44,6 +45,18 @@ public class SoftwareVersionController {
     @DeleteMapping(value={"/{id}/file"})
     public ReturnResult<Boolean> deleteFile(@PathVariable Long id) {
         return ReturnResult.ok(this.catalogService.deleteVersionFile(id));
+    }
+
+    @Operation(summary="批量删除已下载的版本文件")
+    @PostMapping(value={"/batch-delete-files"})
+    public ReturnResult<Integer> deleteFiles(@RequestBody VersionBatchRequest request) {
+        return ReturnResult.ok(this.catalogService.deleteVersionFiles(request.versionIds()));
+    }
+
+    @Operation(summary="批量删除版本记录")
+    @PostMapping(value={"/batch-delete"})
+    public ReturnResult<Integer> deleteBatch(@RequestBody VersionBatchRequest request) {
+        return ReturnResult.ok(this.catalogService.deleteVersions(request.versionIds()));
     }
 
     @Operation(summary="\u5220\u9664\u7248\u672c\u8bb0\u5f55")

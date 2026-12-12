@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.account.common.ApiException;
 import com.chua.starter.message.support.template.MessageTemplateService;
-import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.message.support.entity.SysMessageTemplate;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.system.pojo.message.MessageTemplateVO;
 import com.chua.starter.system.pojo.message.TemplatePreviewRequest;
@@ -83,7 +83,7 @@ public class SysMessageTemplateServiceImpl implements SysMessageTemplateService 
             return ReturnResult.illegal("新增模板不能携带模板ID");
         }
         try {
-            SysAiChannelMessageTemplate saved = accountMessageTemplateService.save(template.toAccountTemplate());
+            SysMessageTemplate saved = accountMessageTemplateService.save(template.toAccountTemplate());
             return ReturnResult.ok(MessageTemplateVO.from(saved));
         } catch (ApiException e) {
             return ReturnResult.error(e.getMessage());
@@ -120,16 +120,16 @@ public class SysMessageTemplateServiceImpl implements SysMessageTemplateService 
         if (null == request || !isTextPresent(request.sysMessageTemplateId())) {
             return ReturnResult.illegal("模板ID不能为空");
         }
-        SysAiChannelMessageTemplate template = accountMessageTemplateService.getById(request.sysMessageTemplateId());
+        SysMessageTemplate template = accountMessageTemplateService.getById(request.sysMessageTemplateId());
         if (null == template) {
             return ReturnResult.error("模板不存在");
         }
-        Map<String, Object> rendered = accountMessageTemplateService.render(template.getTemplateKind(),
-                template.getTemplateSubject(), template.getTemplateContent(), withBuiltInVars(request.params()));
+        Map<String, Object> rendered = accountMessageTemplateService.render(template.getSysMessageChannel(),
+                template.getSysMessageTemplateTitle(), template.getSysMessageTemplateContent(), withBuiltInVars(request.params()));
         @SuppressWarnings("unchecked")
         List<String> unresolvedParams = (List<String>) rendered.get("missing");
         TemplatePreviewResponse response = new TemplatePreviewResponse(
-                template.getTemplateId() == null ? null : String.valueOf(template.getTemplateId()),
+                template.getSysMessageTemplateId() == null ? null : String.valueOf(template.getSysMessageTemplateId()),
                 (String) rendered.get("subject"),
                 (String) rendered.get("content"),
                 unresolvedParams,
@@ -143,7 +143,7 @@ public class SysMessageTemplateServiceImpl implements SysMessageTemplateService 
         if (null == templateCode || templateCode.isBlank()) {
             return null;
         }
-        SysAiChannelMessageTemplate template = accountMessageTemplateService.findByCode(templateCode.trim());
+        SysMessageTemplate template = accountMessageTemplateService.findByCode(templateCode.trim());
         if (null == template) {
             return null;
         }
@@ -151,8 +151,8 @@ public class SysMessageTemplateServiceImpl implements SysMessageTemplateService 
         if (null != variables) {
             vars.putAll(variables);
         }
-        Map<String, Object> rendered = accountMessageTemplateService.render(template.getTemplateKind(),
-                template.getTemplateSubject(), template.getTemplateContent(), vars);
+        Map<String, Object> rendered = accountMessageTemplateService.render(template.getSysMessageChannel(),
+                template.getSysMessageTemplateTitle(), template.getSysMessageTemplateContent(), vars);
         return new String[]{String.valueOf(rendered.get("subject")), String.valueOf(rendered.get("content"))};
     }
 

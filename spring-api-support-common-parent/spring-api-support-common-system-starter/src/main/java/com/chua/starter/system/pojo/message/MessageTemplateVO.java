@@ -1,6 +1,6 @@
 package com.chua.starter.system.pojo.message;
 
-import com.chua.starter.message.support.template.store.SysAiChannelMessageTemplate;
+import com.chua.starter.message.support.entity.SysMessageTemplate;
 import com.chua.starter.system.validator.group.AddGroup;
 import com.chua.starter.system.validator.group.UpdateGroup;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -97,24 +97,26 @@ public record MessageTemplateVO(
      * @param template 模板库实体
      * @return 视图对象；入参为空返回 {@code null}
      */
-    public static MessageTemplateVO from(SysAiChannelMessageTemplate template) {
+    public static MessageTemplateVO from(SysMessageTemplate template) {
         if (template == null) {
             return null;
         }
         return new MessageTemplateVO(
-                template.getTemplateId() == null ? null : String.valueOf(template.getTemplateId()),
-                template.getTemplateCode(),
-                template.getTemplateName(),
-                template.getTemplateSubject(),
-                template.getTemplateContent(),
-                template.getTemplateKind(),
-                "text",
-                null,
-                template.getTemplateSortOrder(),
-                null,
-                template.getTemplateEnabled() == null || template.getTemplateEnabled() ? 1 : 0,
-                template.getTemplateCode(),
-                template.getTemplateVariables()
+                template.getSysMessageTemplateId() == null ? null : String.valueOf(template.getSysMessageTemplateId()),
+                template.getSysMessageTemplateCode(),
+                template.getSysMessageTemplateName(),
+                template.getSysMessageTemplateTitle(),
+                template.getSysMessageTemplateContent(),
+                template.getSysMessageChannel(),
+                template.getSysMessageTemplateType(),
+                template.getSysMessageTemplateCallbackUrl(),
+                template.getSysMessageTemplateSort(),
+                template.getSysMessageTemplateRemark(),
+                template.getSysMessageTemplateStatus(),
+                template.getSysMessageExternalCode() == null
+                        ? template.getSysMessageTemplateCode() : template.getSysMessageExternalCode(),
+                template.getSysMessageParamSchema() == null
+                        ? template.getSysMessageTemplateVariables() : template.getSysMessageParamSchema()
         );
     }
 
@@ -123,17 +125,21 @@ public record MessageTemplateVO(
      *
      * @return 模板库实体
      */
-    public SysAiChannelMessageTemplate toAccountTemplate() {
-        SysAiChannelMessageTemplate target = new SysAiChannelMessageTemplate();
-        target.setTemplateId(parseId(sysMessageTemplateId));
-        target.setTemplateKind(sysMessageChannel);
-        target.setTemplateCode(sysMessageTemplateCode);
-        target.setTemplateName(sysMessageTemplateName);
-        target.setTemplateSubject(sysMessageTemplateTitle);
-        target.setTemplateContent(sysMessageTemplateContent);
-        target.setTemplateEnabled(sysMessageTemplateStatus == null || sysMessageTemplateStatus != 0);
-        target.setTemplateSortOrder(sysMessageTemplateSort == null ? 0 : sysMessageTemplateSort);
-        target.setTemplateVariables(sysMessageParamSchema);
+    public SysMessageTemplate toAccountTemplate() {
+        SysMessageTemplate target = new SysMessageTemplate();
+        target.setSysMessageTemplateId(parseId(sysMessageTemplateId));
+        target.setSysMessageChannel(sysMessageChannel);
+        target.setSysMessageTemplateCode(sysMessageTemplateCode);
+        target.setSysMessageTemplateName(sysMessageTemplateName);
+        target.setSysMessageTemplateTitle(sysMessageTemplateTitle);
+        target.setSysMessageTemplateContent(sysMessageTemplateContent);
+        target.setSysMessageTemplateType(sysMessageTemplateType);
+        target.setSysMessageTemplateCallbackUrl(sysMessageTemplateCallbackUrl);
+        target.setSysMessageTemplateStatus(sysMessageTemplateStatus == null ? 1 : sysMessageTemplateStatus);
+        target.setSysMessageTemplateSort(sysMessageTemplateSort == null ? 0 : sysMessageTemplateSort);
+        target.setSysMessageTemplateRemark(sysMessageTemplateRemark);
+        target.setSysMessageExternalCode(sysMessageExternalCode);
+        target.setSysMessageParamSchema(sysMessageParamSchema);
         return target;
     }
 

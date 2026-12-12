@@ -43,6 +43,12 @@ public class SoftwareJobController {
         return ReturnResult.ok(this.jobService.cancel(id));
     }
 
+    @Operation(summary="重试任务")
+    @PostMapping(value={"/{id}/retry"})
+    public ReturnResult<SwJob> retry(@PathVariable Long id) {
+        return ReturnResult.ok(this.jobService.retry(id));
+    }
+
     @Operation(summary="\u5220\u9664\u4efb\u52a1\u8bb0\u5f55")
     @DeleteMapping(value={"/{id}"})
     public ReturnResult<Boolean> delete(@PathVariable Long id) {

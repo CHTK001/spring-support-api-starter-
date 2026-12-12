@@ -120,30 +120,98 @@ public class SoftwareDirectoryService {
 
     public SwJob scanAsync(SoftwareJobService jobService, Long directoryId) {
         SwDirectory dir = this.require(directoryId);
-        String title = "\u626b\u63cf\u76ee\u5f55\uff1a" + dir.getName();
-        return jobService.submit("scan", title, "{\"directoryId\":" + dir.getId() + "}", ctx -> this.scanOne(ctx, dir));
+        String title = "扫描目录：" + dir.getName();
+        return jobService.submitPlan(new SoftwareJobService.JobPlan("scan", title, "{\"directoryId\":" + dir.getId() + "}", ctx -> this.scanOne(ctx, dir)));
+    }
+
+    /** 按历史扫描任务 params 重建计划（进程重启后内存计划丢失时用）。 */
+    SoftwareJobService.JobPlan rebuildScanPlan(SwJob source) {
+        if (source == null || !"scan".equals(source.getType())) {
+            return null;
+        }
+        String params = source.getParams() == null ? "{}" : source.getParams();
+        Long directoryId = scanLongParam(params, "directoryId");
+        if (directoryId == null) {
+            // scan-all：params 为 {"directoryId":null}，重放为全部已启用目录扫描
+            List<SwDirectory> dirs = this.listEnabled();
+            return new SoftwareJobService.JobPlan("scan", source.getTitle(), params, ctx -> {
+                ctx.setTotal(dirs.size());
+                ScanSummary summary = new ScanSummary();
+                for (SwDirectory dir : dirs) {
+                    ctx.checkCancelled();
+                    ctx.step("扫描：" + dir.getName());
+                    try {
+                        summary.add(this.scanOne(ctx, dir));
+                    } catch (Exception e) {
+                        ++summary.failed;
+                        ctx.note("扫描失败：" + dir.getName() + " - " + e.getMessage());
+                    }
+                }
+                ctx.result(summary.toJson());
+                this.eventService.publishCatalog("scan-all");
+            });
+        }
+        SwDirectory dir = this.get(directoryId);
+        if (dir == null) {
+            return null;
+        }
+        return new SoftwareJobService.JobPlan("scan", source.getTitle(), params, ctx -> this.scanOne(ctx, dir));
+    }
+
+    private static Long scanLongParam(String json, String key) {
+        if (json == null) {
+            return null;
+        }
+        String needle = "\"" + key + "\"";
+        int at = json.indexOf(needle);
+        if (at < 0) {
+            return null;
+        }
+        int colon = json.indexOf(':', at + needle.length());
+        if (colon < 0) {
+            return null;
+        }
+        int start = colon + 1;
+        while (start < json.length() && (json.charAt(start) == ' ' || json.charAt(start) == '\t')) {
+            start++;
+        }
+        if (json.startsWith("null", start)) {
+            return null;
+        }
+        int end = start;
+        while (end < json.length() && (Character.isDigit(json.charAt(end)) || json.charAt(end) == '-')) {
+            end++;
+        }
+        if (end <= start) {
+            return null;
+        }
+        try {
+            return Long.parseLong(json.substring(start, end));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     public SwJob scanAllAsync(SoftwareJobService jobService) {
         List<SwDirectory> dirs = this.listEnabled();
-        String title = "\u626b\u63cf\u5168\u90e8\u76ee\u5f55\uff08" + dirs.size() + " \u4e2a\uff09";
-        return jobService.submit("scan", title, "{\"directoryId\":null}", ctx -> {
+        String title = "扫描全部目录（" + dirs.size() + " 个）";
+        return jobService.submitPlan(new SoftwareJobService.JobPlan("scan", title, "{\"directoryId\":null}", ctx -> {
             ctx.setTotal(dirs.size());
             ScanSummary summary = new ScanSummary();
             for (SwDirectory dir : dirs) {
                 ctx.checkCancelled();
-                ctx.step("\u626b\u63cf\uff1a" + dir.getName());
+                ctx.step("扫描：" + dir.getName());
                 try {
                     summary.add(this.scanOne(ctx, dir));
                 }
                 catch (Exception e) {
                     ++summary.failed;
-                    ctx.note("\u626b\u63cf\u5931\u8d25\uff1a" + dir.getName() + " - " + e.getMessage());
+                    ctx.note("扫描失败：" + dir.getName() + " - " + e.getMessage());
                 }
             }
             ctx.result(summary.toJson());
             this.eventService.publishCatalog("scan-all");
-        });
+        }));
     }
 
     public ScanSummary scanOne(SoftwareJobService.JobContext ctx, SwDirectory dir) throws IOException, InterruptedException {
