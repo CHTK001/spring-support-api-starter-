@@ -108,7 +108,10 @@ public class WebhookMessagePush implements MessagePush {
         headers.put("Content-Type", "application/json;charset=UTF-8");
         String secret = extra == null ? null : asString(extra.get("secret"));
         if (StringUtils.isNotBlank(secret)) {
-            headers.put(SIGNATURE_HEADER, "sha256=" + hmacSha256Hex(secret, payload));
+            String signature = hmacSha256Hex(secret, payload);
+            if (signature != null) {
+                headers.put(SIGNATURE_HEADER, "sha256=" + signature);
+            }
         }
         try {
             HttpResponse<String> response = ChannelHttp.postRaw(url, payload, headers,
@@ -198,17 +201,21 @@ public class WebhookMessagePush implements MessagePush {
     }
 
     /**
-     * 计算 HMAC-SHA256 十六进制摘要。
+     * 计算 HMAC-SHA256 十六进制摘要；算法不可用时返回 {@code null}（不中断投递）。
      *
      * @param secret  密钥
      * @param payload 载荷
-     * @return 十六进制摘要
-     * @throws Exception 算法不可用
+     * @return 十六进制摘要；计算失败返回 {@code null}
      */
-    private String hmacSha256Hex(String secret, String payload) throws Exception {
-        Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-        return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+    private String hmacSha256Hex(String secret, String payload) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            log.warn("[message] webhook 签名计算失败，将不带签名投递: {}", e.getMessage());
+            return null;
+        }
     }
 
     /**

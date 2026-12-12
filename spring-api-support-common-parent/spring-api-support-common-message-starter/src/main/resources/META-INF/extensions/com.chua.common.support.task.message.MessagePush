@@ -1,2 +1,4 @@
 station=com.chua.starter.message.support.push.StationMessagePush
 dispatcher=com.chua.starter.message.support.push.DispatcherMessagePush
+socket=com.chua.starter.message.support.push.SocketMessagePush
+hook=com.chua.starter.message.support.push.WebhookMessagePush
