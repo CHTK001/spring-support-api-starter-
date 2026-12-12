@@ -8,7 +8,7 @@ import java.util.Objects;
  * 验证码下发结果
  *
  * @param maskedTarget  脱敏后的投递目标，供前端提示"已发往何处"
- * @param expireSeconds 验证码剩余有效秒数
+ * @param expireSeconds 验证码剩余有效秒数；{@code 0} 表示永久有效（使用后即失效）
  * @param intervalSeconds 再次下发间隔秒数，用于前端倒计时
  * @param codeLength 本次数字验证码长度
  * @author CH

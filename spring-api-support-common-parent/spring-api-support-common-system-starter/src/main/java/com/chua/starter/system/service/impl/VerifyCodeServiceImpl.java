@@ -95,18 +95,25 @@ public class VerifyCodeServiceImpl implements VerifyCodeService {
             // 永不过期的限频占位，永久阻塞该目标的后续发码。租约到期后 CAS 会失败，
             // 迟到的渠道回执也不能覆盖新的验证码状态。
             String code = randomCode(letters);
-            provider.send(new VerifyCodeMessage(normalized, bizType, code,
-                    Math.toIntExact(properties.ttl().toSeconds())));
+            // permanent 时码不设 TTL（null）：永不过期、校验成功即删（verify 内 matches 分支写 null）。
+            Duration codeTtl = properties.permanent() ? null : properties.ttl();
+            int expireSeconds = properties.permanent() ? 0 : Math.toIntExact(properties.ttl().toSeconds());
+            provider.send(new VerifyCodeMessage(normalized, bizType, code, expireSeconds));
             if (!engine.compareAndSet(limitKey, reservation, reservation, properties.sendInterval())) {
                 return ReturnResult.error("验证码发送处理超时，请重新获取");
             }
             String state = reservation + ":" + code + ":0";
-            published = engine.compareAndSet(codeKey, pending, state, properties.ttl());
+            published = engine.compareAndSet(codeKey, pending, state, codeTtl);
             if (!published) {
                 return ReturnResult.error("验证码发送处理超时，请重新获取");
             }
+            if (properties.permanent()) {
+                // CAS 的 null ttl 表示保留原有效期（占位租约），永久模式须再以无 TTL 写入清除过期；
+                // 值不变、仅去 TTL，窗口内校验读到状态值比对即可，不改变原子性结论。
+                engine.put(codeKey, state);
+            }
             return ReturnResult.ok(new VerifyCodeSentVO(mask(normalized),
-                    Math.toIntExact(properties.ttl().toSeconds()),
+                    expireSeconds,
                     Math.toIntExact(properties.sendInterval().toSeconds()), properties.length()));
         } catch (Exception e) {
             // 不把渠道异常原文回传或写日志，避免 SDK 异常包含短信正文与明文验证码。

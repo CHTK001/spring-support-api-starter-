@@ -12,8 +12,11 @@ package com.chua.starter.system.support.verify;
  */
 public record VerifyCodeMessage(String target, String bizType, String code, int expireSeconds) {
 
-    /** @return 与真实有效期一致的文案，不将不足一分钟的期限显示为一分钟 */
+    /** @return 与真实有效期一致的文案，不将不足一分钟的期限显示为一分钟；{@code expireSeconds <= 0} 表示永久有效（用后即失效） */
     public String validityText() {
+        if (expireSeconds <= 0) {
+            return "长期有效（使用后即失效）";
+        }
         return expireSeconds % 60 == 0 ? (expireSeconds / 60) + "分钟" : expireSeconds + "秒";
     }
 }

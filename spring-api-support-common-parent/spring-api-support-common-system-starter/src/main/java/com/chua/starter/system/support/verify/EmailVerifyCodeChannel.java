@@ -96,7 +96,7 @@ public class EmailVerifyCodeChannel implements VerifyCodeChannel {
      * @return 正文
      */
     private String buildContent(VerifyCodeMessage message) {
-        return "您的验证码是：" + message.code() + "，" + message.validityText() + "内有效。"
+        return "您的验证码是：" + message.code() + "，" + message.validityText() + "。"
                 + "若非本人操作，请忽略本邮件并尽快修改账号密码。";
     }
 }
