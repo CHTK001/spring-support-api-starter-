@@ -7,7 +7,7 @@ import com.chua.common.support.task.message.MessagePush;
 import com.chua.common.support.task.message.MessageRequest;
 import com.chua.common.support.task.message.MessageResponse;
 import com.chua.starter.account.common.ApiException;
-import com.chua.starter.message.support.mail.MailboxService;
+import com.chua.starter.email.support.mail.MailboxService;
 import com.chua.starter.message.support.mail.SmsTemplateSyncService;
 import com.chua.starter.message.support.template.MessageTemplateService;
 import com.chua.starter.message.support.entity.SysMessageTemplate;
