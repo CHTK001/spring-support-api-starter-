@@ -454,13 +454,13 @@ public class SysLoginServiceImpl implements SysLoginService {
         }
         log.info("本地登录成功: user={}", user.getSysUserUsername());
 
-        // 更新最后登录时间和IP
+        // 更新最后登录时间和IP：只写这三列。整行 updateById 会把实体默认值
+        // （如 email_verified=0）一并落库，登录后邮箱验证结论会被清零（实测缺陷）。
         try {
-            SysUser updateUser = new SysUser();
-            updateUser.setSysUserId(user.getSysUserId());
-            updateUser.setSysUserLastLoginTime(LocalDateTime.now());
-            updateUser.setSysUserLastLoginIp("127.0.0.1");
-            simpleSysUserService.updateById(updateUser);
+            simpleSysUserService.update(com.baomidou.mybatisplus.core.toolkit.Wrappers.<SysUser>lambdaUpdate()
+                    .eq(SysUser::getSysUserId, user.getSysUserId())
+                    .set(SysUser::getSysUserLastLoginTime, java.time.LocalDateTime.now())
+                    .set(SysUser::getSysUserLastLoginIp, "127.0.0.1"));
         } catch (Exception e) {
             log.warn("更新最后登录信息失败: {}", e.getMessage());
         }
