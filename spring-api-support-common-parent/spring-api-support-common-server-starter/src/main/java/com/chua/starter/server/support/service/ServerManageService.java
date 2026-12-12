@@ -67,6 +67,17 @@ public interface ServerManageService {
     ReturnResult<ServerNodeView> detail(Long id);
 
     /**
+     * 签发串口 Client 短时票据（仅 com/com-proxy 节点，登录态管理端调用）。
+     *
+     * <p>返回 {@code ticket/expiresAt/wsPath}：票据 120s 有效，签名密钥不外传，
+     * 前端拼 {@code ws://host:port/client?nodeId=&ticket=} 连接，过期由前端自动重签。</p>
+     *
+     * @param id 节点 标识
+     * @return 票据视图
+     */
+    ReturnResult<Map<String, Object>> comTicket(Long id);
+
+    /**
      * 创建节点（启用=1 时立即拉起）。
      *
      * @param request 请求体

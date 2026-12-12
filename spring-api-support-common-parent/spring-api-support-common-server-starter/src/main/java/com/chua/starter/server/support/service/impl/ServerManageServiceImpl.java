@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnCode;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.network.frp.FrpServer;
+import com.chua.common.support.network.com.ComProxyFrames;
 import com.chua.common.support.network.server.Server;
 import com.chua.common.support.network.server.filter.ServerFilter;
 import com.chua.common.support.spi.ServiceProvider;
@@ -173,6 +174,48 @@ public class ServerManageServiceImpl implements ServerManageService {
                 return ReturnResult.error("节点不存在: " + id);
             }
             return ReturnResult.ok(toView(node));
+        } catch (Exception e) {
+            return ReturnResult.error(e.getMessage());
+        }
+    }
+
+    @Override
+    public ReturnResult<Map<String, Object>> comTicket(Long id) {
+        try {
+            MsServerNode node = nodeMapper.selectById(id);
+            if (node == null) {
+                return ReturnResult.error("节点不存在: " + id);
+            }
+            String protocol = node.getProtocol() == null ? "" : node.getProtocol().trim().toLowerCase();
+            boolean isProxy = "com-proxy".equals(protocol);
+            boolean isCom = "com".equals(protocol);
+            if (!isProxy && !isCom) {
+                return ReturnResult.error("仅串口节点（com/com-proxy）可签发票据");
+            }
+            Map<String, Object> config = nodeRegistry.parseConfig(node);
+            String secret;
+            if (isProxy) {
+                Object token = config.get("token");
+                if (token == null || String.valueOf(token).isBlank()) {
+                    return ReturnResult.error("串口代理节点缺少 Agent 令牌，请先在节点配置中填写");
+                }
+                secret = String.valueOf(token).trim();
+            } else {
+                Object device = config.get("device");
+                if (device == null || String.valueOf(device).isBlank()) {
+                    return ReturnResult.error("本机串口节点缺少设备 config.device");
+                }
+                secret = "com:" + id + ":" + String.valueOf(device).trim();
+            }
+            long now = System.currentTimeMillis();
+            String ticket = ComProxyFrames.issueTicket(secret, id, now);
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("ticket", ticket);
+            result.put("expiresAt", now + com.chua.common.support.network.com.ComProxyConfig.CLIENT_TICKET_TTL_MS);
+            result.put("wsPath", "/client?nodeId=" + id + "&ticket=" + ticket);
+            result.put("nodeId", id);
+            result.put("protocol", protocol);
+            return ReturnResult.ok(result);
         } catch (Exception e) {
             return ReturnResult.error(e.getMessage());
         }

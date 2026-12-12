@@ -140,6 +140,18 @@ public class ServerManageController {
     }
 
     /**
+     * 签发串口 Client 短时票据（仅 com/com-proxy 节点）。
+     *
+     * @param id 节点 标识
+     * @return 票据视图（ticket/expiresAt/wsPath）
+     */
+    @Operation(summary = "签发串口 Client 票据", description = "120s 有效；前端拼 wsPath 连接，过期自动重签")
+    @PostMapping("/{id}/com-ticket")
+    public ReturnResult<Map<String, Object>> comTicket(@PathVariable Long id) {
+        return serverManageService.comTicket(id);
+    }
+
+    /**
      * 创建节点。
      *
      * @param request 请求体

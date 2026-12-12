@@ -641,6 +641,7 @@ public class ServerNodeRegistry {
         ComProxyConfig.Builder builder = ComProxyConfig.builder()
                 .host(setting.getHost())
                 .port(setting.getPort())
+                .nodeId(node.getId() == null ? 0L : node.getId())
                 .token(String.valueOf(token).trim());
         Object agentTimeoutMs = config.get("agentTimeoutMs");
         if (agentTimeoutMs != null && !String.valueOf(agentTimeoutMs).isBlank()) {
@@ -686,6 +687,8 @@ public class ServerNodeRegistry {
         applyInt(properties::setFlowControl, config, "flowControl");
         ComServer server = new ComServer(setting, String.valueOf(device).trim(),
                 new SerialConnectionFactory(properties));
+        server.bindTicket(node.getId() == null ? 0L : node.getId(),
+                "com:" + (node.getId() == null ? 0L : node.getId()) + ":" + device);
         attachFilters(server, node, descriptors, setting, managed);
         return server;
     }
