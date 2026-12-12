@@ -123,7 +123,9 @@ public class ChatStreamRegistry {
      * @param sink 本轮输出槽
      */
     public void remove(String sessionId, ChatFrameSink sink) {
-        if (sessionId == null) return;
+        if (sessionId == null) {
+            return;
+        }
         ActiveChat current = active.get(sessionId);
         if (current != null && current.sink() == sink && active.remove(sessionId, current)) {
             interrupters.remove(sessionId);

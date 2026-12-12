@@ -71,8 +71,12 @@ public final class WorkspaceAgentRuntimeStateProvider implements AgentRuntimeSta
             @Override
             public String loadSessionId() throws IOException {
                 Path mapping = PathContainment.requireUnaliased(directory, directory.resolve("native-session"));
-                if (!Files.exists(mapping)) return null;
-                if (Files.size(mapping) > 128) throw new IOException("Native CLI session mapping is invalid");
+                if (!Files.exists(mapping)) {
+                    return null;
+                }
+                if (Files.size(mapping) > 128) {
+                    throw new IOException("Native CLI session mapping is invalid");
+                }
                 return AgentRuntimeStateProvider.requireSessionId(Files.readString(mapping, StandardCharsets.UTF_8).trim());
             }
 
@@ -81,7 +85,9 @@ public final class WorkspaceAgentRuntimeStateProvider implements AgentRuntimeSta
             @Override
             public void saveSessionId(String sessionId) throws IOException {
                 String value = AgentRuntimeStateProvider.requireSessionId(sessionId);
-                if (value == null) throw new IllegalArgumentException("A successful native session UUID is required");
+                if (value == null) {
+                    throw new IllegalArgumentException("A successful native session UUID is required");
+                }
                 Path mapping = PathContainment.requireUnaliased(directory, directory.resolve("native-session"));
                 Path pending = Files.createTempFile(directory, "native-session-", ".pending");
                 try {

@@ -46,7 +46,9 @@ class ChatStreamRegistryTest {
                 new java.util.concurrent.LinkedBlockingQueue<>())) {
             Runnable action = () -> {
                 synchronized (registry.lockFor("session")) {
-                    if (registry.get("session") != null) return;
+                    if (registry.get("session") != null) {
+                        return;
+                    }
                     registry.register("session", "owner", new SseChatFrameSink(new ObjectMapper(), new ByteArrayOutputStream(), null));
                     started.incrementAndGet();
                 }

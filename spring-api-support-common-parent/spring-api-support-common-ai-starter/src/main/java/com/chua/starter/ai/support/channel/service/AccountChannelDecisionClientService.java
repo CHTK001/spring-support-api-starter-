@@ -87,11 +87,15 @@ public class AccountChannelDecisionClientService {
                     .filter(candidate -> isDecisionModelAllowed(p.getProviderId(), candidate.getModel()))
                     .map(com.chua.starter.ai.support.channel.store.SysAccountChannelModel::getModel).toList();
             if (model != null && !model.isBlank() && !isDecisionModelAllowed(p.getProviderId(), model)) {
-                if (enabledModels.isEmpty()) continue;
+                if (enabledModels.isEmpty()) {
+                    continue;
+                }
                 model = null;
             }
             if (model != null && !model.isBlank() && !modelAvailable(p.getProviderId(), model)) {
-                if (enabledModels.isEmpty()) continue;
+                if (enabledModels.isEmpty()) {
+                    continue;
+                }
                 model = null;
             }
             // 未点名默认模型时，如果目录已经物化且所有启用模型都明确为 chat-only，
@@ -157,8 +161,12 @@ public class AccountChannelDecisionClientService {
                 || ((model == null || model.isBlank()) && !hasAllowedModel(providerId))) {
             return null;
         }
-        if (model != null && !model.isBlank() && !modelAvailable(providerId, model)) return null;
-        if (requestedModel != null && !requestedModel.isBlank() && modelService.find(providerId, model) == null) return null;
+        if (model != null && !model.isBlank() && !modelAvailable(providerId, model)) {
+            return null;
+        }
+        if (requestedModel != null && !requestedModel.isBlank() && modelService.find(providerId, model) == null) {
+            return null;
+        }
         List<String> keys = ProviderCredentials.apiKeys(p.getCredentials());
         DecisionsSetting setting = DecisionsSetting.builder()
                 .provider(isDecisionPlatform(p.getPlatform()) ? p.getPlatform().trim().toLowerCase(Locale.ROOT) : "custom")
@@ -335,7 +343,9 @@ public class AccountChannelDecisionClientService {
     private static Map<String, Object> objectMap(Object raw) {
         Map<String, Object> result = new LinkedHashMap<>();
         if (raw instanceof Map<?, ?> values) values.forEach((key, value) -> {
-            if (key != null && value != null) result.put(String.valueOf(key), value);
+            if (key != null && value != null) {
+                result.put(String.valueOf(key), value);
+            }
         });
         return result;
     }

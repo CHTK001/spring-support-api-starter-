@@ -66,10 +66,14 @@ class AccountChannelChatClientServiceTest {
                 SysAccountChannelConnection.class, ChannelHealth.class, ChannelHealthLog.class)) {
             List<String> columns = new ArrayList<>();
             for (var field : entity.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers())) continue;
+                if (Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
                 TableField column = field.getAnnotation(TableField.class);
                 TableId id = field.getAnnotation(TableId.class);
-                if (column == null && id == null) continue;
+                if (column == null && id == null) {
+                    continue;
+                }
                 String name = column == null ? id.value() : column.value();
                 String type = field.getType() == Boolean.class ? "BOOLEAN" : Number.class.isAssignableFrom(field.getType()) ? "BIGINT" : "VARCHAR(10000)";
                 columns.add(name + " " + type);

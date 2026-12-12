@@ -27,7 +27,9 @@ public enum MetricSource {
             return AUTO;
         }
         for (MetricSource value : MetricSource.values()) {
-            if (!value.code.equalsIgnoreCase(code)) continue;
+            if (!value.code.equalsIgnoreCase(code)) {
+                continue;
+            }
             return value;
         }
         return AUTO;

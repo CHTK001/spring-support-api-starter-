@@ -50,7 +50,9 @@ implements SoftwareProvider {
     public Optional<String> resolveDownloadUrl(SoftwareProviderConfig config, String version, SoftwareHttp http) {
         try {
             for (SoftwareVersionInfo info : this.listVersions(config, http)) {
-                if (!info.version().equalsIgnoreCase(version)) continue;
+                if (!info.version().equalsIgnoreCase(version)) {
+                    continue;
+                }
                 return Optional.ofNullable(info.downloadUrl());
             }
         }
@@ -76,11 +78,15 @@ implements SoftwareProvider {
             String releasePrefix = "https://github.com/" + repo + "/releases/download/";
             for (JsonNode release : array) {
                 String tag;
-                if (release.path("draft").asBoolean(false) || (tag = release.path("tag_name").asText("")).isBlank()) continue;
+                if (release.path("draft").asBoolean(false) || (tag = release.path("tag_name").asText("")).isBlank()) {
+                    continue;
+                }
                 String version = FileNameParser.normalize(tag);
                 AssetPicker.Candidate candidate = this.pickAsset(release.path("assets"), config, tag, releasePrefix);
                 String downloadUrl = candidate != null ? candidate.url() : this.templateUrl(config, version);
-                if (downloadUrl == null) continue;
+                if (downloadUrl == null) {
+                    continue;
+                }
                 String fileName = candidate != null ? candidate.name() : null;
                 long size = candidate != null ? candidate.size() : -1L;
                 String sha256 = candidate != null ? this.digestOf(release.path("assets"), candidate.name()) : null;
@@ -109,7 +115,9 @@ implements SoftwareProvider {
         for (String tag : tags) {
             String version = FileNameParser.normalize(tag);
             String downloadUrl = this.templateUrl(config, version);
-            if (downloadUrl == null) continue;
+            if (downloadUrl == null) {
+                continue;
+            }
             out.add(new SoftwareVersionInfo(version, tag, null, downloadUrl, false, null, -1L, null, "github-atom:" + repo));
         }
         return out;
@@ -125,9 +133,13 @@ implements SoftwareProvider {
         ArrayList<AssetPicker.Candidate> candidates = new ArrayList<AssetPicker.Candidate>();
         for (JsonNode asset : assets) {
             String url = asset.path("browser_download_url").asText(null);
-            if (url == null || !url.startsWith(releasePrefix)) continue;
+            if (url == null || !url.startsWith(releasePrefix)) {
+                continue;
+            }
             String name = asset.path("name").asText(GithubReleaseProvider.lastSegment(url));
-            if (!GlobMatcher.anyMatch(config.filePatterns(), name) || !AssetSelector.accepts(name, formats, platform, architecture) || !AssetSelector.accepts(url, formats, platform, architecture)) continue;
+            if (!GlobMatcher.anyMatch(config.filePatterns(), name) || !AssetSelector.accepts(name, formats, platform, architecture) || !AssetSelector.accepts(url, formats, platform, architecture)) {
+                continue;
+            }
             candidates.add(new AssetPicker.Candidate(name, url, asset.path("size").asLong(-1L)));
         }
         AssetPicker.Candidate best = AssetPicker.pick(candidates, formats, platform, architecture);
@@ -142,7 +154,9 @@ implements SoftwareProvider {
             return null;
         }
         for (JsonNode asset : assets) {
-            if (!name.equals(asset.path("name").asText(null))) continue;
+            if (!name.equals(asset.path("name").asText(null))) {
+                continue;
+            }
             String digest = asset.path("digest").asText("");
             if (digest.startsWith("sha256:")) {
                 return digest.substring("sha256:".length());

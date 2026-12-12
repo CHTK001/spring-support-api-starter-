@@ -23,13 +23,17 @@ public final class FileNameParser {
         String lower = base.toLowerCase();
         String platform = null;
         for (String[] entry : PLATFORMS) {
-            if (!FileNameParser.containsToken(lower, entry[0])) continue;
+            if (!FileNameParser.containsToken(lower, entry[0])) {
+                continue;
+            }
             platform = entry[1];
             break;
         }
         String architecture = null;
         for (String[] entry : ARCHITECTURES) {
-            if (!FileNameParser.containsToken(lower, entry[0])) continue;
+            if (!FileNameParser.containsToken(lower, entry[0])) {
+                continue;
+            }
             architecture = entry[1];
             break;
         }

@@ -16,7 +16,9 @@ public final class GlobMatcher {
             return false;
         }
         for (String pattern : patterns) {
-            if (!GlobMatcher.matches(pattern, text)) continue;
+            if (!GlobMatcher.matches(pattern, text)) {
+                continue;
+            }
             return true;
         }
         return false;

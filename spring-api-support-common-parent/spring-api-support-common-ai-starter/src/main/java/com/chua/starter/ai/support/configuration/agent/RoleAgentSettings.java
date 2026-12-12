@@ -42,7 +42,9 @@ public record RoleAgentSettings(String type, String name, String runtimeProvider
      * @return immutable role overrides
      */
     public static RoleAgentSettings from(Map<String, Object> settings) {
-        if (settings == null || settings.isEmpty()) return EMPTY;
+        if (settings == null || settings.isEmpty()) {
+            return EMPTY;
+        }
         Map<String, Object> agent = object(settings.get("agent"), "agent");
         Map<String, Object> strategy = new LinkedHashMap<>();
         mergeObject(strategy, settings.get("agentStrategy"), "agentStrategy");
@@ -56,13 +58,17 @@ public record RoleAgentSettings(String type, String name, String runtimeProvider
         String name = text(agent.get("name"), "agent.name");
         String runtime = text(agent.get("runtime_provider"), "agent.runtime_provider");
         Object runtimeValue = agent.get("runtime");
-        if (runtime == null && runtimeValue instanceof String runtimeText) runtime = text(runtimeText, "agent.runtime");
+        if (runtime == null && runtimeValue instanceof String runtimeText) {
+            runtime = text(runtimeText, "agent.runtime");
+        }
         if (runtime == null && runtimeValue instanceof Map<?, ?> runtimeMap) {
             Map<String, Object> runtimeObject = object(runtimeMap, "agent.runtime");
             runtime = text(runtimeObject.get("provider"), "agent.runtime.provider");
             mergeObject(strategy, runtimeObject.get("strategy"), "agent.runtime.strategy");
         }
-        if (runtime != null) strategy.put("runtime_provider", runtime);
+        if (runtime != null) {
+            strategy.put("runtime_provider", runtime);
+        }
 
         String mode = text(agent.get("mode"), "agent.mode");
         if (mode != null) {
@@ -92,8 +98,12 @@ public record RoleAgentSettings(String type, String name, String runtimeProvider
      * @return parsed role overrides
      */
     public static RoleAgentSettings fromJson(String json) {
-        if (json == null || json.isBlank()) return EMPTY;
-        if (json.length() > 65_536) throw new IllegalArgumentException("角色设置 JSON 超过允许大小");
+        if (json == null || json.isBlank()) {
+            return EMPTY;
+        }
+        if (json.length() > 65_536) {
+            throw new IllegalArgumentException("角色设置 JSON 超过允许大小");
+        }
         try {
             Object parsed = new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, Object.class);
             return from(object(parsed, "settings"));
@@ -158,28 +168,46 @@ public record RoleAgentSettings(String type, String name, String runtimeProvider
 
     private static AgentRuntimeProfile.CapabilitySwitch capability(Map<String, Object> source, String key, String legacy) {
         Object value = source.containsKey(key) ? source.get(key) : legacy == null ? null : source.get(legacy);
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         if (value instanceof String text) {
             String normalized = text.trim().toLowerCase(Locale.ROOT);
-            if (normalized.equals("on") || normalized.equals("true") || normalized.equals("1")) return AgentRuntimeProfile.CapabilitySwitch.ON;
-            if (normalized.equals("off") || normalized.equals("false") || normalized.equals("0")) return AgentRuntimeProfile.CapabilitySwitch.OFF;
-            if (normalized.equals("inherit")) return AgentRuntimeProfile.CapabilitySwitch.INHERIT;
+            if (normalized.equals("on") || normalized.equals("true") || normalized.equals("1")) {
+                return AgentRuntimeProfile.CapabilitySwitch.ON;
+            }
+            if (normalized.equals("off") || normalized.equals("false") || normalized.equals("0")) {
+                return AgentRuntimeProfile.CapabilitySwitch.OFF;
+            }
+            if (normalized.equals("inherit")) {
+                return AgentRuntimeProfile.CapabilitySwitch.INHERIT;
+            }
         }
-        if (value instanceof Boolean flag) return flag ? AgentRuntimeProfile.CapabilitySwitch.ON : AgentRuntimeProfile.CapabilitySwitch.OFF;
+        if (value instanceof Boolean flag) {
+            return flag ? AgentRuntimeProfile.CapabilitySwitch.ON : AgentRuntimeProfile.CapabilitySwitch.OFF;
+        }
         throw new IllegalArgumentException(key + " 必须为 on / off / inherit 或布尔值");
     }
 
     private static List<String> stringList(Map<String, Object> source, String key, String alternate) {
         Object raw = source.containsKey(key) ? source.get(key) : source.get(alternate);
-        if (raw == null) return null;
+        if (raw == null) {
+            return null;
+        }
         List<String> result = new ArrayList<>();
         if (raw instanceof List<?> values) {
             for (Object item : values) {
-                if (!(item instanceof String text) || text.isBlank()) throw new IllegalArgumentException(key + " 必须是非空文本清单");
-                if (!result.contains(text.trim())) result.add(text.trim());
+                if (!(item instanceof String text) || text.isBlank()) {
+                    throw new IllegalArgumentException(key + " 必须是非空文本清单");
+                }
+                if (!result.contains(text.trim())) {
+                    result.add(text.trim());
+                }
             }
         } else if (raw instanceof String text) {
-            for (String item : text.split(",")) if (!item.isBlank() && !result.contains(item.trim())) result.add(item.trim());
+            for (String item : text.split(",")) {
+                if (!item.isBlank() && !result.contains(item.trim())) result.add(item.trim());
+            }
         } else {
             throw new IllegalArgumentException(key + " 必须为数组或逗号分隔文本");
         }
@@ -188,25 +216,39 @@ public record RoleAgentSettings(String type, String name, String runtimeProvider
 
     private static Boolean optionalBoolean(Map<String, Object> source, String key) {
         Object value = source.get(key);
-        if (value == null) return null;
-        if (value instanceof Boolean flag) return flag;
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
         throw new IllegalArgumentException(key + " 必须为布尔值");
     }
 
     private static Integer optionalInteger(Map<String, Object> source, String key) {
         Long value = optionalLong(source, key);
-        if (value == null) return null;
-        if (value > Integer.MAX_VALUE) throw new IllegalArgumentException(key + " 超出 int 范围");
+        if (value == null) {
+            return null;
+        }
+        if (value > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(key + " 超出 int 范围");
+        }
         return value.intValue();
     }
 
     private static Long optionalLong(Map<String, Object> source, String key, String alternate) {
         Object value = source.containsKey(key) ? source.get(key) : source.get(alternate);
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         try {
-            if (!(value instanceof Number) && !(value instanceof String)) throw new NumberFormatException();
+            if (!(value instanceof Number) && !(value instanceof String)) {
+                throw new NumberFormatException();
+            }
             long result = new java.math.BigDecimal(value.toString()).longValueExact();
-            if (result < 0) throw new NumberFormatException();
+            if (result < 0) {
+                throw new NumberFormatException();
+            }
             return result;
         } catch (ArithmeticException | NumberFormatException failure) {
             throw new IllegalArgumentException(key + " 必须为非负整数", failure);
@@ -218,24 +260,36 @@ public record RoleAgentSettings(String type, String name, String runtimeProvider
     }
 
     private static Map<String, Object> object(Object raw, String label) {
-        if (raw == null) return Map.of();
-        if (!(raw instanceof Map<?, ?> map)) throw new IllegalArgumentException(label + " 必须为对象");
+        if (raw == null) {
+            return Map.of();
+        }
+        if (!(raw instanceof Map<?, ?> map)) {
+            throw new IllegalArgumentException(label + " 必须为对象");
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         map.forEach((key, value) -> {
-            if (!(key instanceof String text)) throw new IllegalArgumentException(label + " 包含非文本字段名");
+            if (!(key instanceof String text)) {
+                throw new IllegalArgumentException(label + " 包含非文本字段名");
+            }
             result.put(text, value);
         });
         return result;
     }
 
     private static void mergeObject(Map<String, Object> target, Object raw, String label) {
-        if (raw == null) return;
+        if (raw == null) {
+            return;
+        }
         target.putAll(object(raw, label));
     }
 
     private static String text(Object raw, String label) {
-        if (raw == null) return null;
-        if (!(raw instanceof String value)) throw new IllegalArgumentException(label + " 必须为文本");
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof String value)) {
+            throw new IllegalArgumentException(label + " 必须为文本");
+        }
         return value.isBlank() ? null : value.trim();
     }
 }

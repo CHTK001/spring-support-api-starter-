@@ -103,7 +103,9 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
         Map<String, Object> decisions = object(source, "decision");
         boolean enabled = bool(decisions, "enabled", false);
         String provider = text(decisions, "provider_id");
-        if (enabled && provider == null) throw new IllegalArgumentException("启用 AI 决策前请选择决策渠道");
+        if (enabled && provider == null) {
+            throw new IllegalArgumentException("启用 AI 决策前请选择决策渠道");
+        }
         AgentDecisionConfig decisionConfig = new AgentDecisionConfig(enabled,
                 bool(decisions, "risk_assessment", true), bool(decisions, "decision_tool", false),
                 bool(decisions, "auto_approve_high_risk", false), decimal(decisions, "minimum_confidence", 0.8d));
@@ -113,7 +115,9 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
         Map<String, Object> retry = object(source, "retry");
         long baseDelay = integer(retry, "base_delay_millis", 1000L);
         long maxDelay = integer(retry, "max_delay_millis", 30000L);
-        if (maxDelay < baseDelay) throw new IllegalArgumentException("重试最长等待不能小于基础等待");
+        if (maxDelay < baseDelay) {
+            throw new IllegalArgumentException("重试最长等待不能小于基础等待");
+        }
         String backoff = text(retry, "backoff");
         AgentRetryConfig.BackoffStrategy backoffStrategy = backoff == null
                 ? AgentRetryConfig.BackoffStrategy.EXPONENTIAL
@@ -146,16 +150,26 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
     public Map<String, String> requiredFeatures(AgentMode effectiveMode) {
         Map<String, String> required = new LinkedHashMap<>();
         required.put("mode:" + effectiveMode.name(), "编排模式 " + effectiveMode);
-        if (!shellTool) required.put("shell-control", "关闭命令工具");
+        if (!shellTool) {
+            required.put("shell-control", "关闭命令工具");
+        }
         if (planMaxTask > 0) {
             required.put("planning", "规划工具");
             required.put("plan-task-limit", "规划任务上限");
         }
-        if (retry.maxRetries() > 0) required.put("retry", "失败重试");
-        if (compression.enabled()) required.put("compression", "上下文压缩");
+        if (retry.maxRetries() > 0) {
+            required.put("retry", "失败重试");
+        }
+        if (compression.enabled()) {
+            required.put("compression", "上下文压缩");
+        }
         if (decision.config().enabled()) {
-            if (decision.config().riskAssessment()) required.put("decision-risk", "AI 风险决策");
-            if (decision.config().decisionTool()) required.put("decision-tool", "AI 决策工具");
+            if (decision.config().riskAssessment()) {
+                required.put("decision-risk", "AI 风险决策");
+            }
+            if (decision.config().decisionTool()) {
+                required.put("decision-tool", "AI 决策工具");
+            }
         }
         return required;
     }
@@ -184,22 +198,34 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
         if (!shellTool || !agent.supportedFeatures().contains("native-read-only")) {
             agent.shellTool(shellTool);
         }
-        if (planMaxTask > 0) agent.planMaxTask(planMaxTask);
-        if (agent.supportedFeatures().contains("retry")) agent.retryConfig(retry.config());
-        if (agent.supportedFeatures().contains("compression")) agent.compressionConfig(compression.config());
+        if (planMaxTask > 0) {
+            agent.planMaxTask(planMaxTask);
+        }
+        if (agent.supportedFeatures().contains("retry")) {
+            agent.retryConfig(retry.config());
+        }
+        if (agent.supportedFeatures().contains("compression")) {
+            agent.compressionConfig(compression.config());
+        }
         agent.decisionConfig(decision.config());
     }
 
     /** @param features 已声明能力 @param feature 所需能力 @param label 中文说明 */
     private static void require(Set<String> features, String feature, String label) {
-        if (!features.contains(feature)) throw new IllegalArgumentException("所选 Agent 运行时不支持" + label);
+        if (!features.contains(feature)) {
+            throw new IllegalArgumentException("所选 Agent 运行时不支持" + label);
+        }
     }
 
     /** @param source 对象 @param key 字段 @return 子对象 */
     private static Map<String, Object> object(Map<String, Object> source, String key) {
         Object value = source.get(key);
-        if (value == null) return Map.of();
-        if (!(value instanceof Map<?, ?> map)) throw new IllegalArgumentException(key + " 必须为对象");
+        if (value == null) {
+            return Map.of();
+        }
+        if (!(value instanceof Map<?, ?> map)) {
+            throw new IllegalArgumentException(key + " 必须为对象");
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         map.forEach((field, item) -> result.put(String.valueOf(field), item));
         return result;
@@ -208,27 +234,41 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
     /** @param source 对象 @param key 字段 @return 文本或 null */
     private static String text(Map<String, Object> source, String key) {
         Object value = source.get(key);
-        if (value == null) return null;
-        if (!(value instanceof String text)) throw new IllegalArgumentException(key + " 必须为文本");
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof String text)) {
+            throw new IllegalArgumentException(key + " 必须为文本");
+        }
         return text.isBlank() ? null : text.trim();
     }
 
     /** @param source 对象 @param key 字段 @param fallback 缺省值 @return 布尔值 */
     private static boolean bool(Map<String, Object> source, String key, boolean fallback) {
         Object value = source.get(key);
-        if (value == null) return fallback;
-        if (value instanceof Boolean flag) return flag;
+        if (value == null) {
+            return fallback;
+        }
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
         throw new IllegalArgumentException(key + " 必须为布尔值");
     }
 
     /** @param source 对象 @param key 字段 @param fallback 缺省值 @return 精确非负整数 */
     private static long integer(Map<String, Object> source, String key, long fallback) {
         Object value = source.get(key);
-        if (value == null) return fallback;
+        if (value == null) {
+            return fallback;
+        }
         try {
-            if (!(value instanceof Number) && !(value instanceof String)) throw new NumberFormatException();
+            if (!(value instanceof Number) && !(value instanceof String)) {
+                throw new NumberFormatException();
+            }
             long result = new BigDecimal(value.toString()).longValueExact();
-            if (result < 0) throw new NumberFormatException();
+            if (result < 0) {
+                throw new NumberFormatException();
+            }
             return result;
         } catch (ArithmeticException | NumberFormatException failure) {
             throw new IllegalArgumentException(key + " 必须为非负整数", failure);
@@ -238,14 +278,18 @@ public record AgentExecutionSettings(String runtimeProvider, DecisionSettings de
     /** @param source 对象 @param key 字段 @param fallback 缺省值 @return 非负 int */
     private static int intValue(Map<String, Object> source, String key, int fallback) {
         long value = integer(source, key, fallback);
-        if (value > Integer.MAX_VALUE) throw new IllegalArgumentException(key + " 超出 int 范围");
+        if (value > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(key + " 超出 int 范围");
+        }
         return (int) value;
     }
 
     /** @param source 对象 @param key 字段 @param fallback 缺省值 @return 有限小数 */
     private static double decimal(Map<String, Object> source, String key, double fallback) {
         Object value = source.get(key);
-        if (value == null) return fallback;
+        if (value == null) {
+            return fallback;
+        }
         if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
             throw new IllegalArgumentException(key + " 必须为有限小数");
         }

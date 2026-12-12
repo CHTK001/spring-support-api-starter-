@@ -52,7 +52,9 @@ public final class PackageScanner {
             return false;
         }
         for (Path part : relative) {
-            if (!SKIP_DIRECTORIES.contains(part.toString().toLowerCase())) continue;
+            if (!SKIP_DIRECTORIES.contains(part.toString().toLowerCase())) {
+                continue;
+            }
             return true;
         }
         return false;

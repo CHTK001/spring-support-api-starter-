@@ -52,8 +52,12 @@ public class AiChannelModelDirectoryContributor implements AccountChannelModelDi
     /** 保留 ONNX/GGUF 虚拟供应商在没有渠道行时仍可列目录的语义。 */
     @Override
     public Map<String, Object> fetchVirtual(String providerId) {
-        if (AiChannelModelViewContributor.isOnnxProvider(providerId)) return fetchLocalModelsFromFacade();
-        if (providerId != null && "gguf".equalsIgnoreCase(providerId.trim())) return fetchGgufModelsFromFacade();
+        if (AiChannelModelViewContributor.isOnnxProvider(providerId)) {
+            return fetchLocalModelsFromFacade();
+        }
+        if (providerId != null && "gguf".equalsIgnoreCase(providerId.trim())) {
+            return fetchGgufModelsFromFacade();
+        }
         return null;
     }
 

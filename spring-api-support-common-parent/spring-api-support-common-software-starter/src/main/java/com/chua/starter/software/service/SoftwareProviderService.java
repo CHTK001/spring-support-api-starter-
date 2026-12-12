@@ -46,7 +46,9 @@ public class SoftwareProviderService {
         int inserted = 0;
         for (SwProvider provider : builtin) {
             SwProvider exist = (SwProvider)this.providerMapper.selectOne((Wrappers.<SwProvider>lambdaQuery().eq(SwProvider::getName, (Object)provider.getName())).last("limit 1"));
-            if (exist != null) continue;
+            if (exist != null) {
+                continue;
+            }
             this.providerMapper.insert(provider);
             ++inserted;
         }
@@ -80,11 +82,15 @@ public class SoftwareProviderService {
                 return provider;
             }
             for (String alias : this.readArray(provider.getAliases())) {
-                if (!alias.trim().toLowerCase().equals(normalized)) continue;
+                if (!alias.trim().toLowerCase().equals(normalized)) {
+                    continue;
+                }
                 return provider;
             }
             for (String pattern : this.readArray(provider.getNamePatterns())) {
-                if (!GlobMatcher.matches(pattern, softwareName)) continue;
+                if (!GlobMatcher.matches(pattern, softwareName)) {
+                    continue;
+                }
                 return provider;
             }
         }
@@ -194,7 +200,9 @@ public class SoftwareProviderService {
             for (Map<String, Object> row : rows) {
                 SwProvider provider = new SwProvider();
                 provider.setName(SoftwareProviderService.text(row.get("name")));
-                if (provider.getName() == null || provider.getName().isBlank()) continue;
+                if (provider.getName() == null || provider.getName().isBlank()) {
+                    continue;
+                }
                 provider.setAliases(this.writeArray(row.get("aliases")));
                 provider.setNamePatterns(this.writeArray(row.get("namePatterns")));
                 provider.setFilePatterns(this.writeArray(row.get("filePatterns")));
@@ -247,7 +255,9 @@ public class SoftwareProviderService {
         if (!value.startsWith("[")) {
             ArrayList<String> out = new ArrayList<String>();
             for (String item : value.split("[,;]")) {
-                if (item.isBlank()) continue;
+                if (item.isBlank()) {
+                    continue;
+                }
                 out.add(item.trim());
             }
             return out;

@@ -67,7 +67,9 @@ public final class AgentRuntimeResourceRegistry implements AutoCloseable {
         ResourceKey identity = new ResourceKey(directory.toRealPath(), key, type);
         Entry entry;
         synchronized (this) {
-            if (closed) throw new IOException("Native runtime retention is closed");
+            if (closed) {
+                throw new IOException("Native runtime retention is closed");
+            }
             entry = entries.get(identity);
             if (entry != null) {
                 if (entry.borrowed || entry.disposing) {
@@ -110,7 +112,9 @@ public final class AgentRuntimeResourceRegistry implements AutoCloseable {
 
             @Override
             public void close() {
-                if (!released.compareAndSet(false, true)) return;
+                if (!released.compareAndSet(false, true)) {
+                    return;
+                }
                 boolean dispose = false;
                 synchronized (AgentRuntimeResourceRegistry.this) {
                     if (entries.get(identity) == leased) {
@@ -123,7 +127,9 @@ public final class AgentRuntimeResourceRegistry implements AutoCloseable {
                         }
                     }
                 }
-                if (dispose) dispose(identity, leased);
+                if (dispose) {
+                    dispose(identity, leased);
+                }
             }
         };
     }
@@ -142,7 +148,9 @@ public final class AgentRuntimeResourceRegistry implements AutoCloseable {
                 }
             }
         }
-        for (Map.Entry<ResourceKey, Entry> entry : expired) dispose(entry.getKey(), entry.getValue());
+        for (Map.Entry<ResourceKey, Entry> entry : expired) {
+            dispose(entry.getKey(), entry.getValue());
+        }
     }
 
     /** Close all retained resources during application shutdown. */
@@ -151,7 +159,9 @@ public final class AgentRuntimeResourceRegistry implements AutoCloseable {
     public void close() {
         List<AutoCloseable> resources;
         synchronized (this) {
-            if (closed) return;
+            if (closed) {
+                return;
+            }
             closed = true;
             resources = entries.values().stream().filter(entry -> !entry.disposing)
                     .map(entry -> entry.resource).toList();

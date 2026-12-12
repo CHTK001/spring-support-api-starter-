@@ -335,7 +335,9 @@ class AgentApprovalServiceTest {
                     () -> { barrier.await(); return second.startResume(1L, "concurrent", "owner", hash); });
             int started = 0;
             for (var result : executor.invokeAll(tasks)) {
-                if (result.get()) started++;
+                if (result.get()) {
+                    started++;
+                }
             }
             assertEquals(1, started);
         }
@@ -379,7 +381,9 @@ class AgentApprovalServiceTest {
                     });
             int winners = 0;
             for (var result : executor.invokeAll(tasks)) {
-                if (result.get()) winners++;
+                if (result.get()) {
+                    winners++;
+                }
             }
             assertEquals(1, winners);
         }

@@ -139,7 +139,9 @@ public final class SysInformerMapper {
         for (JsonNode item : data.path("privileges")) {
             String name = SysInformerMapper.text(item, "name");
             String state = SysInformerMapper.text(item, "state");
-            if (name == null) continue;
+            if (name == null) {
+                continue;
+            }
             privileges.add((String)(state == null ? name : name + "=" + state));
         }
         return new CredentialVO(SysInformerMapper.text(data, "owner"), SysInformerMapper.text(data, "token_type"), SysInformerMapper.text(data, "impersonation_level"), SysInformerMapper.text(data, "integrity_level"), SysInformerMapper.bool(data, "elevated"), SysInformerMapper.texts(data, "groups"), privileges, SysInformerMapper.texts(data, "capabilities"), SysInformerMapper.text(data, "seccomp"), SysInformerMapper.bool(data, "no_new_privs"), SysInformerMapper.text(data, "security_label"), SysInformerMapper.texts(data, "entitlements"));

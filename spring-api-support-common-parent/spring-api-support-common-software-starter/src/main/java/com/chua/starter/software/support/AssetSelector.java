@@ -56,12 +56,16 @@ public final class AssetSelector {
             return PackageScanner.PACKAGE_EXTENSIONS.contains(AssetPicker.extension(path));
         }
         for (String format : formats) {
-            if (format == null || format.isBlank()) continue;
+            if (format == null || format.isBlank()) {
+                continue;
+            }
             Object normalized = format.toLowerCase(Locale.ROOT).trim();
             if (!((String)normalized).startsWith(".")) {
                 normalized = "." + (String)normalized;
             }
-            if (!path.endsWith((String)normalized)) continue;
+            if (!path.endsWith((String)normalized)) {
+                continue;
+            }
             return true;
         }
         return false;
@@ -93,7 +97,9 @@ public final class AssetSelector {
 
     private static boolean token(String value, String ... tokens) {
         for (String token : tokens) {
-            if (!Pattern.compile("(^|[/_.-])" + Pattern.quote(token) + "(?=$|[/_.-])").matcher(value).find()) continue;
+            if (!Pattern.compile("(^|[/_.-])" + Pattern.quote(token) + "(?=$|[/_.-])").matcher(value).find()) {
+                continue;
+            }
             return true;
         }
         return false;

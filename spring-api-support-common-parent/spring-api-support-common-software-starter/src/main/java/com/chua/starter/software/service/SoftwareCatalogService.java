@@ -181,7 +181,9 @@ public class SoftwareCatalogService {
         }
         for (SwVersion version : versions) {
             SwSoftware software = (SwSoftware)softwareMap.get(version.getSoftwareId());
-            if (software == null) continue;
+            if (software == null) {
+                continue;
+            }
             String name = software.getDisplayName() == null || software.getDisplayName().isBlank() ? software.getName() : software.getDisplayName();
             version.setSoftwareName(name);
             version.setPlatform(software.getPlatform());
@@ -201,7 +203,9 @@ public class SoftwareCatalogService {
         LinkedHashMap<String, Boolean> values = new LinkedHashMap<String, Boolean>();
         for (SwSoftware software : this.softwareMapper.selectList(Wrappers.<SwSoftware>lambdaQuery().select(column))) {
             String value = column.apply(software);
-            if (value == null || value.isBlank()) continue;
+            if (value == null || value.isBlank()) {
+                continue;
+            }
             values.putIfAbsent(value.trim(), Boolean.TRUE);
         }
         ArrayList<String> result = new ArrayList<String>(values.keySet());
@@ -414,14 +418,18 @@ public class SoftwareCatalogService {
                     SoftwareDownloadService.DownloadOutcome outcome = this.downloadService.download(software, version, dir, ctx);
                     this.applyDownloaded(version, outcome);
                     ++summary.succeeded;
-                    if (versions.size() <= 1) continue;
+                    if (versions.size() <= 1) {
+                        continue;
+                    }
                     ctx.itemDone("\u5b8c\u6210\uff1a" + label + " " + version.getVersion());
                 }
                 catch (Exception e) {
                     ++summary.failed;
                     summary.failures.add(label + " " + version.getVersion() + "\uff1a" + e.getMessage());
                     log.info("[software-download] \u4e0b\u8f7d\u5931\u8d25: version={}, error={}", (Object)version.getVersion(), (Object)e.getMessage());
-                    if (versions.size() <= 1) continue;
+                    if (versions.size() <= 1) {
+                        continue;
+                    }
                     ctx.itemDone("\u5931\u8d25\uff1a" + label + " " + version.getVersion());
                 }
             }
@@ -481,11 +489,15 @@ public class SoftwareCatalogService {
         for (SwProvider provider : providers) {
             ctx.checkCancelled();
             SwSoftware software = this.findSoftwareByProvider(provider);
-            if (software == null) continue;
+            if (software == null) {
+                continue;
+            }
             List<SwVersion> pending = this.versionMapper.selectList(((Wrappers.<SwVersion>lambdaQuery().eq(SwVersion::getSoftwareId, (Object)software.getId())).eq(SwVersion::getDownloaded, (Object)0)).isNotNull(SwVersion::getDownloadUrl));
             for (SwVersion version : pending) {
                 ctx.checkCancelled();
-                if (version.getPrerelease() != null && version.getPrerelease().booleanValue()) continue;
+                if (version.getPrerelease() != null && version.getPrerelease().booleanValue()) {
+                    continue;
+                }
                 ctx.note("\u4e0b\u8f7d\uff1a" + software.getName() + " " + version.getVersion());
                 try {
                     SoftwareDownloadService.DownloadOutcome outcome = this.downloadService.download(software, version, dir, ctx);
@@ -581,9 +593,13 @@ public class SoftwareCatalogService {
             if (latest == null || VersionComparator.INSTANCE.compare(version.getVersion(), latest) > 0) {
                 latest = version.getVersion();
             }
-            if (version.getDownloaded() == null || version.getDownloaded() != 1) continue;
+            if (version.getDownloaded() == null || version.getDownloaded() != 1) {
+                continue;
+            }
             ++fileCount;
-            if (latestDownloaded != null && VersionComparator.INSTANCE.compare(version.getVersion(), latestDownloaded) <= 0) continue;
+            if (latestDownloaded != null && VersionComparator.INSTANCE.compare(version.getVersion(), latestDownloaded) <= 0) {
+                continue;
+            }
             latestDownloaded = version.getVersion();
         }
         software.setLatestVersion(latestDownloaded == null ? latest : latestDownloaded);
@@ -605,7 +621,9 @@ public class SoftwareCatalogService {
                 }
             } else {
                 for (String item : value.split("[,;]")) {
-                    if (item.isBlank()) continue;
+                    if (item.isBlank()) {
+                        continue;
+                    }
                     tags.add(item.trim());
                 }
             }
@@ -622,11 +640,15 @@ public class SoftwareCatalogService {
         LinkedHashMap<String, Boolean> tags = new LinkedHashMap<String, Boolean>();
         for (SwSoftware software : this.softwareMapper.selectList(Wrappers.<SwSoftware>lambdaQuery().select(SwSoftware::getTags))) {
             String value = software.getTags();
-            if (value == null || value.isBlank() || !value.trim().startsWith("[")) continue;
+            if (value == null || value.isBlank() || !value.trim().startsWith("[")) {
+                continue;
+            }
             try {
                 List<String> list = this.objectMapper.readValue(value, new TypeReference<List<String>>() {});
                 for (String tag : list) {
-                    if (tag.isBlank()) continue;
+                    if (tag.isBlank()) {
+                        continue;
+                    }
                     tags.put(tag.trim(), Boolean.TRUE);
                 }
             }

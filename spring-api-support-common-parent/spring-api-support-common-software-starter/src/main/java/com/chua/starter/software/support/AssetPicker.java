@@ -17,7 +17,9 @@ public final class AssetPicker {
         int bestScore = Integer.MIN_VALUE;
         for (Candidate candidate : candidates) {
             int score = AssetPicker.score(candidate, formats, platform, architecture);
-            if (score <= bestScore) continue;
+            if (score <= bestScore) {
+                continue;
+            }
             bestScore = score;
             best = candidate;
         }
@@ -38,14 +40,18 @@ public final class AssetPicker {
         }
         if (platform != null && !platform.isBlank()) {
             for (String token : AssetPicker.platformTokens(platform)) {
-                if (!name.contains(token)) continue;
+                if (!name.contains(token)) {
+                    continue;
+                }
                 score += 15;
                 break;
             }
         }
         if (architecture != null && !architecture.isBlank()) {
             for (String token : AssetPicker.architectureTokens(architecture)) {
-                if (!name.contains(token)) continue;
+                if (!name.contains(token)) {
+                    continue;
+                }
                 score += 15;
                 break;
             }

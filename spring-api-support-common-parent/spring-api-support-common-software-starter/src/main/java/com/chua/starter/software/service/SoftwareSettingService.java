@@ -41,7 +41,9 @@ public class SoftwareSettingService {
     public Map<String, String> all() {
         LinkedHashMap<String, String> stored = new LinkedHashMap<String, String>();
         for (SwSetting row : this.settingMapper.selectList(Wrappers.<SwSetting>lambdaQuery().orderByAsc(SwSetting::getConfigKey))) {
-            if (row.getConfigKey() == null) continue;
+            if (row.getConfigKey() == null) {
+                continue;
+            }
             stored.put(row.getConfigKey(), row.getConfigValue());
         }
         LinkedHashMap<String, String> result = new LinkedHashMap<String, String>();
@@ -97,7 +99,9 @@ public class SoftwareSettingService {
         if (values != null) {
             for (Map.Entry<String, String> entry : values.entrySet()) {
                 SettingDef def = DEFS.get(entry.getKey());
-                if (def == null) continue;
+                if (def == null) {
+                    continue;
+                }
                 String normalized = def.normalize(entry.getValue());
                 SwSetting row = this.selectOne(def.key());
                 if (row == null) {

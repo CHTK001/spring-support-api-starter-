@@ -491,7 +491,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         final boolean forwardThinking = Boolean.TRUE.equals(request.getThink());
         var lifecycle = new com.chua.common.support.ai.chat.ChatCall(configured, failure -> { });
         Runnable cleanup = () -> {
-            if (NpmMiddlewareChatClient.unwrap(configured) instanceof AgentChatClient agentClient) agentClient.close();
+            if (NpmMiddlewareChatClient.unwrap(configured) instanceof AgentChatClient agentClient) {
+                agentClient.close();
+            }
         };
         // 客户端断连/超时：先取消调用生命周期，再显式取消客户端，最后释放 Agent 私有资源。
         // 顺序固定：先取消才能让仍在等待名额或读取流的线程退出，避免只关帧槽不停止上游执行。
@@ -519,7 +521,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
             try {
                 configured.chat(promptOf(request),
                         response -> {
-                            if (lifecycle.isFinished()) return;
+                            if (lifecycle.isFinished()) {
+                                return;
+                            }
                             if (response.getTrace() != null) {
                                 com.chua.common.support.ai.agent.AgentTrace trace = response.getTrace();
                                 // 经回调转发给调用方（控制器），由其下发到前端
@@ -604,7 +608,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                             }
                         },
                         () -> {
-                            if (!lifecycle.finish(null)) return;
+                            if (!lifecycle.finish(null)) {
+                                return;
+                            }
                             String reply = fullResponse.toString();
                             if (lastUsage[0] != null) {
                                 try {
@@ -639,7 +645,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                             emitter.complete();
                         },
                         error -> {
-                            if (!lifecycle.finish(error)) return;
+                            if (!lifecycle.finish(error)) {
+                                return;
+                            }
                             log.error("[AiChat] stream error: model={}", request.getModel(), error);
                             int status = com.chua.common.support.ai.chat.LocalCapacityException.isCancellation(error) ? 499
                                     : com.chua.common.support.ai.chat.LocalCapacityException.isLocal(error) ? 429 : 502;
@@ -659,7 +667,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                         }, lifecycle
                 );
             } catch (Throwable e) {
-                if (!lifecycle.finish(e)) return;
+                if (!lifecycle.finish(e)) {
+                    return;
+                }
                 log.error("[AiChat] stream failed: model={}", request.getModel(), e);
                 if (onError != null) {
                     try {
@@ -1568,7 +1578,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         AgentRuntimeProfile profile = AgentRuntimeProfile.resolve(globalSettingService);
         Map<String, Object> roleSettings = request.getRoleSettings();
         RoleAgentSettings roleAgent = RoleAgentSettings.from(roleSettings);
-        if (roleAgent.name() != null) profile = profile.withAgentName(roleAgent.name());
+        if (roleAgent.name() != null) {
+            profile = profile.withAgentName(roleAgent.name());
+        }
         SysAiAgent selectedManaged = profile.agentName() == null ? null
                 : managedAgentService.findAgentByName(profile.agentName());
         if (selectedManaged != null) {
@@ -1724,11 +1736,17 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
             for (int index = roleClients.size() - 1; index >= 0; index--) {
                 try { roleClients.get(index).close(); }
                 catch (RuntimeException closeFailure) {
-                    if (failure == null) failure = closeFailure;
-                    else failure.addSuppressed(closeFailure);
+                    if (failure == null) {
+                        failure = closeFailure;
+                    }
+                    else {
+                        failure.addSuppressed(closeFailure);
+                    }
                 }
             }
-            if (failure != null) throw failure;
+            if (failure != null) {
+                throw failure;
+            }
         };
         int routedSubAgents = subAgentOn ? attachRoleSubAgents(definitionBuilder, roleNodes, request,
                 agentWorkspace, roleScope == null ? qualifiedModel(request) : roleScope.modelKey(), agent, roleClients) : 0;
@@ -1876,13 +1894,17 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                 if (managedChildren != null) {
                     try { managedChildren.close(); }
                     catch (Exception closeError) {
-                        if (failure != closeError) failure.addSuppressed(closeError);
+                        if (failure != closeError) {
+                            failure.addSuppressed(closeError);
+                        }
                     }
                 }
                 if (decisionsClient != null) {
                     try { decisionsClient.close(); }
                     catch (RuntimeException | Error closeError) {
-                        if (failure != closeError) failure.addSuppressed(closeError);
+                        if (failure != closeError) {
+                            failure.addSuppressed(closeError);
+                        }
                     }
                 }
                 if (runtime != null) {
@@ -2009,7 +2031,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
                 throw new IllegalArgumentException("无法解析子Agent独立模型，请为角色绑定模型: " + role.getName());
             }
             ChatClient ownedModel = modelClientResolver.resolveFresh(modelKey);
-            if (ownedModel == null) throw new IllegalArgumentException("子Agent模型不可用: " + role.getName());
+            if (ownedModel == null) {
+                throw new IllegalArgumentException("子Agent模型不可用: " + role.getName());
+            }
             resources.add(ownedModel);
             AiChatRequest child = new AiChatRequest();
             child.setModel(ownedModel.getModel());
@@ -2052,7 +2076,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
      */
     private static String qualifiedModel(AiChatRequest request) {
         String model = request.getModel();
-        if (model == null || model.isBlank()) return null;
+        if (model == null || model.isBlank()) {
+            return null;
+        }
         String provider = request.getProviderId();
         return provider == null || provider.isBlank() || model.startsWith(provider + ":") ? model : provider + ":" + model;
     }
@@ -2226,7 +2252,9 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         names = names == null ? List.of() : names.stream().filter(java.util.Objects::nonNull)
                 .map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
         if (!agent.supportedFeatures().contains("skills")) {
-            if (!names.isEmpty()) throw new IllegalArgumentException("所选 Agent 运行时不支持平台技能");
+            if (!names.isEmpty()) {
+                throw new IllegalArgumentException("所选 Agent 运行时不支持平台技能");
+            }
             return;
         }
         chatSkillSupport.configureAgent(agent, names);

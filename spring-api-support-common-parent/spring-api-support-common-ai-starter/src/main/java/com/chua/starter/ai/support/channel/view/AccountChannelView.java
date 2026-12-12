@@ -64,7 +64,9 @@ public class AccountChannelView {
             Object multiKeys = creds.get("api_keys");
             if (multiKeys instanceof List<?> keys) {
                 keyCount = keys.size();
-                if (!keys.isEmpty() && keys.getFirst() != null) firstKeyMask = maskKey(keys.getFirst().toString().trim());
+                if (!keys.isEmpty() && keys.getFirst() != null) {
+                    firstKeyMask = maskKey(keys.getFirst().toString().trim());
+                }
             }
             map.put("api_key_count", keyCount);
             map.put("api_key_mask", firstKeyMask);
@@ -73,12 +75,16 @@ public class AccountChannelView {
                 if (singleKey != null && !singleKey.toString().isEmpty()) {
                     for (String key : singleKey.toString().split(",")) {
                         String trimmed = key.trim();
-                        if (!trimmed.isEmpty()) allKeys.add(trimmed);
+                        if (!trimmed.isEmpty()) {
+                            allKeys.add(trimmed);
+                        }
                     }
                 }
                 if (multiKeys instanceof List<?> keys) {
                     for (Object key : keys) {
-                        if (key != null && !key.toString().isEmpty()) allKeys.add(key.toString().trim());
+                        if (key != null && !key.toString().isEmpty()) {
+                            allKeys.add(key.toString().trim());
+                        }
                     }
                 }
                 map.put("api_keys", allKeys);
@@ -94,10 +100,14 @@ public class AccountChannelView {
             }
         }
         List<Map<String, Object>> modelItems = new ArrayList<>(8);
-        for (SysAccountChannelModel model : models) modelItems.add(accountChannelModelView.toResponse(provider, model));
+        for (SysAccountChannelModel model : models) {
+            modelItems.add(accountChannelModelView.toResponse(provider, model));
+        }
         map.put("models", modelItems);
         map.put("enabled", provider.getEnabled());
-        if (provider.getBedrockConfig() != null) map.put("bedrock_config", provider.getBedrockConfig());
+        if (provider.getBedrockConfig() != null) {
+            map.put("bedrock_config", provider.getBedrockConfig());
+        }
         map.put("proxy", provider.getProxy());
         map.put("extra", provider.getExtra());
         map.put("sort_order", provider.getSortOrder());
@@ -112,7 +122,9 @@ public class AccountChannelView {
      * @return 展示掩码
      */
     public static String maskKey(String key) {
-        if (key == null || key.length() <= 10) return "****";
+        if (key == null || key.length() <= 10) {
+            return "****";
+        }
         return key.substring(0, 6) + "..." + key.substring(key.length() - 4);
     }
 }

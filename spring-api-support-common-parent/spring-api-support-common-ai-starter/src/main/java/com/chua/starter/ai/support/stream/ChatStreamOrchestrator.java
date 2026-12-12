@@ -1381,7 +1381,9 @@ public class ChatStreamOrchestrator {
                 registry.unbindInterrupter(sid, cancellationRef.get());
                 try {
                     var client = clientRef.getAndSet(null);
-                    if (client != null) client.close();
+                    if (client != null) {
+                        client.close();
+                    }
                 } finally {
                     registry.remove(sid, sink);
                     sink.close();
@@ -1485,7 +1487,9 @@ public class ChatStreamOrchestrator {
                             sink.sendEvent(textEvent);
                         },
                         () -> {
-                            if (!terminal.compareAndSet(false, true)) return;
+                            if (!terminal.compareAndSet(false, true)) {
+                                return;
+                            }
                             try {
                             finishResumeClaim(p, true, null);
                             String finalText = fullReply.toString();
@@ -1555,7 +1559,9 @@ public class ChatStreamOrchestrator {
                             }
                         },
                         error -> {
-                            if (!terminal.compareAndSet(false, true)) return;
+                            if (!terminal.compareAndSet(false, true)) {
+                                return;
+                            }
                             try {
                             log.error("[ChatStream] 恢复失败 sessionId={}", sid, error);
                             finishResumeClaim(p, false, error.getMessage());
@@ -1582,7 +1588,9 @@ public class ChatStreamOrchestrator {
                             }
                         });
             } catch (Throwable e) {
-                if (!terminal.compareAndSet(false, true)) return;
+                if (!terminal.compareAndSet(false, true)) {
+                    return;
+                }
                 log.error("[ChatStream] executeResume失败 sessionId={}", sid, e);
                 finishResumeClaim(p, false, e.getMessage());
                 try {

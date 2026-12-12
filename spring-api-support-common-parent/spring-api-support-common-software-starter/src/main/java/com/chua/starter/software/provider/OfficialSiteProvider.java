@@ -58,7 +58,9 @@ implements SoftwareProvider {
         for (String page : pages) {
             List<SoftwareVersionInfo> versions;
             String html = http.getTextQuiet(page, http.maxPageBytes());
-            if (html == null || html.isBlank() || (versions = this.analyze(config, page, html)).isEmpty()) continue;
+            if (html == null || html.isBlank() || (versions = this.analyze(config, page, html)).isEmpty()) {
+                continue;
+            }
             return versions;
         }
         return List.of();
@@ -71,13 +73,17 @@ implements SoftwareProvider {
             int score;
             String download;
             String version = PageAnalyzer.assetVersion(link, config.productNames());
-            if (version == null || (download = AssetSelector.accepts(link, config.formats(), config.platformOrDefault(), config.architectureOrDefault()) ? link : this.templateUrl(config, version)) == null || (score = AssetSelector.score(download)) <= scores.getOrDefault(version, Integer.MIN_VALUE)) continue;
+            if (version == null || (download = AssetSelector.accepts(link, config.formats(), config.platformOrDefault(), config.architectureOrDefault()) ? link : this.templateUrl(config, version)) == null || (score = AssetSelector.score(download)) <= scores.getOrDefault(version, Integer.MIN_VALUE)) {
+                continue;
+            }
             scores.put(version, score);
             versionToUrl.put(version, download);
         }
         for (String version : PageAnalyzer.structuredVersions(html, config.productNames())) {
             String download = this.templateUrl(config, version);
-            if (download == null) continue;
+            if (download == null) {
+                continue;
+            }
             versionToUrl.putIfAbsent(version, download);
         }
         ArrayList<SoftwareVersionInfo> out = new ArrayList<SoftwareVersionInfo>();

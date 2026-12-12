@@ -116,7 +116,9 @@ public class AgentExecutionConfigurer {
             }
             if (settings.decision().config().enabled()) {
                 client = decisions.client(settings.decision().providerId(), settings.decision().model());
-                if (client == null) throw new IllegalArgumentException("所选决策渠道或模型当前不可用");
+                if (client == null) {
+                    throw new IllegalArgumentException("所选决策渠道或模型当前不可用");
+                }
                 agent.decisionsClient(client);
             }
             settings.apply(agent);

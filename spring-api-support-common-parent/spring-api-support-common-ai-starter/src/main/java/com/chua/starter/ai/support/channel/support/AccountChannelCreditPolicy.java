@@ -44,7 +44,9 @@ public final class AccountChannelCreditPolicy {
     /** @return 是否为七牛官方余额族 */
     public static boolean isQiniuProvider(SysAccountChannel entity) {
         String platform = entity.getPlatform() == null ? "" : entity.getPlatform().trim().toLowerCase(Locale.ROOT);
-        if ("qiniu".equals(platform) || "qiniu-ai".equals(platform)) return true;
+        if ("qiniu".equals(platform) || "qiniu-ai".equals(platform)) {
+            return true;
+        }
         String host = hostOf(entity.getBaseUrl());
         return host != null && (host.endsWith("qiniu.com") || host.endsWith("qnaigc.com"));
     }
@@ -52,7 +54,9 @@ public final class AccountChannelCreditPolicy {
     /** @return 是否为百度千帆官方余额族 */
     public static boolean isQianfanProvider(SysAccountChannel entity) {
         String platform = entity.getPlatform() == null ? "" : entity.getPlatform().trim().toLowerCase(Locale.ROOT);
-        if ("qianfan".equals(platform) || "qianfan-coding-plan".equals(platform)) return true;
+        if ("qianfan".equals(platform) || "qianfan-coding-plan".equals(platform)) {
+            return true;
+        }
         String host = hostOf(entity.getBaseUrl());
         return host != null && host.endsWith("baidubce.com");
     }
@@ -77,9 +81,13 @@ public final class AccountChannelCreditPolicy {
      * @param entity 渠道实体
      */
     public static void stripLockedCreditKind(SysAccountChannel entity) {
-        if (entity == null || !isCreditKindLockedProvider(entity)) return;
+        if (entity == null || !isCreditKindLockedProvider(entity)) {
+            return;
+        }
         Map<String, Object> extra = entity.getExtra();
-        if (CollectionUtils.isEmpty(extra) || !extra.containsKey("credit_kind")) return;
+        if (CollectionUtils.isEmpty(extra) || !extra.containsKey("credit_kind")) {
+            return;
+        }
         try {
             extra.remove("credit_kind");
         } catch (UnsupportedOperationException e) {
@@ -91,7 +99,9 @@ public final class AccountChannelCreditPolicy {
 
     /** 沿用地址缺失、非法和小写域名的原分类口径。 */
     private static String hostOf(String url) {
-        if (url == null || url.isBlank()) return null;
+        if (url == null || url.isBlank()) {
+            return null;
+        }
         try {
             String host = URI.create(url.trim()).getHost();
             return host == null ? null : host.toLowerCase(Locale.ROOT);

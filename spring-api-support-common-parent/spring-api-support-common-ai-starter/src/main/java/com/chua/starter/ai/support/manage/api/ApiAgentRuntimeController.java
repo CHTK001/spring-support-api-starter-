@@ -163,7 +163,9 @@ public class ApiAgentRuntimeController {
             throw new ApiException(ApiErrorCode.INVALID_PARAM, "请选择 Agent");
         }
         SysAiAgent record = agentService.findAgentByName(name);
-        if (record == null) throw new ApiException(ApiErrorCode.NOT_FOUND, "Agent 不存在: " + name);
+        if (record == null) {
+            throw new ApiException(ApiErrorCode.NOT_FOUND, "Agent 不存在: " + name);
+        }
         return record;
     }
 

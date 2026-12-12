@@ -87,11 +87,15 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
         CooldownPolicies.register(providerId + "|", policy);
         LinkedHashSet<String> allKeys = new LinkedHashSet<>(ProviderCredentials.apiKeys(channel.getCredentials()));
         for (SysAccountChannelConnection connection : connections.listPoolForScope(providerId, ownerScope)) {
-            if (available(connection)) allKeys.addAll(ProviderCredentials.apiKeys(connection.getCredentials()));
+            if (available(connection)) {
+                allKeys.addAll(ProviderCredentials.apiKeys(connection.getCredentials()));
+            }
         }
         List<String> keys = new ArrayList<>(allKeys);
         int maximum = (int) number(extra, "max_accounts");
-        if (maximum > 0 && keys.size() > maximum) keys = new ArrayList<>(keys.subList(0, maximum));
+        if (maximum > 0 && keys.size() > maximum) {
+            keys = new ArrayList<>(keys.subList(0, maximum));
+        }
         boolean free = ProviderRouteTargets.isFreeChannel(platform);
         if (keys.isEmpty()) {
             if (!free && !"none".equalsIgnoreCase(channel.getAuthScheme()) && (platform == null || !platform.toLowerCase(Locale.ROOT).startsWith("chat-"))) {
@@ -104,7 +108,9 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
             for (String name : strings(extra.get("passthrough_request_headers"))) {
                 String value = attributes.getRequest().getHeader(name);
-                if (value != null && !value.isBlank()) headers.putIfAbsent(name, value);
+                if (value != null && !value.isBlank()) {
+                    headers.putIfAbsent(name, value);
+                }
             }
         }
         Map<String, RouteTarget> routes = dynamicRoutes == null ? ProviderRouteTargets.fromExtra(extra) : dynamicRoutes;
@@ -119,7 +125,9 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
                         .metricsUrl(text(extra, "metrics_url")).proxy(channel.getProxy()).extraHeaders(headers)
                         .passthroughResponseHeaders(strings(extra.get("passthrough_response_headers"))).routes(routes).build();
                 ChatClient client = ChatClient.create(setting);
-                if (client == null) throw new IllegalStateException("渠道客户端不可用: " + extension);
+                if (client == null) {
+                    throw new IllegalStateException("渠道客户端不可用: " + extension);
+                }
                 clients.put(key == null ? "" : key, client.model(model).extraBody(map(extra.get("extra_body"))));
             }
             MultiKeyChatClient multi = MultiKeyChatClient.multiKey(providerId, model, MultiKeyChatClient.Strategy.of(text(extra, "load_strategy")),
@@ -142,7 +150,9 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
      * @return 独立客户端
      */
     private ChatClient oauthClient(String model, RouteTarget target) {
-        if (target == null) throw new IllegalStateException("渠道没有可用连接");
+        if (target == null) {
+            throw new IllegalStateException("渠道没有可用连接");
+        }
         FreeChannelChatClient client = new FreeChannelChatClient(ChatClientSetting.builder().model(model).build());
         client.register(model, target);
         return client;
@@ -199,9 +209,13 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
         Map<String, RouteTarget> result = new LinkedHashMap<>();
         for (SysAccountChannel channel : channels.listEnabledByAuthScheme("oauth")) {
             RouteTarget target = oauthTarget(channel, scope);
-            if (target == null) continue;
+            if (target == null) {
+                continue;
+            }
             result.put(channel.getPlatform(), target);
-            for (SysAccountChannelModel row : models.listEnabled(channel.getProviderId())) result.put(row.getModel(), target);
+            for (SysAccountChannelModel row : models.listEnabled(channel.getProviderId())) {
+                result.put(row.getModel(), target);
+            }
         }
         return result;
     }
@@ -209,14 +223,22 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
     /** @param channel 渠道 @param scope 账号作用域 @return 聚合认证目标，无连接返回 null */
     private RouteTarget oauthTarget(SysAccountChannel channel, String scope) {        AccountChannelAuthManager spi = ServiceProvider.of(AccountChannelAuthManager.class)
                 .getExtension(channel.getPlatform().toLowerCase(Locale.ROOT));
-        if (spi == null) throw new IllegalStateException("渠道认证实现不可用");
+        if (spi == null) {
+            throw new IllegalStateException("渠道认证实现不可用");
+        }
         List<String> keys = new ArrayList<>();
         RouteTarget template = null;
         for (SysAccountChannelConnection connection : connections.listPoolForScope(channel.getProviderId(), scope)) {
-            if (!available(connection)) continue;
+            if (!available(connection)) {
+                continue;
+            }
             RouteTarget route = spi.toRouteTarget(connection.getCredentials());
-            if (route == null || (route.getApiKey() == null && !"none".equalsIgnoreCase(route.getAuthScheme()))) continue;
-            if (template == null) template = route;
+            if (route == null || (route.getApiKey() == null && !"none".equalsIgnoreCase(route.getAuthScheme()))) {
+                continue;
+            }
+            if (template == null) {
+                template = route;
+            }
             keys.add(route.getApiKey() == null ? "" : route.getApiKey());
         }
         return template == null ? null : template.toBuilder().apiKeys(keys).build();
@@ -225,9 +247,15 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
     /** @param connection 连接 @return 是否未下线 */
     private boolean available(SysAccountChannelConnection connection) {
         var state = health.find(connection.getConnectionId());
-        if (state == null) return true;
-        if ("OPEN".equalsIgnoreCase(state.getCircuitState())) return false;
-        if ("CLOSED".equalsIgnoreCase(state.getCircuitState())) return true;
+        if (state == null) {
+            return true;
+        }
+        if ("OPEN".equalsIgnoreCase(state.getCircuitState())) {
+            return false;
+        }
+        if ("CLOSED".equalsIgnoreCase(state.getCircuitState())) {
+            return true;
+        }
         return !"DOWN".equals(state.getState());
     }
 
@@ -259,7 +287,9 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
 
     private String selectExtension(String platform, String protocol) {
         String normalized = platform == null ? ChatClient.OPENAI_EXTENSION : platform.trim().toLowerCase(Locale.ROOT);
-        if (normalized.startsWith("chat-")) normalized = normalized.substring(5);
+        if (normalized.startsWith("chat-")) {
+            normalized = normalized.substring(5);
+        }
         if ("cc".equals(normalized) || "claude-code".equals(normalized)) {
             return "anthropic";
         }
@@ -278,14 +308,18 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
             case ProviderProtocols.GEMINI -> "gemini";
             default -> null;
         };
-        if (candidate == null || candidate.equals(normalized)) return normalized;
+        if (candidate == null || candidate.equals(normalized)) {
+            return normalized;
+        }
         try {
             ChatClient probe = ChatClient.create(ChatClientSetting.builder()
                     .provider(normalized).model("probe").appKey("probe").build());
             if (probe != null) {
                 boolean nativeProtocol = probe.type() == ChatClientType.PROVIDER_NATIVE;
                 probe.close();
-                if (nativeProtocol) return normalized;
+                if (nativeProtocol) {
+                    return normalized;
+                }
             }
         } catch (RuntimeException failure) {
             // 原生客户端构造失败时保留平台扩展，由真实调用给出可读错误；不要因探测失败改走错协议
@@ -308,12 +342,18 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
         if ((configured == null || configured.isBlank()) && ProviderProtocols.OPENAI_RESPONSE.equals(protocol)) {
             configured = text(endpoints, "responses");
         }
-        if (configured != null && !configured.isBlank()) return configured;
+        if (configured != null && !configured.isBlank()) {
+            return configured;
+        }
         SysAccountChannelModel row = models.find(channel.getProviderId(), model);
         if (row != null && row.getCapabilities() != null) for (Map<String, Object> capability : row.getCapabilities()) {
-            if (capability == null) continue;
+            if (capability == null) {
+                continue;
+            }
             String url = text(endpoints, String.valueOf(capability.get("protocol")));
-            if (url != null && !url.isBlank()) return url;
+            if (url != null && !url.isBlank()) {
+                return url;
+            }
         }
         return channel.getBaseUrl();
     }
@@ -331,7 +371,9 @@ public class AccountChannelChatClientService implements ChannelRouteCatalog {
     }
     /** @param raw 值 @return 文本清单 */
     private static List<String> strings(Object raw) {
-        if (raw == null) return List.of();
+        if (raw == null) {
+            return List.of();
+        }
         return (raw instanceof List<?> list ? list.stream().map(String::valueOf) : java.util.Arrays.stream(String.valueOf(raw).split("[,\\n]")))
                 .map(String::trim).filter(value -> !value.isEmpty()).distinct().toList();
     }

@@ -240,7 +240,9 @@ public class SoftwareDirectoryService {
         int affected = 0;
         for (SwVersion version : downloaded) {
             String filePath = version.getFilePath();
-            if (filePath == null || filePath.isBlank() || !SoftwareDirectoryService.normalizeForCompare(filePath).startsWith(SoftwareDirectoryService.normalizeForCompare(prefix)) || seenFiles.contains(filePath)) continue;
+            if (filePath == null || filePath.isBlank() || !SoftwareDirectoryService.normalizeForCompare(filePath).startsWith(SoftwareDirectoryService.normalizeForCompare(prefix)) || seenFiles.contains(filePath)) {
+                continue;
+            }
             version.setDownloaded(0);
             version.setFilePath(null);
             this.versionMapper.updateById(version);
@@ -258,9 +260,13 @@ public class SoftwareDirectoryService {
         String latest = null;
         int fileCount = 0;
         for (SwVersion version : versions) {
-            if (version.getDownloaded() == null || version.getDownloaded() != 1) continue;
+            if (version.getDownloaded() == null || version.getDownloaded() != 1) {
+                continue;
+            }
             ++fileCount;
-            if (latest != null && VersionComparator.INSTANCE.compare(version.getVersion(), latest) <= 0) continue;
+            if (latest != null && VersionComparator.INSTANCE.compare(version.getVersion(), latest) <= 0) {
+                continue;
+            }
             latest = version.getVersion();
         }
         software.setLatestVersion(latest);

@@ -90,7 +90,9 @@ public class AgentChatClient implements ChatClient {
             try {
                 previous.run();
             } finally {
-                if (hook != null) hook.run();
+                if (hook != null) {
+                    hook.run();
+                }
             }
         };
         return this;
@@ -105,7 +107,9 @@ public class AgentChatClient implements ChatClient {
         return ProxyProvider.of(ChatClient.class).target(client).tryAsm(false).tryJavassist(false)
                 .enableAnnotationScan(false).enableArround(false)
                 .methodIntercept((target, method, args, proxy) -> {
-                    if ("close".equals(method.getName()) && method.getParameterCount() == 0) return null;
+                    if ("close".equals(method.getName()) && method.getParameterCount() == 0) {
+                        return null;
+                    }
                     Object result = ReflectUtils.invokeProxy(client, method, args);
                     return result == client ? proxy : result;
                 }).build();
@@ -197,9 +201,13 @@ public class AgentChatClient implements ChatClient {
      * @param response 运行结果
      */
     private static void requireSuccessfulResponse(AgentResponse response) {
-        if (response == null) throw new IllegalStateException("Agent 未返回执行结果");
+        if (response == null) {
+            throw new IllegalStateException("Agent 未返回执行结果");
+        }
         var metadata = response.getMetadata();
-        if (metadata == null) return;
+        if (metadata == null) {
+            return;
+        }
         Object error = metadata.get("error");
         if (error != null && !String.valueOf(error).isBlank()) {
             throw new IllegalStateException(String.valueOf(error));
@@ -313,17 +321,27 @@ public class AgentChatClient implements ChatClient {
          * @param source 延迟创建的实际 Agent 流
          */
         private void start(java.util.function.Supplier<reactor.core.publisher.Flux<AgentStreamEvent>> source) {
-            if (call != null && call.isFinished()) return;
+            if (call != null && call.isFinished()) {
+                return;
+            }
             if (!currentStream.compareAndSet(null, this)) {
                 fail(new IllegalStateException("同一 Agent 客户端已有执行中的调用"));
                 return;
             }
-            if (call != null) call.onCancel(this::cancel);
-            if (finished.get()) return;
+            if (call != null) {
+                call.onCancel(this::cancel);
+            }
+            if (finished.get()) {
+                return;
+            }
             try {
-                if (closed.get()) throw new IllegalStateException("Agent 客户端已关闭");
+                if (closed.get()) {
+                    throw new IllegalStateException("Agent 客户端已关闭");
+                }
                 consumer.accept(ChatResponse.builder().state(ChatResponse.State.START).build());
-                if (finished.get()) return;
+                if (finished.get()) {
+                    return;
+                }
                 reactor.core.publisher.BaseSubscriber<AgentStreamEvent> subscriber =
                         new reactor.core.publisher.BaseSubscriber<>() {
                             @Override
@@ -336,7 +354,9 @@ public class AgentChatClient implements ChatClient {
                 subscription.update(subscriber);
                 if (!finished.get()) {
                     var events = java.util.Objects.requireNonNull(source.get(), "Agent stream");
-                    if (!finished.get()) events.subscribe(subscriber);
+                    if (!finished.get()) {
+                        events.subscribe(subscriber);
+                    }
                 }
             } catch (RuntimeException failure) {
                 fail(failure);
@@ -348,7 +368,9 @@ public class AgentChatClient implements ChatClient {
          * @param event Agent 事件
          */
         private void forward(AgentStreamEvent event) {
-            if (finished.get() || event == null || event.getType() == null) return;
+            if (finished.get() || event == null || event.getType() == null) {
+                return;
+            }
             try {
                 switch (event.getType()) {
                     case REASONING_DELTA -> {
@@ -398,7 +420,9 @@ public class AgentChatClient implements ChatClient {
                 fail(new IllegalStateException("Agent 流结束但未返回完成事件"));
                 return;
             }
-            if (!finished.compareAndSet(false, true)) return;
+            if (!finished.compareAndSet(false, true)) {
+                return;
+            }
             currentStream.compareAndSet(this, null);
             try {
                 consumer.accept(ChatResponse.builder().state(ChatResponse.State.STOP)
@@ -408,7 +432,9 @@ public class AgentChatClient implements ChatClient {
                 reportFailure(failure);
             } finally {
                 subscription.dispose();
-                if (call != null) call.close();
+                if (call != null) {
+                    call.close();
+                }
             }
         }
 
@@ -417,7 +443,9 @@ public class AgentChatClient implements ChatClient {
          * @param failure 原始失败
          */
         private void fail(Throwable failure) {
-            if (!finished.compareAndSet(false, true)) return;
+            if (!finished.compareAndSet(false, true)) {
+                return;
+            }
             stopTransport();
             reportFailure(failure);
         }
@@ -431,27 +459,37 @@ public class AgentChatClient implements ChatClient {
                 consumer.accept(ChatResponse.builder().state(ChatResponse.State.ERROR)
                         .errorMessage(failure.getMessage()).build());
             } catch (RuntimeException callbackFailure) {
-                if (callbackFailure != failure) failure.addSuppressed(callbackFailure);
+                if (callbackFailure != failure) {
+                    failure.addSuppressed(callbackFailure);
+                }
             }
             try {
                 onError.accept(failure);
             } catch (RuntimeException callbackFailure) {
-                if (callbackFailure != failure) failure.addSuppressed(callbackFailure);
+                if (callbackFailure != failure) {
+                    failure.addSuppressed(callbackFailure);
+                }
                 log.warn("[AgentChatClient] 失败回调异常: {}", callbackFailure.getClass().getSimpleName());
             } finally {
-                if (call != null) call.fail(failure);
+                if (call != null) {
+                    call.fail(failure);
+                }
             }
         }
 
         /** 取消调用只停止当前执行，不伪造成功回调。 */
         private void cancel() {
-            if (finished.compareAndSet(false, true)) stopTransport();
+            if (finished.compareAndSet(false, true)) {
+                stopTransport();
+            }
         }
 
         /** 只让仍持有当前执行槽的调用中断 Agent，旧回调不能中断下一轮。 */
         private void stopTransport() {
             subscription.dispose();
-            if (currentStream.get() != this) return;
+            if (currentStream.get() != this) {
+                return;
+            }
             try {
                 agent.interrupt();
             } catch (RuntimeException failure) {
@@ -488,8 +526,12 @@ public class AgentChatClient implements ChatClient {
     public void interrupt() {
         StreamExecution execution = currentStream.get();
         if (execution != null) {
-            if (execution.call != null && !execution.call.isFinished()) execution.call.cancel();
-            else execution.cancel();
+            if (execution.call != null && !execution.call.isFinished()) {
+                execution.call.cancel();
+            }
+            else {
+                execution.cancel();
+            }
             return;
         }
         Agent target = this.agent;
@@ -513,7 +555,9 @@ public class AgentChatClient implements ChatClient {
             return;
         }
         StreamExecution execution = currentStream.get();
-        if (execution != null) interrupt();
+        if (execution != null) {
+            interrupt();
+        }
         try {
             if (closeAgent) {
                 agent.close();

@@ -109,7 +109,9 @@ public class AgentRunServiceImpl implements AgentRunService {
         try {
             transitionRun(runId, AgentRunStatus.COMPLETED, truncate(outputSummary), null);
         } finally {
-            if (runId != null) executions.remove(runId);
+            if (runId != null) {
+                executions.remove(runId);
+            }
         }
     }
 
@@ -118,13 +120,17 @@ public class AgentRunServiceImpl implements AgentRunService {
         try {
             transitionRun(runId, AgentRunStatus.FAILED, null, error);
         } finally {
-            if (runId != null) executions.remove(runId);
+            if (runId != null) {
+                executions.remove(runId);
+            }
         }
     }
 
     @Override
     public void checkCancelled(String runId) {
-        if (runId == null) return;
+        if (runId == null) {
+            return;
+        }
         AgentRunRecord run = agentRunStore.findRun(runId);
         if (run != null && run.status() == AgentRunStatus.CANCELED) {
             throw new java.util.concurrent.CancellationException("运行已取消");
@@ -141,7 +147,9 @@ public class AgentRunServiceImpl implements AgentRunService {
         AgentRunRecord updated = new AgentRunRecord(run.runId(), sessionId, run.agentId(), run.triggerType(),
                 run.mode(), run.status(), run.inputSummary(), run.outputSummary(), run.error(), run.tokensUsed(),
                 run.rounds(), run.toolCalls(), subSessionId, run.userId(), run.startedAt(), run.endedAt());
-        if (agentRunStore.updateRun(updated) > 0) publishRunUpdate(updated, null);
+        if (agentRunStore.updateRun(updated) > 0) {
+            publishRunUpdate(updated, null);
+        }
         return agentRunStore.findRun(runId);
     }
 
@@ -161,7 +169,9 @@ public class AgentRunServiceImpl implements AgentRunService {
                 run.startedAt(), System.currentTimeMillis());
         if (agentRunStore.updateRun(updated) > 0) {
             Thread execution = executions.remove(runId);
-            if (execution != null) execution.interrupt();
+            if (execution != null) {
+                execution.interrupt();
+            }
             publishRunUpdate(updated, null);
         }
         return requireRun(runId);
@@ -214,7 +224,9 @@ public class AgentRunServiceImpl implements AgentRunService {
                     run.triggerType(), run.mode(), target, run.inputSummary(), outputSummary, error,
                     run.tokensUsed(), run.rounds(), run.toolCalls(), run.subSessionId(), run.userId(),
                     run.startedAt(), System.currentTimeMillis());
-            if (agentRunStore.updateRun(updated) > 0) publishRunUpdate(updated, null);
+            if (agentRunStore.updateRun(updated) > 0) {
+                publishRunUpdate(updated, null);
+            }
         } catch (Exception e) {
             log.warn("[AgentRun] 运行状态落库失败（不影响主链路）runId={}: {}", runId, e.getMessage());
         }

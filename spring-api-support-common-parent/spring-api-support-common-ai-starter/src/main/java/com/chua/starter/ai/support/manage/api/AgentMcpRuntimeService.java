@@ -170,7 +170,9 @@ public class AgentMcpRuntimeService {
         try {
             client.close();
         } catch (Exception | Error closeFailure) {
-            if (primary != null && primary != closeFailure) primary.addSuppressed(closeFailure);
+            if (primary != null && primary != closeFailure) {
+                primary.addSuppressed(closeFailure);
+            }
             log.warn("[AgentMcp] 连接关闭失败，继续清理其余连接", closeFailure);
         }
     }
@@ -214,7 +216,9 @@ public class AgentMcpRuntimeService {
             try {
                 runtime.close();
             } catch (Exception | Error closeFailure) {
-                if (closeFailure != e) e.addSuppressed(closeFailure);
+                if (closeFailure != e) {
+                    e.addSuppressed(closeFailure);
+                }
             }
             throw e;
         }

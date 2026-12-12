@@ -63,7 +63,9 @@ implements SoftwareProvider {
         ArrayList<SoftwareVersionInfo> out = new ArrayList<SoftwareVersionInfo>();
         for (String version : versions) {
             String url = assetUrls.getOrDefault(version, this.templateUrl(config, version));
-            if (url == null) continue;
+            if (url == null) {
+                continue;
+            }
             out.add(SoftwareVersionInfo.of((String)version, (String)url, (String)index));
         }
         return out;
@@ -83,7 +85,9 @@ implements SoftwareProvider {
             catch (IllegalArgumentException e) {
                 continue;
             }
-            if (!AssetSelector.accepts(link, config.formats(), config.platformOrDefault(), config.architectureOrDefault()) || (version2 = PageAnalyzer.assetVersion(link, config.productNames())) == null) continue;
+            if (!AssetSelector.accepts(link, config.formats(), config.platformOrDefault(), config.architectureOrDefault()) || (version2 = PageAnalyzer.assetVersion(link, config.productNames())) == null) {
+                continue;
+            }
             assetUrls.putIfAbsent(version2, link);
         }
         if (!assetUrls.isEmpty()) {
@@ -113,7 +117,9 @@ implements SoftwareProvider {
         for (String field : new String[]{"version", "tag_name", "name"}) {
             String version;
             JsonNode value = node.get(field);
-            if (value == null || !value.isTextual() || (version = FileNameParser.normalize(value.asText())) == null || !version.matches("\\d{1,5}(?:\\.\\d{1,5}){1,3}")) continue;
+            if (value == null || !value.isTextual() || (version = FileNameParser.normalize(value.asText())) == null || !version.matches("\\d{1,5}(?:\\.\\d{1,5}){1,3}")) {
+                continue;
+            }
             versions.add(version);
         }
         for (JsonNode child : node) {

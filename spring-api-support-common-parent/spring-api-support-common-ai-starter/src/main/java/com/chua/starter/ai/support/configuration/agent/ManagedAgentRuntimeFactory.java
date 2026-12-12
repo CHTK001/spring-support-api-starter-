@@ -59,7 +59,9 @@ public class ManagedAgentRuntimeFactory {
      * @return 由调用方关闭的独立实例
      */
     public AgentChatClient createLeaf(SysAiAgent record, String workspace, boolean shellAllowed) {
-        if (!Boolean.TRUE.equals(record.getEnabled())) throw new IllegalArgumentException("子 Agent 已停用");
+        if (!Boolean.TRUE.equals(record.getEnabled())) {
+            throw new IllegalArgumentException("子 Agent 已停用");
+        }
         AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(record);
         if (profile.execution().mode() != null && profile.execution().mode() != AgentMode.SINGLE) {
             throw new IllegalArgumentException("独立子 Agent 只支持 SINGLE 模式");
@@ -73,7 +75,9 @@ public class ManagedAgentRuntimeFactory {
                 throw new IllegalArgumentException("子 Agent 缺少渠道或模型");
             }
             ChatClient client = models.resolveFresh(record.getProviderId() + ":" + record.getModel());
-            if (client == null) throw new IllegalArgumentException("子 Agent 渠道或模型当前不可用");
+            if (client == null) {
+                throw new IllegalArgumentException("子 Agent 渠道或模型当前不可用");
+            }
             resources.add(client);
             AgentDefinition.Builder definition = AgentDefinition.builder().id(record.getAgentId())
                     .name(record.getName()).description(record.getDescription()).role(record.getRole())
@@ -82,7 +86,9 @@ public class ManagedAgentRuntimeFactory {
             if (record.getSystemPrompt() != null && !record.getSystemPrompt().isBlank()) {
                 definition.systemPrompt(record.getSystemPrompt());
             }
-            if (profile.maxToolIterations() > 0) definition.maxToolIterations(profile.maxToolIterations());
+            if (profile.maxToolIterations() > 0) {
+                definition.maxToolIterations(profile.maxToolIterations());
+            }
             String executionWorkspace = workspace != null ? workspace
                     : workspaces.managedAgentWorkspace(record.getAgentId()).toString();
             String invocationSession = "invoke-" + UUID.randomUUID();
@@ -93,13 +99,21 @@ public class ManagedAgentRuntimeFactory {
             if (agent.supportedFeatures().contains("decision-risk") && agent.riskAdjudicator() == null) {
                 agent.riskAdjudicator(approval);
             }
-            if (decisions != null) resources.add(decisions);
-            if (!shellAllowed) agent.shellTool(false);
-            if (profile.maxToolIterations() > 0) agent.maxToolIterations(profile.maxToolIterations());
+            if (decisions != null) {
+                resources.add(decisions);
+            }
+            if (!shellAllowed) {
+                agent.shellTool(false);
+            }
+            if (profile.maxToolIterations() > 0) {
+                agent.maxToolIterations(profile.maxToolIterations());
+            }
             if (profile.maxTotalTokens() > 0) {
                 agent.budget(new AgentBudget(profile.maxTotalTokens(), 0L, 0L, 0L, 0L, 0L));
             }
-            if (profile.planning()) agent.plan(true);
+            if (profile.planning()) {
+                agent.plan(true);
+            }
             if (agent.supportedFeatures().contains("skills")) {
                 skills.configureAgent(agent, profile.defaultSkills());
             } else if (profile.defaultSkills() != null && !profile.defaultSkills().isEmpty()) {
@@ -110,7 +124,9 @@ public class ManagedAgentRuntimeFactory {
             }
             agent.mcp(mcpEnabled);
             var connections = mcp.configure(agent, mcpEnabled, profile.mcpServers(), null);
-            if (connections != null) resources.add(connections::close);
+            if (connections != null) {
+                resources.add(connections::close);
+            }
             return new AgentChatClient(agent).withAgentClose().withCloseHook(() -> closeResources(resources));
         } catch (RuntimeException | Error failure) {
             try { agent.close(); }
@@ -127,10 +143,14 @@ public class ManagedAgentRuntimeFactory {
         for (int index = resources.size() - 1; index >= 0; index--) {
             try { resources.get(index).close(); }
             catch (Exception closeFailure) {
-                if (failure == null) failure = new IllegalStateException("释放 Agent 私有资源失败");
+                if (failure == null) {
+                    failure = new IllegalStateException("释放 Agent 私有资源失败");
+                }
                 failure.addSuppressed(closeFailure);
             }
         }
-        if (failure != null) throw failure;
+        if (failure != null) {
+            throw failure;
+        }
     }
 }

@@ -539,7 +539,9 @@ public class GenerateClientResolver {
      * @return 上游模型名
      */
     private static String bareModel(String model) {
-        if (model == null) return null;
+        if (model == null) {
+            return null;
+        }
         int separator = model.indexOf(':');
         return separator > 0 ? model.substring(separator + 1) : model;
     }

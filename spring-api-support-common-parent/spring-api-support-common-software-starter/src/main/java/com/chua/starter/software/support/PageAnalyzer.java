@@ -44,11 +44,15 @@ public final class PageAnalyzer {
         Matcher matcher = A_HREF.matcher(html);
         while (matcher.find()) {
             String href = matcher.group(1).trim();
-            if (href.isEmpty() || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:") || href.startsWith("data:")) continue;
+            if (href.isEmpty() || href.startsWith("javascript:") || href.startsWith("mailto:") || href.startsWith("tel:") || href.startsWith("data:")) {
+                continue;
+            }
             try {
                 URI absolute = base.resolve(URI.create(href));
                 String value = absolute.toString();
-                if (!value.startsWith("http")) continue;
+                if (!value.startsWith("http")) {
+                    continue;
+                }
                 links.add(value);
             }
             catch (IllegalArgumentException illegalArgumentException) {}
@@ -57,7 +61,9 @@ public final class PageAnalyzer {
         Matcher embedded = EMBEDDED_URL.matcher(text);
         while (embedded.find()) {
             String value = trimUrl(embedded.group());
-            if (value == null) continue;
+            if (value == null) {
+                continue;
+            }
             links.add(value);
         }
         return new ArrayList<String>(links);
@@ -135,7 +141,9 @@ public final class PageAnalyzer {
         for (String name : productNames) {
             String suffix;
             String normalized = PageAnalyzer.normalizeProduct(name);
-            if (normalized.isEmpty() || !parsedName.startsWith(normalized) || !(suffix = parsedName.substring(normalized.length())).isEmpty() && !suffix.matches("(?:(?:user|system)?(?:setup|installer|install|portable|release)|x8664|amd64|arm64|aarch64|win64|win32)+")) continue;
+            if (normalized.isEmpty() || !parsedName.startsWith(normalized) || !(suffix = parsedName.substring(normalized.length())).isEmpty() && !suffix.matches("(?:(?:user|system)?(?:setup|installer|install|portable|release)|x8664|amd64|arm64|aarch64|win64|win32)+")) {
+                continue;
+            }
             return true;
         }
         return false;
@@ -183,9 +191,13 @@ public final class PageAnalyzer {
         if (PageAnalyzer.isProductType(node.path("@type"))) {
             String name = PageAnalyzer.normalizeProduct(node.path("name").asText(""));
             for (String product : productNames) {
-                if (name.isEmpty() || !name.equals(PageAnalyzer.normalizeProduct(product))) continue;
+                if (name.isEmpty() || !name.equals(PageAnalyzer.normalizeProduct(product))) {
+                    continue;
+                }
                 String version = node.path("softwareVersion").asText("").replaceFirst("^[vV]", "");
-                if (!version.matches("\\d{1,5}(?:\\.\\d{1,5}){1,3}(?:[a-zA-Z][a-zA-Z0-9.-]*)?")) break;
+                if (!version.matches("\\d{1,5}(?:\\.\\d{1,5}){1,3}(?:[a-zA-Z][a-zA-Z0-9.-]*)?")) {
+                    break;
+                }
                 out.add(version);
                 break;
             }
@@ -200,7 +212,9 @@ public final class PageAnalyzer {
         }
         if (type.isArray()) {
             for (JsonNode item : type) {
-                if (!PageAnalyzer.isProductType(item)) continue;
+                if (!PageAnalyzer.isProductType(item)) {
+                    continue;
+                }
                 return true;
             }
             return false;

@@ -478,4 +478,4 @@ AiChatResult result = chatFacade.callForResult(req);
 
 ## 11. 相关文档
 
-- [Agent 架构图](Agent架构图.md)：Agent 集成的分层结构、三段决策链路（模型复杂度路由 / 实现能力路由 / 会话归属）、SPI 能力矩阵、规划链路与持久化边界，逐节附源码行号证据。
+- [Agent 架构图](docs/Agent架构图.md)：Agent 集成的分层结构、三段决策链路（模型复杂度路由 / 实现能力路由 / 会话归属）、SPI 能力矩阵、规划链路与持久化边界，逐节附源码行号证据。

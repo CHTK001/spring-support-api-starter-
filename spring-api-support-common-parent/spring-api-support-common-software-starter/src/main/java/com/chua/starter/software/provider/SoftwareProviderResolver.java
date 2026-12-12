@@ -33,10 +33,14 @@ public class SoftwareProviderResolver {
         }
         LinkedHashMap<String, SoftwareVersionInfo> merged = new LinkedHashMap<String, SoftwareVersionInfo>();
         for (SoftwareProvider provider : this.orderedProviders()) {
-            if (!this.safeSupports(provider, config)) continue;
+            if (!this.safeSupports(provider, config)) {
+                continue;
+            }
             try {
                 for (SoftwareVersionInfo info : provider.listVersions(config, http)) {
-                    if (info == null || info.version() == null || info.version().isBlank() || info.downloadUrl() == null || info.downloadUrl().isBlank()) continue;
+                    if (info == null || info.version() == null || info.version().isBlank() || info.downloadUrl() == null || info.downloadUrl().isBlank()) {
+                        continue;
+                    }
                     merged.putIfAbsent(info.version().trim(), info);
                 }
             }
@@ -54,10 +58,14 @@ public class SoftwareProviderResolver {
             return Optional.empty();
         }
         for (SoftwareProvider provider : this.orderedProviders()) {
-            if (!this.safeSupports(provider, config)) continue;
+            if (!this.safeSupports(provider, config)) {
+                continue;
+            }
             try {
                 Optional url = provider.resolveDownloadUrl(config, version, http);
-                if (!url.isPresent()) continue;
+                if (!url.isPresent()) {
+                    continue;
+                }
                 return url;
             }
             catch (Exception e) {
@@ -72,10 +80,14 @@ public class SoftwareProviderResolver {
             return Optional.empty();
         }
         for (SoftwareProvider provider : this.orderedProviders()) {
-            if (!this.safeSupports(provider, config)) continue;
+            if (!this.safeSupports(provider, config)) {
+                continue;
+            }
             try {
                 Optional logo = provider.resolveLogo(config, http);
-                if (!logo.isPresent()) continue;
+                if (!logo.isPresent()) {
+                    continue;
+                }
                 return logo;
             }
             catch (Exception e) {

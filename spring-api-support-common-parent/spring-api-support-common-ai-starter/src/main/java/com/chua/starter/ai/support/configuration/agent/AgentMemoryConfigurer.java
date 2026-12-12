@@ -37,7 +37,9 @@ public final class AgentMemoryConfigurer {
         boolean memory = profile.memory() && agent.supportedFeatures().contains("memory");
         boolean compression = profile.execution().compression().enabled()
                 && agent.supportedFeatures().contains("compression");
-        if (!memory && !compression) return;
+        if (!memory && !compression) {
+            return;
+        }
         if (workspace == null || workspace.isBlank()) {
             throw new IllegalArgumentException("持久记忆必须有已授权的工作目录");
         }

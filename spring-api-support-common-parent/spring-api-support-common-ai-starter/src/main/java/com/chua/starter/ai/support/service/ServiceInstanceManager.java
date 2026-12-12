@@ -2466,7 +2466,9 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
                             }
                         },
                         (reply, usage) -> {
-                            if (buffered && !terminal.compareAndSet(false, true)) return;
+                            if (buffered && !terminal.compareAndSet(false, true)) {
+                                return;
+                            }
                             try {
                                 int p = usage != null && usage.getInputTokens() != null ? usage.getInputTokens() : 0;
                                 int c = usage != null && usage.getOutputTokens() != null ? usage.getOutputTokens() : 0;
@@ -2581,7 +2583,9 @@ public class ServiceInstanceManager implements ServiceInstanceGateway {
                             }
                         },
                         error -> {
-                            if (buffered && !terminal.compareAndSet(false, true)) return;
+                            if (buffered && !terminal.compareAndSet(false, true)) {
+                                return;
+                            }
                             log.error("[ServiceInstance] 上游调用失败: {}", error.getMessage(), error);
                             try {
                                 if (!st.closed) {

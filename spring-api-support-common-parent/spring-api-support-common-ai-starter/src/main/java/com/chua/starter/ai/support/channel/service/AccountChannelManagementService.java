@@ -154,22 +154,36 @@ public class AccountChannelManagementService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> update(String providerId, Map<String, Object> body) {
         SysAccountChannel entity = accountChannelService.require(providerId);
-        if (body.containsKey("name")) entity.setName(str(body, "name"));
-        if (body.containsKey("base_url")) entity.setBaseUrl(ProviderRegistries.resolveBaseUrl(str(body, "base_url")));
-        if (body.containsKey("auth_scheme")) entity.setAuthScheme(str(body, "auth_scheme"));
+        if (body.containsKey("name")) {
+            entity.setName(str(body, "name"));
+        }
+        if (body.containsKey("base_url")) {
+            entity.setBaseUrl(ProviderRegistries.resolveBaseUrl(str(body, "base_url")));
+        }
+        if (body.containsKey("auth_scheme")) {
+            entity.setAuthScheme(str(body, "auth_scheme"));
+        }
         if (body.containsKey("credentials")) {
             Map<String, Object> credentials = uncheckedCast(body.get("credentials"));
             if (credentials != null) {
                 Object apiKey = credentials.get("api_key");
-                if (apiKey != null && apiKey.toString().trim().isEmpty()) credentials.remove("api_key");
+                if (apiKey != null && apiKey.toString().trim().isEmpty()) {
+                    credentials.remove("api_key");
+                }
                 Object accessToken = credentials.get("access_token");
-                if (accessToken != null && accessToken.toString().trim().isEmpty()) credentials.remove("access_token");
+                if (accessToken != null && accessToken.toString().trim().isEmpty()) {
+                    credentials.remove("access_token");
+                }
             }
             // MyBatis 的默认更新策略跳过 null，必须写入空映射才能删除旧凭证。
             entity.setCredentials(credentials == null ? new LinkedHashMap<>() : credentials);
         }
-        if (body.containsKey("enabled")) entity.setEnabled(bool(body, "enabled", true));
-        if (body.containsKey("bedrock_config")) entity.setBedrockConfig(uncheckedCast(body.get("bedrock_config")));
+        if (body.containsKey("enabled")) {
+            entity.setEnabled(bool(body, "enabled", true));
+        }
+        if (body.containsKey("bedrock_config")) {
+            entity.setBedrockConfig(uncheckedCast(body.get("bedrock_config")));
+        }
         if (body.containsKey("proxy")) {
             String proxy = str(body, "proxy");
             entity.setProxy(proxy == null ? "" : proxy);
@@ -189,8 +203,12 @@ public class AccountChannelManagementService {
             }
             entity.setExtra(extra);
         }
-        if (body.containsKey("platform")) entity.setPlatform(str(body, "platform"));
-        if (body.containsKey("logo")) entity.setLogo(str(body, "logo"));
+        if (body.containsKey("platform")) {
+            entity.setPlatform(str(body, "platform"));
+        }
+        if (body.containsKey("logo")) {
+            entity.setLogo(str(body, "logo"));
+        }
         // 未配置 Logo 时按 baseUrl 自动解析；已有的显式 Logo 不覆盖
         if (entity.getLogo() == null || entity.getLogo().isBlank()) {
             String resolvedLogo = AccountChannelLogoResolver.resolve(entity.getBaseUrl());
@@ -198,7 +216,9 @@ public class AccountChannelManagementService {
                 entity.setLogo(resolvedLogo);
             }
         }
-        if (body.containsKey("sort_order")) entity.setSortOrder(intv(body, "sort_order", entity.getSortOrder()));
+        if (body.containsKey("sort_order")) {
+            entity.setSortOrder(intv(body, "sort_order", entity.getSortOrder()));
+        }
         AccountChannelCreditPolicy.stripLockedCreditKind(entity);
         boolean checkDuplicate = body.containsKey("name") || body.containsKey("platform");
         accountChannelService.save(entity, checkDuplicate, protocol);
@@ -250,15 +270,21 @@ public class AccountChannelManagementService {
                 boolean onnxRow = AccountChannelPlatformAccess.PLATFORM_ONNX.equals(candidate.getProviderId())
                         || (candidate.getPlatform() != null
                         && candidate.getPlatform().contains(AccountChannelPlatformAccess.PLATFORM_ONNX));
-                if (!onnxRow || ObjectUtils.nullSafeEquals(excludeProviderId, candidate.getProviderId())) continue;
+                if (!onnxRow || ObjectUtils.nullSafeEquals(excludeProviderId, candidate.getProviderId())) {
+                    continue;
+                }
                 throw new ChannelManagementException(ApiErrorCode.CONFLICT,
                         "已有 ONNX 供应商，只允许一行；如需调整请直接编辑该供应商");
             }
         }
         if (platformKey.equals(AccountChannelPlatformAccess.PLATFORM_WEB)) {
             for (SysAccountChannel candidate : accountChannelService.listAll()) {
-                if (!AccountChannelPlatforms.isWebRow(candidate)) continue;
-                if (ObjectUtils.nullSafeEquals(excludeProviderId, candidate.getProviderId())) continue;
+                if (!AccountChannelPlatforms.isWebRow(candidate)) {
+                    continue;
+                }
+                if (ObjectUtils.nullSafeEquals(excludeProviderId, candidate.getProviderId())) {
+                    continue;
+                }
                 throw new ChannelManagementException(ApiErrorCode.CONFLICT,
                         "已有浏览器推理供应商，只允许一行；如需调整请直接编辑该供应商");
             }
@@ -291,9 +317,13 @@ public class AccountChannelManagementService {
     /** 仅接受数组中的映射元素，沿用管理入口的容错行为。 */
     private static List<Map<String, Object>> listOfMap(Map<String, Object> map, String key) {
         Object value = map.get(key);
-        if (!(value instanceof List<?> list)) return List.of();
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
         List<Map<String, Object>> result = new ArrayList<>(4);
-        for (Object item : list) if (item instanceof Map<?, ?>) result.add(uncheckedCast(item));
+        for (Object item : list) {
+            if (item instanceof Map<?, ?>) result.add(uncheckedCast(item));
+        }
         return result;
     }
 

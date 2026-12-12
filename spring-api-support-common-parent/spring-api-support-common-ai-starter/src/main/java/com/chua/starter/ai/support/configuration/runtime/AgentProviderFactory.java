@@ -144,7 +144,9 @@ public class AgentProviderFactory {
      * @return 新实例
      */
     public Agent createAgent(String provider) {
-        if (provider == null || provider.isBlank()) return createAgent();
+        if (provider == null || provider.isBlank()) {
+            return createAgent();
+        }
         return createAvailable(effectiveRuntime(provider));
     }
 
@@ -245,7 +247,9 @@ public class AgentProviderFactory {
             Agent agent = null;
             try {
                 agent = Agent.create(provider);
-                if (agent == null) continue;
+                if (agent == null) {
+                    continue;
+                }
                 row.put("available", agent.available());
                 row.put("features", agent.supportedFeatures().stream().sorted().toList());
                 row.put("reason", agent.unavailableReason());
@@ -267,7 +271,9 @@ public class AgentProviderFactory {
     /** @param provider 已归一化 SPI @return 可用的新实例 */
     private Agent createAvailable(String provider) {
         Agent agent = Agent.create(provider);
-        if (agent == null) throw new IllegalArgumentException("Agent 运行时未安装: " + provider);
+        if (agent == null) {
+            throw new IllegalArgumentException("Agent 运行时未安装: " + provider);
+        }
         if (!agent.available()) {
             String reason = agent.unavailableReason();
             agent.close();
@@ -442,7 +448,9 @@ public class AgentProviderFactory {
         String runtime = runtimeProvider(selectedProvider.trim().toLowerCase(Locale.ROOT));
         boolean installed = ServiceProvider.of(Agent.class).getExtensions().stream()
                 .anyMatch(extension -> extension.equalsIgnoreCase(runtime));
-        if (!installed) throw new IllegalArgumentException("Agent 运行时未安装: " + runtime);
+        if (!installed) {
+            throw new IllegalArgumentException("Agent 运行时未安装: " + runtime);
+        }
         return runtime;
     }
 

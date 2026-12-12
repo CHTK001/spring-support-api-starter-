@@ -40,7 +40,9 @@ implements Comparator<String> {
             boolean an = VersionComparator.isNumber(a);
             boolean bn = VersionComparator.isNumber(b);
             int result = an && bn ? VersionComparator.compareNumber(a, b) : (an ? 1 : (bn ? -1 : a.compareToIgnoreCase(b)));
-            if (result == 0) continue;
+            if (result == 0) {
+                continue;
+            }
             return result;
         }
         return 0;
@@ -64,7 +66,9 @@ implements Comparator<String> {
 
     private static boolean isNumber(String value) {
         for (int i = 0; i < value.length(); ++i) {
-            if (Character.isDigit(value.charAt(i))) continue;
+            if (Character.isDigit(value.charAt(i))) {
+                continue;
+            }
             return false;
         }
         return !value.isEmpty();
@@ -75,7 +79,9 @@ implements Comparator<String> {
         Matcher matcher = SEGMENT.matcher(value.toLowerCase(Locale.ROOT));
         while (matcher.find()) {
             String segment = matcher.group();
-            if (segment.isBlank()) continue;
+            if (segment.isBlank()) {
+                continue;
+            }
             out.add(segment);
         }
         return out;

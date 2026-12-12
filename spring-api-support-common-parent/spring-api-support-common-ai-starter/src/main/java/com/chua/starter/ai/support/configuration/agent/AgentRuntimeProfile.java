@@ -273,7 +273,9 @@ public record AgentRuntimeProfile(
      */
     private static int iterations(Map<String, Object> strategy) {
         long value = number(strategy, "max_tool_iterations", 0L);
-        if (value > Integer.MAX_VALUE) throw new IllegalArgumentException("max_tool_iterations 超出 int 范围");
+        if (value > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("max_tool_iterations 超出 int 范围");
+        }
         return (int) value;
     }
 
@@ -285,14 +287,22 @@ public record AgentRuntimeProfile(
      * @return 字段文本
      */
     private static CapabilitySwitch managedSwitch(Object raw, String key) {
-        if (raw == null) return CapabilitySwitch.INHERIT;
+        if (raw == null) {
+            return CapabilitySwitch.INHERIT;
+        }
         if (!(raw instanceof String) && !(raw instanceof Boolean)) {
             throw new IllegalArgumentException(key + " 必须为 on / off / inherit");
         }
         String text = raw.toString().trim().toLowerCase(Locale.ROOT);
-        if ("inherit".equals(text)) return CapabilitySwitch.INHERIT;
-        if ("on".equals(text) || "true".equals(text)) return CapabilitySwitch.ON;
-        if ("off".equals(text) || "false".equals(text)) return CapabilitySwitch.OFF;
+        if ("inherit".equals(text)) {
+            return CapabilitySwitch.INHERIT;
+        }
+        if ("on".equals(text) || "true".equals(text)) {
+            return CapabilitySwitch.ON;
+        }
+        if ("off".equals(text) || "false".equals(text)) {
+            return CapabilitySwitch.OFF;
+        }
         throw new IllegalArgumentException(key + " 必须为 on / off / inherit");
     }
 
@@ -304,11 +314,19 @@ public record AgentRuntimeProfile(
      * @return 布尔值
      */
     private static boolean managedBoolean(Object raw, String key, boolean fallback) {
-        if (raw == null) return fallback;
-        if (raw instanceof Boolean value) return value;
+        if (raw == null) {
+            return fallback;
+        }
+        if (raw instanceof Boolean value) {
+            return value;
+        }
         if (raw instanceof String text) {
-            if ("true".equalsIgnoreCase(text.trim())) return true;
-            if ("false".equalsIgnoreCase(text.trim())) return false;
+            if ("true".equalsIgnoreCase(text.trim())) {
+                return true;
+            }
+            if ("false".equalsIgnoreCase(text.trim())) {
+                return false;
+            }
         }
         throw new IllegalArgumentException(key + " 必须为布尔值");
     }
@@ -322,11 +340,17 @@ public record AgentRuntimeProfile(
      */
     private static long number(Map<String, Object> strategy, String key, long fallback) {
         Object raw = strategy.get(key);
-        if (raw == null) return fallback;
+        if (raw == null) {
+            return fallback;
+        }
         try {
-            if (!(raw instanceof Number) && !(raw instanceof String)) throw new NumberFormatException();
+            if (!(raw instanceof Number) && !(raw instanceof String)) {
+                throw new NumberFormatException();
+            }
             long result = new java.math.BigDecimal(raw.toString()).longValueExact();
-            if (result < 0) throw new NumberFormatException();
+            if (result < 0) {
+                throw new NumberFormatException();
+            }
             return result;
         } catch (ArithmeticException | NumberFormatException e) {
             throw new IllegalArgumentException(key + " 必须为 Long 范围内的非负整数", e);

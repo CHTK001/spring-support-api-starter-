@@ -114,7 +114,9 @@ public class NpmMiddlewareChatClient implements ChatClient {
     @Override
     public void chat(String prompt, Consumer<ChatResponse> consumer,
                      Runnable onComplete, Consumer<Throwable> onError, ChatCall call) {
-        if (call != null && call.isFinished()) return;
+        if (call != null && call.isFinished()) {
+            return;
+        }
         String streamId = "npm-" + UUID.randomUUID();
         boolean active;
         try {
@@ -129,7 +131,9 @@ public class NpmMiddlewareChatClient implements ChatClient {
         }
         var ended = new java.util.concurrent.atomic.AtomicBoolean();
         Runnable end = () -> { if (ended.compareAndSet(false, true)) hostService.endQuietly(streamId); };
-        if (call != null) call.onCancel(end);
+        if (call != null) {
+            call.onCancel(end);
+        }
         StreamState state = new StreamState();
         try { delegate.chat(prompt, raw -> {
             try {
@@ -156,7 +160,9 @@ public class NpmMiddlewareChatClient implements ChatClient {
 
     /** @param client possibly decorated client @return original client, for its native lifecycle capabilities */
     public static ChatClient unwrap(ChatClient client) {
-        while (client instanceof NpmMiddlewareChatClient middleware) client = middleware.delegate;
+        while (client instanceof NpmMiddlewareChatClient middleware) {
+            client = middleware.delegate;
+        }
         return client;
     }
 

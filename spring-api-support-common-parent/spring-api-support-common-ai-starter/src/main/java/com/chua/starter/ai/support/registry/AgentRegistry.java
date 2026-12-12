@@ -219,7 +219,9 @@ public class AgentRegistry {
 
         // 替换仅关闭注册中心自有实例；独立托管实例仍由 AgentManager 释放。
         unregister(name, true);
-        if (!inheritManagers) isolatedAgents.add(agent);
+        if (!inheritManagers) {
+            isolatedAgents.add(agent);
+        }
         agentIndex.put(name, agent);
         allAgents.add(agent);
 
@@ -272,7 +274,9 @@ public class AgentRegistry {
         this.skillManager = skillManager;
  // 为所有已注册 Agent 注入 skill管理器
         for (Agent agent : allAgents) {
-            if (!isolatedAgents.contains(agent)) injectSkillManager(agent);
+            if (!isolatedAgents.contains(agent)) {
+                injectSkillManager(agent);
+            }
         }
         refreshNativeCapabilities();
         log.info("[AgentRegistry] 设置全局 SkillManager");
@@ -286,7 +290,9 @@ public class AgentRegistry {
     public synchronized void setMcpManager(McpManager mcpManager) {
         this.mcpManager = mcpManager;
         for (Agent agent : allAgents) {
-            if (!isolatedAgents.contains(agent)) injectMcpManager(agent);
+            if (!isolatedAgents.contains(agent)) {
+                injectMcpManager(agent);
+            }
         }
         refreshNativeCapabilities();
         log.info("[AgentRegistry] 设置全局 McpManager");
@@ -311,7 +317,9 @@ public class AgentRegistry {
     /** 刷新全局原生 Agent 的声明式能力，不触碰独立实例。 */
     public synchronized void refreshGlobalCapabilities() {
         for (Agent agent : allAgents) {
-            if (!isolatedAgents.contains(agent)) configureNativeCapabilities(agent);
+            if (!isolatedAgents.contains(agent)) {
+                configureNativeCapabilities(agent);
+            }
         }
         Agent master = masterAgent;
         if (master != null && !allAgents.contains(master) && !isolatedAgents.contains(master)) {
@@ -444,7 +452,9 @@ public class AgentRegistry {
         groupIndex.values().forEach(list -> list.remove(agent));
         capabilityIndex.values().forEach(list -> list.remove(agent));
         try {
-            if (close && !isolated) agent.close();
+            if (close && !isolated) {
+                agent.close();
+            }
         } catch (Exception e) {
             log.warn("[AgentRegistry] 关闭 Agent 失败: name={}", name, e);
         }
@@ -533,7 +543,9 @@ public class AgentRegistry {
     public void closeAll() {
         for (Agent agent : allAgents) {
             try {
-                if (!isolatedAgents.contains(agent)) agent.close();
+                if (!isolatedAgents.contains(agent)) {
+                    agent.close();
+                }
             } catch (Exception e) {
                 log.warn("[AgentRegistry] 关闭 Agent 失败: {}", e.getMessage());
             }

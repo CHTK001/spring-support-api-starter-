@@ -376,7 +376,9 @@ public class AgentManager {
      * @param resources 私有资源，可空
      */
     private static void closeResources(AutoCloseable resources) {
-        if (resources == null) return;
+        if (resources == null) {
+            return;
+        }
         try {
             resources.close();
         } catch (Exception | Error failure) {

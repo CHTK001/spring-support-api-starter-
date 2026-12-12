@@ -238,7 +238,9 @@ public class ModelClientResolver {
             return null;
         }
         // Agent 的渠道是明确绑定，停用或模型下线时拒绝，不能回退到同名模型的其他渠道。
-        if (parsed.providerId() == null) return null;
+        if (parsed.providerId() == null) {
+            return null;
+        }
         channelService.requireAvailableModel(parsed.providerId(), parsed.model());
         SysAccountChannel provider = channelService.find(parsed.providerId());
         return provider == null ? null : build(provider, parsed.model(), ownerScopeOf(provider));

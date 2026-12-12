@@ -68,12 +68,16 @@ public class ChatSendController {
     private Map<String, Object> sendLocked(Map<String, Object> request, String onnxKey, String webKey) {
         AiUserContext.requireUserId();
         Object content = request.get("content");
-        if (request.get("userMessage") instanceof Map<?, ?> message) content = message.get("content");
+        if (request.get("userMessage") instanceof Map<?, ?> message) {
+            content = message.get("content");
+        }
         if (content == null || String.valueOf(content).isBlank()) {
             throw new ApiException(ApiErrorCode.INVALID_PARAM, "消息内容为空");
         }
         Object model = request.get("modelId");
-        if (model == null) model = request.get("model");
+        if (model == null) {
+            model = request.get("model");
+        }
         platformAccessKeyService.assertChatModelAllowed(model == null ? null : String.valueOf(model), onnxKey, webKey);
         PreparedChat prepared = orchestrator.prepare(request);
         BackgroundSink sink = new BackgroundSink(prepared);
