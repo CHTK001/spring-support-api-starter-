@@ -55,8 +55,12 @@ public class MonitorClientAutoConfiguration {
      * @return 采集器实例
      */
     private MonitorMetricCollector defaultCollector() {
+        if (ReflectUtils.forNameWithoutInit("oshi.SystemInfo", MonitorClientAutoConfiguration.class.getClassLoader()) == null) {
+            log.info("[monitor-client] OSHI 不可用（oshi.SystemInfo 不在 classpath），本机指标采集停用，仅保留心跳与能力探测；"
+                            + "如需本机指标请添加依赖 com.github.oshi:oshi-core");
+            return Collections::emptyList;
+        }
         try {
-            Class.forName("oshi.SystemInfo", false, MonitorClientAutoConfiguration.class.getClassLoader());
             Class<? extends MonitorMetricCollector> collectorType = Class.forName(
                             "com.chua.starter.monitor.core.client.OshiMetricCollector",
                             true, MonitorClientAutoConfiguration.class.getClassLoader())
