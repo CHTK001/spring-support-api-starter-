@@ -46,7 +46,7 @@ import com.chua.spring.support.utils.IpUtils;
 import com.chua.common.support.network.net.UserAgent;
 import com.chua.starter.entity.system.SysUserLog;
 import com.chua.starter.system.util.BirthdayFramePolicy;
-import com.chua.starter.common.support.security.PasswordUtils;
+import com.chua.starter.system.util.PasswordUtils;
 import com.chua.starter.system.pojo.user.UserLayout;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

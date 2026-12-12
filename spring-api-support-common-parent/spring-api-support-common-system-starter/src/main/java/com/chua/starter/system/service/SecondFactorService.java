@@ -122,7 +122,9 @@ public class SecondFactorService {
         if (pending == null || pending.processing()) {
             return ReturnResult.error("二次认证已失效，请重新登录");
         }
-        ReturnResult<VerifyCodeSentVO> result = verifyCodeService.send(pending.channel(), biz(token), pending.target(), true);
+        // 仅邮箱 OTP 使用字母数字混排；短信保持纯数字，避免接收端输错/识别率问题。
+        boolean letters = "EMAIL".equals(pending.channel());
+        ReturnResult<VerifyCodeSentVO> result = verifyCodeService.send(pending.channel(), biz(token), pending.target(), letters);
         if (result.isOk()) {
             publish(pending, SecondFactorEvent.Phase.CODE_SENT);
         }
