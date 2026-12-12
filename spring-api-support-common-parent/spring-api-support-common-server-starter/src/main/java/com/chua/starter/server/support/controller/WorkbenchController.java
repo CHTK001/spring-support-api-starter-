@@ -24,7 +24,7 @@ import java.util.Map;
 /**
  * 主机工作台 —— Docker / Kubernetes 真实接口
  *
- * <p>端点与前端 {@code pages/server/src/workbench-api-contract.md} 严格对齐：
+ * <p>端点与前端 {@code pages/server/docs/workbench-api-contract.md} 严格对齐：
  * 前缀 {@code /ms/server/host/{hostId}/docker|kubernetes}，响应统一
  * {@code ReturnResult<T>}。能力探测返回 {@code installed=false} 时前端隐藏入口，
  * 报错（未安装等）返回 {@code code=1, msg=...} 供前端显示「未检测到服务」空态。</p>
