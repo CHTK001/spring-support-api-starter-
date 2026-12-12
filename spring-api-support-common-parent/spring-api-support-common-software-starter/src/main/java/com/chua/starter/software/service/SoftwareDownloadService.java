@@ -85,7 +85,9 @@ public class SoftwareDownloadService {
      */
     private DownloadOutcome downloadOne(SwSoftware software, SwVersion version, Path targetDir, String fileName, String url, SoftwareJobService.JobContext ctx) throws IOException {
         long size;
-        int segments = this.settingService.getBoolean("software.download.segmented") ? this.settingService.getInt("software.download.segments") : 1;
+        int segments = this.settingService.getBoolean("software.download.segmented")
+                ? Math.min(this.settingService.getInt("software.download.segments"), 2)
+                : 1;
         Downloader downloader = Downloader.create().url(url).target(targetDir).filename(fileName).concurrency(segments).partPrefix(this.settingService.get("software.download.part-prefix")).connectTimeout(this.settingService.getInt("software.http.connect-timeout-seconds") * 1000).readTimeout(this.settingService.getInt("software.http.read-timeout-seconds") * 1000).forceDownload(false).showProgress(false).progressListener((downloaded, total) -> ctx.progress(downloaded, total)).cancelCheck(() -> ctx.cancelled());
         Proxy proxy = this.resolveProxy();
         if (proxy != null) {

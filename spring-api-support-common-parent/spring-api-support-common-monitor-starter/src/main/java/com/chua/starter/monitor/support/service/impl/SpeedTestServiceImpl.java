@@ -108,6 +108,19 @@ public class SpeedTestServiceImpl implements SpeedTestService {
     };
 
     /**
+     * 内置兜底节点（{host:port, 城市, 运营商}）：上游清单删掉但实测仍可达的节点补进池，
+     * 避免「清单已下线、节点却还活着」时选不到。
+     *
+     * <p>2026-12-12 实测确认可达：联通南通 {@code node-111-20-163-124.speedtest.cn:51090}
+     * （hello 200、下载可测）、联通无锡 {@code node-111-42-93-105/106}。与清单同按 {@code host:port} 去重。</p>
+     */
+    private static final String[][] BUILTIN_FALLBACK_NODES = {
+            {"node-111-20-163-124.speedtest.cn:51090", "南通", "联通"},
+            {"node-111-42-93-105.speedtest.cn:51090", "无锡", "联通"},
+            {"node-111-42-93-106.speedtest.cn:51090", "无锡", "联通"}
+    };
+
+    /**
      * Ookla 接口超时（秒）
      */
     private static final int OOKLA_TIMEOUT_SECONDS = 20;
@@ -802,6 +815,12 @@ public class SpeedTestServiceImpl implements SpeedTestService {
         int count = 0;
         count += appendOoklaApiNodes(csv, seen);
         count += appendSpeedtestCnNodes(csv, seen);
+        // 内置兜底：上游清单删掉、但节点仍活着的补进池（按 host:port 去重，不重复）
+        for (String[] node : BUILTIN_FALLBACK_NODES) {
+            if (appendHostRow(csv, seen, node[0], node[1], node[2])) {
+                count++;
+            }
+        }
         if (count == 0) {
             log.warn("Ookla API 与 spiritLHLS 两仓库均未返回中国节点");
             return null;
@@ -911,6 +930,8 @@ public class SpeedTestServiceImpl implements SpeedTestService {
             int hostCol = -1;
             int cityCol = -1;
             int operatorCol = -1;
+            int ipCol = -1;
+            int portCol = -1;
             String[] header = lines[0].split(",", -1);
             for (int i = 0; i < header.length; i++) {
                 String h = header[i].trim().toLowerCase(Locale.ROOT);
@@ -919,12 +940,14 @@ public class SpeedTestServiceImpl implements SpeedTestService {
                     case "city" -> cityCol = i;
                     case "operator" -> operatorCol = i;
                     case "supplier" -> operatorCol = i;
+                    case "ip" -> ipCol = i;
+                    case "port" -> portCol = i;
                     default -> {
                     }
                 }
             }
-            if (hostCol < 0) {
-                log.warn("speedtest.cn {} 节点清单缺少 host 列", carrier);
+            if (hostCol < 0 && ipCol < 0) {
+                log.warn("speedtest.cn {} 节点清单缺少 host/ip 列", carrier);
                 return 0;
             }
             int count = 0;
@@ -934,16 +957,28 @@ public class SpeedTestServiceImpl implements SpeedTestService {
                     continue;
                 }
                 String[] cols = line.split(",", -1);
-                if (hostCol >= cols.length) {
+                String hostVal = hostCol >= 0 && hostCol < cols.length ? cols[hostCol].trim() : "";
+                String ipVal = ipCol >= 0 && ipCol < cols.length ? cols[ipCol].trim() : "";
+                String portVal = portCol >= 0 && portCol < cols.length ? cols[portCol].trim() : "";
+                // 端点优先级：host 自带端口 > host+port 列 > ip+port 列。
+                // net-CN-ID 的 host 列不带端口（prod.hosts 域名），端口在独立 port 列，
+                // 只认 host:port 形式会把整批 Ookla 节点静默丢掉。
+                String hostPort;
+                if (hostVal.contains(":")) {
+                    hostPort = hostVal;
+                } else if (!hostVal.isEmpty() && !portVal.isEmpty()) {
+                    hostPort = hostVal + ":" + portVal;
+                } else if (!ipVal.isEmpty() && !portVal.isEmpty()) {
+                    hostPort = ipVal + ":" + portVal;
+                } else {
                     continue;
                 }
-                String host = cols[hostCol].trim();
                 String city = cityCol >= 0 && cityCol < cols.length ? sanitizeCsvField(cols[cityCol]) : "";
                 String rowCarrier = carrier;
                 if (rowCarrier == null && operatorCol >= 0 && operatorCol < cols.length) {
                     rowCarrier = sanitizeCsvField(cols[operatorCol]);
                 }
-                if (appendHostRow(csv, seen, host, city, rowCarrier == null ? "" : rowCarrier)) {
+                if (appendHostRow(csv, seen, hostPort, city, rowCarrier == null ? "" : rowCarrier)) {
                     count++;
                 }
             }

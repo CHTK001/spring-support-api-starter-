@@ -41,7 +41,9 @@ class ChatStreamRegistryTest {
     void preparationAndRegistrationHaveOneWinner() throws Exception {
         ChatStreamRegistry registry = new ChatStreamRegistry();
         AtomicInteger started = new AtomicInteger();
-        try (var executor = Executors.newFixedThreadPool(2)) {
+        try (var executor = new java.util.concurrent.ThreadPoolExecutor(
+                2, 2, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>())) {
             Runnable action = () -> {
                 synchronized (registry.lockFor("session")) {
                     if (registry.get("session") != null) return;

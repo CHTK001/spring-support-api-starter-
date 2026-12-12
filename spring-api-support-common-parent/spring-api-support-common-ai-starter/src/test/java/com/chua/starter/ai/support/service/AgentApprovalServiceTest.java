@@ -80,7 +80,9 @@ class AgentApprovalServiceTest {
     @Test
     void onlyOneConcurrentDecisionWins() throws Exception {
         insert("race", "PENDING", System.currentTimeMillis() + 60_000);
-        try (var executor = Executors.newFixedThreadPool(2)) {
+        try (var executor = new java.util.concurrent.ThreadPoolExecutor(
+                2, 2, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>())) {
             List<Callable<AgentApprovalService.ApprovalResolveResult>> tasks = List.of(
                     () -> service.resolve("race", true, "owner", null),
                     () -> service.resolve("race", false, "owner", null));
@@ -324,7 +326,9 @@ class AgentApprovalServiceTest {
         var second = new AgentApprovalService(jdbc, new AiSessionEventBroadcaster(new ObjectMapper()),
                 new org.springframework.transaction.support.TransactionTemplate(
                         new org.springframework.jdbc.datasource.DataSourceTransactionManager(jdbc.getDataSource())));
-        try (var executor = Executors.newFixedThreadPool(2)) {
+        try (var executor = new java.util.concurrent.ThreadPoolExecutor(
+                2, 2, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>())) {
             var barrier = new java.util.concurrent.CyclicBarrier(2);
             List<Callable<Boolean>> tasks = List.of(
                     () -> { barrier.await(); return service.startResume(1L, "concurrent", "owner", hash); },
@@ -358,7 +362,9 @@ class AgentApprovalServiceTest {
         var rejected = service.parseResumeDecisions(List.of(
                 java.util.Map.of("toolCallId", "b", "confirmed", false),
                 java.util.Map.of("toolCallId", "a", "confirmed", false)));
-        try (var executor = Executors.newFixedThreadPool(2)) {
+        try (var executor = new java.util.concurrent.ThreadPoolExecutor(
+                2, 2, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>())) {
             var barrier = new java.util.concurrent.CyclicBarrier(2);
             List<Callable<Boolean>> tasks = List.of(
                     () -> {

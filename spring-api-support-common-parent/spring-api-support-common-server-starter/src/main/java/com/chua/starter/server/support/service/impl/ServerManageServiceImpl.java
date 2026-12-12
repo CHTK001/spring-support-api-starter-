@@ -1028,8 +1028,8 @@ public class ServerManageServiceImpl implements ServerManageService {
         try {
             Map<String, Object> config = request.getConfig() == null
                     ? new LinkedHashMap<>() : new LinkedHashMap<>(request.getConfig());
-            if (protocol == ServerNodeProtocol.FRP) {
-                applyFrpToken(config, exists);
+            if (protocol == ServerNodeProtocol.FRP || protocol == ServerNodeProtocol.COM_PROXY) {
+                applyNodeToken(config, exists);
             }
             node.setConfig(objectMapper.writeValueAsString(config));
             node.setFilters(objectMapper.writeValueAsString(
@@ -1040,7 +1040,7 @@ public class ServerManageServiceImpl implements ServerManageService {
     }
 
     /**
-     * FRP 节点认证令牌策略（落库前确保 config.token 恒有值）：
+     * 节点认证令牌策略（落库前确保 config.token 恒有值，FRP 与 COM_PROXY 共用）：
      * <ol>
      *   <li>请求显式携带非空 token → 尊重用户值；</li>
      *   <li>更新/热更未携带 → 保留库中旧 token，避免编辑节点即轮换令牌、
@@ -1052,7 +1052,7 @@ public class ServerManageServiceImpl implements ServerManageService {
      * @param config 请求配置（原地补齐 token）
      * @param exists 库中旧实体，新建为 null
      */
-    private void applyFrpToken(Map<String, Object> config, MsServerNode exists) {
+    private void applyNodeToken(Map<String, Object> config, MsServerNode exists) {
         Object token = config.get("token");
         if (token != null && !String.valueOf(token).isBlank()) {
             config.put("token", String.valueOf(token).trim());

@@ -437,7 +437,9 @@ public class UsageController {
       /**
        * 异步执行器
        */
-    private final java.util.concurrent.ExecutorService taskExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+    private final java.util.concurrent.ExecutorService taskExecutor = new java.util.concurrent.ThreadPoolExecutor(
+            1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+            new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
         Thread t = new Thread(r, "usage-task-executor");
         t.setDaemon(true);
         return t;

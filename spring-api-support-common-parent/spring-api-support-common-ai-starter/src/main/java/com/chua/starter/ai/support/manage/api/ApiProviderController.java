@@ -858,11 +858,58 @@ public class ApiProviderController {
     }
 
     /**
-     * 余额可直接复用渠道 API Key 的实现：这些上游的余额接口认 {@code Authorization: Bearer <sk-Key>}，
-     * 渠道里已有的 Key 就是余额密钥，表单留空即继承，无需再填一份。
-     * 新增这类实现时同步登记，否则 UI 会把留空当成「不查余额」。
+     * 余额可直接复用渠道 API Key 的实现：这些上游的余额接口认渠道 Key 自己的
+     * {@code Authorization: Bearer <渠道 Key>}，渠道里已有的 Key 就是余额密钥，
+     * 表单留空即继承，无需再填一份。并入依据一律是实现源码自述的鉴权口径（逐条核对过，
+     * 非按平台名猜）：
+     *
+     * <ul>
+     *   <li>{@code AbstractApiKeyBalanceQueryProvider} 的「官方 API Key 直查」子类
+     *       （moonshot、mistral、xiaomi-mimo、stepfun、commandcode、ollama、aihubmix）——骨架本身只发 Bearer 令牌；
+     *       同骨架下另有「"<b>会话令牌直查</b>"」子类（grok-cli、chatgpt、trae-cn），令牌不是渠道 Key，<b>不可复用</b>，
+     *       故必须逐个登记，不能只认骨架；</li>
+     *   <li>direct 实现中明确「鉴权为渠道 Key 的 Bearer」的：sub2api（默认 {@code /v1/usage} API Key 口径）、
+     *       new-api（令牌层额度认渠道 Key）、coarena、runcrate、ppio、zai（探活实证）、modelscope（平台 Bearer 令牌，实测可用）；</li>
+     *   <li>host / registry 预设中 Bearer 类厂商（{@link HostCreditQueryProvider#bearerBrands()}，登记表 18 家）：
+     *       同一 API Key 可查，不含 AK/SK 签名类；硅基流动等已失效端点虽在登记表里留档，
+     *       其接口实测已下线，命中也只会如实返回失败读数，不产生误报。</li>
+     * </ul>
+     *
+     * <p><b>不可复用的反例</b>（仍需单独填「余额密钥」）：门户会话登录截获令牌（agnes、deepseek 的门户口径、
+     * shusheng、sensenova、moss、minimax-platform）、ghu_ OAuth 令牌（copilot）、管理密钥
+     * （xai、anthropic；openrouter 的 {@code /credits} 需管理 Key、普通 Key 只能回落本 Key 用量口径）、
+     * AK/SK 签名（volc-plan 及 host 登记表的签名类）、账户级 Key 才可查的 openai 口径
+     * （普通项目 Key 会 401——渠道 Key 多数是项目 Key，故 openai 不登记；真要查账户余额须单独填一把账户级 Key）。
+     * deepseek 为<b>双口径</b>：令牌 {@code sk-} 开头时实现走官方接口（{@code /user/balance}，认渠道 Key），
+     * 否则走门户会话令牌口径；前端只能看到 kind，无法区分令牌形态，故 deepseek 留空继承后以实现内部分发为准
+     * （渠道 Key 必然 {@code sk-} 开头，实际走官方接口）。</p>
+     *
+     * <p>新增这类实现时同步登记，否则 UI 会把留空当成「不查余额」。</p>
      */
-    private static final java.util.Set<String> API_KEY_REUSABLE_KINDS = java.util.Set.of("deepseek", "sub2api");
+    private static final java.util.Set<String> API_KEY_REUSABLE_KINDS = java.util.Set.of(
+            // AbstractApiKeyBalanceQueryProvider 中「官方 API Key 直查」子类（非会话令牌子类）
+            "moonshot", "mistral", "xiaomi-mimo", "stepfun", "commandcode", "ollama", "aihubmix",
+            // direct 实现：余额端点明确收渠道 Key 的 Bearer
+            "sub2api", "new-api", "coarena", "runcrate", "ppio", "zai", "modelscope",
+            // deepseek 双口径：sk- 令牌走官方接口，认渠道 Key（见类注释）
+            "deepseek"
+    );
+
+    /**
+     * 预设口径（host / registry）是否认渠道 Key 的 Bearer：登记表 Bearer 类厂商才可复用。
+     *
+     * <p>预设 impl 运行时 kind 是 {@code host} 或 {@code registry}，具体厂商在登记表条目里；
+     * 是否 Bearer 由 {@link HostCreditQueryProvider#bearerBrands()} 回答——它是同一份登记表的唯一判定，
+     * 与候选链排序共用同一份事实，不在这里另抄一份名单。</p>
+     *
+     * @param entity 供应商行（未保存的新行用表单值构造的临时实体）
+     * @param extra  供应商扩展配置
+     * @return 预设口径为 Bearer 类（认渠道 Key）时 true
+     */
+    private boolean isHostBearerReusable(SysAccountChannel entity, Map<String, Object> extra) {
+        return HostCreditQueryProvider.supportsHost(
+                creditProviderService.creditBrand(entity, extra));
+    }
 
     /**
      * 供应商的余额查询口径：返回后端实际会跑的候选链，供表单只读展示。

@@ -71,7 +71,9 @@ class OoklaSpeedTestProviderTest {
             exchange.sendResponseHeaders(200, -1);
             exchange.close();
         });
-        okServer.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(8));
+        okServer.setExecutor(new java.util.concurrent.ThreadPoolExecutor(
+                8, 8, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>()));
         okServer.start();
         okPort = okServer.getAddress().getPort();
 

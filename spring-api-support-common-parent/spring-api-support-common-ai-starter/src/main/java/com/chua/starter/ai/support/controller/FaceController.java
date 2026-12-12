@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,32 @@ public class FaceController {
      * 人脸识别服务
      */
     private final AiFaceService faceService;
+
+    /**
+     * 命中项对外投影：剔除库内特征向量，只回标识/分数/元数据/附加内容。
+     *
+     * <p>{@link FaceSearchHit#feature()} 是库内向量的副本，直接放进响应既泄漏底库向量、
+     * 又让单条命中多出数 KB 无用载荷；底层 record 仍保留该字段供内部检索与归并使用，
+     * 故只在对外序列化这一层剥离。</p>
+     *
+     * @param hits 库内命中列表
+     * @return 可安全对外返回的命中视图
+     */
+    private static List<Map<String, Object>> publicHits(List<FaceSearchHit> hits) {
+        if (hits == null || hits.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> out = new ArrayList<>(hits.size());
+        for (FaceSearchHit hit : hits) {
+            Map<String, Object> view = new LinkedHashMap<>(4);
+            view.put("id", hit.id());
+            view.put("score", hit.score());
+            view.put("metadata", hit.metadata());
+            view.put("content", hit.content());
+            out.add(view);
+        }
+        return out;
+    }
 
     /**
      * 人脸检测（管线：detect → crop → liveness）。
@@ -295,7 +322,7 @@ public class FaceController {
             body.put("matched", hit.bestId() != null);
             body.put("bestId", hit.bestId());
             body.put("bestScore", hit.bestScore());
-            body.put("hits", hit.hits() == null ? List.of() : hit.hits());
+            body.put("hits", publicHits(hit.hits()));
             return ReturnResult.ok(body);
         } catch (Exception e) {
             log.error("[Face] 人脸识别失败", e);
@@ -373,7 +400,7 @@ public class FaceController {
         try {
             float[] vector = parseFeature(feature);
             List<FaceSearchHit> hits = faceService.search(AiLibraryGroups.parse(groups), vector, topK);
-            return ReturnResult.ok(Map.of("hits", hits));
+            return ReturnResult.ok(Map.of("hits", publicHits(hits)));
         } catch (Exception e) {
             log.error("[Face] 人脸检索失败", e);
             return ReturnResult.error("人脸检索失败: " + e.getMessage());

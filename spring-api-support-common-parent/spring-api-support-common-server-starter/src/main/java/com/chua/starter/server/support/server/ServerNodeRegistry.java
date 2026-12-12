@@ -10,6 +10,8 @@ import com.chua.common.support.network.sip.SipConfig;
 import com.chua.common.support.network.sip.SipServer;
 import com.chua.common.support.network.frp.FrpConfig;
 import com.chua.common.support.network.frp.FrpServer;
+import com.chua.common.support.network.com.ComProxyConfig;
+import com.chua.common.support.network.com.ComProxyServer;
 import com.chua.common.support.reflection.ReflectUtils;
 import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.spi.definition.ServiceDefinition;
@@ -53,6 +55,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>SIP：{@code SipServer(SipConfig)}（token 取 config.token）</li>
  *   <li>ROOM：{@code RoomServer(setting, RoomProperties)}（房间引擎 + 定向下发）</li>
  *   <li>FRP：{@code FrpServer(FrpConfig)}（token 取 config.token）</li>
+ *   <li>COM_PROXY：{@code ComProxyServer(setting, ComProxyConfig)}（token 取 config.token，agentTimeoutMs 取 config）</li>
  * </ul>
  *
  * <p>应用就绪后自动拉起 {@code enabled=1} 的节点；单节点启动失败仅记录错误，不影响其他节点。</p>
@@ -440,6 +443,7 @@ public class ServerNodeRegistry {
             case SIP -> buildSipServer(node, config, descriptors, managed);
             case ROOM -> buildRoomServer(node, config, setting, descriptors, managed);
             case FRP -> buildFrpServer(node, config, descriptors, managed);
+            case COM_PROXY -> buildComProxyServer(node, config, setting, descriptors, managed);
             // 补充 default 兜底：枚举扩展时不再静默漏处理
             default -> throw new IllegalStateException("未预期的取值: " + protocol);
         };
@@ -606,6 +610,45 @@ public class ServerNodeRegistry {
         }
         FrpServer server = new FrpServer(builder.build());
         attachFilters(server, node, descriptors, server.getSetting(), managed);
+        return server;
+    }
+
+    /**
+     * 构建串口代理服务器并挂载插件。
+     *
+     * <p>与 SPR/FRP 同路：由注册表直接构造 {@link ComProxyServer}（不走 SPI 动态协议）。
+     * 协议配置从节点 config 读取：{@code token} 为 Agent 共享认证令牌（必填，服务层落库前已补齐），
+     * {@code agentTimeoutMs} 为 Agent 心跳超时（缺省由 {@link ComProxyConfig} 兜底）。</p>
+     *
+     * @param node        节点定义
+     * @param config      协议配置
+     * @param setting     通用服务器配置
+     * @param descriptors 插件描述
+     * @param managed     托管过滤器收集器
+     * @return 服务器实例
+     */
+    private Server buildComProxyServer(MsServerNode node, Map<String, Object> config, ServerSetting setting,
+                                       List<ServerFilterDescriptor> descriptors, List<ServerFilter> managed) {
+        Object token = config.get("token");
+        if (token == null || String.valueOf(token).isBlank()) {
+            throw new IllegalArgumentException(
+                    "COM_PROXY 节点 [" + node.getName() + "] 缺少认证令牌 config.token，请在节点配置中填写");
+        }
+        ComProxyConfig.Builder builder = ComProxyConfig.builder()
+                .host(setting.getHost())
+                .port(setting.getPort())
+                .token(String.valueOf(token).trim());
+        Object agentTimeoutMs = config.get("agentTimeoutMs");
+        if (agentTimeoutMs != null && !String.valueOf(agentTimeoutMs).isBlank()) {
+            try {
+                builder.agentTimeoutMs(Long.parseLong(String.valueOf(agentTimeoutMs).trim()));
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException(
+                        "COM_PROXY 节点 [" + node.getName() + "] config.agentTimeoutMs 不是数字: " + agentTimeoutMs, e);
+            }
+        }
+        ComProxyServer server = new ComProxyServer(setting, builder.build());
+        attachFilters(server, node, descriptors, setting, managed);
         return server;
     }
 
@@ -1145,6 +1188,7 @@ public class ServerNodeRegistry {
             case SIP -> "sip";
             case ROOM -> "ws";
             case FRP -> "frp";
+            case COM_PROXY -> "ws";
             // 补充 default 兜底：枚举扩展时不再静默漏处理
             default -> throw new IllegalStateException("未预期的取值: " + protocol);
         };

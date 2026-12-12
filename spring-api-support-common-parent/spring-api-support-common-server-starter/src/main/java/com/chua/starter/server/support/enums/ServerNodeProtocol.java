@@ -54,7 +54,15 @@ public enum ServerNodeProtocol {
      * 映射规则为显式三元组（目标地址、目标端口、本地端口），
      * 由各节点客户端上报，服务端按 {@code targetHost:targetPort} 精确路由。</p>
      */
-    FRP("FRP", "frp", 19470, "frp", false, "FRP 内网穿透服务器");
+    FRP("FRP", "frp", 19470, "frp", false, "FRP 内网穿透服务器"),
+
+    /**
+     * 串口代理服务器（PC 侧 ComAgent 主动出站连接，代理只转发字节与控制帧）。
+     * <p>由 {@code ServerNodeRegistry} 直接构造 {@code ComProxyServer}，
+     * 无 backend 地址语义：config 需含 {@code token}（Agent 认证）、
+     * {@code agentTimeoutMs}（心跳超时，缺省 30000）。</p>
+     */
+    COM_PROXY("COM_PROXY", "com-proxy", 19091, "com-proxy", false, "串口代理服务器");
 
     /**
      * 存储编码
