@@ -9,7 +9,7 @@ import com.chua.starter.common.support.service.IptablesService;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.system.properties.SystemSecurityProperties;
-import com.chua.starter.common.support.security.PasswordUtils;
+import com.chua.starter.system.util.PasswordUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -3,7 +3,7 @@ package com.chua.starter.system.login;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.account.manage.login.SysLoginAccount;
-import com.chua.starter.common.support.security.PasswordUtils;
+import com.chua.starter.system.util.PasswordUtils;
 import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.OpenIdGenerator;
 import com.chua.starter.oauth.client.support.user.UserResult;

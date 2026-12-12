@@ -14,7 +14,7 @@ import com.chua.starter.sso.support.ThirdPartyPendingBindStore;
 import com.chua.starter.system.constant.SystemConstant;
 import com.chua.starter.system.properties.SystemSecurityProperties;
 import com.chua.starter.system.service.SysLoginService;
-import com.chua.starter.common.support.security.PasswordUtils;
+import com.chua.starter.system.util.PasswordUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

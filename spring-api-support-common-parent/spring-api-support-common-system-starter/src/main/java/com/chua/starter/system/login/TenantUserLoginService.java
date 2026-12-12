@@ -7,7 +7,7 @@ import com.chua.starter.oauth.client.support.annotation.LoginType;
 import com.chua.starter.oauth.client.support.user.UserResult;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.starter.system.constant.SystemConstant;
-import com.chua.starter.common.support.security.PasswordUtils;
+import com.chua.starter.system.util.PasswordUtils;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.common.support.spi.annotations.Spi;
 import io.swagger.v3.oas.annotations.tags.Tag;
