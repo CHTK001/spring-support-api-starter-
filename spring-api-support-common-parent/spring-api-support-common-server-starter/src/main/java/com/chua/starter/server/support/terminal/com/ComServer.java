@@ -121,6 +121,12 @@ public class ComServer extends AbstractServer {
     private volatile String lastSerialError = "";
 
     /**
+     * 是否处于 release 交还状态（最近一次控制为 release 且尚未 reopen 成功）。
+     * 新 Client 接入时据此如实回 closed，避免串口已关还显示 open。
+     */
+    private volatile boolean serialReleased;
+
+    /**
      * 构造本机串口服务器。
      *
      * @param setting 通用服务器配置（host/port 已回填节点值）
@@ -242,6 +248,7 @@ public class ComServer extends AbstractServer {
         }
         port = opened;
         lastSerialError = "";
+        serialReleased = false;
         startSerialReader();
         broadcastClients("{\"c\":\"state\",\"state\":\"open\"}");
         log.info("[com] 串口已打开 device={}", device);
@@ -354,8 +361,18 @@ public class ComServer extends AbstractServer {
                 return;
             }
             clients.add(conn);
-            conn.sendText("{\"c\":\"state\",\"state\":\"open\"}");
-            reportSignalsTo(conn);
+            // 按真实串口状态推送：已 release 交还时如实 closed，不替串口造 open
+            if (isSerialOpen()) {
+                conn.sendText("{\"c\":\"state\",\"state\":\"open\"}");
+                reportSignalsTo(conn);
+            } else if (serialReleased) {
+                conn.sendText("{\"c\":\"state\",\"state\":\"closed\",\"error\":null}");
+            } else if (!lastSerialError.isBlank()) {
+                conn.sendText("{\"c\":\"state\",\"state\":\"failed\",\"error\":\""
+                        + ComProxyFrames.escape(lastSerialError) + "\"}");
+            } else {
+                conn.sendText("{\"c\":\"state\",\"state\":\"closed\",\"error\":null}");
+            }
             replayHistory(conn);
             readLoop(conn);
         } catch (IOException e) {
@@ -394,7 +411,9 @@ public class ComServer extends AbstractServer {
                 if (probe.indexOf("\r\n\r\n") < 0) {
                     try { Thread.sleep(50); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
                     int extra = in.available() > 0 ? in.read(buf, read, buf.length - read) : 0;
-                    if (extra > 0) read += extra;
+                    if (extra > 0) {
+                        read += extra;
+                    }
                 }
                 break;
             }
@@ -641,15 +660,19 @@ public class ComServer extends AbstractServer {
             case "break" -> applyBreak(ComProxyFrames.readLong(text, "ms", 250));
             case "reopen" -> {
                 closeSerial();
+                serialReleased = false;
                 try {
                     openSerialOrThrow();
                 } catch (Exception e) {
+                    broadcastClients("{\"c\":\"state\",\"state\":\"failed\",\"error\":\""
+                            + ComProxyFrames.escape(String.valueOf(e.getMessage())) + "\"}");
                     broadcastClients("{\"c\":\"error\",\"code\":\"serial_open_failed\",\"msg\":\""
                             + ComProxyFrames.escape(String.valueOf(e.getMessage())) + "\"}");
                 }
             }
             case "release" -> {
                 closeSerial();
+                serialReleased = true;
                 broadcastClients("{\"c\":\"state\",\"state\":\"closed\",\"error\":null}");
                 log.info("[com] 串口已交还（release）device={}", device);
             }

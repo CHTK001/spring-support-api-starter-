@@ -115,6 +115,17 @@ public class ComAgent extends ComProxyFrames.TextPump {
     private ScheduledFuture<?> reconnectFuture;
 
     /**
+     * 串口首开失败重试未来（release 后取消，不与 release 冲突）。
+     */
+    private ScheduledFuture<?> serialRetryFuture;
+
+    /**
+     * 串口重试次数（成功打开后清零）。
+     */
+    private final java.util.concurrent.atomic.AtomicInteger serialRetryCount =
+            new java.util.concurrent.atomic.AtomicInteger(0);
+
+    /**
      * 重连调度（与心跳共用同一池不同任务即可，这里独立避免交叉取消）。
      */
     private ScheduledExecutorService reconnectScheduler;
@@ -274,6 +285,7 @@ public class ComAgent extends ComProxyFrames.TextPump {
             reconnectFuture.cancel(false);
             reconnectFuture = null;
         }
+        cancelSerialRetry();
         if (reconnectScheduler != null) {
             reconnectScheduler.shutdownNow();
             reconnectScheduler = null;
@@ -515,11 +527,15 @@ public class ComAgent extends ComProxyFrames.TextPump {
     }
 
     /**
-     * 开串口并上报 state/signals。
+     * 开串口并上报 state/signals。首开失败自动退避重试（3s 起步、30s 封顶）：
+     * 设备被占用/驱动未就绪时不能只报 failed 就停等人工 reopen。
+     * release 成功交还后不再重试（见 {@link #releaseSerial()} 清调度）。
      */
     private void openSerialAndReport() {
         try {
             openSerial();
+            serialRetryCount.set(0);
+            cancelSerialRetry();
             sendState("open", null);
             reportSignals();
         } catch (Exception e) {
@@ -527,7 +543,48 @@ public class ComAgent extends ComProxyFrames.TextPump {
             sendState("failed", msg);
             sendError("serial_open_failed", msg);
             log.warn("[com-agent] 串口打开失败 device={}: {}", device, msg);
+            scheduleSerialRetry();
         }
+    }
+
+    /**
+     * 调度串口重试（退避 3s→30s）：仅在 Agent 运行中且连接仍在时重试；
+     * release 已交还端口时由 {@link #releaseSerial()} 取消本调度，不会误开。
+     */
+    private void scheduleSerialRetry() {
+        if (!running.get() || reconnectScheduler == null) {
+            return;
+        }
+        int attempt = serialRetryCount.incrementAndGet();
+        long delay = Math.min(3L << Math.min(attempt - 1, 3), 30L);
+        cancelSerialRetry();
+        serialRetryFuture = reconnectScheduler.schedule(() -> {
+            if (!running.get()) {
+                return;
+            }
+            ComProxyFrames.Sink s = sink;
+            if (s == null || !s.isOpen()) {
+                // 代理连接已断：次重连的 connectOnce 会重新开串口，这里不叠加
+                return;
+            }
+            SerialPort p = port;
+            if (p != null && p.isOpen()) {
+                return;
+            }
+            log.info("[com-agent] 重试打开串口 device={} attempt={} delay={}s", device, attempt, delay);
+            openSerialAndReport();
+        }, delay, TimeUnit.SECONDS);
+    }
+
+    /**
+     * 取消待执行的串口重试（release/stop/成功打开时调用）。
+     */
+    private void cancelSerialRetry() {
+        ScheduledFuture<?> f = serialRetryFuture;
+        if (f != null) {
+            f.cancel(false);
+        }
+        serialRetryFuture = null;
     }
 
     /**
@@ -637,6 +694,9 @@ public class ComAgent extends ComProxyFrames.TextPump {
      * 交还端口给烧录器（关串口，保留连接）。
      */
     private void releaseSerial() {
+        // 交还端口是人工动作：先取消首开重试调度，避免 3s 后又把端口抢回来
+        cancelSerialRetry();
+        serialRetryCount.set(0);
         closeSerial();
         sendState("closed", null);
         log.info("[com-agent] 串口已交还（release）device={}", device);
