@@ -600,13 +600,29 @@ public class ServerManageServiceImpl implements ServerManageService {
             if (covered.contains(alias) || HTTP_ENGINE_ALIASES.contains(alias)) {
                 return;
             }
-            result.add(new ServerProtocolMetaVO(name, alias, describeOf(definition, alias), null, alias,
+            result.add(new ServerProtocolMetaVO(name, alias, describeOf(definition, alias),
+                    spiDefaultPort(alias), alias,
                     alias.contains("proxy") && !alias.contains("socks"), true, paramsOf(definition),
                     // SPI 协议自身即单一实现，引擎就是它自己的注册名
                     List.of(alias)));
             covered.add(alias);
         });
         return ReturnResult.ok(result);
+    }
+
+    /**
+     * SPI 动态协议的默认端口。
+     *
+     * <p>目录里其余 SPI 项（TCP/UDP 变体等）本就没有固定端口语义，保持 {@code null}；
+     * Modbus 是例外：502 是其固定标准端口，前端新建节点应默认填 502 而不是空值，
+     * 否则用户每次都要手填且容易填错。只认注册名本身，不读实现类常量，
+     * 避免为一个端口把 utils 层实现类反向绑进本模块。</p>
+     *
+     * @param alias 小写注册名
+     * @return 默认端口；无公认默认端口时返回 {@code null}
+     */
+    private static Integer spiDefaultPort(String alias) {
+        return "modbus".equals(alias) || "modbus-tcp".equals(alias) || "modbus-udp".equals(alias) ? 502 : null;
     }
 
     /**

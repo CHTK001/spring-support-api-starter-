@@ -231,6 +231,22 @@ public class SignInController {
     }
 
     /**
+     * 查询周期排行榜（近 7 日 / 近 30 日）。
+     *
+     * @param period 周期天数，仅接受 7 或 30
+     * @param limit 返回条数，默认 20（上限 100）
+     * @return 排行榜行
+     */
+    @Operation(summary = "周期签到排行榜")
+    @GetMapping("/rank")
+    public ReturnResult<List<SignInRankDTO>> rank(
+            @RequestParam(defaultValue = "7") Integer period,
+            @RequestParam(defaultValue = "20") Integer limit) {
+        requireLogin();
+        return ReturnResult.ok(signInLevelService.getRank(period, limit));
+    }
+
+    /**
      * 查询签到积分规则（管理员端）。
      *
      * @return 积分规则列表

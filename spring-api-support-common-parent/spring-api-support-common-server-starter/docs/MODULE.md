@@ -26,7 +26,7 @@
 
 ## 5. 任务：进行中
 
-- 暂无
+- 串口增强：MCP 工具面（状态/信号/发送/wait_for）与多 Client 控制权（2026-12-14 开始，下一步：核 ServerManageService/ComServer/ComProxyServer 公开面后落工具与控制权并复验探针）。
 
 ## 6. 任务：未完成
 

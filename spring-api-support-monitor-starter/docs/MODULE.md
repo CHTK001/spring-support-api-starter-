@@ -26,7 +26,7 @@
 
 ## 5. 任务：进行中
 
-- 暂无
+- 服务管理协议目录增强：monitor 宿主装配 Modbus（2026-12-14 开始，下一步：补 utils-support-modbus-starter 依赖并离线编译复验）
 
 ## 6. 任务：未完成
 

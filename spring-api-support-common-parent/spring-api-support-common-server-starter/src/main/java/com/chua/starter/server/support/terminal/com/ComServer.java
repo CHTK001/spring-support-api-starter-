@@ -115,6 +115,12 @@ public class ComServer extends AbstractServer {
     private final java.util.Set<Conn> clients = ConcurrentHashMap.newKeySet();
 
     /**
+     * 当前控制者（首个接入的 Client）；其余 Client 只读观察。
+     * 控制者断开后由下一个接入的 Client 接管；{@code approve} 裁决不走此门禁。
+     */
+    private volatile Conn controllerConn;
+
+    /**
      * 串口打开失败的业务错误（最近一次，供探针/宿主读状态）。
      */
     @Getter
@@ -361,6 +367,8 @@ public class ComServer extends AbstractServer {
                 return;
             }
             clients.add(conn);
+            boolean controller = claimController(conn);
+            conn.controller = controller;
             // 按真实串口状态推送：已 release 交还时如实 closed，不替串口造 open
             if (isSerialOpen()) {
                 conn.sendText("{\"c\":\"state\",\"state\":\"open\"}");
@@ -374,6 +382,7 @@ public class ComServer extends AbstractServer {
                 conn.sendText("{\"c\":\"state\",\"state\":\"closed\",\"error\":null}");
             }
             replayHistory(conn);
+            conn.sendText("{\"c\":\"control\",\"controller\":" + controller + "}");
             readLoop(conn);
         } catch (IOException e) {
             log.debug("[com] client closed: {}", e.getMessage());
@@ -643,6 +652,48 @@ public class ComServer extends AbstractServer {
         byte[] out = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, out, a.length, b.length);
         return out;
+    }
+
+    /**
+     * 是否控制者（无控制者时放行首个写请求接管）。
+     *
+     * @param conn 连接
+     * @return 是控制者返回 true
+     */
+    private boolean isController(Conn conn) {
+        return conn != null && conn == controllerConn;
+    }
+
+    /**
+     * 申领控制权（首个接入者取得；已有控制者时只读）。
+     *
+     * @param conn 连接
+     * @return 取得控制权返回 true
+     */
+    private synchronized boolean claimController(Conn conn) {
+        if (controllerConn == null || !controllerConn.isOpen()) {
+            controllerConn = conn;
+            return true;
+        }
+        return controllerConn == conn;
+    }
+
+    /**
+     * 只读 Client 的写控制拦截：回明确错误并拒绝执行。
+     *
+     * @param conn 连接
+     * @return 已拦截返回 true
+     */
+    private boolean rejectReadOnly(Conn conn) {
+        if (isController(conn)) {
+            return false;
+        }
+        if (!claimController(conn)) {
+            broadcastClients("{\"c\":\"error\",\"code\":\"read_only\",\"msg\":\"当前 Client 为只读观察者，控制权在其他连接\"}");
+            return true;
+        }
+        conn.controller = true;
+        return false;
     }
 
     /**

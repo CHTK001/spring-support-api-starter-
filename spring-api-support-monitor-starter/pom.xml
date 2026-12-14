@@ -129,6 +129,12 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-swagger-starter</artifactId>
         </dependency>
+        <!-- Modbus 从站协议：经 Server SPI 给服务管理提供 modbus/modbus-tcp/modbus-udp 协议目录项；
+             实现归 utils 网络层，本宿主只做部署装配（与 datalake 壳同口径，不进公共业务模块） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-modbus-starter</artifactId>
+        </dependency>
     </dependencies>
     <build>
         <plugins>

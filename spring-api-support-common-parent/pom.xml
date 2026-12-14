@@ -31,6 +31,7 @@
         <module>spring-api-support-common-tenant-starter</module>
         <module>spring-api-support-common-system-starter</module>
         <module>spring-api-support-common-signin-starter</module>
+        <module>spring-api-support-common-attendance-starter</module>
         <module>spring-api-support-common-eduai-starter</module>
         <module>spring-api-support-common-device-starter</module>
         <module>spring-api-support-common-message-starter</module>

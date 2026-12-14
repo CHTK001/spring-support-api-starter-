@@ -1,5 +1,6 @@
 package com.chua.starter.signin.service;
 
+import com.chua.starter.common.support.strategy.template.IdempotentTemplate;
 import com.chua.starter.redis.support.template.LockTemplate;
 import com.chua.starter.signin.dto.SignInDayDTO;
 import com.chua.starter.signin.dto.SignInPointDTO;
@@ -80,6 +81,11 @@ public class SignInService {
     private final SignInLevelService levelService;
 
     /**
+     * 幂等模板（common-starter）：同一用户同一天签到请求只执行一次
+     */
+    private final IdempotentTemplate idempotentTemplate;
+
+    /**
      * 用户签到操作。
      *
      * <p>流程：</p>
@@ -100,11 +106,34 @@ public class SignInService {
     public SignInResultDTO signIn(Long userId) {
         LocalDate today = LocalDate.now();
         String lockKey = LOCK_KEY_PREFIX + userId + ":" + today;
+        String idempotentKey = "signin:" + userId + ":" + today;
 
-        // 防抖：尝试获取锁，获取失败提示用户
+        // 幂等：同一用户同一天重复提交（含网络重试）只允许执行一次写入。
+        // 幂等模板先占位，重复请求直接回今日已签到结果，不重复发积分。
+        boolean acquired = idempotentTemplate.tryAcquire(idempotentKey, 10, java.util.concurrent.TimeUnit.SECONDS);
+        if (!acquired) {
+            SignInRecord existing = recordMapper.selectByUserIdAndDate(userId, today);
+            if (existing != null) {
+                return new SignInResultDTO(
+                        false,
+                        true,
+                        "今日已签到",
+                        existing.getPoints(),
+                        existing.getStreak(),
+                        recordMapper.selectTotalPointsByUserId(userId),
+                        recordMapper.selectByUserIdOrderByDateDesc(userId).size(),
+                        null
+                );
+            }
+            return new SignInResultDTO(false, true, "请勿重复签到", null, null, null, null, null);
+        }
+        boolean success = false;
+        try {
+        // 并发串行：同一用户同一天的并发请求经分布式锁串行，避免同时读到“未签到”。
         boolean locked = lockTemplate.tryLock(lockKey, Duration.ofMillis(LOCK_WAIT_MILLIS),
                 Duration.ofSeconds(LOCK_LEASE_SECONDS), () -> {});
         if (!locked) {
+            idempotentTemplate.release(idempotentKey);
             SignInResultDTO result = new SignInResultDTO(
                     false,
                     true,
@@ -132,6 +161,8 @@ public class SignInService {
                         recordMapper.selectByUserIdOrderByDateDesc(userId).size(),
                         null
                 );
+                success = false;
+                idempotentTemplate.complete(idempotentKey, false);
                 return result;
             }
 
@@ -180,13 +211,22 @@ public class SignInService {
             }
 
             log.info("用户 {} 签到成功，连续 {} 天，获得 {} 积分", userId, streak, todayPoints);
+            success = true;
+            idempotentTemplate.complete(idempotentKey, true);
             return result;
 
         } catch (Exception e) {
             log.error("签到失败: userId={}, error={}", userId, e.getMessage(), e);
+            idempotentTemplate.release(idempotentKey);
             throw new RuntimeException("签到失败: " + e.getMessage(), e);
         } finally {
             lockTemplate.release(lockKey);
+        }
+        } catch (RuntimeException e) {
+            if (!success) {
+                idempotentTemplate.release(idempotentKey);
+            }
+            throw e;
         }
     }
 
