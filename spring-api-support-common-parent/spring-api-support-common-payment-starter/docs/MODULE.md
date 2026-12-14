@@ -50,18 +50,20 @@
 
 - ~~codec 旧名切换（PaymentCipherService 的 `AesCipher`→`AesSymmetricCipher`）~~（2026-12-14，证据：spring-api-support-common-payment-starter mvn -o compile EXIT=0；多密钥兼容解密顺序不变）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~会员套餐/用户会员/开通订单域与商品折扣试算~~（2026-12-14，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar（SHA `174EF71C…C540C`，旧 jar 备份 `payment-common-20261214-195039.jar`）并回读 `/member/plan/page` 200；浏览器验收 `prod-member-preview.json` 18/18，截图 `MB-*`。重复购买开关关闭拒绝、开启续期叠加（到期 `2027-01-13→2027-02-12`）、时间轮到期与启动扫描兜底均有代码与链路证据；验收数据已按精确单号 `MO1,MO2`/套餐名清理回零）
 
 ## 5. 任务：进行中
 
-- 会员开通与商品折扣（2026-12-14 开始）：新增会员套餐/用户会员/开通订单域（套餐折扣率、适用商品/商户/渠道范围、时长、重复购买开关与续期叠加、时间轮过期处理、支付成功开通钩子）；商品预览左属性右商品（前端）。完成后以编译+浏览器验收证据回写 §4/§6/§7。
+- 暂无
 
 ## 6. 任务：未完成
 
-- 暂无
+- 会员折扣未接入普通下单计价（原因：本轮只交付独立会员域与只读试算端点 `discount-preview`，普通订单仍走券抵扣链；前置：商品域源码恢复后在下单链叠加命中折扣）
+- 生产渠道真实资金未验收（原因：无生产凭据；前置：生产渠道凭据到位）
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：CouponController、CouponTemplateController、MerchantChannelController、MerchantController、MerchantSettingController、OrderConfigController
-- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 9 个内部模块
-- 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
-- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
+- 关键类/入口：CouponController、CouponTemplateController、MerchantChannelController、MerchantController、MerchantSettingController、OrderConfigController、MemberController（`/member/*`）
+- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 9 个内部模块。会员：全局 `member_repeat_purchase` 默认 false（未过期不可再购，开启后从当前到期时刻叠加）；到期由进程内 `Timer` 时间轮回调置 EXPIRED，`MemberExpiryTask` 每分钟扫描兜底并在启动时重登记；开通订单独立表 `pay_member_order`，支付收口幂等（PAID 直接回读）
+- 易踩坑：字段注解后紧跟 Javadoc 的写法在本模块会触发 Lombok 解析失败（新实体须 Javadoc 在注解前）；`PaymentGlobalConfig` 为显式导入清单，新增 `FieldStrategy` 须补 import；19127 部署须整组 jar 一致、WMI 脱离 SSH 会话拉起，判活以 `/actuator/health` 200 为准
+- 最近一次大任务结论：2026-12-14 会员域落地（套餐/用户会员/开通订单三表 V4.1、时间轮过期、全局重复购买开关、折扣试算）并经浏览器验收 18/18 收口，验收数据精确清理归零；普通下单计价叠加待商品域源码恢复（见 §6）
