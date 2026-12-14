@@ -9,6 +9,10 @@
   </parent>
   <artifactId>spring-api-support-system-starter</artifactId>
   <description>平台端</description>
+  <properties>
+    <!-- GraalVM Native 主类（根 native profile 消费） -->
+    <chua.native.mainClass>com.chua.starter.system.SystemApplication</chua.native.mainClass>
+  </properties>
   <dependencies>
     <!-- 数据库驱动：按 R7 由可部署壳声明，版本由 Spring Boot BOM 单源管理 -->
     <dependency>
@@ -27,6 +31,18 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-system-starter</artifactId>
+    </dependency>
+
+    <!-- 通用签到模块：每日签到、经验等级与积分规则由 system 宿主装配 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-api-support-common-signin-starter</artifactId>
+    </dependency>
+
+    <!-- 通用打卡考勤模块：区域/次数窗口打卡、排班与统计由 system 宿主装配 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-api-support-common-attendance-starter</artifactId>
     </dependency>
 
     <!-- 邮件 / 短信发信门面：SystemJobEmailAlarmNotifier 直接使用 MailboxService -->
@@ -92,6 +108,15 @@
 </dependencies>
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- 薄 jar/lib/config 形态：借 Boot 插件跑 process-aot，不做 fat-jar；
+               非 native 构建保持 skip，native profile 中解除。 -->
+          <skip>true</skip>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -210,4 +235,21 @@
       </resource>
     </resources>
   </build>
+  <profiles>
+    <!-- 仅 native 构建解除 Boot 插件 skip，让根 pluginManagement 的 process-aot 生效 -->
+    <profile>
+      <id>native</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <skip>false</skip>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

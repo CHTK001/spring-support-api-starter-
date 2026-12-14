@@ -13,6 +13,8 @@
     <grpc.version>1.58.0</grpc.version>
     <protobuf.version>3.24.4</protobuf.version>
     <protoc.version>3.24.4</protoc.version>
+    <!-- GraalVM Native 主类（根 native profile 消费） -->
+    <chua.native.mainClass>com.chua.starter.oauth.sso.support.AuthApplication</chua.native.mainClass>
   </properties>
     <dependencies>
     <!-- 系统业务聚合：用户 / 菜单 / 角色 / 参数 -->
@@ -124,6 +126,15 @@
   <build>
     <plugins>
       <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- 薄 jar/lib/config 形态：借 Boot 插件跑 process-aot，不做 fat-jar；
+               非 native 构建保持 skip，native profile 中解除。 -->
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+      <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
         <configuration>
@@ -208,4 +219,21 @@
       </resource>
     </resources>
   </build>
+  <profiles>
+    <!-- 仅 native 构建解除 Boot 插件 skip，让根 pluginManagement 的 process-aot 生效 -->
+    <profile>
+      <id>native</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <skip>false</skip>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

@@ -13,6 +13,7 @@ package com.chua.payment.support.dto;
  * @param withdrawMode                 提现模式：CUSTOM / FULL / BOTH（null 表示不改动）
  * @param withdrawSingleLimit          全局单笔提现上限（null 表示不改动，0 表示不限制）
  * @param withdrawDailyLimit           全局日累计提现上限（null 表示不改动，0 表示不限制）
+ * @param memberRepeatPurchase         会员是否允许重复购买（null 表示不改动）
  * @param remark                       备注
  * @author CH
  * @since 4.0.0
@@ -30,5 +31,6 @@ public record PaymentGlobalConfigDTO(
         String withdrawMode,
         java.math.BigDecimal withdrawSingleLimit,
         java.math.BigDecimal withdrawDailyLimit,
+        Boolean memberRepeatPurchase,
         String remark) {
 }

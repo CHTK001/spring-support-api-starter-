@@ -10,6 +10,10 @@
     </parent>
     <artifactId>spring-api-support-eduai-starter</artifactId>
     <description>教育 AI 部署壳：装配教育业务、系统登录、采集和数据中台。</description>
+    <properties>
+        <!-- GraalVM Native 主类（根 native profile 消费） -->
+        <chua.native.mainClass>com.chua.starter.eduai.EduAiApplication</chua.native.mainClass>
+    </properties>
     <dependencies>
         <!-- 教育业务唯一聚合入口 -->
         <dependency>
@@ -69,4 +73,29 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <!-- eduai 默认仍是 fat-jar；native 构建不能同时 repackage：
+             在 native profile 内按 execution 关掉 repackage，只保留 process-aot，
+             同一轮仍产出 JVM fat jar 供回退，并额外生成 native 二进制。 -->
+        <profile>
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <skip>false</skip>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>repackage</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

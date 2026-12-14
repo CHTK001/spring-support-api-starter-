@@ -131,6 +131,8 @@
 - ~~串口增强：MCP 工具面（状态/票据）与多 Client 控制权~~（2026-12-14，证据：utils/server 双模块 `mvn -o -q compile` EXIT=0；控制权探针代理 9/9、本机 7/7；MCP 门户探针 8/8；回归代理全量 12/12、拓扑 A 10/10；契约 `docs/串口服务ComServer-ComProxyServer-ComClient契约.md` §1.10）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~P3C 逐文件深度审查分类 SipTunnel/ComAgent 的 System.out~~（2026-12-14，证据：SipTunnel.main:389-394/422/432 与 ComAgent.main:200/204/208 均为 CLI 入口帮助/错误输出，非业务日志误用，保持不改；见全仓 P3C 报告五次增量）
+- ~~P3C 逐文件深度审查修复 SipTunnel 静态经典线程池工厂~~（2026-12-14，证据：`Executors.newCachedThreadPool` 改显式 `ThreadPoolExecutor(0, MAX, 60s, SynchronousQueue, sip-* 守护工厂)`，编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
+- ~~P3C 逐文件深度审查修复 ServerNodeRegistry 裸构造器实例化~~（2026-12-14，证据：双参代理构造改为 `ReflectUtils.newInstance`，无匹配构造器回退语义不变；编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 
 ## 5. 任务：进行中
 

@@ -11,6 +11,10 @@
   <description>支付系统可部署载体：启动类 + 鉴权装配 + 打包形态。
     商户 / 渠道 / 订单 / 钱包等业务由 spring-api-support-common-payment-starter 提供，
     本模块只做装配与打包，不含业务实现。</description>
+  <properties>
+    <!-- GraalVM Native 主类（根 native profile 消费） -->
+    <chua.native.mainClass>com.chua.starter.payment.PaymentServerApplication</chua.native.mainClass>
+  </properties>
 
   <dependencies>
     <!-- 健康检查运行时：部署壳显式提供 -->
@@ -64,6 +68,15 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- 薄 jar/lib/config 形态：借 Boot 插件跑 process-aot，不做 fat-jar；
+               非 native 构建保持 skip，native profile 中解除。 -->
+          <skip>true</skip>
+        </configuration>
+      </plugin>
       <!--
         可执行薄 jar：classpath 指向 lib/，配置外置到 config/，
         与 monitor / scheduler 同一套部署形态。
@@ -154,4 +167,21 @@
       </resource>
     </resources>
   </build>
+  <profiles>
+    <!-- 仅 native 构建解除 Boot 插件 skip，让根 pluginManagement 的 process-aot 生效 -->
+    <profile>
+      <id>native</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <skip>false</skip>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

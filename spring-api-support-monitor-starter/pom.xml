@@ -9,6 +9,10 @@
     </parent>
     <artifactId>spring-api-support-monitor-starter</artifactId>
     <description>监控部署宿主：装配监控、系统、采集、数据湖与运维能力</description>
+    <properties>
+        <!-- GraalVM Native 主类（根 native profile 消费） -->
+        <chua.native.mainClass>com.chua.starter.monitor.MonitorServerApplication</chua.native.mainClass>
+    </properties>
     <dependencies>
         <!-- 监控服务端引擎：agent HTTP 上报、指标落库与调度；ms_monitor* 表由其 db/init 脚本经 FlywayLike 创建 -->
         <dependency>
@@ -138,6 +142,15 @@
     </dependencies>
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- 薄 jar/lib/config 形态：借 Boot 插件跑 process-aot，不做 fat-jar；
+                         非 native 构建保持 skip，native profile 中解除。 -->
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
             <!--
                 可执行薄 jar：classpath 指向 lib/，配置外置到 config/，与 scheduler 同一套部署形态。
                 启动类：com.chua.starter.monitor.MonitorServerApplication
@@ -227,4 +240,21 @@
             </resource>
         </resources>
     </build>
+    <profiles>
+        <!-- 仅 native 构建解除 Boot 插件 skip，让根 pluginManagement 的 process-aot 生效 -->
+        <profile>
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <skip>false</skip>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

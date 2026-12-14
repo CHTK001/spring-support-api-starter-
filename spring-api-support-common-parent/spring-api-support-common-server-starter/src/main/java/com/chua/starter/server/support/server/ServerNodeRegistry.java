@@ -1203,7 +1203,7 @@ public class ServerNodeRegistry {
                 return null;
             }
             java.lang.reflect.Constructor<?> constructor = impl.getConstructor(ServerSetting.class, InetSocketAddress.class);
-            Object instance = constructor.newInstance(setting, backend);
+            Object instance = ReflectUtils.newInstance(constructor, setting, backend);
             return instance instanceof Server server ? server : null;
         } catch (NoSuchMethodException e) {
             // 该类只提供单参构造/setTarget：交给调用方回退 + 补注入

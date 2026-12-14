@@ -455,14 +455,13 @@ public class UsageController {
     @PostMapping("/trigger")
     public ReturnResult<String> trigger() {
         UsageAggregationTask task = applicationContext.getBean(UsageAggregationTask.class);
-// 守护/后台线程：有独立生命周期，不适合交给通用执行器
-        new Thread(() -> {
+        taskExecutor.submit(() -> {
             try {
                 task.run();
             } catch (Exception e) {
                 log.error("[UsageTrigger] 同步聚合失败: {}", e.getMessage(), e);
             }
-        }, "usage-trigger").start();
+        });
         return ReturnResult.ok("已触发同步聚合（后台执行）");
     }
 

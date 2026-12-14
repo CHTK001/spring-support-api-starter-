@@ -76,6 +76,7 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
         fallback.setWithdrawMode(com.chua.payment.support.enums.WithdrawMode.BOTH.name());
         fallback.setWithdrawSingleLimit(new java.math.BigDecimal("50.00"));
         fallback.setWithdrawDailyLimit(new java.math.BigDecimal("200.00"));
+        fallback.setMemberRepeatPurchase(false);
         return fallback;
     }
 
@@ -132,8 +133,14 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
             }
             entity.setWithdrawDailyLimit(dto.withdrawDailyLimit());
         }
+        if (dto.memberRepeatPurchase() != null) {
+            entity.setMemberRepeatPurchase(dto.memberRepeatPurchase());
+        }
         if (entity.getWithdrawMode() == null) {
             entity.setWithdrawMode(com.chua.payment.support.enums.WithdrawMode.BOTH.name());
+        }
+        if (entity.getMemberRepeatPurchase() == null) {
+            entity.setMemberRepeatPurchase(false);
         }
         entity.setRemark(dto.remark());
         if (entity.getId() == null) {
@@ -175,6 +182,7 @@ public class PaymentGlobalConfigServiceImpl implements PaymentGlobalConfigServic
                 entity.getWithdrawDailyLimit() != null
                         ? entity.getWithdrawDailyLimit()
                         : new java.math.BigDecimal("200.00"),
+                entity.getMemberRepeatPurchase() != null && entity.getMemberRepeatPurchase(),
                 entity.getUpdatedAt());
     }
 

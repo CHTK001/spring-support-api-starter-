@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
  * @param withdrawMode                  提现模式：CUSTOM / FULL / BOTH
  * @param withdrawSingleLimit           全局单笔提现上限（商户未配置时兜底）
  * @param withdrawDailyLimit            全局日累计提现上限（商户未配置时兜底）
+ * @param memberRepeatPurchase          会员是否允许重复购买：true-允许（未过期续期叠加） false-不允许
  * @param updatedAt                     更新时间
  * @author CH
  * @since 4.0.0
@@ -41,6 +42,7 @@ public record PaymentGlobalConfigVO(
         String withdrawMode,
         java.math.BigDecimal withdrawSingleLimit,
         java.math.BigDecimal withdrawDailyLimit,
+        Boolean memberRepeatPurchase,
         LocalDateTime updatedAt) implements Serializable {
 
     private static final long serialVersionUID = 1L; // 序列化版本uid

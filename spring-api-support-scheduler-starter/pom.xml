@@ -11,6 +11,10 @@
   <description>采集调度系统：采集与调度两个平级系统的可部署载体（启动类 + 调度控制台出口），
     依赖采集调度扩展与调度持久化扩展。
     采集能力与调度台账分别由两个被依赖模块提供，本模块只做装配与打包，不含业务实现。</description>
+  <properties>
+    <!-- GraalVM Native 主类（根 native profile 消费） -->
+    <chua.native.mainClass>com.chua.starter.collect.scheduler.CollectApplication</chua.native.mainClass>
+  </properties>
 
   <dependencies>
     <!-- 健康检查运行时：部署壳显式提供 -->
@@ -54,6 +58,15 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- 薄 jar/lib/config 形态：借 Boot 插件跑 process-aot，不做 fat-jar；
+               非 native 构建保持 skip，native profile 中解除。 -->
+          <skip>true</skip>
+        </configuration>
+      </plugin>
       <!--
         可执行薄 jar：classpath 指向 lib/，配置外置到 config/。
         这套打包原先挂在采集模块上，但采集是库、不该背启动类与部署形态，
@@ -144,4 +157,21 @@
       </resource>
     </resources>
   </build>
+  <profiles>
+    <!-- 仅 native 构建解除 Boot 插件 skip，让根 pluginManagement 的 process-aot 生效 -->
+    <profile>
+      <id>native</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <skip>false</skip>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

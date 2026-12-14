@@ -30,7 +30,8 @@ public class SipTunnel {
     /** Provider 断线重连间隔（毫秒） */
     private static final long RECONNECT_INTERVAL_MILLIS = 5_000L;
 
-    private static final ExecutorService POOL = Executors.newCachedThreadPool(r -> {
+    private static final ExecutorService POOL = new ThreadPoolExecutor(0, Integer.MAX_VALUE, 60L, TimeUnit.SECONDS,
+            new SynchronousQueue<>(), r -> {
         Thread t = new Thread(r, "sip-" + System.identityHashCode(r));
         t.setDaemon(true);
         return t;

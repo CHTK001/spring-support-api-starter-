@@ -1,6 +1,7 @@
 package com.chua.payment.support.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -183,4 +184,10 @@ public class PaymentGlobalConfig {
      * 全局日累计提现上限（商户未配置限额时兜底）
      */
     private java.math.BigDecimal withdrawDailyLimit;
+
+    /**
+     * 会员是否允许重复购买：true-允许（未过期续期叠加） false-不允许（未过期不可再购，默认）
+     */
+    @TableField(value = "pay_global_config_member_repeat_purchase", updateStrategy = FieldStrategy.ALWAYS)
+    private Boolean memberRepeatPurchase;
 }

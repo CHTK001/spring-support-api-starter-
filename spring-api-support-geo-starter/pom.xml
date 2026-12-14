@@ -9,6 +9,10 @@
   </parent>
   <artifactId>spring-api-support-geo-starter</artifactId>
   <description>Geo 地理空间数据下载服务</description>
+  <properties>
+    <!-- GraalVM Native 主类（根 native profile 消费） -->
+    <chua.native.mainClass>com.chua.starter.geo.GeoApplication</chua.native.mainClass>
+  </properties>
   <dependencies>
     <!-- 健康检查运行时：部署壳显式提供 -->
     <dependency>
@@ -48,6 +52,15 @@
   </dependencies>
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- 保持薄 jar/lib/config 部署形态：只借 Boot 插件跑 process-aot，不做 fat-jar repackage；
+               非 native 构建时根 profile 的 pluginManagement 不带 process-aot，默认 package 不受影响。 -->
+          <skip>true</skip>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -166,4 +179,29 @@
       </resource>
     </resources>
   </build>
+
+  <profiles>
+    <!-- 仅 native 构建解除 Boot 插件 skip，让根 pluginManagement 的 process-aot 生效；
+         默认 JVM 构建仍保持 skip=true，不触发 AOT，也不改变薄 jar 产物。 -->
+    <profile>
+      <id>native</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <skip>false</skip>
+            </configuration>
+            <executions>
+              <execution>
+                <id>repackage</id>
+                <phase>none</phase>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

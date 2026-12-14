@@ -215,6 +215,7 @@
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~P3C 逐文件深度审查修复 UsageLiveStreamHub 常量命名~~（2026-12-14，证据：`flushIntervalMs`→`FLUSH_INTERVAL_MS`、`emitterTimeoutMs`→`EMITTER_TIMEOUT_MS` 本类全部引用同步，旧名 rg 残留 0，编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
+- ~~P3C 逐文件深度审查修复 UsageController 裸线程~~（2026-12-14，证据：trigger 改复用本类单线程 `taskExecutor`，与 aggregate/aggregate-all 同口径串行，返回与异常日志不变；编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 
 ## 5. 任务：进行中
 
