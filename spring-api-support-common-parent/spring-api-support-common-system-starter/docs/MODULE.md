@@ -78,13 +78,14 @@
 
 ## 4. 任务：已完成
 
+- ~~邮箱一人一号 + 支持解绑~~（2026-12-14，证据：`SysUserServiceImpl.normalizeEmail/isEmailOccupied/unbindEmail` + `SysUserController POST /v2/user/verify-code/unbind` + `V1.4` 唯一索引 `(sys_user_email, sys_user_delete)`；194 热补备份 `.bak-email-20261214-1645`、条目 548→548、`STAGE_MATCH_BAD=0`；探针 `test/oauth/email-unique-unbind-accept.mjs` 重复绑定 10/10、解绑 17/17，截图与结论见验收报告 §邮箱一人一号）
+- ~~在线列表可信口径修复（后端）~~（2026-12-14，证据：`SysOnlineServiceImpl`/`SysOnlineService`/`SysOnlineController`/`OnlineListVO` 编译产物时间 15:20:56–15:20:57 且 `javap` 确认 `users/total/truncated/loginActivityReady`；取数失败与计数失败抛真实错误、截断在筛选前判定、部门名批量补齐；18170 已部署新 jar（备份 `...bak-20261214-165636-onlinefix2`、新哈希 `3CBB513F…052391`）并健康通过，报告 `04-系统/在线用户/在线用户.md` 部署后复跑三段 43/43）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 
 ## 5. 任务：进行中
 
 - 登录邮箱二次验证 + 验证码永久模式生产级人眼验收（2026-12-14 开始，阻塞：194 的 8082 高压冷启慢、多会话共改 `monitor.args`；下一步：8082 就绪后按 `test/oauth/human-login-mine-accept.mjs` 分段真点验收并截图到验收报告目录，验收后把 `second-factor.enabled` 还原 false）
 - 统一策略中心 system 适配（2026-12-14 开始）：`SystemPolicyModule` 已注册（全局限流走既有 `SystemRateLimitManager.update`，不复制过滤逻辑）；待编译与真实链路复验（阻塞：heavy 编译槽位）
-- 在线列表可信口径修复（2026-12-14 开始）：列表取数失败/计数失败透出真实错误而非空列表与 0；返回样本截断与登录历史可用标记；按 userId 批量补部门名；前端统计同步消费新结构并接柱子下钻。前后端代码已改完且编码自检通过（BOM=0），待 heavy 编译槽位空出后做模块编译与真链路复验（18170 部署或等价宿主）
 
 ## 6. 任务：未完成
 
@@ -92,7 +93,8 @@
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：CacheController、CaptchaController、DingtalkLoginService、EmailVerifiedLoginService、JobConsoleController、LoginController、SecondFactorController、SmsLoginController、SmsVerifiedLoginService、TenantUserLoginService 等 12 项
-- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 13 个内部模块
-- 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
-- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
+- 关键类/入口：CacheController、CaptchaController、DingtalkLoginService、EmailVerifiedLoginService、JobConsoleController、LoginController、SecondFactorController、SmsLoginController、SmsVerifiedLoginService、TenantUserLoginService 等 12 项；`SysUserController`（`/v2/user`，含 `POST /verify-code/unbind`）、`SysUserServiceImpl`（邮箱归一化查重与解绑）
+- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 13 个内部模块；邮箱一人一号：归一化 trim+小写、空→NULL 未绑，查重只看未删除行，解绑用 wrapper 显式落 NULL 并清验证结论（`updateById` 跳 null）
+- 易踩坑：8848 属主频繁易主、`vite preview` 旧产物会让新页面控件看起来不存在，验收前先核对监听属主命令行并等 `.vite-cache/deps` 落盘；自助保存时手机号空值与库内非空值差异会先触发手机号守卫，邮箱占用提示在该守卫之后（本轮走管理员路径取证，未改该语义）
+- 最近一次大任务结论：2026-12-14 邮箱一人一号 + 解绑已上线并真链路双段通过（重复绑定 10/10、解绑 17/17，探针 `test/oauth/email-unique-unbind-accept.mjs`，报告 §邮箱一人一号）；存量库唯一索引
+  `(sys_user_email, sys_user_delete)` 尚未在 194 现库补建，需以信息架构守卫式索引补建后续处理（应用层查重已生效）

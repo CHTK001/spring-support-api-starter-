@@ -191,6 +191,7 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
     `sys_user_email_verify_time` datetime NULL DEFAULT NULL COMMENT '邮箱验证通过时间',
     PRIMARY KEY (`sys_user_id`),
     UNIQUE INDEX `sys_user_uk_username` (`sys_user_username`, `sys_user_delete`),
+    UNIQUE INDEX `sys_user_uk_email` (`sys_user_email`, `sys_user_delete`),
     INDEX `sys_user_idx_dept_id` (`sys_dept_id`),
     INDEX `sys_user_idx_phone` (`sys_user_phone`)
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4  COMMENT = '用户表 - 存储系统用户账号基本信息';

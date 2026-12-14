@@ -180,4 +180,13 @@ public interface SysUserService extends IService<SysUser> {
      */
     ReturnResult<Boolean> updateStatusBatch(List<Long> userIds, Integer status);
 
+    /**
+     * 解绑当前用户邮箱（一人一邮箱；解绑后该邮箱可被其他账号绑定）。
+     * <p>只清本人行：邮箱置空、已验证标记与验证时间清零，不影响其他账号。</p>
+     *
+     * @param userId 当前登录用户标识
+     * @return 操作结果对象，包含操作是否成功和相关提示信息
+     */
+    ReturnResult<Boolean> unbindEmail(Long userId);
+
 }

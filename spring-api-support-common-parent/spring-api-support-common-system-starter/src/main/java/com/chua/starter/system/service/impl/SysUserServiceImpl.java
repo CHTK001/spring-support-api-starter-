@@ -352,6 +352,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
         String originalEmail = sysUser1.getSysUserEmail();
         String originalPhone = sysUser1.getSysUserPhone();
+        // 一人一邮箱：归一化后查占用（排除本人）；空值不查。管理员编辑他人时同样生效。
+        String requestedEmail = normalizeEmail(sysUser.getSysUserEmail());
+        if (isEmailOccupied(sysUser1.getSysUserId(), requestedEmail)) {
+            return ReturnResult.illegal("该邮箱已被其他账号绑定");
+        }
         // 记录变更前的状态/是否改密：用于更新成功后同步 OAuth 会话
         Integer originalStatus = sysUser1.getSysUserStatus();
         boolean passwordChanged = StringUtils.isNotBlank(sysUser.getSysUserPassword());
@@ -370,16 +375,34 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         // 已验证结论只能由验证码接口写入：置空让 updateById 跳过，保留库中原状态
         sysUser1.setSysUserEmailVerified(null);
         sysUser1.setSysUserEmailVerifyTime(null);
-        // 换绑邮箱后旧邮箱的验证结论不再成立，回到未验证
-        if (StringUtils.isNotBlank(sysUser.getSysUserEmail())
-                && !sysUser.getSysUserEmail().equals(originalEmail)) {
+        // 邮箱归一化落库：未提交（null=不改）保留原值；显式空串=解绑清空（下方事务内 wrapper 落 NULL）
+        sysUser1.setSysUserEmail(null == sysUser.getSysUserEmail() ? originalEmail : requestedEmail);
+        // 换绑邮箱后旧邮箱的验证结论不再成立，回到未验证；比较用归一化值，避免大小写误判
+        final boolean emailChangedToNew = null != requestedEmail
+                && !requestedEmail.equals(normalizeEmail(originalEmail));
+        if (emailChangedToNew) {
             sysUser1.setSysUserEmailVerified(0);
+            sysUser1.setSysUserEmailVerifyTime(null);
         }
+        // 显式清空邮箱即解绑：updateById 跳过 null，必须在事务内用 wrapper 显式落 NULL 并清验证结论
+        final boolean emailClearRequested = null != sysUser.getSysUserEmail() && null == requestedEmail;
 //        sysUser1.setUpdateTime(LocalDateTime.now());
         boolean writeRoleBinding = roleBindingChanges;
         try {
             SysUser updated = transactionTemplate.execute(status -> {
                 updateById(sysUser1);
+                if (emailClearRequested) {
+                    baseMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                            .set(SysUser::getSysUserEmail, null)
+                            .set(SysUser::getSysUserEmailVerified, 0)
+                            .set(SysUser::getSysUserEmailVerifyTime, null)
+                            .eq(SysUser::getSysUserId, sysUser1.getSysUserId()));
+                } else if (emailChangedToNew) {
+                    // updateById 跳过 null 的验证时间，换绑后必须显式清掉旧验证时间
+                    baseMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                            .set(SysUser::getSysUserEmailVerifyTime, null)
+                            .eq(SysUser::getSysUserId, sysUser1.getSysUserId()));
+                }
                 if(writeRoleBinding && sysUser.isUpdateRole()) {
                     sysUserRoleService.remove(Wrappers.<SysUserRole>lambdaQuery().eq(SysUserRole::getSysUserId, sysUser1.getSysUserId()));
                 }
@@ -508,6 +531,12 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         ) > 0L) {
             return ReturnResult.illegal("账号已存在");
         }
+        // 一人一邮箱：新建同样查占用，空值不查
+        String newEmail = normalizeEmail(sysUserUpdate.getSysUserEmail());
+        if (isEmailOccupied(null, newEmail)) {
+            return ReturnResult.illegal("该邮箱已被其他账号绑定");
+        }
+        sysUserUpdate.setSysUserEmail(newEmail);
         sysUserUpdate.setSysUserSalt(java.util.UUID.randomUUID().toString().replace("-", "").substring(0, securityProperties.getSaltLength()));
         sysUserUpdate.setSysUserPassword(PasswordUtils.encrypt(sysUserUpdate.getSysUserPassword(), sysUserUpdate.getSysUserSalt()));
         sysUserUpdate.setSysUserInSystem(SystemConstant.IN_SYSTEM_NO);
@@ -863,11 +892,19 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
                         continue;
                     }
                     
+                    // 一人一邮箱：导入同样查占用（含文件内先行行已落库的），空值不查
+                    String importEmail = normalizeEmail(fields.length > 2 ? fields[2] : null);
+                    if (isEmailOccupied(null, importEmail)) {
+                        errors.append("第").append(lineNum).append("行: 该邮箱已被其他账号绑定\n");
+                        failCount++;
+                        continue;
+                    }
+                    
                     // 创建用户
                     SysUser sysUser = new SysUser();
                     sysUser.setSysUserUsername(username);
                     sysUser.setSysUserNickname(nickname);
-                    sysUser.setSysUserEmail(fields.length > 2 ? fields[2].trim() : null);
+                    sysUser.setSysUserEmail(importEmail);
                     sysUser.setSysUserPhone(fields.length > 3 ? fields[3].trim() : null);
                     sysUser.setSysUserSex(fields.length > 4 && !fields[4].trim().isEmpty() ? 
                             Integer.parseInt(fields[4].trim()) : 0);
@@ -1002,6 +1039,41 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     }
 
     /**
+     * 邮箱归一化：一人一邮箱的比较与落库口径统一为 trim + 小写；空（含纯空白）归一化为 null。
+     *
+     * @param email 原始邮箱
+     * @return 归一化邮箱；空时返回 null
+     */
+    private String normalizeEmail(String email) {
+        if (null == email) {
+            return null;
+        }
+        String normalized = email.trim().toLowerCase(java.util.Locale.ROOT);
+        return normalized.isEmpty() ? null : normalized;
+    }
+
+    /**
+     * 邮箱是否已被其他未删除账号占用（已删除墓碑行不占坑）。
+     *
+     * @param excludeUserId 排除的用户标识；新建时传 null
+     * @param normalizedEmail 已归一化的邮箱；null 表示空，不查
+     * @return true 表示已被其他账号绑定
+     */
+    private boolean isEmailOccupied(Integer excludeUserId, String normalizedEmail) {
+        if (null == normalizedEmail) {
+            return false;
+        }
+        var query = Wrappers.<SysUser>lambdaQuery()
+                .eq(SysUser::getSysUserEmail, normalizedEmail)
+                .and(w -> w.isNull(SysUser::getSysUserDelete)
+                        .or().eq(SysUser::getSysUserDelete, SystemConstant.NOT_DELETED));
+        if (null != excludeUserId) {
+            query.ne(SysUser::getSysUserId, excludeUserId);
+        }
+        return baseMapper.selectCount(query) > 0L;
+    }
+
+    /**
      * 清理用户的成员关系（角色、岗位），避免删除用户后残留孤儿关联行
      *
      * @param userIds 用户主键集合
@@ -1046,6 +1118,25 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             evictIds.forEach(userId -> notifyOauthUserState(userId, status));
         }
         return success ? ReturnResult.ok(true) : ReturnResult.error("更新失败");
+    }
+
+    @Override
+    public ReturnResult<Boolean> unbindEmail(Long userId) {
+        if (null == userId) {
+            return ReturnResult.illegal("请重新登录或者联系管理员");
+        }
+        Integer targetId = userId.intValue();
+        // updateById 跳过 null，必须用 wrapper 显式落 NULL：邮箱置空 + 验证结论清零，本人未绑时幂等成功
+        boolean updated = baseMapper.update(null, Wrappers.<SysUser>lambdaUpdate()
+                .set(SysUser::getSysUserEmail, null)
+                .set(SysUser::getSysUserEmailVerified, 0)
+                .set(SysUser::getSysUserEmailVerifyTime, null)
+                .eq(SysUser::getSysUserId, targetId)) > 0;
+        if (!updated) {
+            return ReturnResult.illegal("用户信息不存在");
+        }
+        userStateCache.evict(Collections.singletonList(targetId));
+        return ReturnResult.ok(true);
     }
 
     /**

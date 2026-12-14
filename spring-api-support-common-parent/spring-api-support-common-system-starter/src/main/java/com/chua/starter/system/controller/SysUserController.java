@@ -409,6 +409,34 @@ public class SysUserController {
     }
 
     /**
+     * 解绑本人邮箱（一人一邮箱；解绑后该邮箱可被其他账号绑定）。
+     *
+     * @param userId 当前登录用户标识
+     * @param token  当前token
+     * @return 解绑结果
+     */
+    @Operation(summary = "解绑本人邮箱")
+    @PostMapping("/verify-code/unbind")
+    @SysLog(module = "解绑")
+    public ReturnResult<Boolean> unbindEmail(
+            @Parameter(hidden = true) @UserValue("sysUserId") Long userId,
+            @Parameter(hidden = true) @UserValue("token") String token) {
+        if (null == userId) {
+            return ReturnResult.illegal("请重新登录或者联系管理员");
+        }
+        ReturnResult<Boolean> result = sysUserService.unbindEmail(userId);
+        // 解绑状态变更后刷新 oauth 用户信息，个人中心立即看到邮箱已清空
+        if (result.isSuccess() && StringUtils.isNotBlank(token)) {
+            try {
+                AuthClientExecute.getInstance().upgrade(token, UpgradeType.VERSION);
+            } catch (Exception e) {
+                log.debug("[user] 操作失败，已忽略: {}", e.getMessage());
+            }
+        }
+        return result;
+    }
+
+    /**
      * 新增用户。
      *
      * @param sysUserUpdate 用户新增参数
