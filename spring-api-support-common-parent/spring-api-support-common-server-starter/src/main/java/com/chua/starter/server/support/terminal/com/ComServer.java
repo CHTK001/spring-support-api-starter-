@@ -780,6 +780,8 @@ public class ComServer extends AbstractServer {
                 + ",\"rts\":" + (p.getRTS() ? 1 : 0)
                 + ",\"cts\":" + (p.getCTS() ? 1 : 0)
                 + ",\"dsr\":" + (p.getDSR() ? 1 : 0)
+                + ",\"ri\":" + (p.getRI() ? 1 : 0)
+                + ",\"cd\":" + (p.getDCD() ? 1 : 0)
                 + ",\"rtsManual\":true}";
     }
 
