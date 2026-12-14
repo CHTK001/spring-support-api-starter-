@@ -170,8 +170,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             throw new PaymentException("订单金额不能为负数");
         }
 
-        merchantPaymentConfigService.checkCanCreateOrder(dto.merchantId(), dto.userId());
-
         Merchant merchant = requireActiveMerchant(dto.merchantId());
         MerchantChannel channel = resolveChannel(dto);
         String orderNo = generateOrderNo();
@@ -187,6 +185,9 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             assertSameBusinessOrder(existing, dto, channel);
             return convertToVO(existing, null);
         }
+
+        // 幂等回读已在上限校验之前完成；真正新建才受待支付上限约束
+        merchantPaymentConfigService.checkCanCreateOrder(dto.merchantId(), dto.userId());
 
         BigDecimal payableAmount = dto.orderAmount();
         BigDecimal couponDiscount = BigDecimal.ZERO;
