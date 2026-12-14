@@ -11,6 +11,7 @@ import com.chua.payment.support.entity.MemberOrder;
 import com.chua.payment.support.entity.MemberPlan;
 import com.chua.payment.support.entity.MemberUser;
 import com.chua.payment.support.entity.Merchant;
+import com.chua.payment.support.enums.PaymentChannelType;
 import com.chua.payment.support.exception.PaymentException;
 import com.chua.payment.support.mapper.MemberOrderMapper;
 import com.chua.payment.support.mapper.MemberPlanMapper;
@@ -486,9 +487,10 @@ public class MemberServiceImpl implements MemberService {
      */
     private boolean discountApplies(MemberPlan plan, Long merchantId, Long productId, String channelType) {
         if (StringUtils.hasText(plan.getChannelTypes()) && StringUtils.hasText(channelType)) {
+            String wanted = normalizeChannelType(channelType);
             boolean channelOk = Arrays.stream(plan.getChannelTypes().split(","))
                     .map(String::trim).filter(s -> !s.isEmpty())
-                    .anyMatch(s -> s.equalsIgnoreCase(channelType.trim()));
+                    .anyMatch(s -> normalizeChannelType(s).equalsIgnoreCase(wanted));
             if (!channelOk) {
                 return false;
             }
@@ -504,6 +506,33 @@ public class MemberServiceImpl implements MemberService {
             return productId != null && containsId(plan.getScopeIds(), productId);
         }
         return false;
+    }
+
+    /**
+     * 渠道类型归一化：后端枚举码（WECHAT/ALIPAY/WALLET…）为主口径，前端历史中文名做别名兼容，
+     * 避免套餐里存「钱包支付」而普通下单传 WALLET 时命中失败。未知值原样返回（大小写不敏感比较在调用处）。
+     */
+    private String normalizeChannelType(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String value = raw.trim();
+        if (value.isEmpty()) {
+            return value;
+        }
+        for (PaymentChannelType type : PaymentChannelType.values()) {
+            if (type.getCode().equalsIgnoreCase(value) || type.getDescription().equals(value)) {
+                return type.getCode();
+            }
+        }
+        return switch (value) {
+            case "微信支付", "微信", "小程序支付", "微信Web支付", "微信小程序" -> PaymentChannelType.WECHAT.getCode();
+            case "支付宝支付", "支付宝", "支付宝Web支付" -> PaymentChannelType.ALIPAY.getCode();
+            case "钱包支付", "钱包" -> PaymentChannelType.WALLET.getCode();
+            case "易支付" -> PaymentChannelType.EPAY.getCode();
+            case "运营网关" -> PaymentChannelType.COMPOSITE.getCode();
+            default -> value;
+        };
     }
 
     private boolean containsId(String csv, Long id) {

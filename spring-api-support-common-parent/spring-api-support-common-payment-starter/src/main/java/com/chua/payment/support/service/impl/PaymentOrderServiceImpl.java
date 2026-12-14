@@ -46,8 +46,10 @@ import com.chua.payment.support.service.MerchantPaymentConfigService;
 import com.chua.payment.support.service.PaymentCallbackUrlResolver;
 import com.chua.payment.support.service.PaymentOrderService;
 import com.chua.payment.support.service.PaymentPrepayService;
+import com.chua.payment.support.service.MemberService;
 import com.chua.payment.support.service.PaymentRefundOrderService;
 import com.chua.payment.support.service.TransactionRecordService;
+import com.chua.payment.support.vo.MemberDiscountPreviewVO;
 import com.chua.payment.support.spi.UserOpenIdResolver;
 import com.chua.payment.support.vo.OrderItemVO;
 import com.chua.payment.support.vo.OrderStateLogVO;
@@ -135,6 +137,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         * 用户优惠券服务
         */
     private final CouponService couponService;
+    /**
+     * 会员服务（下单会员折扣试算唯一来源，与折扣试算端点同口径）
+     */
+    private final MemberService memberService;
       /**
        * 事件发布器
        */
@@ -193,6 +199,21 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             couponDiscount = couponPreview.discountAmount();
             payableAmount = dto.orderAmount().subtract(couponDiscount).max(BigDecimal.ZERO);
         }
+        // 会员折扣在券抵扣之后叠加：唯一口径是 MemberService.previewDiscount（与试算端点同源），
+        // 命中才计入 discountAmount；无有效会员/未命中保持原价，不因会员查询失败阻断普通下单。
+        BigDecimal memberDiscount = BigDecimal.ZERO;
+        try {
+            MemberDiscountPreviewVO memberPreview = memberService.previewDiscount(
+                    dto.merchantId(), dto.userId(), dto.productId(), channel.getChannelType(), payableAmount);
+            if (memberPreview != null && Boolean.TRUE.equals(memberPreview.memberActive())
+                    && memberPreview.discountAmount() != null
+                    && memberPreview.discountAmount().compareTo(BigDecimal.ZERO) > 0) {
+                memberDiscount = memberPreview.discountAmount().min(payableAmount);
+                payableAmount = payableAmount.subtract(memberDiscount).max(BigDecimal.ZERO);
+            }
+        } catch (Exception e) {
+            log.warn("会员折扣试算失败，按无折扣下单 merchantId={}, userId={}", dto.merchantId(), dto.userId(), e);
+        }
 
         PaymentOrder order = new PaymentOrder();
         BeanUtils.copyProperties(dto, order);
@@ -207,7 +228,8 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         order.setPaidAmount(BigDecimal.ZERO);
         order.setRefundAmount(BigDecimal.ZERO);
         order.setDiscountAmount(StringUtils.hasText(dto.couponNo())
-                ? couponDiscount : nullToZero(dto.discountAmount()));
+                ? couponDiscount.add(memberDiscount)
+                : nullToZero(dto.discountAmount()).add(memberDiscount));
         order.setCurrency(StringUtils.hasText(dto.currency()) ? dto.currency() : "CNY");
         order.setStatus(OrderState.PENDING.name());
         order.setSubject(StringUtils.hasText(dto.subject()) ? dto.subject() : "支付订单");
@@ -1455,7 +1477,8 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         couponService.assertOrderCoupon(existing.getOrderNo(), dto.couponNo());
         if (existing.getOrderAmount() != null && dto.orderAmount() != null) {
             BigDecimal expectedPayable = dto.orderAmount();
-            if (StringUtils.hasText(dto.couponNo()) && existing.getDiscountAmount() != null) {
+            if (existing.getDiscountAmount() != null) {
+                // 券抵扣与会员折扣同记 discountAmount：重复下单按存量总额对账，口径与建单一致
                 expectedPayable = dto.orderAmount().subtract(existing.getDiscountAmount()).max(BigDecimal.ZERO);
             }
             if (existing.getOrderAmount().compareTo(expectedPayable) != 0) {

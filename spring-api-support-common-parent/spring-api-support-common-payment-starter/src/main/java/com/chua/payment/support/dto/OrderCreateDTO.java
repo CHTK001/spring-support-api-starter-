@@ -22,6 +22,7 @@ import java.math.BigDecimal;
  * @param expireMinutes   过期分钟数
  * @param remark          备注
  * @param couponNo        优惠券号（可选，传入则下单时核销抵扣）
+ * @param productId       商品ID（可选，会员折扣适用范围为指定商品时用于命中判定）
  * @since 2026-03-18
  * @author CH
  */
@@ -41,7 +42,19 @@ public record OrderCreateDTO(
         String returnUrl,
         Integer expireMinutes,
         String remark,
-        String couponNo) implements Serializable {
+        String couponNo,
+        Long productId) implements Serializable {
+
+    /** 兼容构造：不带商品ID（会员折扣按商户/渠道口径命中） */
+    public OrderCreateDTO(Long merchantId, Long channelId, Long userId, String businessOrderNo,
+                          String channelType, String channelSubType, BigDecimal orderAmount,
+                          BigDecimal discountAmount, String currency, String subject, String body,
+                          String notifyUrl, String returnUrl, Integer expireMinutes, String remark,
+                          String couponNo) {
+        this(merchantId, channelId, userId, businessOrderNo, channelType, channelSubType, orderAmount,
+                discountAmount, currency, subject, body, notifyUrl, returnUrl, expireMinutes, remark,
+                couponNo, null);
+    }
 
     private static final long serialVersionUID = 1L; // 序列化版本uid
 }
