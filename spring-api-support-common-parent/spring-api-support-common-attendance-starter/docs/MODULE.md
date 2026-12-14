@@ -1,42 +1,51 @@
+
 模块：spring-api-support-common-attendance-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-attendance-starter｜构建：pom.xml｜最后更新：2026-12-14
 
 ## 1. 模块说明
 
-- 一句话定位：考勤业务公共模块（打卡、排班、规则、统计）。
-- 依赖方向：上游（本模块依赖）／下游（依赖本模块）
-- 边界：归属本模块的业务／不归属（见规则.md R1/R2）
-- 装配入口：AutoConfiguration.imports 1 条（com.chua.starter.attendance.config.AttendanceAutoConfiguration）
-- 协作契约：提供 SPI：无；消费 SPI：com.chua.common.support.datasearch.holiday.spi.HolidayProvider
-- 协作契约（与相邻模块）：
+- 一句话定位：通用打卡考勤模块，提供区域/次数窗口打卡、排班生成与逐条调整、节假日跳过与打卡统计，供 system 等部署壳按需装配。
+- 依赖方向：上游依赖 `spring-support-common-starter` 鉴权与 `IdempotentTemplate`、MyBatis-Plus 持久层；通过 datasearch 的 `HolidayProvider` SPI 判定节假日（消费）；下游为部署壳与 `@pages/attendance` 前端包。
+- 边界：本模块拥有 `att_rule`、`att_record`、`att_schedule` 三张考勤表；与签到（`sign_in_*`）是两套独立业务，不共用表、不互为依赖。排班请假字段仅预留，不在本模块做审批流。
+- 装配入口：`AttendanceAutoConfiguration`（`@ComponentScan("com.chua.starter.attendance")` + `@MapperScan("com.chua.starter.attendance.mapper")`），经 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 注册；幂等模板缺失时补建单例。
+- 协作契约：控制器 `AttController` 提供 `/attendance/**`；用户端本人/管理员校验，管理端用 `@Permission(ADMIN, SUPER_ADMIN)`。
 
 ## 2. 功能矩阵
 
 | 功能 | 状态 | 依据 |
 | --- | --- | --- |
-| 控制器 AttController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-attendance-starter/src/main/java/com/chua/starter/attendance/controller/AttController.java；端点 /attendance、/checkin/{userId}、/rules 等 9 项 |
+| 打卡规则（次数 2/4、时间窗、区域开关/半径、节假日跳过） | 支持 | `AttService.saveRule/listRules` 与 `/attendance/rules`；临时栈 API 已验规则列表与改窗保存 |
+| 用户打卡（窗口命中、区域距离、幂等去重） | 支持 | `POST /attendance/checkin/{userId}`；临时改窗双打同一 `recordId` 且 `alreadyCheckedIn=true`，窗口外明确拒绝 |
+| 今日状态（应打/已打/下一窗口/节假日跳过） | 支持 | `GET /attendance/today/{userId}`；临时栈返回 `workdayRequired=true/checkinCount=2/nextSlot=1` |
+| 按周排班生成（已有不覆盖） | 支持 | `POST /attendance/schedules/generate`；临时栈生成周一至周日 7 行（5 上班 + 2 休息） |
+| 逐条调整排班（含请假预留字段） | 支持 | `PUT /attendance/schedules/{id}`；字段未做浏览器实测 |
+| 当日兜底排班 | 支持 | 打卡时无当日排班且规则开启自动排班时补一行，节假日跳过日生成休息行且不要求打卡 |
+| 打卡统计（应打/实打/缺卡/请假） | 支持 | `GET /attendance/stats`；临时栈区间 2026-12-14~20 返回应打 10/缺卡 10 |
+| 考勤前端页（用户打卡 + 管理规则/排班/统计） | 支持 | `@pages/attendance` 的 `AttMine.vue`/`AttManage.vue`；定向类型检查无新增错误，浏览器未实测 |
 
 ## 3. SPI 支持矩阵
 
 | SPI 接口 | 别名 | 实现类 | 所在模块 | 状态 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| com.chua.common.support.datasearch.holiday.spi.HolidayProvider | - | -（消费） | spring-api-support-common-attendance-starter | 支持 | ServiceProvider.of 调用：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-attendance-starter/src/main/java/com/chua/starter/attendance/service/AttService.java |
+| `HolidayProvider`（消费） | - | datasearch 实现（宿主装配） | 宿主 | 降级 | `AttService.firstHolidayProvider` 经 `ServiceProvider.of(...).collectDistinct()` 取首个；无实现时按普通工作日降级，不直查节假日表 |
+| `IdempotentTemplate`（消费） | - | common-starter `IdempotentTemplate` | spring-support-common-starter | 支持 | 打卡与签到均经 `tryAcquire/complete/release`；宿主未扫到时本模块自动配置 `@ConditionalOnMissingBean` 补建单例 |
 
 ## 4. 任务：已完成
 
-- ~~P3C 逐文件深度审查修复 AttService 大括号缺失~~（2026-12-14，证据：6 处 `if (...) { ... }` 已在工作树（281/290/293/296/299/478 行），待模块编译输出回填）
-- ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~打卡后端闭环（规则/打卡/排班/统计）与幂等~~（2026-12-14，证据：临时栈 API 规则列表、按周生成、窗口拒绝、窗口内幂等双打、统计返回；双模块 `mvn -o clean compile` EXIT=0）
+- ~~考勤前端页（用户打卡 + 管理规则/排班/统计）与宿主接线~~（2026-12-14，证据：`@pages/attendance` 路由/菜单 + system 壳展开 + vite/tsconfig 别名；定向 `vue-tsc` 考勤文件无新增错误）
 
 ## 5. 任务：进行中
 
-- P3C 逐文件深度审查续跑（2026-12-14；基线 temp/p3c-deep.json，逐文件分类真违规并修复）
+- 正式宿主接线与浏览器生产级复验（2026-12-14 开始）：临时栈已停，共享 8096 后端未装配本模块，打卡前端浏览器链路待同源发布后真点验收。
 
 ## 6. 任务：未完成
 
-- 暂无
+- 请假审批联动待接入（原因：仅预留 `leave_type/remark` 字段，上游无审批业务；前置：请假模块定版）。
+- 区域打卡真实坐标链路未测（原因：临时栈区域关闭，真机定位未验；前置：开启区域规则并用真实坐标复测）。
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：AttController
-- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 4 个内部模块
-- 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
-- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
+- 关键类/入口：`AttController`（`/attendance/**`）、`AttService`（规则校验、窗口命中、幂等打卡、按周排班、当日兜底、统计）；入口为 `AttendanceAutoConfiguration`。
+- 当前有效口径：次数只允许 2/4；幂等键 `att:{userId}:{date}:{slot}` 只防当前进程窗口内重复，唯一键 `(user_id, checkin_date, slot_no)` 兜底；节假日跳过开启时休息日生成 `isWorkday=0` 排班且不要求打卡。
+- 易踩坑：`IdempotentTemplate` 在 `strategy.template` 包，common 配置只扫 `support.service`，宿主未扫到时必须补 Bean；打卡时间窗按服务端 `LocalDateTime.now()` 命中，前端不得自算窗口。
+- 最近一次大任务结论：后端与前端源码均已落地并通过编译/定向类型检查；浏览器打卡链路因正式宿主未接线仍为未实测。

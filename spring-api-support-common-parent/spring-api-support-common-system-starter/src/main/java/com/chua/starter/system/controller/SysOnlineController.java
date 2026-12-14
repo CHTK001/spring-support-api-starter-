@@ -8,14 +8,16 @@ import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.oauth.client.support.enums.LogoutType;
 import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.protocol.Protocol;
+import com.chua.starter.system.pojo.online.OnlineListVO;
 import com.chua.starter.system.pojo.online.OnlineLoginHistoryVO;
-import com.chua.starter.system.pojo.online.OnlineUserVO;
 import com.chua.starter.system.service.SysOnlineService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 import java.util.List;
 
@@ -48,7 +50,7 @@ public class SysOnlineController {
     @Operation(summary = "获取在线用户列表")
     @GetMapping("/list")
     @Permission(role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<List<OnlineUserVO>> getOnlineUsers(
+    public ReturnResult<OnlineListVO> getOnlineUsers(
             @Parameter(description = "用户名") @RequestParam(required = false) String username,
             @Parameter(description = "IP地址") @RequestParam(required = false) String ip,
             @Parameter(description = "角色编码") @RequestParam(required = false) String roleCode,

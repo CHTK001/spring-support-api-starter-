@@ -1,8 +1,11 @@
 package com.chua.starter.signin.config;
 
+import com.chua.starter.common.support.strategy.template.IdempotentTemplate;
 import lombok.extern.slf4j.Slf4j;
 import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
@@ -33,5 +36,16 @@ public class SignInAutoConfiguration {
      */
     public SignInAutoConfiguration() {
         log.info("签到模块自动配置已加载");
+    }
+
+    /**
+     * 幂等模板：common-starter 的 {@code @Component} 在 strategy.template 包，
+     * 其自动配置只扫 support.service 子包，宿主未必扫到；这里缺失时补建单例，
+     * 已存在则复用，避免同一幂等键在两个实例间失效。
+     */
+    @Bean
+    @ConditionalOnMissingBean(IdempotentTemplate.class)
+    public IdempotentTemplate idempotentTemplate() {
+        return new IdempotentTemplate();
     }
 }

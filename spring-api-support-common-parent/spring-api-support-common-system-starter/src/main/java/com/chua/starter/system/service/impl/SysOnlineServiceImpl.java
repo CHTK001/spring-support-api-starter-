@@ -2,6 +2,7 @@ package com.chua.starter.system.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.starter.entity.system.SysDept;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.entity.system.SysUserRole;
 import com.chua.starter.oauth.client.support.enums.LogoutType;
@@ -9,9 +10,11 @@ import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import com.chua.starter.oauth.client.support.protocol.Protocol;
 import com.chua.starter.oauth.client.support.user.LoginAuthResult;
 import com.chua.starter.system.constant.SystemConstant;
+import com.chua.starter.system.mapper.SysDeptMapper;
 import com.chua.starter.system.mapper.SysUserLogMapper;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.system.mapper.SysUserRoleMapper;
+import com.chua.starter.system.pojo.online.OnlineListVO;
 import com.chua.starter.system.pojo.online.OnlineLoginDayStat;
 import com.chua.starter.system.pojo.online.OnlineLoginDayVO;
 import com.chua.starter.system.pojo.online.OnlineLoginHistoryVO;
@@ -59,6 +62,11 @@ public class SysOnlineServiceImpl implements SysOnlineService {
     */
     private static final int MAX_LOGIN_WINDOW_DAYS = 90;
 
+    private static final int ONLINE_LIST_PAGE_SIZE = 1000;
+
+    private record EnrichedOnline(List<OnlineUserVO> users, boolean loginActivityReady) {
+    }
+
     /**
      * SYS用户 Mapper(用于按部门/角色过滤在线用户)
     */
@@ -74,26 +82,31 @@ public class SysOnlineServiceImpl implements SysOnlineService {
     */
     private final SysUserLogMapper sysUserLogMapper;
 
+    private final SysDeptMapper sysDeptMapper;
+
     @Override
     /**
      * 获取online用户
     */
-    public List<OnlineUserVO> getOnlineUsers(String username, String ip, String roleCode, Integer deptId) {
+    public OnlineListVO getOnlineUsers(String username, String ip, String roleCode, Integer deptId) {
         List<OnlineUserVO> onlineUsers = new ArrayList<>();
-
+        Integer total = null;
         try {
-            // 通过OAuth客户端获取在线用户列表
+            // 通过OAuth客户端获取在线用户列表（样本）
             Protocol.OnlineUserResult result = AuthClientExecute.getInstance()
-                    .getOnlineUsers(username, ip, 1, 1000);
-
+                    .getOnlineUsers(username, ip, 1, ONLINE_LIST_PAGE_SIZE);
             if (result != null && result.getUsers() != null) {
+                total = result.getTotal();
                 for (Protocol.OnlineUserInfo info : result.getUsers()) {
                     onlineUsers.add(convertToOnlineUserVO(info));
                 }
             }
         } catch (Exception e) {
             log.error("获取在线用户列表失败", e);
+            throw new IllegalStateException("获取在线用户列表失败：" + e.getMessage(), e);
         }
+        // 截断必须在角色/部门筛选前按样本与总数判定，否则筛选后行数变小会被误判截断
+        boolean truncated = total != null && total > onlineUsers.size();
 
         // 按角色编码过滤
         if (null != roleCode && !roleCode.trim().isEmpty()) {
@@ -119,8 +132,9 @@ public class SysOnlineServiceImpl implements SysOnlineService {
             return b.loginTime().compareTo(a.loginTime());
         });
 
-        // 登录日志是附加信息：查询失败只降级为空列表，不影响在线名单本身
-        return enrichLoginActivity(onlineUsers);
+        onlineUsers = enrichDeptNames(onlineUsers);
+        EnrichedOnline enriched = enrichLoginActivity(onlineUsers);
+        return new OnlineListVO(enriched.users(), total, truncated, enriched.loginActivityReady());
     }
 
     @Override
@@ -180,14 +194,76 @@ public class SysOnlineServiceImpl implements SysOnlineService {
     }
 
     /**
+     * 按 userId 批量补齐部门名（此前转换时写死为空，表格部门列恒为空）。
+     * 查询失败只降级为空名，不影响在线名单本身；查不到部门的用户保持空名。
+     *
+     * @param onlineUsers 在线用户列表，不允许为 null
+     * @return 补齐部门名后的列表
+     */
+    private List<OnlineUserVO> enrichDeptNames(List<OnlineUserVO> onlineUsers) {
+        if (onlineUsers.isEmpty()) {
+            return onlineUsers;
+        }
+        Set<Integer> userIds = new LinkedHashSet<>();
+        for (OnlineUserVO user : onlineUsers) {
+            Integer uid = parseUserId(user.userId());
+            if (null != uid) {
+                userIds.add(uid);
+            }
+        }
+        if (userIds.isEmpty()) {
+            return onlineUsers;
+        }
+        Map<Integer, String> deptNameByUserId = new HashMap<>();
+        try {
+            List<SysUser> users = sysUserMapper.selectBatchIds(userIds);
+            Set<Integer> deptIds = new LinkedHashSet<>();
+            for (SysUser user : users) {
+                if (null != user.getSysDeptId()) {
+                    deptIds.add(user.getSysDeptId());
+                }
+            }
+            Map<Integer, String> deptNameById = new HashMap<>();
+            if (!deptIds.isEmpty()) {
+                for (SysDept dept : sysDeptMapper.selectBatchIds(deptIds)) {
+                    deptNameById.put(dept.getSysDeptId(), dept.getSysDeptName());
+                }
+            }
+            for (SysUser user : users) {
+                String name = deptNameById.get(user.getSysDeptId());
+                if (hasText(name)) {
+                    deptNameByUserId.put(user.getSysUserId(), name);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("补齐在线用户部门名失败: {}", e.getMessage());
+            return onlineUsers;
+        }
+        if (deptNameByUserId.isEmpty()) {
+            return onlineUsers;
+        }
+        List<OnlineUserVO> enriched = new ArrayList<>(onlineUsers.size());
+        for (OnlineUserVO user : onlineUsers) {
+            Integer uid = parseUserId(user.userId());
+            String deptName = uid == null ? null : deptNameByUserId.get(uid);
+            enriched.add(deptName == null ? user : new OnlineUserVO(
+                    user.userId(), user.username(), user.nickname(), deptName,
+                    user.loginIp(), user.loginAddress(), user.browser(), user.os(),
+                    user.loginTime(), user.lastAccessTime(), user.loginType(),
+                    user.loginIps(), user.loginDays()));
+        }
+        return enriched;
+    }
+
+    /**
      * 用登录日志补齐在线用户的「全部登录 IP」与「最近 30 天登录情况」
      *
      * @param onlineUsers 在线用户列表，不允许为 null
      * @return 补齐后的列表，查询失败时原样返回
      */
-    private List<OnlineUserVO> enrichLoginActivity(List<OnlineUserVO> onlineUsers) {
+    private EnrichedOnline enrichLoginActivity(List<OnlineUserVO> onlineUsers) {
         if (onlineUsers.isEmpty()) {
-            return onlineUsers;
+            return new EnrichedOnline(onlineUsers, true);
         }
         List<String> usernames = onlineUsers.stream()
                 .map(OnlineUserVO::username)
@@ -195,7 +271,7 @@ public class SysOnlineServiceImpl implements SysOnlineService {
                 .distinct()
                 .toList();
         if (usernames.isEmpty()) {
-            return onlineUsers;
+            return new EnrichedOnline(onlineUsers, true);
         }
         LocalDate startDate = LocalDate.now().minusDays(DEFAULT_LOGIN_WINDOW_DAYS - 1L);
         Map<String, List<OnlineLoginIpStat>> ipStats = new HashMap<>();
@@ -209,7 +285,7 @@ public class SysOnlineServiceImpl implements SysOnlineService {
             }
         } catch (Exception e) {
             log.warn("加载在线用户登录历史失败: {}", e.getMessage());
-            return onlineUsers;
+            return new EnrichedOnline(onlineUsers, false);
         }
 
         List<OnlineUserVO> enriched = new ArrayList<>(onlineUsers.size());
@@ -221,7 +297,7 @@ public class SysOnlineServiceImpl implements SysOnlineService {
                     buildLoginIps(user, ipStats.get(user.username())),
                     buildLoginDays(dayStats.get(user.username()))));
         }
-        return enriched;
+        return new EnrichedOnline(enriched, true);
     }
 
     /**
@@ -387,10 +463,15 @@ public class SysOnlineServiceImpl implements SysOnlineService {
             // 通过OAuth客户端获取在线用户数量
             Protocol.OnlineUserResult result = AuthClientExecute.getInstance()
                     .getOnlineUsers(null, null, 1, 1);
-            return result != null ? result.getTotal() : 0;
+            if (result == null) {
+                throw new IllegalStateException("获取在线用户数量失败：鉴权服务未返回结果");
+            }
+            return result.getTotal();
+        } catch (IllegalStateException e) {
+            throw e;
         } catch (Exception e) {
             log.error("获取在线用户数量失败", e);
-            return 0;
+            throw new IllegalStateException("获取在线用户数量失败：" + e.getMessage(), e);
         }
     }
 

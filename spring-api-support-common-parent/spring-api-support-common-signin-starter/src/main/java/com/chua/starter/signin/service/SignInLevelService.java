@@ -1,6 +1,8 @@
 package com.chua.starter.signin.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chua.starter.common.support.oauth.AuthService;
+import com.chua.starter.common.support.oauth.CurrentUser;
 import com.chua.starter.common.support.user.UserOption;
 import com.chua.starter.common.support.user.UserQuery;
 import com.chua.starter.signin.dto.SignInLevelConfigDTO;
@@ -11,10 +13,12 @@ import com.chua.starter.signin.dto.SignInRankDTO;
 import com.chua.starter.signin.dto.SignInPointsRuleDTO;
 import com.chua.starter.signin.dto.SignInPointsRuleUpdateRequest;
 import com.chua.starter.signin.dto.UserSignInSummaryDTO;
+import com.chua.starter.signin.mapper.SignInConfigAuditMapper;
 import com.chua.starter.signin.mapper.SignInLevelConfigMapper;
 import com.chua.starter.signin.mapper.SignInLevelRuleMapper;
 import com.chua.starter.signin.mapper.SignInPointsRuleMapper;
 import com.chua.starter.signin.mapper.SignInRecordMapper;
+import com.chua.starter.signin.model.SignInConfigAudit;
 import com.chua.starter.signin.model.SignInLevelConfig;
 import com.chua.starter.signin.model.SignInLevelRule;
 import com.chua.starter.signin.model.SignInPointsRule;
@@ -80,6 +84,12 @@ public class SignInLevelService {
      * 用户查询契约（宿主装配 system 实现；未装配时汇总名称降级为空，不读用户表）
      */
     private final ObjectProvider<UserQuery> userQueryProvider;
+
+    /** 配置审计表 */
+    private final SignInConfigAuditMapper auditMapper;
+
+    /** 鉴权服务（审计修改人解析；未接入时为空） */
+    private final ObjectProvider<AuthService> authServiceProvider;
 
     /**
      * 查询用户经验等级快照。
@@ -191,6 +201,7 @@ public class SignInLevelService {
             }
         }
 
+        SignInLevelConfigDTO before = getLevelConfig();
         levelRuleMapper.delete(Wrappers.<SignInLevelRule>lambdaQuery().isNotNull(SignInLevelRule::getId));
         for (int i = 0; i < sorted.size(); i++) {
             SignInLevelRuleDTO dto = sorted.get(i);
@@ -205,7 +216,9 @@ public class SignInLevelService {
         if (request.enabled() != null) {
             saveXpEnabled(request.enabled());
         }
-        return getLevelConfig();
+        SignInLevelConfigDTO after = getLevelConfig();
+        writeAudit("LEVEL_CONFIG", null, levelConfigJson(before), levelConfigJson(after));
+        return after;
     }
 
     /**
@@ -234,6 +247,7 @@ public class SignInLevelService {
         if (rule == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "积分规则不存在");
         }
+        String beforeJson = pointsRuleJson(toPointsDTO(rule));
         if (request != null) {
             if (request.points() != null) {
                 if (request.points() < 0) {
@@ -252,7 +266,9 @@ public class SignInLevelService {
             }
         }
         pointsRuleMapper.updateById(rule);
-        return toPointsDTO(pointsRuleMapper.selectById(id));
+        SignInPointsRuleDTO after = toPointsDTO(pointsRuleMapper.selectById(id));
+        writeAudit("POINTS_RULE", id, beforeJson, pointsRuleJson(after));
+        return after;
     }
 
     /**
@@ -330,6 +346,55 @@ public class SignInLevelService {
             ));
         }
         return List.copyOf(result);
+    }
+
+    private void writeAudit(String action, Long targetId, String beforeJson, String afterJson) {
+        SignInConfigAudit audit = new SignInConfigAudit();
+        CurrentUser user = currentOperator();
+        if (user != null) {
+            try {
+                audit.setOperatorId(user.getUserId() == null || user.getUserId().isBlank() ? null : Long.valueOf(user.getUserId()));
+            } catch (NumberFormatException ignored) {
+                audit.setOperatorId(null);
+            }
+            audit.setOperatorName(user.getUsername());
+        }
+        audit.setAction(action);
+        audit.setTargetId(targetId);
+        audit.setBeforeJson(beforeJson);
+        audit.setAfterJson(afterJson);
+        auditMapper.insert(audit);
+    }
+
+    private CurrentUser currentOperator() {
+        AuthService authService = authServiceProvider.getIfAvailable();
+        if (authService == null) {
+            return null;
+        }
+        try {
+            return authService.getCurrentUser();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private String levelConfigJson(SignInLevelConfigDTO config) {
+        return "{\"enabled\":" + config.enabled() + ",\"rules\":" + config.rules().stream()
+                .map(r -> "{\"levelNo\":" + r.levelNo() + ",\"xpThreshold\":" + r.xpThreshold()
+                        + ",\"title\":\"" + escapeJson(r.title()) + "\",\"status\":" + r.status() + "}")
+                .collect(Collectors.joining(",")) + "}";
+    }
+
+    private String pointsRuleJson(SignInPointsRuleDTO rule) {
+        return "{\"id\":" + rule.id() + ",\"type\":\"" + escapeJson(rule.type()) + "\",\"points\":" + rule.points()
+                + ",\"description\":\"" + escapeJson(rule.description()) + "\",\"status\":" + rule.status() + "}";
+    }
+
+    private static String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     private Map<Long, UserOption> loadUsers(List<Long> userIds) {

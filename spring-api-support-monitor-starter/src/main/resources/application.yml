@@ -58,6 +58,9 @@ plugin:
   api:
     platform:
       name: MONITOR
+  # 远程控制（spring-support-control-starter）：默认不启用；启用时必须同时提供非空 token，
+  # 否则 ControlAutoConfiguration 的启用条件拒绝装配（无控制器、无信令端口）。
+  # token 只经管理员接口 /control/config 下发，不在此处写死明文；信令走独立端口 /webrtc。
   oauth:
     server:
       security:

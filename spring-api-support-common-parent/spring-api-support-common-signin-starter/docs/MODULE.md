@@ -5,7 +5,7 @@
 
 - 一句话定位：通用签到业务模块，提供每日签到、连续天数、积分规则、经验等级换算与管理员配置端点，供 system 等部署壳按需装配。
 - 依赖方向：上游依赖 `spring-support-common-starter` 鉴权契约、MyBatis-Plus 持久层、Redis 锁与 Socket 会话契约；下游为部署壳（当前前端临时接线在 system 壳，正式宿主接线另行定版）。
-- 边界：本模块拥有 `sign_in_record`、`sign_in_points_record`、`sign_in_points_rule`、`sign_in_level_rule`、`sign_in_level_config` 五张签到表；不拥有用户主数据，用户名称仅经底层 `UserQuery` 契约读取，不直读 `sys_user`。签到不依赖排班与节假日：每日可签（不查排班、不跳过节假日），连续天数按自然日相邻计算；排班/节假日仅属独立打卡模块（`att_*`），签到不得反向依赖打卡模块。
+- 边界：本模块拥有 `sign_in_record`、`sign_in_points_record`、`sign_in_points_rule`、`sign_in_level_rule`、`sign_in_level_config`、`sign_in_config_audit` 六张签到表；不拥有用户主数据，用户名称仅经底层 `UserQuery` 契约读取，不直读 `sys_user`。签到不依赖排班与节假日：每日可签（不查排班、不跳过节假日），连续天数按自然日相邻计算；排班/节假日仅属独立打卡模块（`att_*`），签到不得反向依赖打卡模块。
 - 装配入口：`SignInAutoConfiguration`（`@ComponentScan("com.chua.starter.signin")` + `@MapperScan("com.chua.starter.signin.mapper")`），经 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 注册。
 - 协作契约：签到成功发布 `SignInSuccessEvent`；控制器 `SignInController` 提供 `/signin/**`，用户端做本人/管理员校验，管理端用 `@Permission(ADMIN, SUPER_ADMIN)`。
 
@@ -31,6 +31,7 @@
 ## 4. 任务：已完成
 
 - ~~补齐签到等级后端闭环~~（2026-12-14，证据：`mvn -o -q clean compile -DskipTests -pl spring-api-support-common-signin-starter -am` EXIT=0；新增等级 DTO/实体/Mapper/服务与 V1.1 两文件制 DDL）
+- ~~签到配置审计表与同事务写入~~（2026-12-14，证据：`sign_in_config_audit` 并入 V1.1 DDL；`SignInLevelService.writeAudit` 在等级配置/积分规则保存同事务落修改人+前后快照；双模块 `mvn -o -q clean compile` EXIT=0，浏览器回读未实测）
 - ~~前端签到三态、积分明细、日历翻月与管理页逐条保存~~（2026-12-14，证据：定向 `vue-tsc` 签到文件无新增错误；浏览器链路未实测）
 - ~~积分流水分页端点与下一里程碑快照~~（2026-12-14，证据：`SignInPointsService.pagePointsRecords` + `/signin/points-page/{userId}`；`SignInLevelDTO.nextStreak*`；后端编译 EXIT=0）
 
@@ -40,12 +41,13 @@
 
 ## 6. 任务：未完成
 
-- 等级配置审计表待建（原因：现有配置表无修改人/前后值字段；前置：新增审计表与写入点设计）。
-- 正式宿主接线待产品定版（原因：前端已临时挂 system 壳，后端 system 部署壳尚未声明 signin 依赖；前置：确认产品宿主与菜单/权限口径）。
+- 审计写路径真实回读待验（原因：`sign_in_config_audit` 已建表并接入等级/积分规则保存同事务写审计，但临时栈已停，未做保存后回读审计行核对；前置：同源发布后真点保存并查审计行）。
+- 正式宿主接线待产品定版（原因：按 2026-12-02 口径，通用模块开发期不接 system 部署壳；前置：确认产品宿主与菜单/权限口径后再声明依赖）。
+- 积分规则负值 400 浏览器复测待验（原因：API 层已改 400，上一轮未在浏览器点改值保存；前置：同源发布后真点改负值并断言 400）。
 
 ## 7. 上下文说明（大任务后必更新）
 
 - 关键类/入口：`SignInController`（`/signin/**`）、`SignInService`（签到主链路）、`SignInLevelService`（等级换算与配置）、`SignInPointsService`（积分计算与流水分页）；入口为 `SignInAutoConfiguration`。
 - 当前有效口径：XP=累计签到积分，不另建经验流水；等级规则与 XP 开关归签到模块；连续奖励仅在连续天数恰好等于 3/7/30 时发放。
 - 易踩坑：`UserSignInSummaryDTO` 只能用规范构造器（记录映射禁止重载），汇总名称不得直查用户表；等级配置保存为全量替换，先删后插须在同一事务。
-- 最近一次大任务结论：后端等级闭环与流水分页已源码补齐并通过编译；共享 8096 浏览器复验仍显示加载失败，原因是运行后端未装配当前 starter，不能据此判定生产验收通过。
+- 最近一次大任务结论：后端等级闭环、积分流水分页、配置审计写入与菜单国际化已源码补齐并通过编译；视觉已收敛到 koi 令牌（签到包硬色 grep 为 0）；共享 8096 浏览器复验仍显示加载失败，原因是运行后端未装配当前 starter，不能据此判定生产验收通过。

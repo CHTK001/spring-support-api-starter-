@@ -25,3 +25,17 @@ CREATE TABLE IF NOT EXISTS `sign_in_level_config` (
     PRIMARY KEY (`id`),
     UNIQUE INDEX `sign_in_level_config_uk_key` (`config_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='签到经验等级配置表';
+
+
+CREATE TABLE IF NOT EXISTS `sign_in_config_audit` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    `operator_id` BIGINT NULL DEFAULT NULL COMMENT '操作人用户ID（宿主鉴权解析）',
+    `operator_name` VARCHAR(64) NULL DEFAULT NULL COMMENT '操作人用户名/昵称',
+    `action` VARCHAR(32) NOT NULL COMMENT '动作：LEVEL_CONFIG / POINTS_RULE',
+    `target_id` BIGINT NULL DEFAULT NULL COMMENT '目标规则ID（积分规则时有值，等级配置时为空）',
+    `before_json` TEXT NULL COMMENT '变更前快照JSON',
+    `after_json` TEXT NULL COMMENT '变更后快照JSON',
+    `create_time` DATETIME NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`id`),
+    INDEX `sign_in_config_audit_idx_action_time` (`action`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='签到配置审计表（修改人+前后值）';

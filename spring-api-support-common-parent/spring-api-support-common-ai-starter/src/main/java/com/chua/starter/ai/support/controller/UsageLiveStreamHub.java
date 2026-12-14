@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p><b>为什么不是「每条记录推一次」：</b>高频场景（一个 agent 任务几十上百次调用）
  * 会把 SSE 通道打满，前端每条都要做一次响应式更新，页面反而卡住。这里改成
- * <b>合并推送</b>：写入方只置一个 dirty 标记，定时任务最多 {@value #flushIntervalMs}
+ * <b>合并推送</b>：写入方只置一个 dirty 标记，定时任务最多 {@value #FLUSH_INTERVAL_MS}
  * 毫秒扫一次，有变化才重算并推。推送的是重算后的**全量快照**而不是增量，
  * 前端直接替换即可 —— 丢一帧也只是慢一拍，不会像增量那样越错越偏。</p>
  *
@@ -46,7 +46,7 @@ public class UsageLiveStreamHub {
      * 合并推送间隔（毫秒）。1 秒是「看起来实时」与「不打爆通道」之间的折中：
      * 更快对读数没有意义（人眼分辨不出），更慢会让长任务显得卡死。
      */
-    private static final long flushIntervalMs = 1000L;
+    private static final long FLUSH_INTERVAL_MS = 1000L;
 
     /**
      * 单个订阅者的超时时间。
@@ -55,7 +55,7 @@ public class UsageLiveStreamHub {
      * 若让代理按默认超时掐断，前端会在没有任何提示的情况下静默停止更新，
      * 页面上的「实时」标识还一直亮着 —— 比没有实时更糟。</p>
      */
-    private static final long emitterTimeoutMs = 0L;
+    private static final long EMITTER_TIMEOUT_MS = 0L;
 
     /**
      * 用量服务：重算快照用。
@@ -120,7 +120,7 @@ public class UsageLiveStreamHub {
      * @return SSE 通道
      */
     public SseEmitter subscribe(LocalDateTime startTime, LocalDateTime endTime, String userId) {
-        SseEmitter emitter = new SseEmitter(emitterTimeoutMs);
+        SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT_MS);
         Subscriber sub = new Subscriber(emitter, startTime, endTime,
                 userId == null || userId.isBlank() ? null : userId);
         subscribers.add(sub);
@@ -149,7 +149,7 @@ public class UsageLiveStreamHub {
      * <p>{@code initialDelay} 故意大于 {@code fixedDelay}：应用刚启动时往往
      * 紧接着就是一次批量回填，那会儿推送只会白白刷屏。</p>
      */
-    @Scheduled(initialDelay = 3000L, fixedDelay = flushIntervalMs)
+    @Scheduled(initialDelay = 3000L, fixedDelay = FLUSH_INTERVAL_MS)
     public void flush() {
         if (!scheduledEnabled || subscribers.isEmpty()) {
             return;

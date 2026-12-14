@@ -214,12 +214,12 @@
 ## 4. 任务：已完成
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~P3C 逐文件深度审查修复 UsageLiveStreamHub 常量命名~~（2026-12-14，证据：`flushIntervalMs`→`FLUSH_INTERVAL_MS`、`emitterTimeoutMs`→`EMITTER_TIMEOUT_MS` 本类全部引用同步，旧名 rg 残留 0，编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 
 ## 5. 任务：进行中
 
 - 供应商上游门户登录 U6 后端兜底上线验证（2026-12-14 开始；autoCandidateKinds 已补 custom 兜底并字节码级验证，待 8787 新布局部署后复跑 U6；阻塞：194 部署仍为旧契约）
-
-- 暂无
+- 统一策略中心 AI 审查适配（2026-12-14 开始）：`AiModerationPolicyModule` 已注册且 `moderations` 端点已接开关/模型读取（关闭时直回未命中、仍走原鉴权与模型范围）；待编译与真实链路复验（阻塞：heavy 编译槽位）
 
 ## 6. 任务：未完成
 

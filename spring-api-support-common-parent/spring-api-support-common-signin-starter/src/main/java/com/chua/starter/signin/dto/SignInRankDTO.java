@@ -29,4 +29,10 @@ public record SignInRankDTO(
         Integer totalPoints,
         Integer currentStreak
 ) {
+    /**
+     * Mapper 原始聚合构造（SQL 只选 5 列）：rank/名称/等级待服务层补齐。
+     */
+    public SignInRankDTO(Long userId, Integer signInDays, Integer periodPoints, Integer totalPoints, Integer currentStreak) {
+        this(null, userId, null, null, null, signInDays, periodPoints, totalPoints, currentStreak);
+    }
 }
