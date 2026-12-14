@@ -6,6 +6,7 @@ import com.chua.starter.common.support.api.policy.PolicyValues;
 import com.chua.starter.system.support.SystemRateLimitManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
@@ -19,9 +20,11 @@ import java.util.Map;
  * {@link SystemRateLimitManager} 应用全局限流。规则级增删仍走既有
  * {@code /v2/policy/**} 接口。</p>
  *
- * <p>键：{@code globalEnabled}（全局限流总开关）、{@code globalQps}（全局每秒上限）。</p>
+ * <p>键：{@code globalEnabled}（全局限流总开关）、{@code globalQps}（全局每秒上限）、
+ * {@code globalBurst}（突发额度）、{@code globalDimension}（维度）。</p>
  */
 @Slf4j
+@Component
 @RequiredArgsConstructor
 public class SystemPolicyModule implements PolicyModule {
 
@@ -47,17 +50,23 @@ public class SystemPolicyModule implements PolicyModule {
 
     @Override
     public List<String> keys() {
-        return List.of("globalEnabled", "globalQps");
+        return List.of("globalEnabled", "globalQps", "globalBurst", "globalDimension");
     }
 
     @Override
     public PolicyApplyResult apply(String trigger, Map<String, Object> config) {
-        // 全局限流是既有业务：开关与 QPS 统一走管理器 apply（与 /ratelimit/global/apply 同口径）
-        if (config.containsKey("globalEnabled") || config.containsKey("globalQps")) {
-            boolean enabled = PolicyValues.bool(config, "globalEnabled", rateLimitManager.getStatus().isEnabled());
-            long qps = PolicyValues.number(config, "globalQps", rateLimitManager.getStatus().getQps());
-            rateLimitManager.applyGlobal(enabled, qps);
-            log.info("[policy:system] 全局限流已应用: enabled={}, qps={}", enabled, qps);
+        // 全局限流是既有业务：统一走管理器 update（与 /ratelimit/global/apply 同口径），
+        // 缺失的项回落当前状态，绝不凭空写默认值覆盖既有热更新。
+        if (config.containsKey("globalEnabled") || config.containsKey("globalQps")
+                || config.containsKey("globalBurst") || config.containsKey("globalDimension")) {
+            var status = rateLimitManager.getStatus();
+            boolean enabled = PolicyValues.bool(config, "globalEnabled", status.enabled());
+            int qps = (int) PolicyValues.number(config, "globalQps", status.qps());
+            int burst = (int) PolicyValues.number(config, "globalBurst", status.burstSize());
+            String dimension = PolicyValues.text(config, "globalDimension", status.dimension());
+            rateLimitManager.update(enabled, qps, burst, dimension);
+            log.info("[policy:system] 全局限流已应用: enabled={}, qps={}, burst={}, dimension={}",
+                    enabled, qps, burst, dimension);
         }
         return PolicyApplyResult.ok(NAME);
     }

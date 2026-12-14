@@ -2,27 +2,44 @@
 
 ## 1. 模块说明
 
-- 一句话定位：
+- 一句话定位：API 通用模块聚合，统一管理 common-* 系列模块（spring-api-support-common-parent，spring-support-api-starter/spring-api-support-common-parent）
 - 依赖方向：上游（本模块依赖）／下游（依赖本模块）
 - 边界：归属本模块的业务／不归属（见规则.md R1/R2）
-- 装配入口：
+- 装配入口：无 Spring 装配入口（纯库；依据：无 AutoConfiguration.imports、无 @SpringBootApplication）
+- 协作契约：提供 SPI：无；消费 SPI：无（ServiceProvider.of 命中 0 处）
 - 协作契约（与相邻模块）：
 
 ## 2. 功能矩阵
 
 | 功能 | 状态 | 依据 |
 | --- | --- | --- |
-| 待扫描填充 | 未实测 | 待扫端点/入口后填真实功能行 |
+| 聚合子模块 spring-api-support-common-configuration-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-configuration-starter |
+| 聚合子模块 spring-api-support-common-entity-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-entity-starter |
+| 聚合子模块 spring-api-support-common-service-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-service-starter |
+| 聚合子模块 spring-api-support-common-tenant-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-tenant-starter |
+| 聚合子模块 spring-api-support-common-system-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-system-starter |
+| 聚合子模块 spring-api-support-common-signin-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-signin-starter |
+| 聚合子模块 spring-api-support-common-attendance-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-attendance-starter |
+| 聚合子模块 spring-api-support-common-eduai-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-eduai-starter |
+| 聚合子模块 spring-api-support-common-device-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-device-starter |
+| 聚合子模块 spring-api-support-common-message-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-message-starter |
+| 聚合子模块 spring-api-support-common-payment-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-payment-starter |
+| 聚合子模块 spring-api-support-common-monitor-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-monitor-starter |
+| 聚合子模块 spring-api-support-common-account-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-account-starter |
+| 聚合子模块 spring-api-support-common-server-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-server-starter |
+| 聚合子模块 spring-api-support-common-ai-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-ai-starter |
+| 聚合子模块 spring-api-support-common-software-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-software-starter |
+| 聚合子模块 spring-api-support-common-colabbook-starter | 支持 | 构建清单 modules/workspaces：spring-api-support-common-colabbook-starter |
 
 ## 3. SPI 支持矩阵
 
 | SPI 接口 | 别名 | 实现类 | 所在模块 | 状态 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| 待扫描填充 | - | - | spring-api-support-common-parent | 未实测 | 待扫 `META-INF/extensions` 索引与 `@Spi` 后填 |
+| 无 | - | - | spring-api-support-common-parent | 不支持 | 扫描依据：META-INF/extensions 索引 0 条、@Spi 命中 0 处（无 @Spi 登记）、ServiceProvider.of 命中 0 处；本模块无 SPI 提供与消费 |
 
 ## 4. 任务：已完成
 
-- 暂无
+- ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 
 ## 5. 任务：进行中
 
@@ -30,11 +47,11 @@
 
 ## 6. 任务：未完成
 
-- 功能矩阵与 SPI 矩阵待扫描填充（原因：模块文档新建；前置：扫端点/入口与 SPI 索引后逐行填依据）
+- 暂无
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：
-- 当前有效口径：
-- 易踩坑：
-- 最近一次大任务结论：
+- 关键类/入口：未识别到显式入口类（见 §2 扫描范围）
+- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 0 个内部模块
+- 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
+- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）

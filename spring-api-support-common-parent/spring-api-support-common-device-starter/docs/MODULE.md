@@ -2,27 +2,52 @@
 
 ## 1. 模块说明
 
-- 一句话定位：
+- 一句话定位：设备管理模块，支持海康/大华等多平台接入与视频、云台、门禁、事件、地图、离线检测能力（spring-api-support-common-device-starter，spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter）
 - 依赖方向：上游（本模块依赖）／下游（依赖本模块）
 - 边界：归属本模块的业务／不归属（见规则.md R1/R2）
-- 装配入口：
+- 装配入口：AutoConfiguration.imports 2 条（com.chua.starter.device.support.configuration.DeviceAutoConfiguration、com.chua.starter.device.support.configuration.DeviceTimeSeriesConfiguration）
+- 协作契约：提供 SPI：无；消费 SPI：com.chua.starter.device.spi.DeviceProvider、DevicePlatformSdkProvider
 - 协作契约（与相邻模块）：
 
 ## 2. 功能矩阵
 
 | 功能 | 状态 | 依据 |
 | --- | --- | --- |
-| 待扫描填充 | 未实测 | 待扫端点/入口后填真实功能行 |
+| 控制器 AccessController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/AccessController.java；端点 /api/device/access、/grant、/records 等 4 项 |
+| 控制器 AttendanceController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/AttendanceController.java；端点 /api/device/attendance、/list、/page |
+| 控制器 BarrierGateController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/BarrierGateController.java；端点 /{id}、/api/device/barrier、/list 等 9 项 |
+| 控制器 ChannelController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/ChannelController.java；端点 /{id}、/{id}/status、/api/device/channel 等 4 项 |
+| 控制器 DeviceAlarmController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceAlarmController.java；端点 /{id}/status、/api/device/alarms、/batch-status 等 4 项 |
+| 控制器 DeviceCallbackController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceCallbackController.java；端点 /api/device/callbacks、/dispatch |
+| 控制器 DeviceCapabilityController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceCapabilityController.java；端点 /api/device/capability、/by-vendor、/capabilities 等 5 项 |
+| 控制器 DeviceController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceController.java；端点 /{id}、/{id}/offline-threshold、/{id}/reconnect 等 20 项 |
+| 控制器 DeviceGroupController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceGroupController.java；端点 /{groupId}、/{groupId}/devices、/api/device/group 等 6 项 |
+| 控制器 DeviceMetricController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceMetricController.java；端点 /{deviceId}、/{deviceId}/collect、/{deviceId}/history 等 4 项 |
+| 控制器 DevicePlatformApiController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DevicePlatformApiController.java；端点 /{credentialId}/apis、/{credentialId}/invoke/{code}、/{credentialId}/probe 等 4 项 |
+| 控制器 DeviceSeriesController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceSeriesController.java；端点 /access、/api/device/series、/categories 等 6 项 |
+| 控制器 DeviceSyncController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceSyncController.java；端点 /{id}/push、/{id}/remote、/api/device/sync 等 5 项 |
+| 控制器 DeviceSyncRecordController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceSyncRecordController.java；端点 /api/device/sync-records、/latest、/outbox/{id}/retry 等 7 项 |
+| 控制器 DeviceTaskStateController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceTaskStateController.java；端点 /{taskName}/interval、/{taskName}/run、/api/device/tasks 等 4 项 |
+| 控制器 DeviceTopologyController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceTopologyController.java；端点 /api/device/topology |
+| 控制器 DeviceWebhookController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/DeviceWebhookController.java；端点 /api/device/webhook、/appkeys、/appkeys/{id} 等 5 项 |
+| 控制器 EventController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/EventController.java；端点 /api/device/events |
+| 控制器 PersonController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/PersonController.java；端点 /{id}、/{id}/face、/api/device/person 等 5 项 |
+| 控制器 ProviderController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/ProviderController.java；端点 /api/device/provider、/vendors、/vendors/{vendor} |
+| 控制器 ProviderCredentialController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/ProviderCredentialController.java；端点 /{id}、/{id}/enabled、/{id}/sync 等 10 项 |
+| 控制器 PtzController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/PtzController.java；端点 /api/device/ptz、/control、/preset 等 5 项 |
+| 控制器 VehicleController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/VehicleController.java；端点 /{id}、/{id}/renew、/api/device/vehicle 等 6 项 |
+| 控制器 VideoController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/controller/VideoController.java；端点 /api/device/video、/live/start、/live/stop 等 6 项 |
 
 ## 3. SPI 支持矩阵
 
 | SPI 接口 | 别名 | 实现类 | 所在模块 | 状态 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| 待扫描填充 | - | - | spring-api-support-common-device-starter | 未实测 | 待扫 `META-INF/extensions` 索引与 `@Spi` 后填 |
+| com.chua.starter.device.spi.DeviceProvider | - | -（消费） | spring-api-support-common-device-starter | 支持 | ServiceProvider.of 调用：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/support/configuration/DeviceAutoConfiguration.java |
+| DevicePlatformSdkProvider | - | -（消费） | spring-api-support-common-device-starter | 支持 | ServiceProvider.of 调用：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-device-starter/src/main/java/com/chua/starter/device/provider/sdk/DevicePlatformSdks.java |
 
 ## 4. 任务：已完成
 
-- 暂无
+- ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 
 ## 5. 任务：进行中
 
@@ -30,11 +55,11 @@
 
 ## 6. 任务：未完成
 
-- 功能矩阵与 SPI 矩阵待扫描填充（原因：模块文档新建；前置：扫端点/入口与 SPI 索引后逐行填依据）
+- 暂无
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：
-- 当前有效口径：
-- 易踩坑：
-- 最近一次大任务结论：
+- 关键类/入口：AccessController、AttendanceController、BarrierGateController、ChannelController、DeviceAlarmController、DeviceCallbackController
+- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 2 个内部模块
+- 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
+- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）

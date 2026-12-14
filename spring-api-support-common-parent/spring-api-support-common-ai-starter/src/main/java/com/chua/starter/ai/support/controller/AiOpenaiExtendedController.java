@@ -1,7 +1,9 @@
 package com.chua.starter.ai.support.controller;
 
 import com.chua.starter.ai.support.model.AiChatRequest;
+import com.chua.starter.ai.support.policy.AiModerationPolicyModule;
 import com.chua.starter.ai.support.service.AiChatFacadeService;
+import org.springframework.beans.factory.ObjectProvider;
 import com.chua.starter.common.support.api.annotations.ApiReturnFormatIgnore;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -65,14 +67,22 @@ public class AiOpenaiExtendedController extends BaseAiController {
     private final AiChatFacadeService aiChatFacadeService;
 
     /**
+     * AI 审查策略模块（统一策略中心）：开关/模型配置在此，控制器请求时读最新值。
+     * 经 ObjectProvider 延迟取用，未装配策略中心时按开启处理（与现网行为一致）。
+     */
+    private final ObjectProvider<AiModerationPolicyModule> moderationPolicyProvider;
+
+    /**
      * 构造函数，注入扩展控制器所需的服务。
      *
      * <p>鉴权相关服务由基类 {@link BaseAiController} 通过 {@code @Autowired} 注入。</p>
      *
      * @param aiChatFacadeService AI 对话门面服务
      */
-    public AiOpenaiExtendedController(AiChatFacadeService aiChatFacadeService) {
+    public AiOpenaiExtendedController(AiChatFacadeService aiChatFacadeService,
+                                      ObjectProvider<AiModerationPolicyModule> moderationPolicyProvider) {
         this.aiChatFacadeService = aiChatFacadeService;
+        this.moderationPolicyProvider = moderationPolicyProvider;
     }
 
     /**
@@ -345,8 +355,14 @@ public class AiOpenaiExtendedController extends BaseAiController {
             return authErrorResponse();
         }
         try {
+            AiModerationPolicyModule policy = moderationPolicyProvider.getIfAvailable();
+            // 策略开关关闭：直接回未命中违规响应，不再调模型（与现网关时同口径）
+            if (policy != null && !policy.isEnabled()) {
+                return ResponseEntity.ok(moderationResponse());
+            }
             String input = (String) request.getOrDefault("input", "");
-            String model = (String) request.getOrDefault("model", "text-moderation-latest");
+            String model = (String) request.getOrDefault("model",
+                    policy != null ? policy.getModel() : "text-moderation-latest");
             String violation = modelScopeViolation(servletRequest, model);
             if (violation != null) {
                 return modelNotAllowedResponse(violation);

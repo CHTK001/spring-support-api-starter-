@@ -2,27 +2,40 @@
 
 ## 1. 模块说明
 
-- 一句话定位：
+- 一句话定位：软件资源维护 - 软件目录扫描 / 提供商 SPI / 版本检索与下载 / 任务管理（单条全局 SSE）（spring-api-support-common-software-starter，spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter）
 - 依赖方向：上游（本模块依赖）／下游（依赖本模块）
 - 边界：归属本模块的业务／不归属（见规则.md R1/R2）
-- 装配入口：
+- 装配入口：AutoConfiguration.imports 1 条（com.chua.starter.software.config.SoftwareAutoConfiguration）；SPI 索引 META-INF/extensions 提供 1 个接口、5 条实现登记
+- 协作契约：提供 SPI：com.chua.starter.common.support.software.SoftwareProvider；消费 SPI：com.chua.starter.common.support.software.SoftwareProvider
 - 协作契约（与相邻模块）：
 
 ## 2. 功能矩阵
 
 | 功能 | 状态 | 依据 |
 | --- | --- | --- |
-| 待扫描填充 | 未实测 | 待扫端点/入口后填真实功能行 |
+| 控制器 SoftwareController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareController.java；端点 /{id}、/{id}/check、/{id}/download-latest 等 10 项 |
+| 控制器 SoftwareDirectoryController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareDirectoryController.java；端点 /{id}、/{id}/probe、/{id}/scan 等 5 项 |
+| 控制器 SoftwareEventController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareEventController.java；端点 /ms/software/events |
+| 控制器 SoftwareJobController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareJobController.java；端点 /{id}、/{id}/cancel、/{id}/retry 等 5 项 |
+| 控制器 SoftwareProviderController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareProviderController.java；端点 /{id}、/{id}/check、/categories 等 8 项 |
+| 控制器 SoftwareProviderLogoController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareProviderLogoController.java；端点 /{id}/logo、/ms/software/providers |
+| 控制器 SoftwareSettingController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareSettingController.java；端点 /ms/software/settings |
+| 控制器 SoftwareVersionController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareVersionController.java；端点 /{id}、/{id}/file、/batch-delete 等 7 项 |
 
 ## 3. SPI 支持矩阵
 
 | SPI 接口 | 别名 | 实现类 | 所在模块 | 状态 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| 待扫描填充 | - | - | spring-api-support-common-software-starter | 未实测 | 待扫 `META-INF/extensions` 索引与 `@Spi` 后填 |
+| com.chua.starter.common.support.software.SoftwareProvider | baoku | com.chua.starter.software.provider.BaokuSiteProvider | spring-api-support-common-software-starter | 支持 | META-INF/extensions/com.chua.starter.common.support.software.SoftwareProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.common.support.software.SoftwareProvider | github | com.chua.starter.software.provider.GithubReleaseProvider | spring-api-support-common-software-starter | 支持 | META-INF/extensions/com.chua.starter.common.support.software.SoftwareProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.common.support.software.SoftwareProvider | official-site | com.chua.starter.software.provider.OfficialSiteProvider | spring-api-support-common-software-starter | 支持 | META-INF/extensions/com.chua.starter.common.support.software.SoftwareProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.common.support.software.SoftwareProvider | template | com.chua.starter.software.provider.TemplateProvider | spring-api-support-common-software-starter | 支持 | META-INF/extensions/com.chua.starter.common.support.software.SoftwareProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.common.support.software.SoftwareProvider | version-index | com.chua.starter.software.provider.VersionIndexProvider | spring-api-support-common-software-starter | 支持 | META-INF/extensions/com.chua.starter.common.support.software.SoftwareProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.common.support.software.SoftwareProvider | - | -（消费） | spring-api-support-common-software-starter | 支持 | ServiceProvider.of 调用：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/provider/SoftwareProviderResolver.java |
 
 ## 4. 任务：已完成
 
-- 暂无
+- ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 
 ## 5. 任务：进行中
 
@@ -30,11 +43,11 @@
 
 ## 6. 任务：未完成
 
-- 功能矩阵与 SPI 矩阵待扫描填充（原因：模块文档新建；前置：扫端点/入口与 SPI 索引后逐行填依据）
+- 暂无
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：
-- 当前有效口径：
-- 易踩坑：
-- 最近一次大任务结论：
+- 关键类/入口：BaokuSiteProvider、GithubReleaseProvider、OfficialSiteProvider、SoftwareController、SoftwareDirectoryController、SoftwareEventController、SoftwareJobController、SoftwareProviderController、SoftwareProviderLogoController、TemplateProvider 等 11 项
+- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 5 个内部模块
+- 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
+- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）

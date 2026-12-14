@@ -2,27 +2,44 @@
 
 ## 1. 模块说明
 
-- 一句话定位：
+- 一句话定位：Spring Support框架消息推送模块，提供消息提供商、消息模板管理及统一消息推送功能（spring-api-support-common-message-starter，spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter）
 - 依赖方向：上游（本模块依赖）／下游（依赖本模块）
 - 边界：归属本模块的业务／不归属（见规则.md R1/R2）
-- 装配入口：
+- 装配入口：AutoConfiguration.imports 3 条（com.chua.starter.message.support.configuration.MessageAutoConfiguration、com.chua.starter.message.support.template.support.configuration.TemplateAutoConfiguration、com.chua.starter.message.support.socket.AccountSocketAutoConfiguration）；SPI 索引 META-INF/extensions 提供 4 个接口、11 条实现登记
+- 协作契约：提供 SPI：com.chua.common.support.task.message.MessagePush、com.chua.starter.account.spi.AccountKindProvider、com.chua.starter.account.spi.AccountVerifier、com.chua.starter.email.support.mail.AccountInboxProvider；消费 SPI：com.chua.common.support.task.message.MessagePush
 - 协作契约（与相邻模块）：
 
 ## 2. 功能矩阵
 
 | 功能 | 状态 | 依据 |
 | --- | --- | --- |
-| 待扫描填充 | 未实测 | 待扫端点/入口后填真实功能行 |
+| 控制器 MessageTemplateController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/template/MessageTemplateController.java；端点 /{templateId}、/{templateId}/default、/api/channels/templates 等 5 项 |
+| 控制器 SendLogController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/sendlog/SendLogController.java；端点 /api/accounts/send-logs |
+| 控制器 SmsTemplateSyncController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/mail/SmsTemplateSyncController.java；端点 /{accountId}/sms/templates/sync、/api/accounts |
+| 控制器 SysMessageController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/controller/SysMessageController.java；端点 /channel/list、/log/clean、/log/page 等 21 项 |
+| 控制器 TemplateController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/template/support/controller/TemplateController.java；端点 /{id}、/{id}/designer、/{id}/detail 等 16 项 |
+| 控制器 TempPhoneController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/phone/TempPhoneController.java；端点 /{accountId}、/api/accounts/temp-phone、/providers |
 
 ## 3. SPI 支持矩阵
 
 | SPI 接口 | 别名 | 实现类 | 所在模块 | 状态 | 依据 |
 | --- | --- | --- | --- | --- | --- |
-| 待扫描填充 | - | - | spring-api-support-common-message-starter | 未实测 | 待扫 `META-INF/extensions` 索引与 `@Spi` 后填 |
+| com.chua.common.support.task.message.MessagePush | dispatcher | com.chua.starter.message.support.push.DispatcherMessagePush | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.common.support.task.message.MessagePush 索引登记；本模块源码含实现类 |
+| com.chua.common.support.task.message.MessagePush | socket | com.chua.starter.message.support.push.SocketMessagePush | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.common.support.task.message.MessagePush 索引登记；本模块源码含实现类 |
+| com.chua.common.support.task.message.MessagePush | station | com.chua.starter.message.support.push.StationMessagePush | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.common.support.task.message.MessagePush 索引登记；本模块源码含实现类 |
+| com.chua.common.support.task.message.MessagePush | hook | com.chua.starter.message.support.push.WebhookMessagePush | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.common.support.task.message.MessagePush 索引登记；本模块源码含实现类 |
+| com.chua.starter.account.spi.AccountKindProvider | email | com.chua.starter.message.support.mail.EmailKindProvider | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.starter.account.spi.AccountKindProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.account.spi.AccountKindProvider | phone | com.chua.starter.message.support.phone.PhoneKindProvider | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.starter.account.spi.AccountKindProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.account.spi.AccountKindProvider | sms | com.chua.starter.message.support.phone.SmsKindProvider | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.starter.account.spi.AccountKindProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.account.spi.AccountKindProvider | temp-phone | com.chua.starter.message.support.phone.TempPhoneKindProvider | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.starter.account.spi.AccountKindProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.account.spi.AccountVerifier | email-imap-verify | com.chua.starter.message.support.mail.impl.EmailAccountVerifier | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.starter.account.spi.AccountVerifier 索引登记；本模块源码含实现类 |
+| com.chua.starter.email.support.mail.AccountInboxProvider | phone | com.chua.starter.message.support.phone.PhoneInboxProvider | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.starter.email.support.mail.AccountInboxProvider 索引登记；本模块源码含实现类 |
+| com.chua.starter.email.support.mail.AccountInboxProvider | temp-phone | com.chua.starter.message.support.phone.TempPhoneInboxProvider | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.starter.email.support.mail.AccountInboxProvider 索引登记；本模块源码含实现类 |
+| com.chua.common.support.task.message.MessagePush | - | -（消费） | spring-api-support-common-message-starter | 支持 | ServiceProvider.of 调用：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/service/impl/SysMessageServiceImpl.java |
 
 ## 4. 任务：已完成
 
-- 暂无
+- ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 
 ## 5. 任务：进行中
 
@@ -30,11 +47,11 @@
 
 ## 6. 任务：未完成
 
-- 功能矩阵与 SPI 矩阵待扫描填充（原因：模块文档新建；前置：扫端点/入口与 SPI 索引后逐行填依据）
+- 暂无
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：
-- 当前有效口径：
-- 易踩坑：
-- 最近一次大任务结论：
+- 关键类/入口：DispatcherMessagePush、EmailKindProvider、MessageTemplateController、SendLogController、SmsKindProvider、SmsTemplateSyncController、SocketMessagePush、StationMessagePush、SysMessageController、TemplateController 等 12 项
+- 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 8 个内部模块
+- 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
+- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
