@@ -532,7 +532,7 @@ public class ComServer extends AbstractServer {
                 break;
             }
             if (header.opcode == 0x9) {
-                conn.sendFrame(ComProxyFrames.frame(0xA, payload));
+                conn.offerFrame(ComProxyFrames.frame(0xA, payload), false);
                 continue;
             }
             if (header.opcode == 0xA) {
@@ -900,12 +900,10 @@ public class ComServer extends AbstractServer {
     private void broadcastClientsBinary(byte[] data) {
         byte[] frame = ComProxyFrames.binaryFrame(data);
         for (Conn client : clients) {
-            try {
-                client.sendFrame(frame);
-            } catch (IOException e) {
-                log.debug("[com] 广播字节 Client 失败已摘除: {}", e.getMessage());
+            // 二进制走有界队列：慢客户端只丢最旧帧并在排空后补 missed，不摘除、不拖读泵
+            if (!client.offerFrame(frame, true) && !client.isOpen()) {
+                log.debug("[com] 广播字节 Client 已关，摘除");
                 clients.remove(client);
-                client.close(1006, "write failed");
             }
         }
     }
@@ -945,6 +943,22 @@ public class ComServer extends AbstractServer {
         byte[] leftover;
 
         /**
+         * 出站队列（仅二进制帧；控制帧直写，缺省上限走 ComProxyConfig 默认）。
+         */
+        final ComProxyFrames.OutboundQueue outbound = new ComProxyFrames.OutboundQueue(
+                ComProxyConfig.DEFAULT_CLIENT_QUEUE_FRAMES, ComProxyConfig.DEFAULT_CLIENT_QUEUE_BYTES);
+
+        /**
+         * 写线程（握手完成后懒启动）。
+         */
+        volatile Thread writer;
+
+        /**
+         * 控制帧与队列帧共用的写锁（保证帧不交错）。
+         */
+        final Object writeLock = new Object();
+
+        /**
          * 构造连接。
          *
          * @param socket 底层 Socket
@@ -954,19 +968,72 @@ public class ComServer extends AbstractServer {
         }
 
         /**
-         * 写出一整帧。
+         * 写出一整帧（二进制广播走队列；控制帧直写）。
          *
          * @param frame 帧字节
-         * @throws IOException 写失败
+         * @param queued 是否走出站队列（true=二进制帧）
+         * @return 接受返回 true
          */
-        void sendFrame(byte[] frame) throws IOException {
-            OutputStream os = out;
-            if (os == null || closed.get()) {
-                throw new IOException("websocket closed");
+        boolean offerFrame(byte[] frame, boolean queued) {
+            if (closed.get() || out == null) {
+                return false;
+            }
+            if (!queued) {
+                synchronized (writeLock) {
+                    try {
+                        out.write(frame);
+                        out.flush();
+                        return true;
+                    } catch (IOException e) {
+                        return false;
+                    }
+                }
+            }
+            ensureWriter();
+            return outbound.offer(frame);
+        }
+
+        /**
+         * 确保写线程已起（懒启动，握手后第一次入队时）。
+         */
+        private void ensureWriter() {
+            if (writer != null) {
+                return;
             }
             synchronized (this) {
-                os.write(frame);
-                os.flush();
+                if (writer != null) {
+                    return;
+                }
+                Thread t = new Thread(() -> {
+                    try {
+                        byte[] frame;
+                        while ((frame = outbound.take()) != null) {
+                            OutputStream os = out;
+                            if (os == null) {
+                                break;
+                            }
+                            synchronized (writeLock) {
+                                os.write(frame);
+                                os.flush();
+                            }
+                            long missed = outbound.takeDropped();
+                            if (missed > 0) {
+                                synchronized (writeLock) {
+                                    os.write(ComProxyFrames.textFrame(
+                                            "{\"c\":\"log\",\"missed\":" + missed + "}"));
+                                    os.flush();
+                                }
+                            }
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } catch (IOException e) {
+                        // 写失败由 close 收口
+                    }
+                }, "com-writer");
+                t.setDaemon(true);
+                writer = t;
+                t.start();
             }
         }
 
@@ -978,18 +1045,22 @@ public class ComServer extends AbstractServer {
          */
         @Override
         public void sendText(String text) throws IOException {
-            sendFrame(ComProxyFrames.textFrame(text));
+            if (!offerFrame(ComProxyFrames.textFrame(text), false)) {
+                throw new IOException("websocket closed");
+            }
         }
 
         /**
-         * 发送二进制帧。
+         * 发送二进制帧（入有界队列，慢客户端只丢最旧帧）。
          *
          * @param data 字节
-         * @throws IOException 写失败
+         * @throws IOException 连接已关时抛出
          */
         @Override
         public void sendBinary(byte[] data) throws IOException {
-            sendFrame(ComProxyFrames.binaryFrame(data));
+            if (!offerFrame(ComProxyFrames.binaryFrame(data), true)) {
+                throw new IOException("websocket closed");
+            }
         }
 
         /**
@@ -1006,7 +1077,7 @@ public class ComServer extends AbstractServer {
             try {
                 OutputStream os = out;
                 if (os != null) {
-                    synchronized (this) {
+                    synchronized (writeLock) {
                         os.write(ComProxyFrames.closeFrame(code, reason));
                         os.flush();
                     }
@@ -1014,6 +1085,7 @@ public class ComServer extends AbstractServer {
             } catch (Exception ignored) {
                 // 关闭 best-effort
             }
+            outbound.close();
             try {
                 socket.close();
             } catch (IOException ignored) {
@@ -1036,6 +1108,7 @@ public class ComServer extends AbstractServer {
          */
         void cleanup() {
             closed.set(true);
+            outbound.close();
             try {
                 socket.close();
             } catch (IOException ignored) {
