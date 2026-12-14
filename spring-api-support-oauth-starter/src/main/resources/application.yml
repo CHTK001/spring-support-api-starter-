@@ -9,6 +9,9 @@ spring:
   autoconfigure:
     exclude:
       - com.chua.starter.common.support.configuration.AsyncThreadPoolConfiguration  # 排除冲突的 AsyncConfigurer（与 Spring Boot 默认异步配置重复注册）
+      # SpringDoc 2.3.0 的 Querydsl 自动配置引用已移除的 data.util.TypeInformation；
+      # 该配置类带 springdoc.api-docs.enabled 条件，排除它单独关掉该条，其余文档装配保留。
+      - org.springdoc.core.configuration.SpringDocConfiguration
   profiles:
     # 默认走 prod，而不是 dev。
     # 原先默认 ${SPRING_PROFILES_ACTIVE:dev}：部署方一旦忘了注入环境变量，就静默落到

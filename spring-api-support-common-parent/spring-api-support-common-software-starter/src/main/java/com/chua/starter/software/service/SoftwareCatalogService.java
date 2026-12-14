@@ -740,10 +740,22 @@ public class SoftwareCatalogService {
     }
 
     private void applyDownloaded(SwVersion version, SoftwareDownloadService.DownloadOutcome outcome) {
+        String expected = version.getSha256() == null ? "" : version.getSha256().trim().toLowerCase(java.util.Locale.ROOT);
+        if (expected.startsWith("sha256:")) {
+            expected = expected.substring("sha256:".length());
+        }
+        boolean hasExpected = expected.matches("[0-9a-f]{64}");
+        String actual = outcome.sha256() == null ? "" : outcome.sha256().trim().toLowerCase(java.util.Locale.ROOT);
+        if (hasExpected && !expected.equals(actual)) {
+            throw new IllegalStateException("下载文件摘要校验失败: " + version.getVersion() + "（期望 " + expected + "，实际 " + (actual.isBlank() ? "未知" : actual) + "）");
+        }
         version.setDownloaded(1);
         version.setFilePath(outcome.filePath());
         if (outcome.size() > 0L) {
             version.setSizeBytes(outcome.size());
+        }
+        if (!actual.isBlank()) {
+            version.setSha256(actual);
         }
         this.versionMapper.updateById(version);
         this.refreshSoftwareLatest(version.getSoftwareId());

@@ -1,4 +1,4 @@
-模块：spring-api-support-common-server-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-common-server-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter｜构建：pom.xml｜最后更新：2026-12-15
 
 ## 1. 模块说明
 
@@ -128,6 +128,7 @@
 ## 4. 任务：已完成
 
 - ~~主机认证 SSH_AGENT：`AuthType.SSH_AGENT`、`SshCredential` 扩展 authType/agentSocket（保留三参兼容构造）、`resolveCredential/resolveCredentials/autoCreateIdentity` 接线、`SshClients` 透传到 utils SPI；`ServerIdentityServiceImpl` 校验用户名必填；旁路收口：地址账号合并保留类型、连接回退显式 NONE、两处 SftpClient 构建与 ACME 直连透传 agent~~（2026-12-14，证据：utils `install` EXIT=0、`compile` EXIT=0、SPI 探针 12/12、真实 OpenSSH sshd 产品探针密码/公钥 PASS；编码 BOM=0/NOT_UTF8=0/FFFD=0；浏览器逐控件与产品 ssh-agent 真登录未实测（Windows 命名管道无客户端））
+- ~~SSH_AGENT 写路径补验：浏览器五种登录方式逐一切换与取消不保存、API 建身份/建主机/回读/删除归零、上轮残留精确清理~~（2026-12-15，证据：`D:\ch\验收报告\07-平台能力\主机资产SSH认证\主机资产SSH认证.md` 第 4 节；`results.json` 16/16、`write-results.json` 10/10、`cleanup-results.json` 10/10；产品 ssh-agent 真登录仍受 Windows 命名管道限制，未实测）
 - ~~串口增强：MCP 工具面（状态/票据）与多 Client 控制权~~（2026-12-14，证据：utils/server 双模块 `mvn -o -q compile` EXIT=0；控制权探针代理 9/9、本机 7/7；MCP 门户探针 8/8；回归代理全量 12/12、拓扑 A 10/10；契约 `docs/串口服务ComServer-ComProxyServer-ComClient契约.md` §1.10）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~P3C 逐文件深度审查分类 SipTunnel/ComAgent 的 System.out~~（2026-12-14，证据：SipTunnel.main:389-394/422/432 与 ComAgent.main:200/204/208 均为 CLI 入口帮助/错误输出，非业务日志误用，保持不改；见全仓 P3C 报告五次增量）

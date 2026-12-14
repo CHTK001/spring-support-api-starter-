@@ -6,7 +6,10 @@ spring:
     allow-circular-references: true          # 允许循环引用（历史遗留的 ServiceImpl 自注入模式）
     allow-bean-definition-overriding: true   # 允许 bean 定义覆盖
   autoconfigure:
-    exclude: []
+    exclude:
+      # SpringDoc 2.3.0 的 Querydsl 自动配置引用已移除的 data.util.TypeInformation；
+      # 该配置类带 springdoc.api-docs.enabled 条件，排除它单独关掉该条，其余文档装配保留。
+      - org.springdoc.core.configuration.SpringDocConfiguration
   servlet:
     multipart:
       # 容器层上限必须 >= plugin.filesystem.upload.max-size-mb，否则分片在进入控制器前就被拒

@@ -10,13 +10,18 @@ import com.chua.starter.software.service.SoftwareSettingService;
 import com.chua.starter.software.support.FileNameParser;
 import com.chua.starter.software.support.SoftwareAccelerator;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import lombok.Generated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -115,7 +120,16 @@ public class SoftwareDownloadService {
         catch (IOException e) {
             size = -1L;
         }
-        return new DownloadOutcome(file.toAbsolutePath().toString(), size, result.isSkipped());
+        String actualSha256 = this.sha256Hex(file, ctx);
+        String expectedSha256 = normalizeSha256(version.getSha256());
+        if (expectedSha256 != null && !expectedSha256.equals(actualSha256)) {
+            this.cleanup(targetDir, fileName);
+            throw new IOException("下载文件摘要校验失败: " + version.getVersion() + "（期望 " + expectedSha256 + "，实际 " + actualSha256 + "）");
+        }
+        if (expectedSha256 == null && actualSha256 != null) {
+            ctx.note("已记录下载文件摘要：" + version.getVersion());
+        }
+        return new DownloadOutcome(file.toAbsolutePath().toString(), size, result.isSkipped(), actualSha256);
     }
 
     /**
@@ -124,6 +138,54 @@ public class SoftwareDownloadService {
      * @param targetDir 目标目录
      * @param fileName  目标文件名
      */
+    /**
+     * 计算落盘文件 SHA-256（流式读取，不把整文件读入内存）；取消时中止。
+     *
+     * @param file 待校验文件
+     * @param ctx 任务上下文（取消检查）
+     * @return 小写十六进制摘要；文件不可读时返回 null（由调用方按无摘要处理）
+     */
+    private String sha256Hex(Path file, SoftwareJobService.JobContext ctx) throws IOException {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        }
+        catch (NoSuchAlgorithmException e) {
+            throw new IOException("JVM 不支持 SHA-256", e);
+        }
+        byte[] buffer = new byte[8192];
+        try (InputStream input = Files.newInputStream(file)) {
+            int read;
+            while ((read = input.read(buffer)) >= 0) {
+                if (ctx.cancelled()) {
+                    throw new IOException("任务已取消");
+                }
+                if (read > 0) {
+                    digest.update(buffer, 0, read);
+                }
+            }
+        }
+        catch (IOException e) {
+            if (ctx.cancelled()) {
+                throw e;
+            }
+            log.warn("[software-download] 计算文件摘要失败: {} ({})", file, e.getMessage());
+            return null;
+        }
+        return HexFormat.of().formatHex(digest.digest()).toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizeSha256(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        if (normalized.startsWith("sha256:")) {
+            normalized = normalized.substring("sha256:".length());
+        }
+        return normalized.matches("[0-9a-f]{64}") ? normalized : null;
+    }
+
     private void cleanup(Path targetDir, String fileName) {
         String prefix = this.settingService.get("software.download.part-prefix");
         if (prefix == null) {
@@ -232,7 +294,11 @@ public class SoftwareDownloadService {
         }
     }
 
-    public record DownloadOutcome(String filePath, long size, boolean skipped) {
+    public record DownloadOutcome(String filePath, long size, boolean skipped, String sha256) {
+
+        public DownloadOutcome(String filePath, long size, boolean skipped) {
+            this(filePath, size, skipped, null);
+        }
     }
 }
 

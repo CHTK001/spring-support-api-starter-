@@ -2186,7 +2186,8 @@ public class AiSessionController {
         }
         requireReadableSession(sessionId);
         String requestedModel = body == null ? null : body.model();
-        return ReturnResult.ok(sessionInputSuggestService.suggest(sessionId, requestedModel));
+        String draft = body == null ? null : body.draft();
+        return ReturnResult.ok(sessionInputSuggestService.suggest(sessionId, requestedModel, draft));
     }
 
       /**
