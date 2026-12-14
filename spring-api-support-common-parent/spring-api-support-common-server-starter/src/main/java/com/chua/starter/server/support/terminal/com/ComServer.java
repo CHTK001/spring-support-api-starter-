@@ -556,7 +556,7 @@ public class ComServer extends AbstractServer {
                 String text = textBuf.toString();
                 textBuf.setLength(0);
                 fragText = false;
-                onClientText(text);
+                onClientText(conn, text);
             } else if (header.opcode == WsFrames.OPCODE_BINARY) {
                 fragBinary = true;
                 binBuf.write(payload, 0, payload.length);
@@ -566,7 +566,7 @@ public class ComServer extends AbstractServer {
                 byte[] data = binBuf.toByteArray();
                 binBuf.reset();
                 fragBinary = false;
-                writeSerial(data);
+                writeSerial(conn, data);
             } else if (header.opcode == 0x0) {
                 if (fragText) {
                     textBuf.append(new String(payload, StandardCharsets.UTF_8));
@@ -574,7 +574,7 @@ public class ComServer extends AbstractServer {
                         String text = textBuf.toString();
                         textBuf.setLength(0);
                         fragText = false;
-                        onClientText(text);
+                        onClientText(conn, text);
                     }
                 } else if (fragBinary) {
                     binBuf.write(payload, 0, payload.length);
@@ -582,7 +582,7 @@ public class ComServer extends AbstractServer {
                         byte[] data = binBuf.toByteArray();
                         binBuf.reset();
                         fragBinary = false;
-                        writeSerial(data);
+                        writeSerial(conn, data);
                     }
                 }
             }

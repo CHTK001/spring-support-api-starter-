@@ -5,7 +5,7 @@
 
 - 一句话定位：通用签到业务模块，提供每日签到、连续天数、积分规则、经验等级换算与管理员配置端点，供 system 等部署壳按需装配。
 - 依赖方向：上游依赖 `spring-support-common-starter` 鉴权契约、MyBatis-Plus 持久层、Redis 锁与 Socket 会话契约；下游为部署壳（当前前端临时接线在 system 壳，正式宿主接线另行定版）。
-- 边界：本模块拥有 `sign_in_record`、`sign_in_points_record`、`sign_in_points_rule`、`sign_in_level_rule`、`sign_in_level_config` 五张签到表；不拥有用户主数据，用户名称仅经底层 `UserQuery` 契约读取，不直读 `sys_user`。
+- 边界：本模块拥有 `sign_in_record`、`sign_in_points_record`、`sign_in_points_rule`、`sign_in_level_rule`、`sign_in_level_config` 五张签到表；不拥有用户主数据，用户名称仅经底层 `UserQuery` 契约读取，不直读 `sys_user`。签到不依赖排班与节假日：每日可签（不查排班、不跳过节假日），连续天数按自然日相邻计算；排班/节假日仅属独立打卡模块（`att_*`），签到不得反向依赖打卡模块。
 - 装配入口：`SignInAutoConfiguration`（`@ComponentScan("com.chua.starter.signin")` + `@MapperScan("com.chua.starter.signin.mapper")`），经 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 注册。
 - 协作契约：签到成功发布 `SignInSuccessEvent`；控制器 `SignInController` 提供 `/signin/**`，用户端做本人/管理员校验，管理端用 `@Permission(ADMIN, SUPER_ADMIN)`。
 
