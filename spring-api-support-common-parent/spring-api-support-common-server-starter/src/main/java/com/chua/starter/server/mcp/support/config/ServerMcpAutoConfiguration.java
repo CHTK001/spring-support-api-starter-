@@ -2,6 +2,7 @@ package com.chua.starter.server.mcp.support.config;
 
 import com.chua.starter.mcp.support.config.McpAutoConfiguration;
 import com.chua.starter.mcp.support.tool.McpToolContributor;
+import com.chua.starter.server.mcp.support.tool.SerialMcpTools;
 import com.chua.starter.server.mcp.support.tool.ServerNodeMcpTools;
 import com.chua.starter.server.mcp.support.tool.SipMcpTools;
 import com.chua.starter.server.support.service.ServerManageService;
@@ -41,6 +42,20 @@ public class ServerMcpAutoConfiguration {
         return () -> {
             ServerManageService service = serverManageService.getIfAvailable();
             return service == null ? List.of() : new ServerNodeMcpTools(service).contribute();
+        };
+    }
+
+    /**
+     * 串口节点工具（状态与票据，不直写串口）
+     *
+     * @param serverManageService 服务管理服务（缺失时不贡献工具）
+     * @return 工具贡献者
+     */
+    @Bean
+    public McpToolContributor serialMcpTools(ObjectProvider<ServerManageService> serverManageService) {
+        return () -> {
+            ServerManageService service = serverManageService.getIfAvailable();
+            return service == null ? List.of() : new SerialMcpTools(service).contribute();
         };
     }
 

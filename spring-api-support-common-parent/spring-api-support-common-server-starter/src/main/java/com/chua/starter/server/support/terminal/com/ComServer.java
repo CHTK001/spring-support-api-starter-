@@ -701,10 +701,15 @@ public class ComServer extends AbstractServer {
      *
      * @param text 控制 JSON
      */
-    private void onClientText(String text) {
+    private void onClientText(Conn conn, String text) {
         String c = ComProxyFrames.readString(text, "c");
         if (c == null) {
             return;
+        }
+        if (!"approve".equals(c) && !"resize".equals(c)) {
+            if (rejectReadOnly(conn)) {
+                return;
+            }
         }
         switch (c) {
             case "signals" -> applySignals(text);
@@ -801,7 +806,10 @@ public class ComServer extends AbstractServer {
      *
      * @param data 字节
      */
-    private void writeSerial(byte[] data) {
+    private void writeSerial(Conn conn, byte[] data) {
+        if (rejectReadOnly(conn)) {
+            return;
+        }
         SerialPort p = port;
         if (p == null || !p.isOpen()) {
             broadcastClients("{\"c\":\"error\",\"code\":\"serial_not_open\",\"msg\":\"串口未打开\"}");
@@ -989,6 +997,11 @@ public class ComServer extends AbstractServer {
         final AtomicBoolean closed = new AtomicBoolean(false);
 
         /**
+         * 是否持有控制权（接入时由服务器授予）。
+         */
+        volatile boolean controller;
+
+        /**
          * 握手同段到达的残留字节（首帧可能与请求头同读到）。
          */
         byte[] leftover;
@@ -1160,6 +1173,10 @@ public class ComServer extends AbstractServer {
         void cleanup() {
             closed.set(true);
             outbound.close();
+            if (controllerConn == this) {
+                controllerConn = null;
+                controller = false;
+            }
             try {
                 socket.close();
             } catch (IOException ignored) {

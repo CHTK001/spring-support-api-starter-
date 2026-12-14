@@ -741,8 +741,45 @@ public class ServerNodeRegistry {
             }
             throw new IllegalStateException("Server SPI 未注册: " + node.getProtocol());
         }
+        applyModbusParams(server, parseConfig(node));
         attachFilters(server, node, descriptors, setting, managed);
         return server;
+    }
+
+    private void applyModbusParams(Server server, Map<String, Object> config) {
+        String className = server.getClass().getName();
+        if (!className.startsWith("com.chua.modbus.")) {
+            return;
+        }
+        applyIntParam(server, "setUnitId", config.get("unitId"), 0, 255);
+        if ("com.chua.modbus.support.server.ModbusTcpServer".equals(className)) {
+            applyIntParam(server, "setPoolSize", config.get("poolSize"), 1, Integer.MAX_VALUE);
+        }
+    }
+
+    private void applyIntParam(Server server, String methodName, Object raw, int min, int max) {
+        if (raw == null || String.valueOf(raw).isBlank()) {
+            return;
+        }
+        int value;
+        try {
+            value = raw instanceof Number number ? number.intValue() : Integer.parseInt(String.valueOf(raw).trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Modbus 节点配置参数非法: " + methodName + "=" + raw, e);
+        }
+        if (value < min || value > max) {
+            throw new IllegalArgumentException("Modbus 节点配置参数越界: " + methodName + "=" + value);
+        }
+        java.lang.reflect.Method method = ReflectUtils.findMethod(server.getClass(), methodName, int.class);
+        if (method == null) {
+            throw new IllegalStateException("Modbus 协议实现缺少参数方法: " + methodName);
+        }
+        ReflectUtils.setAccessibleAccessible(method);
+        try {
+            method.invoke(server, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Modbus 协议参数回填失败: " + methodName + "=" + value, e);
+        }
     }
 
     /**

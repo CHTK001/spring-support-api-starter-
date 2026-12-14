@@ -622,7 +622,11 @@ public class ServerManageServiceImpl implements ServerManageService {
      * @return 默认端口；无公认默认端口时返回 {@code null}
      */
     private static Integer spiDefaultPort(String alias) {
-        return "modbus".equals(alias) || "modbus-tcp".equals(alias) || "modbus-udp".equals(alias) ? 502 : null;
+        return switch (alias) {
+            case "modbus", "modbus-tcp", "modbus-udp" -> 502;
+            case "ftp", "ftps" -> 21;
+            default -> null;
+        };
     }
 
     /**

@@ -26,6 +26,7 @@
 
 ## 5. 任务：进行中
 
+- 主机认证 SSH_AGENT：后端枚举/凭据解析/自动建身份接线（2026-12-14 开始；下一步：补 `AuthType.SSH_AGENT`、`SshCredential` 运行时标记与 utils SPI 对接后编译复验）
 - 串口增强：MCP 工具面（状态/信号/发送/wait_for）与多 Client 控制权（2026-12-14 开始，下一步：核 ServerManageService/ComServer/ComProxyServer 公开面后落工具与控制权并复验探针）。
 
 ## 6. 任务：未完成
