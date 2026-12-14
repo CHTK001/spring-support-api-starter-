@@ -767,6 +767,11 @@ public class ServerHostServiceImpl implements ServerHostService {
             return ReturnResult.ok(new SshCredential(username,
                     decryptQuietly(host.getServerHostVncPassword(), hostId), null));
         }
+          // ssh-agent 认证：私钥留在服务端所在机器的 agent 内，凭据只带用户名，
+          // 连接层经 utils 的 ssh-agent 认证 SPI 挂载 agent 身份签名（不存密码/私钥）
+        if (AuthType.SSH_AGENT.name().equalsIgnoreCase(identity.getServerIdentityAuthType())) {
+            return ReturnResult.ok(SshCredential.agent(username, null));
+        }
           // 公钥认证：解密引用密钥的私钥内容与口令
         if (AuthType.PUBLIC_KEY.name().equals(identity.getServerIdentityAuthType())) {
             MsServerKey key = identity.getServerIdentityKeyId() == null
@@ -813,7 +818,10 @@ public class ServerHostServiceImpl implements ServerHostService {
                 continue;
             }
             SshCredential credential = null;
-            if (AuthType.PUBLIC_KEY.name().equalsIgnoreCase(identity.getServerIdentityAuthType())) {
+            if (AuthType.SSH_AGENT.name().equalsIgnoreCase(identity.getServerIdentityAuthType())) {
+                  // ssh-agent 认证：凭据只承载用户名，连接层经 agent 挂载身份签名
+                credential = SshCredential.agent(username, null);
+            } else if (AuthType.PUBLIC_KEY.name().equalsIgnoreCase(identity.getServerIdentityAuthType())) {
                 if (identity.getServerIdentityKeyId() != null) {
                     MsServerKey key = keyMapper.selectById(identity.getServerIdentityKeyId());
                     if (key != null && !isBlank(key.getServerKeyPrivateKey())) {
@@ -883,7 +891,8 @@ public class ServerHostServiceImpl implements ServerHostService {
         }
         List<SshCredential> merged = new ArrayList<>(creds.size() + 1);
         for (SshCredential credential : creds) {
-            merged.add(new SshCredential(user, credential.password(), credential.privateKey()));
+            merged.add(new SshCredential(user, credential.password(), credential.privateKey(),
+                    credential.authType(), credential.agentSocket()));
         }
         merged.addAll(creds);
         return merged;
@@ -1657,10 +1666,11 @@ public class ServerHostServiceImpl implements ServerHostService {
             }
         }
         boolean noneAuth = "none".equalsIgnoreCase(authType) || AuthType.NONE.name().equalsIgnoreCase(authType);
-        if (!hasPassword && !hasKey && !noneAuth) {
+        boolean agentAuth = AuthType.SSH_AGENT.name().equalsIgnoreCase(authType);
+        if (!hasPassword && !hasKey && !noneAuth && !agentAuth) {
             return host;
         }
-        if (noneAuth && isBlank(account)) {
+        if ((noneAuth || agentAuth) && isBlank(account)) {
               // 免密登录只需要账号：地址里的 user@ 前缀或本机运行账号都能推导出来
             account = defaultLoginAccount(host);
         }
@@ -1675,7 +1685,10 @@ public class ServerHostServiceImpl implements ServerHostService {
             identity.setServerIdentityName(base);
             identity.setServerIdentityUsername(account.trim());
             identity.setServerIdentityRemark("新增主机自动创建");
-            if (noneAuth) {
+            if (agentAuth) {
+                  // ssh-agent 登录：只登记用户名，私钥留在服务端 agent 内不落库
+                identity.setServerIdentityAuthType(AuthType.SSH_AGENT.name());
+            } else if (noneAuth) {
                   // 免密登录：目标主机不校验密码（空口令登录或已配密钥放行），
                   // 凭据只承载用户名，不存密码/私钥；连接层以空口令身份尝试
                 identity.setServerIdentityAuthType(AuthType.NONE.name());

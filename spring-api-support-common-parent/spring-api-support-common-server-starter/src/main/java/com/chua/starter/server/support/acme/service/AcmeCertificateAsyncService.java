@@ -338,6 +338,8 @@ public class AcmeCertificateAsyncService {
                     .port(target.port())
                     .username(target.username())
                     .password(target.password())
+                    .authType(target.authType())
+                    .agentSocket(target.agentSocket())
                     .connectTimeout(30)
                     .build()
                     .connect();
@@ -406,13 +408,15 @@ public class AcmeCertificateAsyncService {
                             ? credential.username() : request.sshUsername();
                     String password = StringUtils.isNotEmpty(credential.password())
                             ? credential.password() : request.sshPassword();
-                    if (StringUtils.isEmpty(password) && credential.hasKey()) {
-                        // 当前 SSH 客户端仅支持口令认证，密钥身份无法在此通道使用，提前给出明确原因
+                    if (StringUtils.isEmpty(password) && credential.hasKey() && !credential.isSshAgent()) {
+                        // 私钥身份无法在此通道使用（无私钥文件通道），提前给出明确原因；
+                        // ssh-agent 身份例外：由连接层经 agent 挂载签名
                         log.error("[ACME-ASYNC] 主机 #{} 使用密钥认证，SSH 部署验证文件仅支持口令身份", hostId);
                         return null;
                     }
                     if (StringUtils.isNotEmpty(address) && StringUtils.isNotEmpty(username)) {
-                        return new SshTarget(address, port == null ? 22 : port, username, password);
+                        return new SshTarget(address, port == null ? 22 : port, username, password,
+                                credential.normalizedAuthType(), credential.agentSocket());
                     }
                     log.warn("[ACME-ASYNC] 主机 #{} 凭据解析结果不完整: address={}, username={}", hostId, address, username);
                 } else if (resolved != null) {
@@ -427,7 +431,7 @@ public class AcmeCertificateAsyncService {
             return new SshTarget(request.sshHost(),
                     request.sshPort() == null ? 22 : request.sshPort(),
                     request.sshUsername(),
-                    request.sshPassword());
+                    request.sshPassword(), null, null);
         }
         return null;
     }
@@ -435,12 +439,15 @@ public class AcmeCertificateAsyncService {
     /**
      * 解析后的 SSH 部署目标。
      *
-     * @param host     主机地址
-     * @param port     端口
-     * @param username 用户名
-     * @param password 口令
+     * @param host        主机地址
+     * @param port        端口
+     * @param username    用户名
+     * @param password    口令
+     * @param authType    认证类型（SSH_AGENT 时走 agent）
+     * @param agentSocket agent 套接字路径
      */
-    private record SshTarget(String host, int port, String username, String password) {
+    private record SshTarget(String host, int port, String username, String password,
+                             String authType, String agentSocket) {
     }
 
     /**

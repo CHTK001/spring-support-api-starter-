@@ -1,6 +1,6 @@
 package com.chua.starter.tenant.server.support;
 
-import com.chua.common.support.lang.algorithm.cipher.AesCipher;
+import com.chua.common.support.lang.algorithm.cipher.AesSymmetricCipher;
 import com.chua.starter.system.properties.SystemSecurityProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -19,7 +19,7 @@ import java.nio.charset.StandardCharsets;
  * {@link #decrypt(String)} 能无歧义区分两者 —— 有前缀走解密，没有就当明文原样返回，
  * 因此升级不需要数据迁移，租户改密一次即转为密文。</p>
  *
- * <p>AES/CBC/PKCS5Padding + 每次随机 IV（{@link AesCipher} 内部实现），相同明文两次加密
+ * <p>AES/CBC/PKCS5Padding + 每次随机 IV（{@link AesSymmetricCipher} 内部实现），相同明文两次加密
  * 结果不同，不会因密文相同而泄漏口令相等。</p>
  *
  * <p><b>密钥长度必须为 16/24/32 字节</b>（{@code SecretKeySpec} 的硬约束），否则
@@ -57,7 +57,7 @@ public class TenantPasswordCipher {
             return plainText;
         }
         try {
-            return PREFIX + AesCipher.create("jdk").encryptToString(key(), plainText);
+            return PREFIX + AesSymmetricCipher.create("jdk").encryptToString(key(), plainText);
         } catch (Exception e) {
             // 加密失败绝不能回落成明文落库，否则等于没改
             throw new IllegalStateException("租户口令加密失败，已中止写入（拒绝明文落库）", e);
@@ -75,7 +75,7 @@ public class TenantPasswordCipher {
             return stored;
         }
         try {
-            return AesCipher.create("jdk").decryptToString(key(), stored.substring(PREFIX.length()));
+            return AesSymmetricCipher.create("jdk").decryptToString(key(), stored.substring(PREFIX.length()));
         } catch (Exception e) {
             throw new IllegalStateException("租户口令解密失败，请检查 plugin.system.security.tenant-password-cipher-key 是否被改动", e);
         }

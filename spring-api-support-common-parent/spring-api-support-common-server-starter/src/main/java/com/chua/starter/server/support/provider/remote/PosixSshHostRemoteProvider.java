@@ -337,7 +337,9 @@ public class PosixSshHostRemoteProvider implements HostRemoteProvider {
                 .connectTimeout(CONNECT_TIMEOUT_SECONDS);
         Path tempKey = null;
         try {
-            if (credential.hasKey()) {
+            if (credential.isSshAgent()) {
+                builder.authType(credential.normalizedAuthType()).agentSocket(credential.agentSocket());
+            } else if (credential.hasKey()) {
                   // 底层库仅支持路径方式加载私钥：落盘受限临时文件，装配后立即删除
                 tempKey = Files.createTempFile("ms-host-remote-key-", ".pem");
                 Files.writeString(tempKey, credential.privateKey());

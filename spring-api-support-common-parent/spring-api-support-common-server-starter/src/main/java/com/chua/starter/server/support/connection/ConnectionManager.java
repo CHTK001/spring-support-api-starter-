@@ -226,7 +226,7 @@ public class ConnectionManager {
                 && isAuthFailure(failure)) {
             try {
                 log.info("[connection] 口令认证未通过，回退默认身份文件 hostId={} user={}", hostId, credential.username());
-                Entry created = connect(host, new SshCredential(credential.username(), null, null), fp, now);
+                Entry created = connect(host, new SshCredential(credential.username(), null, null, "NONE", null), fp, now);
                 log.info("[connection] 新建连接（回退默认身份文件）hostId={} 总耗时={}ms",
                         hostId, (System.nanoTime() - startedAt) / 1_000_000L);
                 return created;

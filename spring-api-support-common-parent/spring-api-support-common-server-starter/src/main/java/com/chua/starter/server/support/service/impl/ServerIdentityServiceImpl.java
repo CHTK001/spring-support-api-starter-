@@ -57,6 +57,10 @@ public class ServerIdentityServiceImpl implements ServerIdentityService {
             if (identity.getServerIdentityKeyId() == null) {
                 return ReturnResult.error("公钥认证必须引用密钥库条目");
             }
+        } else if ("SSH_AGENT".equals(authType)) {
+            if (identity.getServerIdentityUsername() == null || identity.getServerIdentityUsername().isBlank()) {
+                return ReturnResult.error("ssh-agent 认证必须填写登录用户名");
+            }
         } else if ("MAILBOX".equals(authType)) {
             String email = identity.getServerIdentityUsername();
             if (email == null || !email.contains("@")) {

@@ -22,11 +22,12 @@
 
 ## 4. 任务：已完成
 
+- ~~主机认证 SSH_AGENT：`AuthType.SSH_AGENT`、`SshCredential` 扩展 authType/agentSocket（保留三参兼容构造）、`resolveCredential/resolveCredentials/autoCreateIdentity` 接线、`SshClients` 透传到 utils SPI；`ServerIdentityServiceImpl` 校验用户名必填；旁路收口：地址账号合并保留类型、连接回退显式 NONE、两处 SftpClient 构建与 ACME 直连透传 agent~~（2026-12-14，证据：utils `install` EXIT=0、`compile` EXIT=0、SPI 探针 12/12；编码 BOM=0/NOT_UTF8=0/FFFD=0；浏览器与真实 agent 链路未实测）
 - ~~串口增强：MCP 工具面（状态/票据）与多 Client 控制权~~（2026-12-14，证据：utils/server 双模块 `mvn -o -q compile` EXIT=0；控制权探针代理 9/9、本机 7/7；MCP 门户探针 8/8；回归代理全量 12/12、拓扑 A 10/10；契约 `docs/串口服务ComServer-ComProxyServer-ComClient契约.md` §1.10）
 
 ## 5. 任务：进行中
 
-- 主机认证 SSH_AGENT：后端枚举/凭据解析/自动建身份接线（2026-12-14 开始；下一步：补 `AuthType.SSH_AGENT`、`SshCredential` 运行时标记与 utils SPI 对接后编译复验）
+- 暂无（SSH_AGENT 已完成，见 §4；串口增强 MCP 工具面与控制权已完成，见 §4）
 
 ## 6. 任务：未完成
 

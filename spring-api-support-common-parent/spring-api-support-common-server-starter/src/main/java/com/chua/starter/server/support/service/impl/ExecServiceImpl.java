@@ -650,7 +650,9 @@ public class ExecServiceImpl implements ExecService {
                 .connectTimeout(8);
         Path tempKey = null;
         try {
-            if (credential.hasKey()) {
+            if (credential.isSshAgent()) {
+                builder.authType(credential.normalizedAuthType()).agentSocket(credential.agentSocket());
+            } else if (credential.hasKey()) {
                 tempKey = Files.createTempFile("ms-server-key-", ".pem");
                 Files.writeString(tempKey, credential.privateKey());
                 builder.privateKey(tempKey.toString());

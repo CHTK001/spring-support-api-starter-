@@ -1,6 +1,6 @@
 package com.chua.payment.support.configuration;
 
-import com.chua.common.support.lang.algorithm.cipher.AesCipher;
+import com.chua.common.support.lang.algorithm.cipher.AesSymmetricCipher;
 import com.chua.payment.support.exception.PaymentException;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * 支付敏感字段加解密服务，支持多密钥兼容（新旧密钥均能解密历史数据）。
  *
- * <p>AES 原语复用 utils 的 {@link AesCipher}（jdk 提供者：AES/CBC/PKCS5Padding，
+ * <p>AES 原语复用 utils 的 {@link AesSymmetricCipher}（jdk 提供者：AES/CBC/PKCS5Padding，
  * 密文为「16 字节随机 IV + 密文」的 Base64）；本模块只保留密钥编排：
  * 解密时按「当前配置密钥 → 历史密钥列表 → 内置兼容密钥」的顺序逐个尝试，
  * 保证密钥轮换后旧数据依然可读。</p>
@@ -209,7 +209,7 @@ public class PaymentCipherService {
      */
     private String doCipher(String value, String keyText, int mode) {
         try {
-            AesCipher cipher = AesCipher.create("jdk");
+            AesSymmetricCipher cipher = AesSymmetricCipher.create("jdk");
             byte[] key = normalizeKey(keyText);
             if (mode == Cipher.ENCRYPT_MODE) {
                 return cipher.encryptToString(key, value);

@@ -154,7 +154,7 @@
 
 ### 3.5 加密（`plugin.payment.security` / 兼容 `payment.encryption`）
 
-来源：`PaymentCipherService`（AES 原语复用 utils `AesCipher` jdk 提供者：AES/CBC/PKCS5Padding，密文为「16 字节随机 IV + 密文」的 Base64；密钥归一化为 16 字节 UTF-8）。
+来源：`PaymentCipherService`（AES 原语复用 utils `AesSymmetricCipher` jdk 提供者：AES/CBC/PKCS5Padding，密文为「16 字节随机 IV + 密文」的 Base64；密钥归一化为 16 字节 UTF-8）。
 
 | key | 默认值 | 说明 |
 |:----|:-------|:-----|
@@ -522,7 +522,7 @@ plugin:
   内网直连部署时兜底。
 - **回调重试策略可配置 + 手工重放**：退避固定 1/5/15/30/60 分钟、5 次后 ABANDONED；任务治理已归 job-starter，
   但回调重放是业务动作，宜留在 payment 的 ops 接口。
-- **密文迁移工具**：AES 原语已切至 utils `AesCipher`（CBC + 随机 IV 前缀），历史 ECB 密文不可读；若既有环境存有旧密文，需先核实数据范围，再设计一次性迁移工具（按候选密钥解 ECB → 重加密为 CBC）。本轮未核验运行库。
+- **密文迁移工具**：AES 原语已切至 utils `AesSymmetricCipher`（CBC + 随机 IV 前缀），历史 ECB 密文不可读；若既有环境存有旧密文，需先核实数据范围，再设计一次性迁移工具（按候选密钥解 ECB → 重加密为 CBC）。本轮未核验运行库。
 - **支付指标埋点**：可同构接入平台指标库（参考 ai 的 `sys_ai_provider_metric`），采集支付成功率、渠道耗时、
   回调延迟，为渠道健康度与自动降级铺路。
 - **订单号强有序（可选）**：`IdUtils.createOrderNo` 为毫秒 + 6 位随机，跨节点无协调；若需按单号范围扫描/排序，

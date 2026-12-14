@@ -62,7 +62,8 @@ public final class SshClients {
      */
     public static Handle open(String address, Integer port, SshCredential credential) throws IOException {
         SshSessions.Handle handle = SshSessions.open(address, port,
-                credential.username(), credential.password(), credential.privateKey());
+                credential.username(), credential.password(), credential.privateKey(),
+                15, 30, 60L, credential.normalizedAuthType(), credential.agentSocket());
         return new Handle(handle.client(), handle.tempKeyPath());
     }
 
@@ -82,7 +83,8 @@ public final class SshClients {
                               int connectTimeoutSec, int sessionTimeoutSec, long execTimeoutSec) throws IOException {
         SshSessions.Handle handle = SshSessions.open(address, port,
                 credential.username(), credential.password(), credential.privateKey(),
-                connectTimeoutSec, sessionTimeoutSec, execTimeoutSec);
+                connectTimeoutSec, sessionTimeoutSec, execTimeoutSec,
+                credential.normalizedAuthType(), credential.agentSocket());
         return new Handle(handle.client(), handle.tempKeyPath());
     }
 
