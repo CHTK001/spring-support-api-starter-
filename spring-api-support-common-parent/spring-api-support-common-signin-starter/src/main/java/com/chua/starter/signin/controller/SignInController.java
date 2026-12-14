@@ -169,7 +169,7 @@ public class SignInController {
     public ReturnResult<SignInUserPageDTO> pageUsers(
             @RequestParam(defaultValue = "1") Integer page,
             @RequestParam(defaultValue = "10") Integer pageSize) {
-        List<UserSignInSummaryDTO> records = signInService.getUserSummaryPage(page, pageSize);
+        List<UserSignInSummaryDTO> records = signInService.getEnrichedUserSummaryPage(page, pageSize);
         long total = signInService.countUserSummary();
         return ReturnResult.ok(new SignInUserPageDTO(records, total, page, pageSize));
     }

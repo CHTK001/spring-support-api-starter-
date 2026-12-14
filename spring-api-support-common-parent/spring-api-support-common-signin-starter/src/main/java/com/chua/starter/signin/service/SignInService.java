@@ -75,6 +75,11 @@ public class SignInService {
     private final ApplicationEventPublisher eventPublisher;
 
     /**
+     * 经验等级服务（管理员汇总的名称/等级补齐）
+     */
+    private final SignInLevelService levelService;
+
+    /**
      * 用户签到操作。
      *
      * <p>流程：</p>
@@ -245,6 +250,17 @@ public class SignInService {
     public List<UserSignInSummaryDTO> getUserSummaryPage(int page, int pageSize) {
         long offset = (long) (page - 1) * pageSize;
         return recordMapper.selectUserSummaryPage(offset, pageSize);
+    }
+
+    /**
+     * 分页查询并补齐用户名称与等级的签到汇总（管理员端）。
+     *
+     * @param page 页码
+     * @param pageSize 每页条数
+     * @return 补齐后的用户签到汇总列表
+     */
+    public List<UserSignInSummaryDTO> getEnrichedUserSummaryPage(int page, int pageSize) {
+        return levelService.enrichSummary(getUserSummaryPage(page, pageSize));
     }
 
     /**

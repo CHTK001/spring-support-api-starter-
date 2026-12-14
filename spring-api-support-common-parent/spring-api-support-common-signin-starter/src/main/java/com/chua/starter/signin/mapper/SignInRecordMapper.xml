@@ -27,9 +27,21 @@
     </select>
 
     <select id="selectUserSummaryPage" resultType="com.chua.starter.signin.dto.UserSignInSummaryDTO">
-        SELECT user_id AS userId, COUNT(*) AS signInDays, SUM(points) AS totalPoints
-        FROM sign_in_record
-        GROUP BY user_id
+        SELECT s.user_id AS userId,
+               COUNT(*) AS signInDays,
+               SUM(s.points) AS totalPoints,
+               MAX(s.streak) AS maxStreak,
+               latest.sign_date AS lastSignInDate,
+               latest.streak AS currentStreak
+        FROM sign_in_record s
+        JOIN (
+            SELECT user_id, MAX(sign_date) AS sign_date
+            FROM sign_in_record
+            GROUP BY user_id
+        ) latest_date ON latest_date.user_id = s.user_id
+        JOIN sign_in_record latest
+          ON latest.user_id = latest_date.user_id AND latest.sign_date = latest_date.sign_date
+        GROUP BY s.user_id, latest.sign_date, latest.streak
         ORDER BY totalPoints DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
