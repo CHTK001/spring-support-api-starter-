@@ -22,12 +22,11 @@
 
 ## 4. 任务：已完成
 
-- 暂无
+- ~~串口增强：MCP 工具面（状态/票据）与多 Client 控制权~~（2026-12-14，证据：utils/server 双模块 `mvn -o -q compile` EXIT=0；控制权探针代理 9/9、本机 7/7；MCP 门户探针 8/8；回归代理全量 12/12、拓扑 A 10/10；契约 `docs/串口服务ComServer-ComProxyServer-ComClient契约.md` §1.10）
 
 ## 5. 任务：进行中
 
 - 主机认证 SSH_AGENT：后端枚举/凭据解析/自动建身份接线（2026-12-14 开始；下一步：补 `AuthType.SSH_AGENT`、`SshCredential` 运行时标记与 utils SPI 对接后编译复验）
-- 串口增强：MCP 工具面（状态/信号/发送/wait_for）与多 Client 控制权（2026-12-14 开始，下一步：核 ServerManageService/ComServer/ComProxyServer 公开面后落工具与控制权并复验探针）。
 
 ## 6. 任务：未完成
 

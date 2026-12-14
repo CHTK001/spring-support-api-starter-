@@ -689,7 +689,13 @@ public class ComServer extends AbstractServer {
             return false;
         }
         if (!claimController(conn)) {
-            broadcastClients("{\"c\":\"error\",\"code\":\"read_only\",\"msg\":\"当前 Client 为只读观察者，控制权在其他连接\"}");
+            // 错误定向发给只读连接本身，不广播：广播会让控制者也看到一条与其无关的 read_only
+            try {
+                conn.sendText("{\"c\":\"error\",\"code\":\"read_only\","
+                        + "\"msg\":\"当前 Client 为只读观察者，控制权在其他连接\"}");
+            } catch (IOException ignored) {
+                // 读循环收口
+            }
             return true;
         }
         conn.controller = true;
