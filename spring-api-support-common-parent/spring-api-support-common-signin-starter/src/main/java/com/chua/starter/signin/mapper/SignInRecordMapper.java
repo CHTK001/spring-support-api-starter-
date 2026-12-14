@@ -1,6 +1,7 @@
 package com.chua.starter.signin.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.chua.starter.signin.dto.SignInRankDTO;
 import com.chua.starter.signin.dto.UserSignInSummaryDTO;
 import com.chua.starter.signin.model.SignInRecord;
 import org.apache.ibatis.annotations.Mapper;
@@ -55,6 +56,14 @@ public interface SignInRecordMapper extends BaseMapper<SignInRecord> {
     Integer selectMaxStreakByUserId(Long userId);
 
     /**
+     * 查询用户最近一次签到记录的连续天数。
+     *
+     * @param userId 用户标识
+     * @return 最近记录 streak，无记录返回 0
+     */
+    Integer selectCurrentStreakByUserId(Long userId);
+
+    /**
      * 查询用户累计总积分。
      *
      * @param userId 用户标识
@@ -77,4 +86,14 @@ public interface SignInRecordMapper extends BaseMapper<SignInRecord> {
      * @return 用户总数
      */
     Long countUserSummary();
+
+    /**
+     * 查询周期排行榜原始聚合（窗口内积分降序）。
+     *
+     * @param startDate 窗口开始日期（含）
+     * @param endDate 窗口结束日期（含）
+     * @param limit 返回条数上限
+     * @return 排行榜原始行（名称/等级尚未补齐）
+     */
+    List<SignInRankDTO> selectRankPage(LocalDate startDate, LocalDate endDate, Integer limit);
 }

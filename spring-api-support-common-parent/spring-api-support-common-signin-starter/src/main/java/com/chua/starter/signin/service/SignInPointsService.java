@@ -2,10 +2,14 @@ package com.chua.starter.signin.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.signin.dto.SignInPointDTO;
+import com.chua.starter.signin.dto.SignInPointsPageDTO;
+import com.chua.starter.signin.dto.SignInPointsRecordDTO;
 import com.chua.starter.signin.mapper.SignInPointsRecordMapper;
 import com.chua.starter.signin.mapper.SignInPointsRuleMapper;
+import com.chua.starter.signin.mapper.SignInRecordMapper;
 import com.chua.starter.signin.model.SignInPointsRecord;
 import com.chua.starter.signin.model.SignInPointsRule;
+import com.chua.starter.signin.model.SignInRecord;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -73,6 +77,11 @@ public class SignInPointsService {
      * 积分流水 映射器
      */
     private final SignInPointsRecordMapper pointsRecordMapper;
+
+    /**
+     * 签到记录 映射器（流水分页关联签到日期）
+     */
+    private final SignInRecordMapper recordMapper;
 
     /**
      * 计算本次签到应获得的积分，并写入积分流水。
@@ -169,5 +178,67 @@ public class SignInPointsService {
      */
     public int sumPoints(List<SignInPointDTO> points) {
         return points.stream().mapToInt(SignInPointDTO::points).sum();
+    }
+
+    /**
+     * 分页查询用户积分流水（按创建时间降序），并回填每行发放后的累计余额。
+     *
+     * <p>余额按全量流水升序累计后截取当前页，避免分页后从页内首行误算；
+     * 规则描述取当前规则表值，规则缺失时回落规则类型。</p>
+     *
+     * @param userId 用户标识
+     * @param page 页码，从 1 开始
+     * @param pageSize 每页条数（上限 100）
+     * @return 分页流水
+     */
+    public SignInPointsPageDTO pagePointsRecords(Long userId, int page, int pageSize) {
+        int safePage = Math.max(1, page);
+        int safePageSize = Math.max(1, Math.min(100, pageSize));
+        long offsetLong = (long) (safePage - 1) * safePageSize;
+        int offset = offsetLong > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) offsetLong;
+
+        List<SignInPointsRecord> allDesc = pointsRecordMapper.selectList(
+                Wrappers.<SignInPointsRecord>lambdaQuery()
+                        .eq(SignInPointsRecord::getUserId, userId)
+                        .orderByDesc(SignInPointsRecord::getCreateTime)
+                        .orderByDesc(SignInPointsRecord::getId));
+        long total = allDesc.size();
+        if (allDesc.isEmpty() || offset >= allDesc.size()) {
+            return new SignInPointsPageDTO(List.of(), total, safePage, safePageSize);
+        }
+
+        List<SignInPointsRecord> pageRows = allDesc.subList(offset, Math.min(allDesc.size(), offset + safePageSize));
+        Map<Long, SignInPointsRule> ruleById = ruleMapper.selectList(Wrappers.<SignInPointsRule>lambdaQuery()).stream()
+                .collect(Collectors.toMap(SignInPointsRule::getId, r -> r, (a, b) -> a));
+        Map<Long, SignInRecord> signById = recordMapper.selectList(Wrappers.<SignInRecord>lambdaQuery()).stream()
+                .filter(r -> userId.equals(r.getUserId()))
+                .collect(Collectors.toMap(SignInRecord::getId, r -> r, (a, b) -> a));
+
+        // 升序累加全量流水，得到每行发放后的累计余额，再按当前页顺序映射。
+        List<SignInPointsRecord> ascending = new ArrayList<>(allDesc);
+        java.util.Collections.reverse(ascending);
+        Map<Long, Integer> balanceAfterById = new java.util.HashMap<>();
+        int balance = 0;
+        for (SignInPointsRecord row : ascending) {
+            balance += row.getPoints() == null ? 0 : row.getPoints();
+            balanceAfterById.put(row.getId(), balance);
+        }
+
+        List<SignInPointsRecordDTO> records = pageRows.stream().map(row -> {
+            SignInPointsRule rule = ruleById.get(row.getRuleId());
+            SignInRecord sign = signById.get(row.getSignInRecordId());
+            String ruleType = rule == null ? null : rule.getType();
+            String ruleDescription = rule == null || rule.getDescription() == null ? ruleType : rule.getDescription();
+            return new SignInPointsRecordDTO(
+                    row.getId(),
+                    row.getUserId(),
+                    sign == null ? null : sign.getSignDate(),
+                    ruleType,
+                    ruleDescription,
+                    row.getPoints(),
+                    balanceAfterById.get(row.getId()),
+                    row.getCreateTime());
+        }).toList();
+        return new SignInPointsPageDTO(records, total, safePage, safePageSize);
     }
 }

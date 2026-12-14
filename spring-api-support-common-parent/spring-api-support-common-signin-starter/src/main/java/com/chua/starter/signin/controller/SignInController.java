@@ -10,13 +10,16 @@ import com.chua.starter.signin.dto.SignInLevelConfigDTO;
 import com.chua.starter.signin.dto.SignInLevelConfigUpdateRequest;
 import com.chua.starter.signin.dto.SignInLevelDTO;
 import com.chua.starter.signin.dto.SignInPointsRuleDTO;
+import com.chua.starter.signin.dto.SignInPointsPageDTO;
 import com.chua.starter.signin.dto.SignInPointsRuleUpdateRequest;
+import com.chua.starter.signin.dto.SignInRankDTO;
 import com.chua.starter.signin.dto.SignInResultDTO;
 import com.chua.starter.signin.dto.SignInStatsDTO;
 import com.chua.starter.signin.dto.SignInTodayDTO;
 import com.chua.starter.signin.dto.SignInUserPageDTO;
 import com.chua.starter.signin.dto.UserSignInSummaryDTO;
 import com.chua.starter.signin.service.SignInLevelService;
+import com.chua.starter.signin.service.SignInPointsService;
 import com.chua.starter.signin.service.SignInService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -61,6 +64,11 @@ public class SignInController {
      * 签到经验等级服务
      */
     private final SignInLevelService signInLevelService;
+
+    /**
+     * 积分服务（流水分页）
+     */
+    private final SignInPointsService pointsService;
 
     /**
      * 当前身份提供者（宿主未接入认证体系时为空）
@@ -152,6 +160,28 @@ public class SignInController {
     public ReturnResult<SignInLevelDTO> getLevel(@PathVariable Long userId) {
         requireSelfOrAdmin(userId);
         return ReturnResult.ok(signInLevelService.getLevelState(userId));
+    }
+
+    /**
+     * 分页查询积分流水。
+     *
+     * <p>用户端按本人校验后查询自己的流水；管理员端用
+     * {@code @Permission} 保护。两者共用同一分页服务，
+     * 前端按当前用户展示时只传自身 {@code userId}。</p>
+     *
+     * @param userId 用户标识
+     * @param page 页码，默认 1
+     * @param pageSize 每页条数，默认 20（上限 100）
+     * @return 积分流水分页
+     */
+    @Operation(summary = "积分流水分页")
+    @GetMapping("/points-page/{userId}")
+    public ReturnResult<SignInPointsPageDTO> pagePoints(
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        requireSelfOrAdmin(userId);
+        return ReturnResult.ok(pointsService.pagePointsRecords(userId, page, pageSize));
     }
 
     /**

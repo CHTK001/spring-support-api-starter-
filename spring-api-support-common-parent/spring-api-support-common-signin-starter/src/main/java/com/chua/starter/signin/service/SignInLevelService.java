@@ -7,6 +7,7 @@ import com.chua.starter.signin.dto.SignInLevelConfigDTO;
 import com.chua.starter.signin.dto.SignInLevelConfigUpdateRequest;
 import com.chua.starter.signin.dto.SignInLevelDTO;
 import com.chua.starter.signin.dto.SignInLevelRuleDTO;
+import com.chua.starter.signin.dto.SignInRankDTO;
 import com.chua.starter.signin.dto.SignInPointsRuleDTO;
 import com.chua.starter.signin.dto.SignInPointsRuleUpdateRequest;
 import com.chua.starter.signin.dto.UserSignInSummaryDTO;
@@ -89,12 +90,15 @@ public class SignInLevelService {
     public SignInLevelDTO getLevelState(Long userId) {
         int xp = valueOrZero(recordMapper.selectTotalPointsByUserId(userId));
         int signInXp = pointsService.getDailySignPoints();
+        StreakMilestone nextStreak = nextStreakMilestone(userId);
         if (!isXpEnabled()) {
-            return new SignInLevelDTO(userId, false, 1, "", xp, 0, null, null, 0, true, signInXp);
+            return new SignInLevelDTO(userId, false, 1, "", xp, 0, null, null, 0, true, signInXp,
+                    nextStreak.days(), nextStreak.points(), nextStreak.daysToGo(), null);
         }
         List<SignInLevelRule> rules = enabledRules();
         if (rules.isEmpty()) {
-            return new SignInLevelDTO(userId, true, 1, "", xp, 0, null, null, 0, true, signInXp);
+            return new SignInLevelDTO(userId, true, 1, "", xp, 0, null, null, 0, true, signInXp,
+                    nextStreak.days(), nextStreak.points(), nextStreak.daysToGo(), null);
         }
         SignInLevelRule current = rules.get(0);
         SignInLevelRule next = null;
@@ -117,6 +121,11 @@ public class SignInLevelService {
             int span = Math.max(1, valueOrZero(next.getXpThreshold()) - levelStartXp);
             progress = Math.min(100, Math.max(0, (xp - levelStartXp) * 100 / span));
         }
+        Integer daysToNextLevel = null;
+        if (!maxLevel && signInXp > 0 && next.getXpThreshold() != null) {
+            int remaining = Math.max(0, next.getXpThreshold() - xp);
+            daysToNextLevel = (int) Math.ceil((double) remaining / signInXp);
+        }
         return new SignInLevelDTO(
                 userId,
                 true,
@@ -128,7 +137,11 @@ public class SignInLevelService {
                 maxLevel ? null : next.getTitle(),
                 progress,
                 maxLevel,
-                signInXp
+                signInXp,
+                nextStreak.days(),
+                nextStreak.points(),
+                nextStreak.daysToGo(),
+                daysToNextLevel
         );
     }
 
@@ -277,6 +290,48 @@ public class SignInLevelService {
         return List.copyOf(result);
     }
 
+    /**
+     * 查询周期排行榜（近 7 日 / 近 30 日，按窗口内积分降序）。
+     *
+     * <p>窗口起止由服务端 {@code LocalDate.now()} 计算，前端只传周期枚举，
+     * 避免任意天数绕过口径；名称与等级复用管理员汇总同一补齐路径。</p>
+     *
+     * @param period 周期天数，仅接受 7 或 30
+     * @param limit 返回条数上限（上限 100）
+     * @return 排行榜行（rank 从 1 开始）
+     */
+    public List<SignInRankDTO> getRank(int period, int limit) {
+        if (period != 7 && period != 30) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "排行榜周期只能是 7 或 30 天");
+        }
+        int safeLimit = Math.max(1, Math.min(100, limit));
+        java.time.LocalDate end = java.time.LocalDate.now();
+        java.time.LocalDate start = end.minusDays(period - 1L);
+        List<SignInRankDTO> rows = recordMapper.selectRankPage(start, end, safeLimit);
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, UserOption> users = loadUsers(rows.stream().map(SignInRankDTO::userId).toList());
+        List<SignInRankDTO> result = new ArrayList<>(rows.size());
+        int rank = 1;
+        for (SignInRankDTO row : rows) {
+            UserOption user = users.get(row.userId());
+            SignInLevelDTO level = getLevelState(row.userId());
+            result.add(new SignInRankDTO(
+                    rank++,
+                    row.userId(),
+                    displayName(user),
+                    level.enabled() ? level.level() : null,
+                    level.enabled() ? level.title() : null,
+                    row.signInDays(),
+                    row.periodPoints(),
+                    row.totalPoints(),
+                    row.currentStreak()
+            ));
+        }
+        return List.copyOf(result);
+    }
+
     private Map<Long, UserOption> loadUsers(List<Long> userIds) {
         UserQuery query = userQueryProvider.getIfAvailable();
         if (query == null || userIds.isEmpty()) {
@@ -325,6 +380,33 @@ public class SignInLevelService {
             config.setConfigValue(enabled ? "1" : "0");
             levelConfigMapper.updateById(config);
         }
+    }
+
+    private record StreakMilestone(Integer days, Integer points, Integer daysToGo) {
+        static StreakMilestone none() {
+            return new StreakMilestone(null, null, null);
+        }
+    }
+
+    private StreakMilestone nextStreakMilestone(Long userId) {
+        Integer currentStreak = recordMapper.selectCurrentStreakByUserId(userId);
+        int streak = valueOrZero(currentStreak);
+        List<SignInPointsRule> rules = pointsRuleMapper.selectList(
+                Wrappers.<SignInPointsRule>lambdaQuery()
+                        .eq(SignInPointsRule::getStatus, 1)
+                        .in(SignInPointsRule::getType, List.of("STREAK_BONUS_3", "STREAK_BONUS_7", "STREAK_BONUS_30"))
+                        .orderByAsc(SignInPointsRule::getId));
+        Map<String, Integer> thresholds = Map.of(
+                "STREAK_BONUS_3", 3,
+                "STREAK_BONUS_7", 7,
+                "STREAK_BONUS_30", 30);
+        for (SignInPointsRule rule : rules) {
+            Integer threshold = thresholds.get(rule.getType());
+            if (threshold != null && threshold > streak) {
+                return new StreakMilestone(threshold, rule.getPoints(), threshold - streak);
+            }
+        }
+        return StreakMilestone.none();
     }
 
     private List<SignInLevelRule> enabledRules() {

@@ -22,6 +22,11 @@
         SELECT COALESCE(MAX(streak), 0) FROM sign_in_record WHERE user_id = #{userId}
     </select>
 
+    <select id="selectCurrentStreakByUserId" resultType="java.lang.Integer">
+        SELECT COALESCE(streak, 0) FROM sign_in_record WHERE user_id = #{userId}
+        ORDER BY sign_date DESC LIMIT 1
+    </select>
+
     <select id="selectTotalPointsByUserId" resultType="java.lang.Integer">
         SELECT COALESCE(SUM(points), 0) FROM sign_in_record WHERE user_id = #{userId}
     </select>
@@ -48,5 +53,35 @@
 
     <select id="countUserSummary" resultType="java.lang.Long">
         SELECT COUNT(DISTINCT user_id) FROM sign_in_record
+    </select>
+
+    <select id="selectRankPage" resultType="com.chua.starter.signin.dto.SignInRankDTO">
+        SELECT p.user_id AS userId,
+               p.signInDays AS signInDays,
+               p.periodPoints AS periodPoints,
+               t.totalPoints AS totalPoints,
+               latest.streak AS currentStreak
+        FROM (
+            SELECT user_id,
+                   COUNT(*) AS signInDays,
+                   SUM(points) AS periodPoints
+            FROM sign_in_record
+            WHERE sign_date BETWEEN #{startDate} AND #{endDate}
+            GROUP BY user_id
+        ) p
+        JOIN (
+            SELECT user_id, SUM(points) AS totalPoints
+            FROM sign_in_record
+            GROUP BY user_id
+        ) t ON t.user_id = p.user_id
+        JOIN (
+            SELECT user_id, MAX(sign_date) AS sign_date
+            FROM sign_in_record
+            GROUP BY user_id
+        ) latest_date ON latest_date.user_id = p.user_id
+        JOIN sign_in_record latest
+          ON latest.user_id = latest_date.user_id AND latest.sign_date = latest_date.sign_date
+        ORDER BY p.periodPoints DESC, p.signInDays DESC, p.user_id ASC
+        LIMIT #{limit}
     </select>
 </mapper>
