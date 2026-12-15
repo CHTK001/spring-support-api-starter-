@@ -13,7 +13,9 @@
 
 | 功能 | 状态 | 依据 |
 | --- | --- | --- |
-| 公开 API 包 com.chua.starter.datalake.api | 支持 | 源码包 com.chua.starter.datalake.api（2 个 Java 文件）；无端点、无 SPI 索引 |
+| 部署入口与独立装配 | 支持 | `DatalakeApplication`（`:18196`，薄 jar/lib/config）+ `datalake.enabled=true` 装配 `DatalakeServer` 与 `/v2/datalake/**`（parent 管理面端点，见 README §4） |
+| 编排决策客户端供给 | 支持 | `DatalakeDecisionConfiguration` 反射候选 + fail-closed（`@ConditionalOnClass` + `@ConditionalOnMissingBean(DecisionsClient)`） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3） |
 
 ## 3. SPI 支持矩阵
 
@@ -28,6 +30,7 @@
 
 ## 5. 任务：进行中
 
+- ~~README 从无到有补齐（部署壳口径：独立进程、18196、门控、决策供给、薄包形态与端点来源）~~（2026-12-15，证据：新建 README.md 与本模块矩阵同步，BOM=False/FFFD=False）
 - GraalVM 194 试点切换阻塞：2026-12-15 实测 172.16.9.194 的 22/18196 均不可达（SSH 超时、curl 000），`D:\datalake\native` 目录已就绪但 exe+dll 尚未上传；通道恢复后按 cutover 脚本（先备份 `start-datalake.ps1`，失败回滚 JVM）执行并探活 `/v2/datalake/stats`
 
 ## 6. 任务：未完成

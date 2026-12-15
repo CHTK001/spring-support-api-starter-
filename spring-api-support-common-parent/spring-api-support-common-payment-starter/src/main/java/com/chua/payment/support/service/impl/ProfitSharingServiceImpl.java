@@ -67,6 +67,7 @@ import java.util.Map;
 @Service
 public class ProfitSharingServiceImpl implements ProfitSharingService {
     private final PaymentChannelBridge paymentChannelBridge;
+    private final ObjectMapper objectMapper;
 
     /**
      * 分账单号前缀
@@ -148,6 +149,7 @@ public class ProfitSharingServiceImpl implements ProfitSharingService {
                                     PaymentProviderGatewayRegistry providerGatewayRegistry,
                                     AlipayPlatformSettings alipayPlatformSettings) {
         this.paymentChannelBridge = paymentChannelBridge;
+        this.objectMapper = objectMapper;
         this.merchantMapper = merchantMapper;
         this.merchantChannelMapper = merchantChannelMapper;
         this.paymentOrderMapper = paymentOrderMapper;

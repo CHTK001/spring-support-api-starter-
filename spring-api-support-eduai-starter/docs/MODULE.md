@@ -13,7 +13,8 @@
 
 | 功能 | 状态 | 依据 |
 | --- | --- | --- |
-| 公开 API 包 com.chua.starter.eduai | 支持 | 源码包 com.chua.starter.eduai（1 个 Java 文件）；无端点、无 SPI 索引 |
+| 公开 API 包与聚合装配 | 支持 | `EduAiApplication`（`:19095`）聚合 common-eduai/common-system/collect/datalake 四模块；本壳无自有控制器（见 README §4） |
+| SPI 提供与消费 | 不支持 | 代码扫描：无 META-INF/extensions 索引、无 @Spi、无 ServiceProvider.of 命中（见 §3） |
 
 ## 3. SPI 支持矩阵
 
@@ -23,6 +24,7 @@
 
 ## 4. 任务：已完成
 
+- ~~README 从无到有补齐（部署壳口径：聚合四模块、19095、单库/静态鉴权/CORS 与依赖归属、端点来源）~~（2026-12-15，证据：新建 README.md 与本模块矩阵同步，BOM=False/FFFD=False）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 
 ## 5. 任务：进行中

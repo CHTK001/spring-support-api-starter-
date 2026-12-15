@@ -157,7 +157,7 @@ public class PaymentChannelBridge {
         if (isWallet(channel)) {
             return new OrderCreateResult(true, request.orderNo(), null, null);
         }
-        return channelOf(channel.getChannelType(), channel.getChannelSubType())
+        return getChannel(channel.getChannelType(), channel.getChannelSubType())
                 .createOrder(toConfig(channel), request);
     }
 
@@ -166,7 +166,7 @@ public class PaymentChannelBridge {
         if (isWallet(channel)) {
             return walletPay(channel, request);
         }
-        return channelOf(channel.getChannelType(), channel.getChannelSubType())
+        return getChannel(channel.getChannelType(), channel.getChannelSubType())
                 .pay(toConfig(channel), request);
     }
 
@@ -175,7 +175,7 @@ public class PaymentChannelBridge {
         if (isWallet(channel)) {
             return walletQuery(channel, orderNo);
         }
-        return channelOf(channel.getChannelType(), channel.getChannelSubType())
+        return getChannel(channel.getChannelType(), channel.getChannelSubType())
                 .query(toConfig(channel), orderNo);
     }
 
@@ -184,7 +184,7 @@ public class PaymentChannelBridge {
         if (isWallet(channel)) {
             return false;
         }
-        return channelOf(channel.getChannelType(), channel.getChannelSubType())
+        return getChannel(channel.getChannelType(), channel.getChannelSubType())
                 .close(toConfig(channel), orderNo);
     }
 
@@ -193,7 +193,7 @@ public class PaymentChannelBridge {
         if (isWallet(channel)) {
             return walletRefund(channel, request);
         }
-        return channelOf(channel.getChannelType(), channel.getChannelSubType())
+        return getChannel(channel.getChannelType(), channel.getChannelSubType())
                 .refund(toConfig(channel), request);
     }
 
@@ -202,7 +202,7 @@ public class PaymentChannelBridge {
         if (isWallet(channel)) {
             return walletQueryRefund(channel, request);
         }
-        return channelOf(channel.getChannelType(), channel.getChannelSubType())
+        return getChannel(channel.getChannelType(), channel.getChannelSubType())
                 .queryRefund(toConfig(channel), request);
     }
 

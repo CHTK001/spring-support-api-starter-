@@ -3,7 +3,6 @@ package com.chua.payment.support.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.chua.payment.spi.PaymentChannel;
 import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.spi.request.PaymentRequest;
 import com.chua.payment.spi.result.PaymentResult;
@@ -317,8 +316,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 businessOrderNo);
 
         if (payableAmount.signum() > 0) {
-            PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
-            com.chua.payment.spi.result.OrderCreateResult createResult = paymentChannel.createOrder(channel, createRequest);
+            com.chua.payment.spi.result.OrderCreateResult createResult = paymentChannelBridge.createOrder(channel, createRequest);
             if (!createResult.success()) {
                 throw new PaymentException("订单创建失败: " + createResult.message());
             }
@@ -460,7 +458,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
 
         MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
         String payerOpenId = dto != null ? dto.payerOpenId() : null;
         if (!StringUtils.hasText(payerOpenId)) {
             payerOpenId = userOpenIdResolver.resolveOpenId(order.getMerchantId(), order.getUserId(), order.getChannelType());
@@ -547,8 +544,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     public OrderVO syncOrder(Long id) {
         PaymentOrder order = requireOrder(id);
         MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
-        PaymentResult result = paymentChannel.query(channel, order.getOrderNo());
+        PaymentResult result = paymentChannelBridge.query(channel, order.getOrderNo());
         if ("PAID".equals(result.status())) {
               /**
                * 标记支付成功
@@ -847,7 +843,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         sendStateEvent(order.getId(), OrderEvent.REFUND, operatorVal);
 
         MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
 
         String refundNo = generateRefundNo();
         RefundRequest request = new RefundRequest(
@@ -981,7 +976,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
 
         MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
         String operator = defaultOperator(dto != null ? dto.operator() : null);
         if (!OrderState.REFUNDING.name().equals(order.getStatus())) {
             OrderTransitionResult transitionResult = sendStateEvent(order.getId(), OrderEvent.REFUND, operator);
@@ -1948,8 +1942,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         MerchantChannel channel = order.getChannelId() != null ? merchantChannelMapper.selectById(order.getChannelId()) : null;
         if (channel != null && StringUtils.hasText(order.getChannelType())) {
             try {
-                PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
-                paymentChannel.close(channel, order.getOrderNo());
+                paymentChannelBridge.close(channel, order.getOrderNo());
             } catch (Exception e) {
                 log.warn("关闭第三方订单失败 orderNo={}", order.getOrderNo(), e);
             }
