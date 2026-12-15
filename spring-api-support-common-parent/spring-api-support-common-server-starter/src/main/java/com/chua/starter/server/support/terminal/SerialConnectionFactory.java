@@ -85,19 +85,42 @@ public class SerialConnectionFactory {
      * @return 已打开的串口
      */
     public SerialPort openDevice(String device) {
+        return openDevice(device, properties.getBaudRate(), properties.getDataBits(),
+                properties.getStopBits(), properties.getParity(), properties.getFlowControl());
+    }
+
+    /**
+     * 当前默认串口参数（ComServer 首次开串口播种用，只读）。
+     *
+     * @return 参数对象
+     */
+    public SerialProperties currentParams() {
+        return properties;
+    }
+
+    /**
+     * 按指定参数打开串口设备（setParams 切换用；参数非法由调用方先行校验）。
+     *
+     * @param device      设备路径
+     * @param baudRate    波特率
+     * @param dataBits    数据位
+     * @param stopBits    停止位
+     * @param parity      校验位
+     * @param flowControl 流控位掩码
+     * @return 已打开的串口
+     */
+    public SerialPort openDevice(String device, int baudRate, int dataBits,
+                                 int stopBits, int parity, int flowControl) {
         try {
             SerialPort port = SerialPort.getCommPort(normalizePortName(device));
-            boolean setParams = port.setComPortParameters(
-                    properties.getBaudRate(), properties.getDataBits(),
-                    properties.getStopBits(), properties.getParity());
+            boolean setParams = port.setComPortParameters(baudRate, dataBits, stopBits, parity);
             if (!setParams) {
                 throw new IllegalStateException("设置串口参数失败: " + device);
             }
-            boolean setFlow = port.setFlowControl(properties.getFlowControl());
+            boolean setFlow = port.setFlowControl(flowControl);
             if (!setFlow) {
                 throw new IllegalStateException("设置流控失败: " + device);
             }
-            // 非阻塞读 + 超时，使读线程可被 interrupt 回收
             port.setComPortTimeouts(SerialPort.TIMEOUT_NONBLOCKING, properties.getReadTimeout(),
                     properties.getWriteTimeout());
             port.openPort();
@@ -109,7 +132,6 @@ public class SerialConnectionFactory {
             log.warn("[serial] 不可用的串口设备 device={}: {}", device, e.getMessage());
             throw new IllegalStateException("串口设备不在系统上: " + device, e);
         } catch (IllegalStateException e) {
-            // 业务约定异常，保持原样
             throw e;
         } catch (Exception e) {
             log.warn("[serial] 打开串口失败 device={}: {}", device, e.getMessage(), e);

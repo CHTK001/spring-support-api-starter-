@@ -52,27 +52,27 @@ public class ComAgent extends ComProxyFrames.TextPump {
     /**
      * 波特率（&lt;=0 用工厂默认）
      */
-    private final int baudRate;
+    private volatile int baudRate;
 
     /**
      * 数据位
      */
-    private final int dataBits;
+    private volatile int dataBits;
 
     /**
      * 停止位
      */
-    private final int stopBits;
+    private volatile int stopBits;
 
     /**
      * 校验位
      */
-    private final int parity;
+    private volatile int parity;
 
     /**
      * 流控位掩码
      */
-    private final int flowControl;
+    private volatile int flowControl;
 
     /**
      * 是否运行中
@@ -398,6 +398,8 @@ public class ComAgent extends ComProxyFrames.TextPump {
             case "reopen" -> reopenSerial();
             case "release" -> releaseSerial();
             case "switchPort" -> switchPort(ComProxyFrames.readString(text, "device"));
+            case "setParams" -> applyParams(text);
+            case "listPorts" -> reportPorts();
             case "resize" -> log.debug("[com-agent] resize 忽略 {}x{}", 
                     ComProxyFrames.readLong(text, "cols", 0), ComProxyFrames.readLong(text, "rows", 0));
             case "approved" -> log.debug("[com-agent] 审批回执: {}", prune(text));
@@ -746,6 +748,103 @@ public class ComAgent extends ComProxyFrames.TextPump {
                 scheduleSerialRetry();
             }
         }
+    }
+
+    /**
+     * 应用串口参数（关口重开 + 回读 params/ports）。
+     * 校验口径与页面一致：baud>0、dataBits 5..8、stopBits/ parity/flowControl 合法掩码；
+     * 任一字段缺省保持现值。失败不改已生效参数并回错误帧。</p>
+     *
+     * @param text setParams JSON
+     */
+    private void applyParams(String text) {
+        int nextBaud = (int) ComProxyFrames.readLong(text, "baud", baudRate);
+        int nextData = (int) ComProxyFrames.readLong(text, "dataBits", dataBits);
+        int nextStop = (int) ComProxyFrames.readLong(text, "stopBits", stopBits);
+        int nextParity = (int) ComProxyFrames.readLong(text, "parity", parity);
+        int nextFlow = (int) ComProxyFrames.readLong(text, "flowControl", flowControl);
+        if (nextBaud <= 0 || nextData < 5 || nextData > 8
+                || !(nextStop == 0 || nextStop == 1 || nextStop == 2)
+                || nextParity < 0 || nextParity > 4 || nextFlow < 0) {
+            sendError("serial_params_invalid", "串口参数不合法（baud/dataBits/stopBits/parity/flowControl）");
+            return;
+        }
+        int prevBaud = baudRate;
+        int prevData = dataBits;
+        int prevStop = stopBits;
+        int prevParity = parity;
+        int prevFlow = flowControl;
+        baudRate = nextBaud;
+        dataBits = nextData;
+        stopBits = nextStop;
+        parity = nextParity;
+        flowControl = nextFlow;
+        cancelSerialRetry();
+        closeSerial();
+        try {
+            openSerial();
+            sendState("open", null);
+            reportSignals();
+            sendTextFrame("{\"c\":\"params\",\"baud\":" + baudRate
+                    + ",\"dataBits\":" + dataBits + ",\"stopBits\":" + stopBits
+                    + ",\"parity\":" + parity + ",\"flowControl\":" + flowControl + "}");
+            log.info("[com-agent] 串口参数已更新 device={} baud={} dataBits={} stop={} parity={} flow={}",
+                    device, baudRate, dataBits, stopBits, parity, flowControl);
+        } catch (Exception e) {
+            baudRate = prevBaud;
+            dataBits = prevData;
+            stopBits = prevStop;
+            parity = prevParity;
+            flowControl = prevFlow;
+            String msg = e.getMessage() != null ? e.getMessage() : e.toString();
+            sendState("failed", msg);
+            sendError("serial_params_failed", msg);
+            log.warn("[com-agent] 更新串口参数失败 device={}: {}", device, msg);
+            try {
+                openSerial();
+                sendState("open", null);
+                reportSignals();
+            } catch (Exception rollbackFailure) {
+                scheduleSerialRetry();
+            }
+        }
+    }
+
+    /**
+     * 枚举本机串口并回 ports 清单（name/desc/opened/current）。
+     * 枚举失败回空清单 + 错误帧，不伪造端口。</p>
+     */
+    private void reportPorts() {
+        StringBuilder json = new StringBuilder("{\"c\":\"ports\",\"current\":\"")
+                .append(ComProxyFrames.escape(device == null ? "" : device))
+                .append("\",\"items\":[");
+        boolean first = true;
+        int count = 0;
+        try {
+            for (SerialPort candidate : SerialPort.getCommPorts()) {
+                if (candidate == null) {
+                    continue;
+                }
+                String name = candidate.getSystemPortName();
+                if (name == null || name.isBlank()) {
+                    continue;
+                }
+                if (!first) {
+                    json.append(',');
+                }
+                first = false;
+                json.append("{\"name\":\"").append(ComProxyFrames.escape(name)).append("\"")
+                        .append(",\"desc\":\"").append(ComProxyFrames.escape(
+                                candidate.getDescriptivePortName() == null ? "" : candidate.getDescriptivePortName()))
+                        .append("\",\"opened\":").append(candidate.isOpen()).append('}');
+                count++;
+            }
+        } catch (Exception e) {
+            log.warn("[com-agent] 枚举串口失败: {}", e.getMessage());
+            sendError("serial_list_failed", String.valueOf(e.getMessage()));
+        }
+        json.append("],\"count\":").append(count).append('}');
+        sendTextFrame(json.toString());
     }
 
     /**

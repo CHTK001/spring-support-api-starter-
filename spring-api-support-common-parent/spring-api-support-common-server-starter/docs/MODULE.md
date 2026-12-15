@@ -131,15 +131,18 @@
 - ~~SSH_AGENT 写路径补验：浏览器五种登录方式逐一切换与取消不保存、API 建身份/建主机/回读/删除归零、上轮残留精确清理~~（2026-12-15，证据：`D:\ch\验收报告\07-平台能力\主机资产SSH认证\主机资产SSH认证.md` 第 4 节；`results.json` 16/16、`write-results.json` 10/10、`cleanup-results.json` 10/10；产品 ssh-agent 真登录仍受 Windows 命名管道限制，未实测）
 - ~~串口增强：MCP 工具面（状态/票据）与多 Client 控制权~~（2026-12-14，证据：utils/server 双模块 `mvn -o -q compile` EXIT=0；控制权探针代理 9/9、本机 7/7；MCP 门户探针 8/8；回归代理全量 12/12、拓扑 A 10/10；契约 `docs/串口服务ComServer-ComProxyServer-ComClient契约.md` §1.10）
 - ~~串口切换 COM 与 Agent/ComServer 切换口（switchPort 关旧开新+回滚、ports 帧）~~（2026-12-15，证据：utils/server 双模块 `mvn -o -q compile` EXIT=0；ComPortalTest 14/14 含 switchPort 透传；契约 §1.11）
+- ~~串口参数与枚举（setParams 关口重开+回滚、listPorts 本机枚举回包；工厂带参开串口入口）~~（2026-12-15，证据：utils/server 双模块 compile EXIT=0；ComPortalTest 15/15 含参数/枚举透传；契约 §1.12）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~P3C 逐文件深度审查分类 SipTunnel/ComAgent 的 System.out~~（2026-12-14，证据：SipTunnel.main:389-394/422/432 与 ComAgent.main:200/204/208 均为 CLI 入口帮助/错误输出，非业务日志误用，保持不改；见全仓 P3C 报告五次增量）
 - ~~P3C 逐文件深度审查修复 SipTunnel 静态经典线程池工厂~~（2026-12-14，证据：`Executors.newCachedThreadPool` 改显式 `ThreadPoolExecutor(0, MAX, 60s, SynchronousQueue, sip-* 守护工厂)`，编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 - ~~P3C 逐文件深度审查修复 ServerNodeRegistry 裸构造器实例化~~（2026-12-14，证据：双参代理构造改为 `ReflectUtils.newInstance`，无匹配构造器回退语义不变；编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 - ~~节点级运行指标快照（runtimeMetrics）~~（2026-12-15，证据：`ServerNodeView` 新增 `runtimeMetrics` 槽位；`ServerManageServiceImpl.runtimeMetricsOf` 只读组装 `Server.getMetrics()` 派生值（averageRps/averageQps 同值双写、errorRate/successRate/rejectRate/p50Ms/p99Ms/maxMs/activeRequests/peakActive/totalRequests/errorCount/activeConnections/peakConnections/totalConnections/rejectedConnections/uptimeMillis），未运行或实现不支持指标时为 null；common-server `mvn -o compile` EXIT=0；三文件 BOM=0/U+FFFD=0；前端详情区消费与浏览器验收待下一步）
+- ~~节点解析回显（resolvedSetting）与线程/缓冲映射~~（2026-12-15，证据：`ServerNodeRegistry.applyCommonOptions` 补映射 workerThreads/eventLoops/bossThreads/soRcvBuf/soSndBuf/bufferSize；`resolvedSettingOf` 按运行态同款 `buildSetting`+`resolve*` 组装解析值并逐项标 Explicit；`ServerNodeView` 新增 `resolvedSetting` 槽位；common-server `mvn -o compile` EXIT=0（首轮失败为并发会话 ComAgent 中间态，重跑后 EXIT=0）；前端表单补 6 项可选字段与详情回显小节，浏览器验收 5/5 见前端 MODULE §4）
 
 ## 5. 任务：进行中
 
-- 节点表单解析回显（P2，2026-12-15 开始）：`resolveEventLoops/resolveWorkerThreads/resolveBossThreads/resolveSoRcvBuf/resolveSoSndBuf` 的解析结果与显式来源徽标；需后端只读回显接口先行，前端不按公式自算。
+- 节点表单解析回显（P2，2026-12-15 开始）：后端 `applyCommonOptions` 补映射 workerThreads/eventLoops/bossThreads/soRcvBuf/soSndBuf/bufferSize；`ServerNodeView` 新增 `resolvedSetting` 只读回显解析值与显/隐来源；前端表单补可选字段与回显小节。验收：本模块编译 + 前端定向类型检查 + 共享 8848 浏览器真点（后端恢复后）。
+- 暂无（串口参数与枚举已完成，见 §4）
 
 ## 6. 任务：未完成
 

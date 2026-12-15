@@ -72,6 +72,16 @@ public class ComServer extends AbstractServer {
     private final SerialConnectionFactory factory;
 
     /**
+     * 当前生效串口参数（setParams 可改；首次开串口时以工厂默认播种）。
+     */
+    private volatile int baudRate;
+    private volatile int dataBits = 8;
+    private volatile int stopBits = 1;
+    private volatile int parity;
+    private volatile int flowControl;
+    private volatile boolean paramsSeeded;
+
+    /**
      * 节点标识（服务管理落库 id，票据签名用；独立构造时 0）。
      */
     @Getter
@@ -244,7 +254,20 @@ public class ComServer extends AbstractServer {
         }
         SerialPort opened;
         try {
-            opened = factory.openDevice(device);
+            if (!paramsSeeded && factory != null) {
+                var seeded = factory.currentParams();
+                if (seeded != null) {
+                    baudRate = seeded.getBaudRate();
+                    dataBits = seeded.getDataBits();
+                    stopBits = seeded.getStopBits();
+                    parity = seeded.getParity();
+                    flowControl = seeded.getFlowControl();
+                }
+                paramsSeeded = true;
+            }
+            opened = paramsSeeded && baudRate > 0
+                    ? factory.openDevice(device, baudRate, dataBits, stopBits, parity, flowControl)
+                    : factory.openDevice(device);
         } catch (IllegalStateException e) {
             lastSerialError = e.getMessage();
             throw e;
@@ -712,7 +735,7 @@ public class ComServer extends AbstractServer {
         if (c == null) {
             return;
         }
-        if (!"approve".equals(c) && !"resize".equals(c)) {
+        if (!"approve".equals(c) && !"resize".equals(c) && !"listPorts".equals(c)) {
             if (rejectReadOnly(conn)) {
                 return;
             }
@@ -769,9 +792,121 @@ public class ComServer extends AbstractServer {
                     + ",\"decision\":\"" + ComProxyFrames.escape(
                             ComProxyFrames.readString(text, "decision") == null ? "deny"
                                     : ComProxyFrames.readString(text, "decision")) + "\"}");
+            case "setParams" -> applyParams(text);
+            case "listPorts" -> reportPorts(conn);
             case "resize" -> log.debug("[com] resize 记录 {}x{}",
                     ComProxyFrames.readLong(text, "cols", 0), ComProxyFrames.readLong(text, "rows", 0));
             default -> log.debug("[com] 未知控制 c={}", c);
+        }
+    }
+
+    /**
+     * 应用串口参数（关口重开 + 回读 params）。校验口径：baud&gt;0、dataBits 5..8、
+     * stopBits 0..2、parity 0..4、flowControl&gt;=0；缺省字段保持现值。</p>
+     *
+     * @param text setParams JSON
+     */
+    private void applyParams(String text) {
+        int nextBaud = (int) ComProxyFrames.readLong(text, "baud", baudRate);
+        int nextData = (int) ComProxyFrames.readLong(text, "dataBits", dataBits);
+        int nextStop = (int) ComProxyFrames.readLong(text, "stopBits", stopBits);
+        int nextParity = (int) ComProxyFrames.readLong(text, "parity", parity);
+        int nextFlow = (int) ComProxyFrames.readLong(text, "flowControl", flowControl);
+        boolean invalid = nextBaud == 0 || Integer.signum(nextBaud) == -1;
+        invalid = invalid || nextData == 0 || nextData == 1 || nextData == 2 || nextData == 3 || nextData == 4 || nextData == 9 || nextData == 10;
+        boolean stopInvalid = nextStop != 0;
+        if (stopInvalid) { stopInvalid = nextStop != 1; }
+        if (stopInvalid) { stopInvalid = nextStop != 2; }
+        invalid = invalid || stopInvalid;
+        invalid = invalid || Integer.signum(nextParity) == -1 || nextParity == 5 || nextParity == 6;
+        invalid = invalid || Integer.signum(nextFlow) == -1;
+        if (invalid) {
+            broadcastClients("{\"c\":\"error\",\"code\":\"serial_params_invalid\","
+                    + "\"msg\":\"串口参数不合法（baud/dataBits/stopBits/parity/flowControl）\"}");
+            return;
+        }
+        int prevBaud = baudRate;
+        int prevData = dataBits;
+        int prevStop = stopBits;
+        int prevParity = parity;
+        int prevFlow = flowControl;
+        baudRate = nextBaud;
+        dataBits = nextData;
+        stopBits = nextStop;
+        parity = nextParity;
+        flowControl = nextFlow;
+        paramsSeeded = true;
+        closeSerial();
+        serialReleased = false;
+        try {
+            openSerialOrThrow();
+            broadcastClients("{\"c\":\"params\",\"baud\":" + baudRate
+                    + ",\"dataBits\":" + dataBits + ",\"stopBits\":" + stopBits
+                    + ",\"parity\":" + parity + ",\"flowControl\":" + flowControl + "}");
+            log.info("[com] 串口参数已更新 device={} baud={}", device, baudRate);
+        } catch (Exception e) {
+            baudRate = prevBaud;
+            dataBits = prevData;
+            stopBits = prevStop;
+            parity = prevParity;
+            flowControl = prevFlow;
+            broadcastClients("{\"c\":\"state\",\"state\":\"failed\",\"error\":\""
+                    + ComProxyFrames.escape(String.valueOf(e.getMessage())) + "\"}");
+            broadcastClients("{\"c\":\"error\",\"code\":\"serial_params_failed\",\"msg\":\""
+                    + ComProxyFrames.escape(String.valueOf(e.getMessage())) + "\"}");
+            try {
+                openSerialOrThrow();
+            } catch (Exception rollbackFailure) {
+                lastSerialError = rollbackFailure.getMessage();
+            }
+        }
+    }
+
+    /**
+     * 枚举本机串口并回 ports 清单给请求方（只读请求定向回，不广播）。</p>
+     *
+     * @param conn 请求方连接
+     */
+    private void reportPorts(Conn conn) {
+        StringBuilder json = new StringBuilder("{\"c\":\"ports\",\"current\":\"")
+                .append(ComProxyFrames.escape(device == null ? "" : device))
+                .append("\",\"items\":[");
+        boolean first = true;
+        int count = 0;
+        try {
+            for (SerialPort candidate : SerialPort.getCommPorts()) {
+                if (candidate == null) {
+                    continue;
+                }
+                String name = candidate.getSystemPortName();
+                if (name == null || name.isBlank()) {
+                    continue;
+                }
+                if (!first) {
+                    json.append(',');
+                }
+                first = false;
+                json.append("{\"name\":\"").append(ComProxyFrames.escape(name)).append("\"")
+                        .append(",\"desc\":\"").append(ComProxyFrames.escape(
+                                candidate.getDescriptivePortName() == null ? "" : candidate.getDescriptivePortName()))
+                        .append("\",\"opened\":").append(candidate.isOpen()).append('}');
+                count++;
+            }
+        } catch (Exception e) {
+            log.warn("[com] 枚举串口失败: {}", e.getMessage());
+            try {
+                conn.sendText("{\"c\":\"error\",\"code\":\"serial_list_failed\",\"msg\":\""
+                        + ComProxyFrames.escape(String.valueOf(e.getMessage())) + "\"}");
+            } catch (IOException ignored) {
+                // 读循环收口
+            }
+            return;
+        }
+        json.append("],\"count\":").append(count).append('}');
+        try {
+            conn.sendText(json.toString());
+        } catch (IOException ignored) {
+            // 读循环收口
         }
     }
 
