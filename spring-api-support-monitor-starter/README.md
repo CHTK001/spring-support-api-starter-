@@ -181,3 +181,20 @@ Maven 坐标：
 2. **`system.metric.provider=auto` 一直降级为 none**：检查 `system.metric.skywalking.oapUrl` 是否可达；探测超时默认 800ms，网络较差时调大 `probeTimeoutMs` 或显式指定 provider。
 3. **ACME 证书没有自动续签**：确认 server 的 `AcmeAutoConfiguration` 已装配且 `monitor.acme.enabled=true`；该自动配置自行启用调度，执行时间由 `monitor.acme.renew-cron` 控制，默认每天凌晨 2 点。
 4. **数据库密码在哪里配置**：`application-mysql.yml` 使用 `${MONITOR_DB_PASSWORD:}`，启动前设置同名环境变量即可，避免明文写死。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（共 2 处 ConditionalOnProperty 语义） | 支持 | `system.metric.enable`（缺省 true，`false` 整体关闭 `/api/apm/**`）、`monitor.acme.enabled`（缺省 true，见 §5 配置总表） |
+| HTTP 端点 | 支持 | `/api/apm/**`（SystemMetricController）与 `/v1/cert/**`（server 的 AcmeAutoConfiguration 控制器） |
+| SPI 提供（Spi 注解） | 支持 | `SystemMetricProvider` 内置 none/skywalker + `GlobalSettingProvider` 的 `runtime` 登记（见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `system.metric.enable` | `@ConditionalOnProperty`（`SystemMetricAutoConfiguration`，`havingValue="true"` + `matchIfMissing=true` 语义，缺省 true） | 开启（`/api/apm/**` 装配） |
+| `monitor.acme.enabled` | `@ConditionalOnProperty(prefix="monitor.acme", name="enabled", havingValue="true", matchIfMissing=true)`（server 的 `AcmeAutoConfiguration` 类级） | 开启（ACME 组件、Mapper 与续签 Job 装配） |
+

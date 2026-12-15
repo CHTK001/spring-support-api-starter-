@@ -187,3 +187,19 @@ Maven 坐标（父 POM：`com.chua:spring-support-api-parent:4.0.0.51`）：
 2. **服务重启后任务消失**：`TaskManagerServiceImpl` 将任务状态存于内存 `ConcurrentHashMap`，重启即清空；仅「下载历史」通过 `DownloadHistoryServiceImpl` 以 JSON 文件持久化。
 3. **下载慢、403 或被限流**：调低 `geo.tile.max-concurrency`、调大 `geo.tile.delay-ms` 与 `geo.tile.retry-times`；商业图源（Google/高德等）存在反爬与配额，必要时配置 `geo.proxy.url` 走代理。
 4. **接口 404**：所有接口挂在 `server.servlet.context-path=/geo/api` 下，完整地址形如 `http://localhost:18171/geo/api/v1/geo/tile/sources`；自签名证书报错可用 `geo.allow-invalid-certs=true` 临时放开（生产禁用）。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 无 `@ConditionalOnProperty` 总开关（GeoProperties 组件扫描无条件装配）；`geo.proxy.enabled` 为字段开关、缺省 false，详见 §5 配置总表 |
+| HTTP 端点 | 支持 | `/v1/geo/**`（瓦片/下载/历史/导出/任务，见 §3 表）+ `GET /` 前端转发与 Swagger |
+| SPI 提供与消费 | 不支持 | 无 `META-INF` SPI 索引、无 `@Spi` 登记（模块为完整应用而非可复用 starter，见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| （无总开关） | 组件扫描无条件装配（无 `@ConditionalOnProperty`、无自动配置 imports） | 随应用启动生效；`geo.proxy.enabled` 字段缺省 false、开启才走代理下载 |
+
