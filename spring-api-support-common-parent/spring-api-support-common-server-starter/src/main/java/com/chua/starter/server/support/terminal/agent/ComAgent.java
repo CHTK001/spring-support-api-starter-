@@ -35,9 +35,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class ComAgent extends ComProxyFrames.TextPump {
 
     /**
-     * 设备
+     * 设备（switchPort 可切换）。
      */
-    private final String device;
+    private volatile String device;
 
     /**
      * 代理 WS 地址（到 /agent 路由）
@@ -397,6 +397,7 @@ public class ComAgent extends ComProxyFrames.TextPump {
             }
             case "reopen" -> reopenSerial();
             case "release" -> releaseSerial();
+            case "switchPort" -> switchPort(ComProxyFrames.readString(text, "device"));
             case "resize" -> log.debug("[com-agent] resize 忽略 {}x{}", 
                     ComProxyFrames.readLong(text, "cols", 0), ComProxyFrames.readLong(text, "rows", 0));
             case "approved" -> log.debug("[com-agent] 审批回执: {}", prune(text));
@@ -702,6 +703,79 @@ public class ComAgent extends ComProxyFrames.TextPump {
         closeSerial();
         sendState("closed", null);
         log.info("[com-agent] 串口已交还（release）device={}", device);
+    }
+
+    /**
+     * 切换串口设备（保留代理连接，关旧开新）。
+     *
+     * @param target 新设备名（为空直接报错不切换）
+     */
+    private void switchPort(String target) {
+        if (target == null || target.isBlank()) {
+            sendError("serial_switch_failed", "切换目标设备不能为空");
+            return;
+        }
+        String trimmed = target.trim();
+        if (trimmed.equals(device)) {
+            sendStateSerialOpen();
+            return;
+        }
+        String previous = device;
+        cancelSerialRetry();
+        serialRetryCount.set(0);
+        closeSerial();
+        device = trimmed;
+        try {
+            openSerial();
+            sendState("open", null);
+            reportSignals();
+            sendTextFrame("{\"c\":\"ports\",\"current\":\"" + ComProxyFrames.escape(trimmed) + "\"}");
+            log.info("[com-agent] 已切换串口 {} -> {}", previous, trimmed);
+        } catch (Exception e) {
+            device = previous;
+            String msg = e.getMessage() != null ? e.getMessage() : e.toString();
+            sendState("failed", msg);
+            sendError("serial_switch_failed", msg);
+            log.warn("[com-agent] 切换串口失败 {} -> {}: {}", previous, trimmed, msg);
+            // 回滚后尝试恢复旧口，失败则由首开退避重试兜底
+            try {
+                openSerial();
+                sendState("open", null);
+                reportSignals();
+            } catch (Exception rollbackFailure) {
+                scheduleSerialRetry();
+            }
+        }
+    }
+
+    /**
+     * 当前口已开时补发 open+信号（switchPort 同口直通）。</p>
+     */
+    private void sendStateSerialOpen() {
+        SerialPort p = port;
+        if (p != null && p.isOpen()) {
+            sendState("open", null);
+            reportSignals();
+        } else {
+            openSerialAndReport();
+        }
+    }
+
+    /**
+     * 发送任意文本帧。</p>
+     *
+     * @param payload 已拼好的 JSON 文本
+     */
+    private void sendTextFrame(String payload) {
+        ComProxyFrames.Sink s = sink;
+        if (s == null || !s.isOpen()) {
+            return;
+        }
+        try {
+            s.sendText(payload);
+        } catch (IOException e) {
+            log.debug("[com-agent] 文本上报失败: {}", e.getMessage());
+        }
     }
 
     /**

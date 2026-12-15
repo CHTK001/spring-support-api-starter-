@@ -61,10 +61,10 @@ public class ComServer extends AbstractServer {
     private static final int MAX_PAYLOAD = 256 * 1024;
 
     /**
-     * 串口设备（如 COM3 / /dev/ttyUSB0）。
+     * 串口设备（如 COM3 / /dev/ttyUSB0，switchPort 可切换）。
      */
     @Getter
-    private final String device;
+    private volatile String device;
 
     /**
      * 串口工厂（参数来自节点 config 映射出的 SerialProperties）。
@@ -737,6 +737,32 @@ public class ComServer extends AbstractServer {
                 serialReleased = true;
                 broadcastClients("{\"c\":\"state\",\"state\":\"closed\",\"error\":null}");
                 log.info("[com] 串口已交还（release）device={}", device);
+            }
+            case "switchPort" -> {
+                String target = ComProxyFrames.readString(text, "device");
+                if (target == null || target.isBlank()) {
+                    broadcastClients("{\"c\":\"error\",\"code\":\"serial_switch_failed\","
+                            + "\"msg\":\"切换目标设备不能为空\"}");
+                    return;
+                }
+                String trimmed = target.trim();
+                // 同步切换：关旧开新，成功广播新 open，失败回 failed 且保留可重试（device 已回滚）
+                String previous = device;
+                closeSerial();
+                device = trimmed;
+                serialReleased = false;
+                try {
+                    openSerialOrThrow();
+                    broadcastClients("{\"c\":\"ports\",\"current\":\""
+                            + ComProxyFrames.escape(trimmed) + "\"}");
+                } catch (Exception e) {
+                    device = previous;
+                    lastSerialError = e.getMessage();
+                    broadcastClients("{\"c\":\"state\",\"state\":\"failed\",\"error\":\""
+                            + ComProxyFrames.escape(String.valueOf(e.getMessage())) + "\"}");
+                    broadcastClients("{\"c\":\"error\",\"code\":\"serial_switch_failed\",\"msg\":\""
+                            + ComProxyFrames.escape(String.valueOf(e.getMessage())) + "\"}");
+                }
             }
             case "approve" -> broadcastClients("{\"c\":\"approved\",\"id\":"
                     + ComProxyFrames.readLong(text, "id", -1)
