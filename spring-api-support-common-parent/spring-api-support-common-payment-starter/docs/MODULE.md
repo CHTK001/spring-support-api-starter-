@@ -56,7 +56,8 @@
 
 ## 5. 任务：进行中
 
-- GraalVM Native AOT 适配：订单状态机由 Spring Statemachine 框架改为静态转移表（2026-12-15 开始，下一步：编译、process-aot 与宿主 payment native 验证）
+- GraalVM Native AOT 适配收尾：清理状态机框架残留监听并同步 README 口径（2026-12-15 开始，下一步：增量编译、残留引用清零后部署 19127 验证）
+- WxJava 升级：API 根 POM `weixin.java.pay.version` 4.7.3.B → 4.8.7.B（2026-12-15 开始，下一步：制品入库、payment 模块 clean 编译与依赖树漂移校验；微信渠道实际走官方 SDK 网关，本升级仅收口钉版）
 
 ## 6. 任务：未完成
 

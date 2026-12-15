@@ -57,7 +57,7 @@
         <oshi.version>6.8.0</oshi.version>
         <lombok.version>1.18.48</lombok.version>
         <!-- WxJava 微信支付 SDK：支付模块 tenpay 渠道 SPI 实现（WxPayService） -->
-        <weixin.java.pay.version>4.7.3.B</weixin.java.pay.version>
+        <weixin.java.pay.version>4.8.7.B</weixin.java.pay.version>
         <!-- Commons IO：weixin-java-common 传递 2.14.0，本仓与 parent/utils 仓统一钉到 2.22.0 -->
         <commons.io.version>2.22.0</commons.io.version>
         <caffeine.version>3.3.0</caffeine.version>

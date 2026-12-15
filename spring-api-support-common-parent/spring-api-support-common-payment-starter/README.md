@@ -24,7 +24,7 @@
 | 账户自助 API | `CurrentAccountOrderController` / `CurrentAccountWalletController` / `MpWalletController` | `/account`、`/account/wallet`、`/mp/wallet` |
 | 支付/退款/支付分回调 | `PaymentNotifyController`、`WalletNotifyController` | `/notify/**`（含 `/notify/wallet/**`） |
 | 支付运营台 | `PaymentOpsController` / `PaymentDashboardService` | `/ops/**`（`plugin.payment.ops.enabled=true`） |
-| 订单状态机 | `OrderStateMachineConfig` / `OrderStateMachineService` | Spring State Machine（`@EnableStateMachineFactory`） |
+| 订单状态机 | `OrderStateMachineConfig` / `OrderStateMachineService` | 静态转移表（枚举→枚举，`nextState(from, event)`；不引入框架依赖） |
 | 支付通道注册表 | `PaymentChannelRegistry` | 按 `channelType + channelSubType` 路由 `PaymentChannel` Bean |
 | 提供方网关 SPI | `PaymentProviderGatewayRegistry` | `ServiceProvider` 加载支付宝/微信网关扩展 |
 | 敏感字段加解密 | `PaymentCipherService`（AES + Base64） | 渠道 AppKey/私钥落库前加密 |
@@ -90,7 +90,6 @@
 | `spring-support-aliyun-starter` | 支付宝网关 SPI（`AliyunAlipayGateway`） |
 | `weixin-java-pay` | 通用支付 SPI 的 `tenpay` 实现（WxJava `WxPayService`）；版本在 API 根 POM 单源管理 |
 | `spring-support-job-starter` | `@Job` 注解与调度派发（内置任务统一接入任务平台） |
-| `spring-statemachine-starter` | 订单状态机 |
 
 本模块的父坐标是 `spring-api-support-common-parent:4.0.0.51`，版本统一在 API 根 POM 管理（当前继承 `spring-boot-starter-parent:4.1.2`，Java 25）。可执行入口为 `spring-api-support-payment-starter`；数据库驱动、Web 容器及部署级实现由该部署壳提供。
 

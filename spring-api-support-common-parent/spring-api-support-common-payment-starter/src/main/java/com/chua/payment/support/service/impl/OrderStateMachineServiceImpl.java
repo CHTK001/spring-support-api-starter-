@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 /**
- * 订单状态机服务实现，基于 Spring Statemachine 管理订单生命周期状态流转。
+ * 订单状态机服务实现，按静态转移表管理订单生命周期状态流转。
  *
  * @author CH
  * @since 4.0.0.50
