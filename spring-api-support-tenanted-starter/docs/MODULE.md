@@ -24,6 +24,7 @@
 ## 4. 任务：已完成
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~README 尾部能力矩阵与开关小节补齐（租户 server/client 双面门控与 socket 协议选择）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~GraalVM Native AOT 适配：宿主删除通配 @MapperScan，改由各业务模块自扫（含 system/message 全限定名），并移除 SpringDoc Querydsl 定义以避开已移除的 TypeInformation 内省~~（2026-12-15，证据：aot38 BUILD SUCCESS，日志两条移除记录；依赖树恢复 swagger-models-jakarta/springdoc-common 传递）
 
 ## 5. 任务：进行中
