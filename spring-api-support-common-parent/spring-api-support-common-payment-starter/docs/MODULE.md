@@ -1,4 +1,4 @@
-模块：spring-api-support-common-payment-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-common-payment-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter｜构建：pom.xml｜最后更新：2026-12-15
 
 ## 1. 模块说明
 
@@ -53,6 +53,7 @@
 - ~~会员套餐/用户会员/开通订单域与商品折扣试算~~（2026-12-14，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar（SHA `174EF71C…C540C`，旧 jar 备份 `payment-common-20261214-195039.jar`）并回读 `/member/plan/page` 200；浏览器验收 `prod-member-preview.json` 18/18，截图 `MB-*`。重复购买开关关闭拒绝、开启续期叠加（到期 `2027-01-13→2027-02-12`）、时间轮到期与启动扫描兜底均有代码与链路证据；验收数据已按精确单号 `MO1,MO2`/套餐名清理回零）
 - ~~会员折扣接入普通下单计价（含渠道归一化与幂等顺序修复）~~（2026-12-15，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar（SHA `783C7BA3…F55D`，旧 jar 备份 `payment-common-20261214-235537.jar`）；浏览器验收 `prod-member-order-discount.json` 14/14，截图 `MBD-*`。普通下单 100 元命中 9 折（应付 90/优惠 10）、同业务单号幂等回读同额、无会员对照 100 原价、WALLET/WECHAT 渠道口径同源；验收数据已按精确业务单号清理归零）
 - ~~会员折扣多商品明细逐行命中（可选明细入参、行优惠落快照、合计校验）~~（2026-12-15，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar（SHA `0F90CEF4…CE`，旧 jar 备份 `payment-common-20261215-080448.jar`）；浏览器验收 `prod-member-lines-discount.json` 13/13，截图 `MBL-*`。两行下单仅命中行折扣（60 元命中行优惠 6、40 元未命中行优惠 0，应付 94），明细两行落库回读、无会员对照两行优惠均为 0、合计不一致被拒；验收数据已按精确业务单号清理归零）
+- ~~GraalVM Native AOT 适配：订单状态机静态转移表并清理框架残留~~（2026-12-15，证据：增量编译 EXIT=0；19127 已部署新版 jar（SHA `93FB407C…2F3E4`，旧 jar 备份 `payment-common-20261215-085235.jar`）并回读 `/actuator/health` 200；浏览器验收 `prod-statemachine-verify.json` 主断言全过（建单 PENDING→取消 CANCELLED 回读），状态日志明细 `PENDING->CANCELLED/CANCEL` 落库回读；验收单已按精确业务单号清理归零。注：`clean compile` 因他会话未落盘的 `Product/ProductMapper` 源码失败，与本改动无关，发布走增量基线。原生镜像 `process-aot` 全程未实测）
 
 ## 5. 任务：进行中
 
