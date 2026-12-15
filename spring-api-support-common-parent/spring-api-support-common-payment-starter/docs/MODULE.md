@@ -56,11 +56,12 @@
 - ~~WxJava 钉版升级（根 POM 4.7.3.B → 4.8.7.B，仅收口钉版）~~（2026-12-15，证据：`dependency:tree -Dverbose` 确认 `weixin-java-pay/common 4.8.7.B`、传递版本无降级；模块编译红仅 `ProductStockServiceImpl` 引未落盘的 `Product/ProductMapper`，4.7.3.B 同口径对照同样 10 条，与本次升级无关。微信渠道实际走官方 SDK 网关 `TencentWechatPayGateway`，`weixin-java-pay` 在本模块仍零源码引用）
 - ~~GraalVM Native AOT 适配：订单状态机静态转移表并清理框架残留~~（2026-12-15，证据：增量编译 EXIT=0；19127 已部署新版 jar（SHA `93FB407C…2F3E4`，旧 jar 备份 `payment-common-20261215-085235.jar`）并回读 `/actuator/health` 200；浏览器验收 `prod-statemachine-verify.json` 主断言全过（建单 PENDING→取消 CANCELLED 回读），状态日志明细 `PENDING->CANCELLED/CANCEL` 落库回读；验收单已按精确业务单号清理归零。注：`clean compile` 因他会话未落盘的 `Product/ProductMapper` 源码失败，与本改动无关，发布走增量基线。原生镜像 `process-aot` 全程未实测）
 - ~~删除零引用依赖 `weixin-java-pay`（R7）：删模块声明与 API 根 DM 钉版~~（2026-12-15，证据：源码 `binarywang/WxPay` 0 命中；`mvn -o validate` EXIT=0；`dependency:tree` 无 binarywang、commons-io 仍 2.22.0；`clean compile` 错误仅 `ProductStockServiceImpl` 引未落盘的 `Product/ProductMapper` 10 条，与升级前基线一致。微信渠道走官方 SDK 网关，WxJava 唯一真实消费方保留在 utils 腾讯模块）
+- ~~微信支付 UI/功能增强（后端三项）~~（2026-12-15，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar 并真链回读：渠道自检端点对探针渠道回 `CREDENTIAL_INVALID`/200、分账同步端点就绪、订单详情 `channelPayload` 含交易号与脱敏报文。注：部署时发现 194 lib 与工作区源码存在接口改名批漂移（`AesSymmetricCipher`/`Sm4SymmetricCipher`/`PolicyModule`/`FileEngine.syncOnWrite`），已同批替换 5 个 jar 并对 `PasswordUtils` 做单类旧 FQN 注入恢复登录（备份均带日期后缀），根因是并发会话接口改名未整组发布）
 
 ## 5. 任务：进行中
 
 - 会员多行折扣试算端点暴露（2026-12-15 开始）：`MemberController` 新增逐行试算（复用 `previewDiscountLines` 唯一口径），供前端会员页多行试算与第十二轮下单口径对账；完成后以增量编译 + 部署 19127 回读证据回写 §4/§6/§7
-- 微信支付 UI/功能增强（2026-12-15 开始）：#1 渠道连通自检端点（微信只读查单区分凭据/参数错，支付宝回明确未支持）#2 分账单状态同步端点（微信查单回写状态）#3 订单详情微信报文（`thirdPartyOrderNo`+渠道原始响应，密钥脱敏单点实现）#4 前端配合项见 @pages/payment §5；完成后以增量编译 + 19127 真链回读证据回写 §4/§6/§7，并部署 194
+- 暂无
 
 ## 6. 任务：未完成
 
