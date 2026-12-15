@@ -128,6 +128,7 @@
 ## 4. 任务：已完成
 
 - ~~主机认证 SSH_AGENT：`AuthType.SSH_AGENT`、`SshCredential` 扩展 authType/agentSocket（保留三参兼容构造）、`resolveCredential/resolveCredentials/autoCreateIdentity` 接线、`SshClients` 透传到 utils SPI；`ServerIdentityServiceImpl` 校验用户名必填；旁路收口：地址账号合并保留类型、连接回退显式 NONE、两处 SftpClient 构建与 ACME 直连透传 agent~~（2026-12-14，证据：utils `install` EXIT=0、`compile` EXIT=0、SPI 探针 12/12、真实 OpenSSH sshd 产品探针密码/公钥 PASS；编码 BOM=0/NOT_UTF8=0/FFFD=0；浏览器逐控件与产品 ssh-agent 真登录未实测（Windows 命名管道无客户端））
+- ~~README 尾部能力矩阵与开关小节补齐（本模块无类级总开关 + local-asset/acme/mcp 三门控）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~SSH_AGENT 写路径补验：浏览器五种登录方式逐一切换与取消不保存、API 建身份/建主机/回读/删除归零、上轮残留精确清理~~（2026-12-15，证据：`D:\ch\验收报告\07-平台能力\主机资产SSH认证\主机资产SSH认证.md` 第 4 节；`results.json` 16/16、`write-results.json` 10/10、`cleanup-results.json` 10/10；产品 ssh-agent 真登录仍受 Windows 命名管道限制，未实测）
 - ~~串口增强：MCP 工具面（状态/票据）与多 Client 控制权~~（2026-12-14，证据：utils/server 双模块 `mvn -o -q compile` EXIT=0；控制权探针代理 9/9、本机 7/7；MCP 门户探针 8/8；回归代理全量 12/12、拓扑 A 10/10；契约 `docs/串口服务ComServer-ComProxyServer-ComClient契约.md` §1.10）
 - ~~串口切换 COM 与 Agent/ComServer 切换口（switchPort 关旧开新+回滚、ports 帧）~~（2026-12-15，证据：utils/server 双模块 `mvn -o -q compile` EXIT=0；ComPortalTest 14/14 含 switchPort 透传；契约 §1.11）

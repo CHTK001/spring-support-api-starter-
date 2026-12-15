@@ -476,7 +476,7 @@ AiChatResult result = chatFacade.callForResult(req);
 - **`aiCacheManager` 未标 `@Primary`**：注入缓存请按名引用（`@Qualifier("aiCacheManager")`），避免与宿主缓存管理器产生歧义。
 - **Actuator 端点只读**：`/actuator/ai-config`、`/actuator/ai-models`、`/actuator/ai-beans`、`/actuator/ai-cache` 仅用于观测，不要接自动化写操作。
 
-## 能力矩阵
+## 10. 能力矩阵
 
 | 功能 | 状态 | 依据 |
 |---|---|---|

@@ -77,6 +77,7 @@
 ## 4. 任务：已完成
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~README 尾部能力矩阵与开关小节补齐（无类级总开关 + 定时任务两键无 matchIfMissing、cleaner 名义开启但白名单外不装配）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~SPI 悬空索引对账：删 account 14 份旧包名重复登记、收窄手机/校验两索引到 message 真实 FQN~~（2026-12-15，证据：ai/email/message 三处主索引逐行核对；备份 temp/account-spi-dup-backup-20261215；残留旧 FQN 行数 STALE=0）
 
 ## 5. 任务：进行中

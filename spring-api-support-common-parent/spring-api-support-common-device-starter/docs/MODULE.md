@@ -48,6 +48,7 @@
 ## 4. 任务：已完成
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~README 尾部能力矩阵与开关小节补齐（无总开关 + `plugin.device.timeseries.engine` 取值降级口径）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 
 ## 5. 任务：进行中
 

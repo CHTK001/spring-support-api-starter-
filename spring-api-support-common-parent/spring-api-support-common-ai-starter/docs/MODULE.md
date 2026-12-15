@@ -215,6 +215,7 @@
 ## 4. 任务：已完成
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~README 尾部能力矩阵与开关小节补齐（actuator/cache/usage/generate 四缺省开启 + protocol 双开关 + chat 双条件）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~P3C 逐文件深度审查修复 UsageLiveStreamHub 常量命名~~（2026-12-14，证据：`flushIntervalMs`→`FLUSH_INTERVAL_MS`、`emitterTimeoutMs`→`EMITTER_TIMEOUT_MS` 本类全部引用同步，旧名 rg 残留 0，编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 - ~~P3C 逐文件深度审查修复 UsageController 裸线程~~（2026-12-14，证据：trigger 改复用本类单线程 `taskExecutor`，与 aggregate/aggregate-all 同口径串行，返回与异常日志不变；编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 - ~~输入预测草稿续写契约扩展~~（2026-12-15，证据：`InputSuggestRequest.draft`→`AiSessionController#suggestInput`→`SessionInputSuggestService.suggest(sessionId, model, draft)`；空草稿整句预测、非空续写提示词 `CONTINUATION_PROMPT` 并剥草稿回声；Obscura 聚焦终验 13/13（`probe-ghost.mjs`：整句/两条续写均非空、尾随幽灵可见、Tab 采纳、send/stop/enqueue 三态切换、清理回读归零），194 日志 `[InputSuggest]` 原始输出与清洗后一致非空）
