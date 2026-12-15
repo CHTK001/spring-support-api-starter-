@@ -22,6 +22,12 @@ public class GeoTileSources {
     private static final String TIANDITU_HOST = "tianditu";
 
     /**
+     * 天地图瓦片子域（官方仅提供 t0~t7，无字母子域）
+     */
+    private static final List<String> TIANDITU_SUBDOMAINS =
+            List.of("0", "1", "2", "3", "4", "5", "6", "7");
+
+    /**
      * 图源缓存，键 为图源 标识，值 为图源配置
     */
     private final Map<String, TileSource> builtInSources = new LinkedHashMap<>();
@@ -120,11 +126,12 @@ public class GeoTileSources {
      * @return 天地图图源配置
      */
     private TileSource makeTianditu(String token, String layer, String name, int maxZoom) {
-        String firstChar = layer.substring(0, 1).toLowerCase();
-        String url = "https://t" + firstChar + ".tianditu.gov.cn/" + layer + "_w/wmts?"
-                + "service=wmts&request=GetTile&version=1.0.0&layer=" + layer
-                + "&styles=default&tileMatrixSet=w&format=tiles&tk=" + token
-                + "&TileMatrix={z}&TileRow={y}&TileCol={x}";
-        return make("tianditu_" + layer, name, url, List.of(), maxZoom, "© 天地图");
+        // 天地图只提供 t0~t7 数字子域；曾按图层名首字母拼 https://tv.tianditu.gov.cn，
+        // 该域名 NXDOMAIN，Java HttpClient 报 ConnectException，导致整条瓦片代理恒 502。
+        String url = "https://t{s}.tianditu.gov.cn/" + layer + "_w/wmts?"
+                + "SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=" + layer
+                + "&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles&tk=" + token
+                + "&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
+        return make("tianditu_" + layer, name, url, TIANDITU_SUBDOMAINS, maxZoom, "© 天地图");
     }
 }
