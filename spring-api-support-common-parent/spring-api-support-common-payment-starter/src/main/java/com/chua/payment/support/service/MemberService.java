@@ -154,6 +154,20 @@ public interface MemberService {
                                             String channelType, BigDecimal originalAmount);
 
     /**
+     * 会员折扣试算（多商品逐行）：对每一行按其商品ID独立命中适用范围，
+     * 命中行按套餐折扣率折后，未命中行保持原价；返回汇总预览（折后合计与总优惠）。
+     *
+     * @param merchantId   商户ID
+     * @param userId       用户ID
+     * @param productIds   与 {@code lineAmounts} 等长同序的商品ID列表（元素可空）
+     * @param channelType  渠道类型（null 表示不限渠道）
+     * @param lineAmounts  各行金额（券抵扣后的行金额口径，与汇总入参同源逐行传入）
+     * @return 汇总折扣预览（originalAmount 为各行金额合计）
+     */
+    MemberDiscountPreviewVO previewDiscountLines(Long merchantId, Long userId, List<Long> productIds,
+                                                 String channelType, List<BigDecimal> lineAmounts);
+
+    /**
      * 把指定用户会员置为已过期（时间轮到期回调与扫描兜底共用，幂等）。
      *
      * @param memberUserId 用户会员ID

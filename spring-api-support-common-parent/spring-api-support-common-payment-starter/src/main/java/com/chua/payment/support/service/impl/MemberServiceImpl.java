@@ -428,6 +428,49 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
+    public MemberDiscountPreviewVO previewDiscountLines(Long merchantId, Long userId, List<Long> productIds,
+                                                        String channelType, List<BigDecimal> lineAmounts) {
+        if (lineAmounts == null || lineAmounts.isEmpty()) {
+            return new MemberDiscountPreviewVO(false, null, null, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (BigDecimal amount : lineAmounts) {
+            total = total.add(amount == null ? BigDecimal.ZERO : amount);
+        }
+        total = total.setScale(2, RoundingMode.HALF_UP);
+        MemberUserVO active = getActiveMember(merchantId, userId);
+        if (active == null || total.compareTo(BigDecimal.ZERO) <= 0) {
+            return new MemberDiscountPreviewVO(false, null, null, BigDecimal.ONE, total, total, BigDecimal.ZERO);
+        }
+        MemberPlan plan = memberPlanMapper.selectById(active.planId());
+        if (plan == null || !PLAN_ENABLED.equals(plan.getStatus())) {
+            return new MemberDiscountPreviewVO(Boolean.TRUE.equals(active.active()), null, null, BigDecimal.ONE, total, total, BigDecimal.ZERO);
+        }
+        BigDecimal rate = plan.getDiscountRate() == null ? BigDecimal.ONE : plan.getDiscountRate();
+        if (rate.compareTo(BigDecimal.ZERO) <= 0 || rate.compareTo(BigDecimal.ONE) > 0) {
+            rate = BigDecimal.ONE;
+        }
+        BigDecimal payable = BigDecimal.ZERO;
+        boolean anyHit = false;
+        for (int i = 0; i < lineAmounts.size(); i++) {
+            BigDecimal line = lineAmounts.get(i) == null ? BigDecimal.ZERO : lineAmounts.get(i);
+            Long productId = productIds != null && i < productIds.size() ? productIds.get(i) : null;
+            if (discountApplies(plan, merchantId, productId, channelType)) {
+                anyHit = true;
+                payable = payable.add(line.multiply(rate).setScale(2, RoundingMode.HALF_UP));
+            } else {
+                payable = payable.add(line.setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+        payable = payable.setScale(2, RoundingMode.HALF_UP);
+        if (!anyHit) {
+            return new MemberDiscountPreviewVO(Boolean.TRUE.equals(active.active()), null, null, BigDecimal.ONE, total, total, BigDecimal.ZERO);
+        }
+        return new MemberDiscountPreviewVO(true, plan.getId(), plan.getName(), rate, total, payable,
+                total.subtract(payable).setScale(2, RoundingMode.HALF_UP));
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean expireMemberUser(Long memberUserId) {
         if (memberUserId == null) {

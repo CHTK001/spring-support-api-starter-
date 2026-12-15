@@ -200,20 +200,85 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             couponDiscount = couponPreview.discountAmount();
             payableAmount = dto.orderAmount().subtract(couponDiscount).max(BigDecimal.ZERO);
         }
-        // 会员折扣在券抵扣之后叠加：唯一口径是 MemberService.previewDiscount（与试算端点同源），
+        // 会员折扣在券抵扣之后叠加：唯一口径是 MemberService 的试算（与试算端点同源），
         // 命中才计入 discountAmount；无有效会员/未命中保持原价，不因会员查询失败阻断普通下单。
+        // 明细非空时逐行命中（指定商品范围按行判定、行优惠落明细快照），明细为空走单商品口径。
         BigDecimal memberDiscount = BigDecimal.ZERO;
-        try {
-            MemberDiscountPreviewVO memberPreview = memberService.previewDiscount(
-                    dto.merchantId(), dto.userId(), dto.productId(), channel.getChannelType(), payableAmount);
-            if (memberPreview != null && Boolean.TRUE.equals(memberPreview.memberActive())
-                    && memberPreview.discountAmount() != null
-                    && memberPreview.discountAmount().compareTo(BigDecimal.ZERO) > 0) {
-                memberDiscount = memberPreview.discountAmount().min(payableAmount);
-                payableAmount = payableAmount.subtract(memberDiscount).max(BigDecimal.ZERO);
+        java.util.List<OrderItem> pendingItems = new java.util.ArrayList<>();
+        java.util.List<com.chua.payment.support.dto.OrderItemCreateDTO> itemDtos =
+                dto.items() == null ? List.of() : dto.items();
+        if (!itemDtos.isEmpty()) {
+            // 行原价合计只用于校验明细与订单金额同口径（券后应付）；逐行折扣按券后行金额比例分摊后命中
+            BigDecimal itemsTotal = BigDecimal.ZERO;
+            for (com.chua.payment.support.dto.OrderItemCreateDTO item : itemDtos) {
+                if (item == null || item.unitPrice() == null || item.unitPrice().compareTo(BigDecimal.ZERO) < 0
+                        || (item.quantity() != null && item.quantity() < 1)) {
+                    throw new PaymentException("订单明细参数不合法：单价不能为负数、数量必须大于0");
+                }
+                int qty = item.quantity() == null ? 1 : item.quantity();
+                itemsTotal = itemsTotal.add(item.unitPrice().multiply(BigDecimal.valueOf(qty)));
             }
-        } catch (Exception e) {
-            log.warn("会员折扣试算失败，按无折扣下单 merchantId={}, userId={}", dto.merchantId(), dto.userId(), e);
+            if (itemsTotal.compareTo(BigDecimal.ZERO) > 0
+                    && dto.orderAmount().compareTo(itemsTotal) != 0) {
+                throw new PaymentException("订单明细合计与订单金额不一致");
+            }
+            BigDecimal ratioBase = dto.orderAmount().compareTo(BigDecimal.ZERO) > 0
+                    ? dto.orderAmount() : BigDecimal.ONE;
+            java.util.List<Long> lineProductIds = new java.util.ArrayList<>();
+            java.util.List<BigDecimal> linePayables = new java.util.ArrayList<>();
+            for (com.chua.payment.support.dto.OrderItemCreateDTO item : itemDtos) {
+                int qty = item.quantity() == null ? 1 : item.quantity();
+                BigDecimal lineOriginal = item.unitPrice().multiply(BigDecimal.valueOf(qty));
+                BigDecimal linePayable = payableAmount.compareTo(BigDecimal.ZERO) > 0
+                        ? lineOriginal.multiply(payableAmount).divide(ratioBase, 2, java.math.RoundingMode.HALF_UP)
+                        : BigDecimal.ZERO;
+                lineProductIds.add(item.productId());
+                linePayables.add(linePayable);
+            }
+            try {
+                MemberDiscountPreviewVO memberPreview = memberService.previewDiscountLines(
+                        dto.merchantId(), dto.userId(), lineProductIds, channel.getChannelType(), linePayables);
+                if (memberPreview != null && Boolean.TRUE.equals(memberPreview.memberActive())
+                        && memberPreview.discountAmount() != null
+                        && memberPreview.discountAmount().compareTo(BigDecimal.ZERO) > 0) {
+                    memberDiscount = memberPreview.discountAmount().min(payableAmount);
+                    payableAmount = payableAmount.subtract(memberDiscount).max(BigDecimal.ZERO);
+                    // 行优惠按命中行再次试算分摊落快照：逐行预览金额差即行优惠，未命中行记 0
+                    for (int i = 0; i < itemDtos.size(); i++) {
+                        com.chua.payment.support.dto.OrderItemCreateDTO item = itemDtos.get(i);
+                        MemberDiscountPreviewVO linePreview = memberService.previewDiscount(
+                                dto.merchantId(), dto.userId(), item.productId(), channel.getChannelType(), linePayables.get(i));
+                        BigDecimal lineDiscount = linePreview != null && Boolean.TRUE.equals(linePreview.memberActive())
+                                && linePreview.discountAmount() != null
+                                && linePreview.discountAmount().compareTo(BigDecimal.ZERO) > 0
+                                ? linePreview.discountAmount().min(linePayables.get(i)) : BigDecimal.ZERO;
+                        pendingItems.add(toPendingItem(orderNo, item, linePayables.get(i), lineDiscount));
+                    }
+                } else {
+                    for (int i = 0; i < itemDtos.size(); i++) {
+                        pendingItems.add(toPendingItem(orderNo, itemDtos.get(i), linePayables.get(i), BigDecimal.ZERO));
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("会员折扣逐行试算失败，按无折扣下单 merchantId={}, userId={}", dto.merchantId(), dto.userId(), e);
+                pendingItems.clear();
+                for (int i = 0; i < itemDtos.size(); i++) {
+                    pendingItems.add(toPendingItem(orderNo, itemDtos.get(i), linePayables.get(i), BigDecimal.ZERO));
+                }
+            }
+        } else {
+            try {
+                MemberDiscountPreviewVO memberPreview = memberService.previewDiscount(
+                        dto.merchantId(), dto.userId(), dto.productId(), channel.getChannelType(), payableAmount);
+                if (memberPreview != null && Boolean.TRUE.equals(memberPreview.memberActive())
+                        && memberPreview.discountAmount() != null
+                        && memberPreview.discountAmount().compareTo(BigDecimal.ZERO) > 0) {
+                    memberDiscount = memberPreview.discountAmount().min(payableAmount);
+                    payableAmount = payableAmount.subtract(memberDiscount).max(BigDecimal.ZERO);
+                }
+            } catch (Exception e) {
+                log.warn("会员折扣试算失败，按无折扣下单 merchantId={}, userId={}", dto.merchantId(), dto.userId(), e);
+            }
         }
 
         PaymentOrder order = new PaymentOrder();
@@ -272,6 +337,11 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 return convertToVO(duplicated, null);
             }
             throw new PaymentException("业务订单号已存在，订单创建失败", e);
+        }
+
+        for (OrderItem pendingItem : pendingItems) {
+            pendingItem.setOrderId(order.getId());
+            orderItemMapper.insert(pendingItem);
         }
 
         if (StringUtils.hasText(dto.couponNo())) {
@@ -2092,12 +2162,25 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         return rows.stream().map(this::toItemVO).toList();
     }
 
-      /**
-        * 订单明细实体转视图对象
-        *
-        * @param item 明细实体
-        * @return 明细视图对象
-        */
+    /**
+     * 待落库订单明细：金额为券后行金额，行优惠为会员折扣命中行金额；订单ID插入后回填。
+     */
+    private OrderItem toPendingItem(String orderNo,
+                                    com.chua.payment.support.dto.OrderItemCreateDTO item,
+                                    BigDecimal linePayable, BigDecimal lineDiscount) {
+        OrderItem row = new OrderItem();
+        row.setOrderNo(orderNo);
+        row.setProductId(item.productId());
+        row.setProductNo(item.productNo());
+        row.setProductName(item.productName());
+        row.setUnitPrice(item.unitPrice());
+        row.setQuantity(item.quantity() == null ? 1 : item.quantity());
+        row.setLineAmount(linePayable == null ? BigDecimal.ZERO : linePayable);
+        row.setDiscountAmount(lineDiscount == null ? BigDecimal.ZERO : lineDiscount);
+        row.setSource(StringUtils.hasText(item.source()) ? item.source() : "CREATE");
+        return row;
+    }
+
     private OrderItemVO toItemVO(OrderItem item) {
         return new OrderItemVO(
                 item.getId(),
