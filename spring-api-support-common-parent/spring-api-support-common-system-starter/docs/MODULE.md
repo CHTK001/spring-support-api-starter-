@@ -1,4 +1,4 @@
-模块：spring-api-support-common-system-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-system-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-common-system-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-system-starter｜构建：pom.xml｜最后更新：2026-12-15
 
 ## 1. 模块说明
 
@@ -83,10 +83,10 @@
 - ~~邮箱一人一号 + 支持解绑~~（2026-12-14，证据：`SysUserServiceImpl.normalizeEmail/isEmailOccupied/unbindEmail` + `SysUserController POST /v2/user/verify-code/unbind` + `V1.4` 唯一索引 `(sys_user_email, sys_user_delete)`；194 热补备份 `.bak-email-20261214-1645`、条目 548→548、`STAGE_MATCH_BAD=0`；探针 `test/oauth/email-unique-unbind-accept.mjs` 重复绑定 10/10、解绑 17/17，截图与结论见验收报告 §邮箱一人一号）
 - ~~在线列表可信口径修复（后端）~~（2026-12-14，证据：`SysOnlineServiceImpl`/`SysOnlineService`/`SysOnlineController`/`OnlineListVO` 编译产物时间 15:20:56–15:20:57 且 `javap` 确认 `users/total/truncated/loginActivityReady`；取数失败与计数失败抛真实错误、截断在筛选前判定、部门名批量补齐；18170 已部署新 jar（备份 `...bak-20261214-165636-onlinefix2`、新哈希 `3CBB513F…052391`）并健康通过，报告 `04-系统/在线用户/在线用户.md` 部署后复跑三段 43/43）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~登录类型透传修复~~（2026-12-15，证据：`SysLoginServiceImpl.issueValidatedLocalToken(SysUser, AuthType)` 补类型并 `setLoginType(type.name())`（远程链 `LoginCheck` 本已写入，断点仅在 static 本地签发）；`mvn -o compile` EXIT=0 后以 Maven 产物单类热补现网 `lib`（备份 `.bak-logintype-20261215-081110`、原哈希 `3CBB513F…052391`、新哈希 `178E019E…8B253`、条目 SHA 与暂存类 `DFBAF44C…42C043` 一致，未整包替换以免带入在途 `MapperScan` 改动）；部署中任务变 `Disabled`/`Queued` 且进程于 Socket 启动后消失（日志无异常栈），经 WMI 拉起 `start.cmd` 恢复探活 200 并清 Queued 残留；浏览器复验三段 43/43，图例「网页 1 个账号」、表格「登录方式」列「网页」、柱体 aria「网页，12-10，登录次数 1 次」，报告 `04-系统/在线用户/在线用户.md`）
 
 ## 5. 任务：进行中
 
-- 登录类型透传修复（2026-12-15 开始）：`SysLoginServiceImpl.issueValidatedLocalToken` 未接收 `AuthType` 且未写 `loginType`，导致 static 协议下令牌、在线会话与登录日志的登录方式恒空（远程链已有 `LoginCheck` 写入）；下一步：最小改动补类型透传、编译与编码校验后部署 18170 并复验在线分组
 - GraalVM Native AOT 适配：本模块 MapperScan 改全限定名生成，与 message 侧对齐，避免同名接口在 tenanted 宿主下撞名（2026-12-15 开始，下一步：install 后复验 tenanted AOT）
 
 ## 6. 任务：未完成
@@ -98,4 +98,4 @@
 - 关键类/入口：CacheController、CaptchaController、DingtalkLoginService、EmailVerifiedLoginService、JobConsoleController、LoginController、SecondFactorController、SmsLoginController、SmsVerifiedLoginService、TenantUserLoginService 等 12 项；`SysUserController`（`/v2/user`，含 `POST /verify-code/unbind`）、`SysUserServiceImpl`（邮箱归一化查重与解绑）
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 13 个内部模块；邮箱一人一号：归一化 trim+小写、空→NULL 未绑，查重只看未删除行，解绑用 wrapper 显式落 NULL 并清验证结论（`updateById` 跳 null）
 - 易踩坑：8848 属主频繁易主、`vite preview` 旧产物会让新页面控件看起来不存在，验收前先核对监听属主命令行并等 `.vite-cache/deps` 落盘；自助保存时手机号空值与库内非空值差异会先触发手机号守卫，邮箱占用提示在该守卫之后（本轮走管理员路径取证，未改该语义）
-- 最近一次大任务结论：2026-12-15 统一策略中心已上线（五模块台账可见，`PathTraversalFilter` 协议头误拦已修并单测钉住）；2026-12-14 登录 EMAIL 二次认证浏览器填码已完整跑通（续段 8/8，报告 §登录二次认证填码完成），全局开关已还原 `false`（sa/ops 未绑邮箱，不可直接上线开）；同日邮箱一人一号 + 解绑已上线并真链路双段通过（重复绑定 10/10、解绑 17/17，探针 `test/oauth/email-unique-unbind-accept.mjs`，报告 §邮箱一人一号）；存量库唯一索引 `(sys_user_email, sys_user_delete)` 已于 2026-12-14 在 194 现库补建并回读确认
+- 最近一次大任务结论：2026-12-15 登录类型透传已上线（static 本地签发补 `AuthType` 落令牌，远程链不变；单类热补 18170 后在线页「网页」分组与行标签真实回显，三段仍 43/43，报告 `04-系统/在线用户/在线用户.md`）；2026-12-15 统一策略中心已上线（五模块台账可见，`PathTraversalFilter` 协议头误拦已修并单测钉住）；2026-12-14 登录 EMAIL 二次认证浏览器填码已完整跑通（续段 8/8，报告 §登录二次认证填码完成），全局开关已还原 `false`（sa/ops 未绑邮箱，不可直接上线开）；同日邮箱一人一号 + 解绑已上线并真链路双段通过（重复绑定 10/10、解绑 17/17，探针 `test/oauth/email-unique-unbind-accept.mjs`，报告 §邮箱一人一号）；存量库唯一索引 `(sys_user_email, sys_user_delete)` 已于 2026-12-14 在 194 现库补建并回读确认
