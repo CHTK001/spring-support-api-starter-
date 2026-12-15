@@ -140,3 +140,25 @@ Maven 坐标（版本由父 POM `spring-api-support-common-parent` 管理，当�
 - 新加了实体字段，数据库里为什么没有这一列？——建表脚本与实体注解需同步维护（脚本注释明确「列定义由实体注解生成」）；注意 `V1.1__init_all_api_common_entity.sql` 只覆盖 22 张表，其余表的 DDL 在兄弟模块脚本里，改实体后必须改对应脚本并重放初始化。
 - `SysRateLimitRule`、`SysIpBlackwhite`、`SysAccountBlackwhite` 为什么没有 `@TableName`？——它们不再是数据库实体：对应能力已并入统一策略配置表 `sys_firewall_config`（如 `type='RATE_LIMIT'`、`type='IP'`），这些类仅作为策略接口的传输结构，由 `com.chua.starter.system.support.PolicyConfigConverter` 与统一表行互转。
 - 删除数据是物理删除吗？——带 `@TableLogic` 的实体（如 `SysUser`）为逻辑删除：未删除标记为 `0`，删除后该列写入本行主键（墓碑行），保证墓碑行之间不互相冲突；未标注 `@TableLogic` 的实体由各自业务决定删除语义。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 无任何配置项与装配开关：无 `@ConfigurationProperties`、无 `application*.yml`、无自动配置类（纯实体 jar，见 §5） |
+| HTTP 端点 | 不支持 | 无 Controller、无 Bean 注册（Bean 矩阵见 §4：仅“无”一行） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3）；实体仅消费 utils 校验分组与 mybatis 基类契约 |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| （无） | 无 `@ConfigurationProperties`、无自动配置类、无 yml | 纯依赖 jar：宿主引入即得实体类；建表脚本由宿主初始化机制按需执行（见 §5/§6） |
+
+## HTTP 端点
+
+| 控制器 | 路径 |
+|---|---|
+| （无） | 无自有控制器 |
+

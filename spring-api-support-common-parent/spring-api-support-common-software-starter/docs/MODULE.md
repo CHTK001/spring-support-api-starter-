@@ -35,6 +35,7 @@
 
 ## 4. 任务：已完成
 
+- ~~README 从无到有补齐（公共模块口径：目录/提供商/版本/任务/事件/设置六组端点与管理员门控）~~（2026-12-15，证据：新建 README.md 与本模块矩阵同步，BOM=False/FFFD=False）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~下载摘要校验闭环~~（2026-12-15，证据：mvn 增量 compile EXIT=0（clean 为既有 Lombok 基线失败，不在本轮文件）；194 整批替换 software jar 209689（旧 212233 备份 lib-backup-20261215-075655-sha256，远端 SHA 与本地一致）；真链路任务 159/160 DONE、摘要回填 e22634c9…且二次下载不变；浏览器版本弹窗显示完整 SEG_PASS；主报告 §20.8）
 - ~~软件层批量检查~~（2026-12-15，证据：新增 POST /ms/software/softwares/check-batch + SoftwareBatchCheckRequest，去重保序只查所选集合；194 整批替换 jar 212104（SHA FBBE3F76…031D76，旧 209689 备份 lib-backup-20261215-122016-batchcheck）；直连任务 161 DONE（found=68）；浏览器勾选 360软件宝库+7zip 显示批量检查（2）并真实发出 check-batch，任务 162 DONE（found=19，asyncTaskId=sw-job-162），SEG_PASS；主报告 §20.9）

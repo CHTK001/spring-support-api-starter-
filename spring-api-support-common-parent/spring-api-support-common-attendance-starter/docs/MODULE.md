@@ -35,6 +35,7 @@
 - ~~考勤前端页（用户打卡 + 管理规则/排班/统计）与宿主接线~~（2026-12-14，证据：`@pages/attendance` 路由/菜单 + system 壳展开 + vite/tsconfig 别名；定向 `vue-tsc` 考勤文件无新增错误）
 - ~~P3C 逐文件深度审查修复 AttService 单语句大括号缺失~~（2026-12-14，证据：`updateSchedule` 5 处条件赋值与 `matchSlot` 1 处跳过循环共 6 处已补大括号，旧扫描命中清零；见全仓 P3C 报告五次增量）
 - ~~今日窗口明细/状态原因、统计分页与排班日期冲突校验~~（2026-12-15，证据：`AttWindowDTO`/`AttStatsPageDTO` 新增；`GET /attendance/today/2` 194 复验含 `windows/statusReason/serverTime`；`GET /attendance/stats?page&pageSize` 返回分页信封；`mvn -o package` EXIT=0，新 jar 已发布 194）
+- ~~README 从无到有补齐（公共模块口径：打卡/规则/排班/统计端点、装配与鉴权边界）~~（2026-12-15，证据：新建 README.md 与本模块矩阵同步，BOM=False/FFFD=False）
 
 ## 5. 任务：进行中
 
