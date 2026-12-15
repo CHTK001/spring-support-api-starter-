@@ -403,3 +403,21 @@ Nginx 与 CSV loader 的实现、注册资源均归 datapool；monitor 不保存
 2. **`@Scheduled` 不跑 / 报 `Cannot find cache named 'monitorTask'`**：本模块已带 `@EnableScheduling`；但 `@Cacheable` 的缓存名（`monitorTask` 等）需由 cache-starter 的多级缓存管理器按需创建——若被换成 `setDynamic=false` 的 CaffeineCacheManager，每次调用抛错、调度全部失败。保持 `plugin.cache.enabled=true` 且 `levels` 含 `caffeine`。
 3. **运行组件缺失**：Actuator 与 health 由部署壳提供。`MonitorSseCompatibilityConfiguration` 按其条件补充 SSE 会话模板；替换无 `@ConditionalOnMissingBean` 的 Bean（如 `seriesEngine`、`agentTcpSyncServer`）时需核对宿主的 Bean 覆盖策略。
 4. **端口与开关**：本模块的 Agent TCP 端口由 `plugin.monitor.agent.tcp-port` 控制，默认 `19390`；时序读写由 `plugin.monitor.timeseries.engine` 及所选引擎的可用性决定，`plugin.monitor.influx.enabled` 仅影响服务信息展示。应用 HTTP、Socket、文件网关、远控和隧道监听配置以部署壳及对应业务模块为准。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（多处 ConditionalOnProperty） | 支持 | `plugin.monitor.mode=client`（`MonitorClientAutoConfiguration` 取值门控）、`plugin.socket.enable`（`MonitorSseCompatibilityConfiguration`，无 matchIfMissing）、`plugin.oauth.require-auth`（`ProductionAuthGuard`，无 matchIfMissing），另有 `plugin.cache.enabled` 前提（见 §9 第 2 条），详见下开关表 |
+| HTTP 端点 | 支持 | `/ms/monitor/**` 监控面（见 §3 端点表） |
+| SPI 提供（Spi 注解） | 支持 | `MetricProvider` 等按 `providerType()`/`supportServiceTypes()` 路由（见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.monitor.mode` | `@ConditionalOnProperty(prefix="plugin.monitor", name="mode", havingValue="client")`（`MonitorClientAutoConfiguration` 取值门控） | 非 client（按服务端/宿主模式装配） |
+| `plugin.socket.enable` | `@ConditionalOnProperty(prefix="plugin.socket", name="enable", havingValue="true")`（`MonitorSseCompatibilityConfiguration`，无 matchIfMissing） | 关闭（不补 SSE 会话模板） |
+| `plugin.oauth.require-auth` | `@ConditionalOnProperty(prefix="plugin.oauth", name="require-auth", havingValue="true")`（`ProductionAuthGuard`，无 matchIfMissing） | 关闭（不装生产鉴权守卫） |
+| `plugin.monitor.agent.tcp-port` | 字段项（缺省 `19390`），非装配门控 | `19390` |

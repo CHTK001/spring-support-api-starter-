@@ -425,3 +425,21 @@ curl -X POST http://localhost:8080/api/channels/chat-duckduckgo/chat \
 
 **Q4：凭据安全怎么保证？`account.security.secret-key` 不配会怎样？**
 不配时 Secret / Cookie / 令牌明文落库并打启动告警（兼容既有部署）；配置后经 `AccountSecretCodec`（AES-GCM）加密，密文带 `enc:` 前缀，读接口只回 `hasSecret` / `hasToken` 等布尔位。账号数据按 `owner` 归属隔离，跨用户写会被拒绝；渠道连接同理（`sys_account_channel_connection_user_id` 隔离 + 索引）。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 类级无开关（`AccountAutoConfiguration` 白名单扫描无条件装配，见 Q1）；仅定时任务两键 `plugin.account.sms-directory.enable` / `plugin.account.mail-notify.enable`（`havingValue="true"` 无 matchIfMissing，缺省关、白名单外另需补扫 `ChannelHealthLogCleaner` 的 `cleaner-enable` matchIfMissing 键），详见下开关表 |
+| HTTP 端点 | 支持 | 账号/AK-SK/AppKey/渠道面（见 §3 端点表） |
+| SPI 提供 | 支持 | `@Spi` 注解登记（渠道别名等，见 §8），索引文件按接口全名登记 |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| （无类级总开关） | `AccountAutoConfiguration` 三类经 imports 无条件登记 + 白名单组件扫描（漏登记即不装配，见 Q1） | 随宿主装配生效 |
+| `plugin.account.sms-directory.enable` | `@ConditionalOnProperty(prefix="plugin.account.sms-directory", name="enable", havingValue="true")`（`SmsDirectoryPoller`，无 matchIfMissing；开关在 account 前缀下而非 message 的 `plugin.message.*`） | 关闭（短信目录轮询不跑） |
+| `plugin.account.mail-notify.enable` | `@ConditionalOnProperty(prefix="plugin.account.mail-notify", name="enable", havingValue="true")`（`MailNewMessagePoller`，无 matchIfMissing；另需 socket-starter 推送通道） | 关闭（邮件新消息轮询不跑） |
+| `plugin.account.channel-health-log.cleaner-enable` | `@ConditionalOnProperty(prefix="plugin.account.channel-health-log", name="cleaner-enable", havingValue="true", matchIfMissing=true)`（`ChannelHealthLogCleaner`，但当前未列入白名单扫描，结果仍不装配，见 Q1） | 名义开启、实际不装配（需宿主补扫才生效） |

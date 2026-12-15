@@ -476,6 +476,29 @@ AiChatResult result = chatFacade.callForResult(req);
 - **`aiCacheManager` 未标 `@Primary`**：注入缓存请按名引用（`@Qualifier("aiCacheManager")`），避免与宿主缓存管理器产生歧义。
 - **Actuator 端点只读**：`/actuator/ai-config`、`/actuator/ai-models`、`/actuator/ai-beans`、`/actuator/ai-cache` 仅用于观测，不要接自动化写操作。
 
+## 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（共 6 处核心 ConditionalOnProperty） | 支持 | `chua.ai.actuator.enabled` 与 `chua.ai.cache.enabled`（均 matchIfMissing）、`plugin.ai.usage.enabled`（matchIfMissing）、`plugin.ai.generate.enabled`（matchIfMissing）、`plugin.protocol.enable`（`matchIfMissing=false` 双开关）、`plugin.ai.chat.enabled`（双条件：enabled 且 app-key 非空），详见下开关表 |
+| HTTP 端点 | 支持 | 对话/模型/用量/知识库/技能等面（见 §3 端点表）+ Actuator 只读四端点 |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3）；协议客户端走 utils SPI 门面（见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `chua.ai.actuator.enabled` | `@ConditionalOnProperty(value="chua.ai.actuator.enabled", havingValue="true", matchIfMissing=true)`（`AiActuatorAutoConfiguration` 类级） | 开启（未配置即装配 actuator 观测） |
+| `chua.ai.cache.enabled` | `@ConditionalOnProperty(value="chua.ai.cache.enabled", havingValue="true", matchIfMissing=true)`（`AiCacheAutoConfiguration` 类级） | 开启（`aiCacheManager` 未标 `@Primary`，按名注入） |
+| `plugin.ai.usage.enabled` | `@ConditionalOnProperty(prefix="plugin.ai.usage", name="enabled", havingValue="true", matchIfMissing=true)`（`UsageAutoConfiguration` 类级） | 开启 |
+| `plugin.ai.generate.enabled` | `@ConditionalOnProperty(prefix="plugin.ai.generate", name="enabled", havingValue="true", matchIfMissing=true)`（`AiGenerateAutoConfiguration` 类级） | 开启 |
+| `plugin.protocol.enable` | `@ConditionalOnProperty(name="plugin.protocol.enable", havingValue="true", matchIfMissing=false)`（`AiProtocolServerConfiguration`，且须与设置表 `runtime.protocol_server_enabled=true` 同时满足才真正开协议网关） | 关闭（协议网关不装配） |
+| `plugin.ai.chat.enabled` + `app-key` | `@ConditionalOnProperty(prefix="plugin.ai.chat", name="enabled", havingValue="true")`（`AiConfiguration` Bean 级双条件，`app-key` 非空才建 `yamlChatClient`；本模块已改为 UI 聚合客户端优先，见 §10） | 关闭（不建 YAML 客户端，走 UI 聚合 bean） |
+| `ai.usage.database.enabled` | `@ConditionalOnProperty(prefix="ai.usage.database", name="enabled", havingValue="true", matchIfMissing=false)`（`SysAiUsageRowProvider` SPI 实现类级） | 关闭（用量行 Provider 不装配） |
+| `plugin.account.channel-health-log.cleaner-enable` | `@ConditionalOnProperty(prefix="plugin.account.channel-health-log", name="cleaner-enable", havingValue="true", matchIfMissing=true)`（`ChannelHealthLogCleaner`，归属 account 前缀；实际装配另受 account 白名单扫描约束，见 account 模块 §9 Q1） | 名义开启（未补扫前不装配） |
+| `plugin.oauth.enable` | `@ConditionalOnProperty(prefix="plugin.oauth", name="enable", havingValue="true", matchIfMissing=true)`（`OwnerAccountController` 类级，主账号面） | 开启 |
+
 ## 11. 相关文档
 
 - [Agent 架构图](docs/Agent架构图.md)：Agent 集成的分层结构、三段决策链路（模型复杂度路由 / 实现能力路由 / 会话归属）、SPI 能力矩阵、规划链路与持久化边界，逐节附源码行号证据。

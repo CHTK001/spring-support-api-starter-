@@ -419,3 +419,19 @@ plugin:
 - **CacheManager 启动报「required a single bean, but 10 were found」**：框架 4.0.0.51 起 `@Primary` 移到了 h2 profile 的 NoOp 实现上，连 MySQL 时无 `@Primary` 候选。本模块 `EduAiCachePrimaryConfiguration#cacheManager`（Redis 源，TTL 3600s）以 `@Primary` 兜底；宿主若另有 `@Primary` CacheManager 会双主冲突，需二选一。
 - **阅卷「点了没反应」/参数口径**：扫描链路是「立即返回 taskId + 后台处理」，进度订阅 `GET /v2/edu/marking/stream/{taskId}`（SSE）或轮询 `/result/{taskId}`，不要等 scan 请求本身返回结果。`marking.max-concurrent` 默认 1（每个任务都跑 ONNX 版面 + OCR，原生内存不受 `-Xmx` 约束，实测 5 路并发触发内核 OOM 后崩溃循环）；`marking.timeout` 是单任务总预算、`marking.call-timeout` 是单次模型调用上限，两者不可混用。
 - **运行时装配**：本模块通过 `AutoConfiguration.imports` 注册，Web 容器、数据库驱动与应用配置由部署壳提供。AI 管线由 `spring-api-support-common-ai-starter` 实现，其传递依赖应连同宿主依赖树核对。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 类级无总开关（`EduAiAutoConfiguration` 经 imports 登记）；业务级开关 `plugin.eduai.marking.async/timeout/call-timeout/layout-correction` 为字段项（见 §5 配置表） |
+| HTTP 端点 | 支持 | `/v2/edu/**` 题库/组卷/阅卷/知识库/错题/考试/采集面（见 §3 端点表） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| （无总开关） | `EduAiAutoConfiguration` 经 `AutoConfiguration.imports` 无条件登记 + 模块内 Mapper/组件扫描（见 §9） | 随宿主装配生效 |
+| `plugin.eduai.marking.async` | 字段项（非装配门控），`true` 时阅卷走异步任务 + SSE 进度 | `true`（按 yml 缺省） |

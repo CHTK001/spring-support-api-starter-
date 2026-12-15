@@ -350,3 +350,19 @@ POST /v2/message/send/content    {"sysMessageProviderId":1,"target":["user@examp
 4. **与 system 同时引入出现旧名称冲突**：system 侧消息控制器、服务、DTO、Mapper 与重复实体已删除，`/v2/message/**` 只有本模块一个 owner；用户与角色数据只经 `UserQuery` 契约读取。部署 jar 仍为旧制品时可能出现旧端点，需以新构建产物为准。
 5. **Spring Boot 4 兼容性**：本模块经 `AutoConfiguration.imports` 注册（未使用 Boot 3 起已移除的 `spring.factories` 自动配置），在 Spring Boot 4.1.2 + Java 25 按标准机制装配；请求 DTO 为 `record`，JSON 反序列化无兼容问题。
 6. **追踪开了收不到已读回执**：`base-url` 为空时不注入追踪图（不回退当前地址），或 `base-url` 对收件人邮件客户端不可达。追踪仅覆盖 `email`/`smtp` 渠道且内容类型为 `html`/`text/html`/`EMAIL`；`track_token` 仍会写日志，`read_status` 停在 0。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（共 2 处 ConditionalOnProperty） | 支持 | `plugin.account.sms-directory.enable`（`SmsDirectoryPoller` Bean 级，`havingValue="true"` 无 matchIfMissing）、`plugin.account.mail-notify.enable`（`MailNewMessagePoller`，同款无 matchIfMissing，另需 socket-starter），详见下开关表 |
+| HTTP 端点 | 支持 | `/v2/message/**` 模板/渠道/站内消息面（见 §3 端点表） |
+| SPI 提供与消费 | 支持 | `MessagePush` 渠道 SPI（`@Spi` + `META-INF/extensions` 索引）、`SourceSyncer`/`ProviderSource` 模板来源契约（见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.account.sms-directory.enable` | `@ConditionalOnProperty(prefix="plugin.account.sms-directory", name="enable", havingValue="true")`（`SmsDirectoryPoller`，无 matchIfMissing；Boot Bean 层与类内双防御） | 关闭（短信目录轮询不跑） |
+| `plugin.account.mail-notify.enable` | `@ConditionalOnProperty(prefix="plugin.account.mail-notify", name="enable", havingValue="true")`（`MailNewMessagePoller`，无 matchIfMissing；另需 socket-starter 提供推送通道） | 关闭（邮件新消息轮询不跑） |

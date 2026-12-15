@@ -355,3 +355,19 @@ public class DeviceHostApplication {
 - **开关与降级**：`plugin.device.timeseries.engine` 选时序后端；`engine=redis` 而宿主没有 `spring-data-redis` 时，模块用反射加载引擎工厂，缺类降级为「不可用引擎」而不是启动失败；分页 `total=0` 通常是宿主覆盖了 `MybatisPlusInterceptor` 却没放 `PaginationInnerInterceptor`。
 - **Spring Boot 4 兼容**：本模块随父 POM 跑在 Boot 4 线（ORM 用 `mybatis-plus-spring-boot4-starter`，代码基于 `jakarta.*`）；自动装配只走 Boot 2.7+ 的 `AutoConfiguration.imports`，本模块无 `spring.factories`。宿主不要再引 Boot 2/3 线的 `mybatis-plus-boot-starter`，避免自动装配冲突。
 - **能力口径**：`provider/sdk` 下各 `*Apis.java` 只登记官方接口目录，能力是否可用以 `DeviceCapabilityMatrix` 与会话实现为准；仅登记接口不会让能力位从 `todo` 变 `yes`，未标 `yes` 的能力不得对外宣称「已支持」。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 类级无总开关（`AutoConfiguration.imports` 无条件装配）；`plugin.device.timeseries.engine` 为取值选择项（非布尔开关），缺依赖时降级为不可用引擎而非启动失败（见 §9） |
+| HTTP 端点 | 支持 | `/api/device/**` 设备/能力矩阵/凭据面（见 §3 端点表） |
+| SPI 提供（Spi 注解） | 支持 | 设备平台 SDK 门面与各 `Provider` 经 `ServiceProvider` 按平台声明（见 §8 与 device 能力口径） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| （无总开关） | `AutoConfiguration.imports` 登记自动配置，类级无 `@ConditionalOnProperty` | 随宿主装配生效 |
+| `plugin.device.timeseries.engine` | 取值选择（非布尔）：`redis`/内存等后端；`engine=redis` 但缺 `spring-data-redis` 时反射降级为不可用引擎 | 按模块缺省后端；不可用时不阻断启动 |
