@@ -1,4 +1,4 @@
-模块：spring-api-support-common-software-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-common-software-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter｜构建：pom.xml｜最后更新：2026-12-15
 
 ## 1. 模块说明
 
@@ -37,10 +37,11 @@
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~下载摘要校验闭环~~（2026-12-15，证据：mvn 增量 compile EXIT=0（clean 为既有 Lombok 基线失败，不在本轮文件）；194 整批替换 software jar 209689（旧 212233 备份 lib-backup-20261215-075655-sha256，远端 SHA 与本地一致）；真链路任务 159/160 DONE、摘要回填 e22634c9…且二次下载不变；浏览器版本弹窗显示完整 SEG_PASS；主报告 §20.8）
+- ~~软件层批量检查~~（2026-12-15，证据：新增 POST /ms/software/softwares/check-batch + SoftwareBatchCheckRequest，去重保序只查所选集合；194 整批替换 jar 212104（SHA FBBE3F76…031D76，旧 209689 备份 lib-backup-20261215-122016-batchcheck）；直连任务 161 DONE（found=68）；浏览器勾选 360软件宝库+7zip 显示批量检查（2）并真实发出 check-batch，任务 162 DONE（found=19，asyncTaskId=sw-job-162），SEG_PASS；主报告 §20.9）
 
 ## 5. 任务：进行中
 
-- 2026-12-15 软件层批量检查：新增按软件 ID 集合提交一次 check 任务（复用既有提供商检查编排与计划重建），完成后编译、真实链路与浏览器验收。
+- 暂无
 
 
 
