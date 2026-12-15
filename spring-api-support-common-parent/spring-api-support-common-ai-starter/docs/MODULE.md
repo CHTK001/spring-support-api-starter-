@@ -216,14 +216,14 @@
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~P3C 逐文件深度审查修复 UsageLiveStreamHub 常量命名~~（2026-12-14，证据：`flushIntervalMs`→`FLUSH_INTERVAL_MS`、`emitterTimeoutMs`→`EMITTER_TIMEOUT_MS` 本类全部引用同步，旧名 rg 残留 0，编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 - ~~P3C 逐文件深度审查修复 UsageController 裸线程~~（2026-12-14，证据：trigger 改复用本类单线程 `taskExecutor`，与 aggregate/aggregate-all 同口径串行，返回与异常日志不变；编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
+- ~~输入预测草稿续写契约扩展~~（2026-12-15，证据：`InputSuggestRequest.draft`→`AiSessionController#suggestInput`→`SessionInputSuggestService.suggest(sessionId, model, draft)`；空草稿整句预测、非空续写提示词 `CONTINUATION_PROMPT` 并剥草稿回声；Obscura 聚焦终验 13/13（`probe-ghost.mjs`：整句/两条续写均非空、尾随幽灵可见、Tab 采纳、send/stop/enqueue 三态切换、清理回读归零），194 日志 `[InputSuggest]` 原始输出与清洗后一致非空）
+- ~~输入预测直连修复~~（2026-12-15，证据：短调用标 `usageSource="service"` 走直连上游，不再被 `maybeWrapAgent` 包成 Agent 整段失败；部署后聚焦终验整句与续写均返回非空（`帮我写一段自我介绍吧` / `项目进度汇报，收件人是部门经理，语气正式一些。`））
+- ~~输入预测续写清洗修复~~（2026-12-15，证据：续写专用 `sanitizeContinuation` 整段压行、剥草稿回声、再取首个非空段，不再被整句 `sanitize` 第一行误杀；`[InputSuggest] 续写清洗分步` INFO 日志可区分 rawLen/afterEchoLen/cleaned，聚焦终验续写两例均非空）
 
 ## 5. 任务：进行中
 
 - 供应商上游门户登录 U6 后端兜底上线验证（2026-12-14 开始；autoCandidateKinds 已补 custom 兜底并字节码级验证，待 8787 新布局部署后复跑 U6；阻塞：194 部署仍为旧契约）
 - 统一策略中心 AI 审查适配（2026-12-14 开始）：`AiModerationPolicyModule` 已注册且 `moderations` 端点已接开关/模型读取（关闭时直回未命中、仍走原鉴权与模型范围）；待编译与真实链路复验（阻塞：heavy 编译槽位）
-- 输入预测草稿续写契约扩展（2026-12-15 开始）：`InputSuggestRequest` 加 `draft`，`AiSessionController#suggestInput` 透传到 `SessionInputSuggestService.suggest(sessionId, model, draft)`；空草稿走原整句预测，非空走续写提示词 `CONTINUATION_PROMPT` 并剥模型回声（草稿全文/尾部 20 字）；下一步：模块编译 + 前端浏览器复验（阻塞：8787/Obscura 同命令窗口）
-- 输入预测直连修复（2026-12-15 开始）：预测短调用此前未标 `usageSource=service`，被 `maybeWrapAgent` 包成 Agent 后整段失败只回「模型没有给出可用的预测」；改为显式直连上游模型，不进会话工作间/Agent 运行时；下一步：模块编译 + 部署 8787 + 浏览器复验幽灵文本
-- 输入预测续写清洗修复（2026-12-15 开始）：续写先走整句 `sanitize` 只取第一行，模型回「草稿原文+续写」时续写段在第二行被整行丢弃，只剩草稿回声再被 `stripDraftEcho` 剥空；改为续写专用清洗（整段压行、剥草稿回声、再取首个非空段），并加 debug 日志区分原始输出/清洗后/剥回声后；下一步：模块编译 + 部署 8787 + 浏览器复验幽灵文本
 
 ## 6. 任务：未完成
 
