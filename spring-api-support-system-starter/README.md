@@ -166,3 +166,19 @@ flowchart TD
 
 1. **`/v2/job/**` 返回 404？** 端点只在 `plugin.job.manage.enable=true` 时注册；本宿主 `application.yml` 已置 `true`，若被 profile 覆盖为 `false`，端点就不存在。
 2. **Socket.IO 连接被拒？** `plugin.socket.auth-factory` 校验 `x-oauth-token` / Bearer / `token` 参数，无有效令牌的握手会被拒绝；HTTPS 反代场景还需设置 `plugin.socket.public-url`。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（共 1 处 ConditionalOnProperty） | 支持 | `plugin.system.server.enable`（`SystemApplication` 类级，`havingValue="true"` + `matchIfMissing=true`，字段缺省 true，详见下开关表） |
+| HTTP 端点 | 支持（聚合装配） | 系统管理面由 `common-system` 等聚合模块注册（见 §4 Bean 矩阵）；`plugin.job.manage.enable=true` 时另有 `/v2/job/**` 治理端点 |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3）；`JobAlarmNotifier` 等扩展点为 Spring Bean/SPI 契约（见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.system.server.enable` | `@ConditionalOnProperty(prefix="plugin.system.server", name="enable", havingValue="true", matchIfMissing=true)`（`SystemApplication` 类级总开关；`SystemProperties.enable` 字段缺省 true） | 开启（不配置即装配平台端宿主） |
+| `plugin.job.manage.enable` | `@ConditionalOnProperty(prefix="plugin.job", name="manage.enable", havingValue="true")`（job 治理 Bean 级，无 matchIfMissing + Servlet Web 双条件；本宿主 yml 已置 true） | 关闭（无 `/v2/job/**` 治理端点） |

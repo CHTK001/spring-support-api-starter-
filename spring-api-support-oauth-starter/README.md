@@ -238,3 +238,22 @@ Profile 差异：`dev`（MySQL/Redis 本机，四协议全开）、`local`（MyS
 2. **端口冲突/不生效**：Servlet 固定走 `server.port=19181`；多协议端口以 `plugin.oauth.protocol-server.protocols[]` 为准（dev 为 19180/19182/19185/19186）。`plugin.oauth.server.armeria-port` 已废弃，配置它不会启动任何服务。
 3. **Redis 不可用时表现**：默认 `token-management=redis`，令牌读写、在线数、限流都依赖 Redis；`oauthServerHealth` 会转 DOWN，登录/校验失败。本地可先用 `h2` profile 起服务，但令牌能力仍需 Redis。
 4. **认证服务器上 `/login` 被客户端过滤器拦截**：正常情况下 `SsoServer` 标记类会让 `oauth-client-starter` 的 `AuthFilter` 在服务端自动跳过；若自行裁剪打包丢掉该类，会出现二次拦截，保留该类即可。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（共 3 处核心 ConditionalOnProperty） | 支持 | `plugin.oauth.server.security.enabled`（安全配置类级，matchIfMissing；子项 headers/rate-limit/admin/csrf/session-fixation 同款）、`plugin.oauth.server.tokenManagement=redis`（取值门控，缺省 redis）、`plugin.oauth.server.jwt.jwks-enabled`（JWKS 端点 Bean 级，无 matchIfMissing），详见下开关表 |
+| HTTP 端点 | 支持 | `/oauth/login`、`/oauth/verify` 等认证面（`AuthApplication` 扫描 `com.chua.starter.oauth.sso` 装配，见 §6） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3）；协议处理器等扩展点为 Spring Bean 契约（见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.oauth.server.security.enabled` | `@ConditionalOnProperty(prefix="plugin.oauth.server.security", name="enabled", havingValue="true", matchIfMissing=true)`（`OauthSecurityConfiguration` 类级） | 开启（安全配置缺省装配） |
+| `plugin.oauth.server.security.{headers,rate-limit,admin,csrf,session-fixation}.enabled` | 同类五 Bean 级同款 matchIfMissing（与上一行同真才逐项生效） | 开启（各自缺省视为真） |
+| `plugin.oauth.server.tokenManagement` | `@ConditionalOnProperty(prefix="plugin.oauth.server", name={"tokenManagement","token-management"}, havingValue="redis", matchIfMissing=true)`（`EnableRedisTokenManagerConfiguration`，取值开关非布尔） | `redis`（缺省启用 Redis 令牌管理；仍需 Redis 可用，见 FAQ 3） |
+| `plugin.oauth.server.jwt.jwks-enabled` | `@ConditionalOnProperty(name="plugin.oauth.server.jwt.jwks-enabled", havingValue="true")`（`JwksController` Bean 级，无 matchIfMissing） | 关闭（不暴露 JWKS 端点） |
+| `plugin.auth.server.trace.enabled` | `@ConditionalOnProperty(name="plugin.auth.server.trace.enabled", havingValue="true", matchIfMissing=true)`（`OAuthTraceConfiguration` 链路日志配置） | 开启 |

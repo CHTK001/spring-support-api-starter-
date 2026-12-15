@@ -199,3 +199,20 @@ Maven 坐标：
 2. **启动失败提示缺少 sse SPI 实现**：socket 插件协议默认 `sse`，本模块只引入 socket-io 实现；保持 `application.yml` 中 `plugin.socket.protocol: socketio` 即可。
 3. **租户端连不上平台端 / 收不到同步**：核对 `plugin.mybatis-plus.tenant.client.protocol/server-host/server-port`（默认 `websocket` + `localhost:19380`）与平台端 `plugin.mybatis-plus.tenant.server.host/port/protocol` 一致；开启签名时两侧 `sync-sign-secret` 必须相同。
 4. **旧版配置失效**：旧 README 中的 `plugin.mybatis-plus.tenant.sync-protocol.*`（rsocket、19280 端口）已不存在，现行键为 `plugin.mybatis-plus.tenant.client.*`（websocket、19380）；`plugin.mybatis-plus.tenant.enable` 也只是历史遗留键，不参与属性绑定。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 无本壳总开关；租户能力按 `plugin.mybatis-plus.tenant` 的 server/client 两面门控装配（client 缺省关、server 缺省关，见下开关表；本壳 yml 按客户端模式部署） |
+| HTTP 端点 | 支持（聚合装配） | 租户端面由 common-tenant/common-system 注册（`/tenant/api` 下，见 §6） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3）；`TenantDataSyncProvider`/`SyncMessageHandler` 为 Spring Bean/SPI 契约（见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.mybatis-plus.tenant.server.enable` | `TenantProperties.ServerConfig.enable` 字段门控（缺省 false；开启才装配平台端管理接口与切库过滤器） | 关闭（非平台端角色） |
+| `plugin.mybatis-plus.tenant.client.enable` | `TenantProperties.ClientConfig.enable` 字段门控（缺省 false；本壳按客户端模式开启同步） | 关闭（无租户同步客户端） |
+| `plugin.socket.protocol` | 部署选择项（`socketio`/`sse` 等协议实现须与已引入实现匹配，见 FAQ 2） | 按 yml 现行 `socketio`（本壳只引 socket-io 实现） |

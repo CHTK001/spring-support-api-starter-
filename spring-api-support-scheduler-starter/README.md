@@ -219,3 +219,21 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 1. **任务一直不跑（且无报错）**：先查 `plugin.job.cluster.group` 是否为 `collect-flow`——Leader 单秒扫描只捞该分组的 `sys_job` 行；再确认采集与调度两个节点连的是同一个库，分库后调度端永远扫不到流程。
 2. **`SCHEDULER` 角色抢到租约后任务静默丢弃**：`SCHEDULER` 只下发不执行，且下发命令不带脚本正文；同组内必须有 `SINGLE` 或已连上的 `EXECUTOR`，只有 `SCHEDULER` 时到期任务既不执行也不报错。
 3. **启动报 `CacheManager … required a single bean, but 10 were found`**：本机不跑 Redis 时必须显式声明 `plugin.cache.levels: [caffeine]`（见 `application-mysql.yml`），否则容器里存在多个无 `@Primary` 的 CacheManager，按类型注入即失败。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 无本壳总开关；聚合链路按 job/collect 各自门控装配：`plugin.collect.enable`（总开关，matchIfMissing）、`plugin.job.enable/role`（enable matchIfMissing、role SINGLE 缺省分流）、`plugin.job.manage.enable`（治理端点无 matchIfMissing），详见下开关表 |
+| HTTP 端点 | 支持（聚合装配） | `/v2/collect/**`（collect-starter 控制器）与 `/v2/job/**`（job 治理面，本壳 `plugin.job.manage.enable=true` 已开） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.collect.enable` | `@ConditionalOnProperty(prefix="plugin.collect", name="enable", havingValue="true", matchIfMissing=true)`（collect 总装配 + 全部控制器，与 parent collect 模块同口径） | 开启（不配置即整套装配） |
+| `plugin.job.enable` | `@ConditionalOnProperty(prefix="plugin.job", name="enable", havingValue="true", matchIfMissing=true)`（job 类级总开关） | 开启 |
+| `plugin.job.role` | 按值分流：`SCHEDULER`/`EXECUTOR` 无 matchIfMissing，`SINGLE` 带 `matchIfMissing=true`（本壳 yml 显式 `SINGLE` 单机自调度+自执行） | `SINGLE` |
+| `plugin.job.manage.enable` | `@ConditionalOnProperty(prefix="plugin.job", name="manage.enable", havingValue="true")`（治理服务与控制器两 Bean，无 matchIfMissing + Servlet Web 双条件；本壳 yml 已置 true） | 关闭（无 `/v2/job/**` 治理端点） |
