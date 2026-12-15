@@ -51,16 +51,26 @@ public class SecondFactorSettingInitializer implements ApplicationRunner {
                         .last("limit 1")
         );
         if (existed != null) {
+            boolean changed = false;
             if (existed.getSysSettingInSystem() != null && existed.getSysSettingInSystem() == 1) {
                 existed.setSysSettingInSystem(0);
+                changed = true;
+            }
+            // 存量行可能只有名字没有 code：总闸按 code 匹配，缺 code 会让开关永久失效
+            if (existed.getSysSettingCode() == null || existed.getSysSettingCode().isBlank()) {
+                existed.setSysSettingCode(SETTING_CODE);
+                changed = true;
+            }
+            if (changed) {
                 sysSettingService.updateById(existed);
                 clearCache();
-                log.info("[SecondFactor] setting repaired to editable: {}", SETTING_NAME);
+                log.info("[SecondFactor] setting repaired: {} code={}", SETTING_NAME, SETTING_CODE);
             }
             return;
         }
         SysSetting setting = new SysSetting();
         setting.setSysSettingName(SETTING_NAME);
+        setting.setSysSettingCode(SETTING_CODE);
         setting.setSysSettingGroup(GROUP_CONFIG);
         setting.setSysSettingValue("false");
         setting.setSysSettingRemark("二次验证全局总闸（默认关闭；关闭时全部放行）");
