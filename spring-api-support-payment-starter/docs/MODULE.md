@@ -25,6 +25,7 @@
 
 ## 4. 任务：已完成
 
+- ~~README 从无到有补齐（部署壳口径：19127、聚合四模块、鉴权定版与薄包形态、端点来源）~~（2026-12-15，证据：新建 README.md 与本模块矩阵同步，BOM=False/FFFD=False）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 
 ## 5. 任务：进行中
