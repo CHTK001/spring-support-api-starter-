@@ -71,6 +71,13 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-socket-sse-starter</artifactId>
         </dependency>
+
+        <!-- MySQL 引擎 SPI（Engine.create("mysql")）：历史存储按数据库产品名选引擎，
+             MariaDB 无独立引擎别名、经 mysql 兜底；缺它时 deltaLake 历史装配直接启动失败 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-mysql-starter</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

@@ -1,4 +1,4 @@
-模块：spring-api-support-tenanted-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-tenanted-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-tenanted-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-tenanted-starter｜构建：pom.xml｜最后更新：2026-12-15
 
 ## 1. 模块说明
 
@@ -24,10 +24,11 @@
 ## 4. 任务：已完成
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~GraalVM Native AOT 适配：宿主删除通配 @MapperScan，改由各业务模块自扫（含 system/message 全限定名），并移除 SpringDoc Querydsl 定义以避开已移除的 TypeInformation 内省~~（2026-12-15，证据：aot38 BUILD SUCCESS，日志两条移除记录；依赖树恢复 swagger-models-jakarta/springdoc-common 传递）
 
 ## 5. 任务：进行中
 
-- GraalVM Native AOT 适配：收窄宿主 MapperScan 至租户专属包，避免与模块级扫描重名冲突（2026-12-15 开始，下一步：process-aot 验证）
+- 暂无
 
 ## 6. 任务：未完成
 

@@ -56,9 +56,7 @@
         <easy-captcha.version>1.6.2</easy-captcha.version>
         <oshi.version>6.8.0</oshi.version>
         <lombok.version>1.18.48</lombok.version>
-        <!-- WxJava 微信支付 SDK：支付模块 tenpay 渠道 SPI 实现（WxPayService） -->
-        <weixin.java.pay.version>4.8.7.B</weixin.java.pay.version>
-        <!-- Commons IO：weixin-java-common 传递 2.14.0，本仓与 parent/utils 仓统一钉到 2.22.0 -->
+        <!-- Commons IO：本仓与 parent/utils 仓统一钉到 2.22.0 -->
         <commons.io.version>2.22.0</commons.io.version>
         <caffeine.version>3.3.0</caffeine.version>
         <maven.compiler.proc>full</maven.compiler.proc>
@@ -602,13 +600,7 @@
                 <artifactId>oshi-core</artifactId>
                 <version>${oshi.version}</version>
             </dependency>
-            <!-- WxJava 微信支付：tenpay 渠道 SPI 实现的唯一 SDK 来源 -->
-            <dependency>
-                <groupId>com.github.binarywang</groupId>
-                <artifactId>weixin-java-pay</artifactId>
-                <version>${weixin.java.pay.version}</version>
-            </dependency>
-            <!-- Commons IO：统一 weixin-java-common 传递的 2.14.0，与 parent/utils 仓同版本 -->
+            <!-- Commons IO：与 parent/utils 仓同版本 -->
             <dependency>
                 <groupId>commons-io</groupId>
                 <artifactId>commons-io</artifactId>

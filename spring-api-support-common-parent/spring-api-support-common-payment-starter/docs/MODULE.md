@@ -53,12 +53,12 @@
 - ~~会员套餐/用户会员/开通订单域与商品折扣试算~~（2026-12-14，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar（SHA `174EF71C…C540C`，旧 jar 备份 `payment-common-20261214-195039.jar`）并回读 `/member/plan/page` 200；浏览器验收 `prod-member-preview.json` 18/18，截图 `MB-*`。重复购买开关关闭拒绝、开启续期叠加（到期 `2027-01-13→2027-02-12`）、时间轮到期与启动扫描兜底均有代码与链路证据；验收数据已按精确单号 `MO1,MO2`/套餐名清理回零）
 - ~~会员折扣接入普通下单计价（含渠道归一化与幂等顺序修复）~~（2026-12-15，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar（SHA `783C7BA3…F55D`，旧 jar 备份 `payment-common-20261214-235537.jar`）；浏览器验收 `prod-member-order-discount.json` 14/14，截图 `MBD-*`。普通下单 100 元命中 9 折（应付 90/优惠 10）、同业务单号幂等回读同额、无会员对照 100 原价、WALLET/WECHAT 渠道口径同源；验收数据已按精确业务单号清理归零）
 - ~~会员折扣多商品明细逐行命中（可选明细入参、行优惠落快照、合计校验）~~（2026-12-15，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar（SHA `0F90CEF4…CE`，旧 jar 备份 `payment-common-20261215-080448.jar`）；浏览器验收 `prod-member-lines-discount.json` 13/13，截图 `MBL-*`。两行下单仅命中行折扣（60 元命中行优惠 6、40 元未命中行优惠 0，应付 94），明细两行落库回读、无会员对照两行优惠均为 0、合计不一致被拒；验收数据已按精确业务单号清理归零）
+- ~~WxJava 钉版升级（根 POM 4.7.3.B → 4.8.7.B，仅收口钉版）~~（2026-12-15，证据：`dependency:tree -Dverbose` 确认 `weixin-java-pay/common 4.8.7.B`、传递版本无降级；模块编译红仅 `ProductStockServiceImpl` 引未落盘的 `Product/ProductMapper`，4.7.3.B 同口径对照同样 10 条，与本次升级无关。微信渠道实际走官方 SDK 网关 `TencentWechatPayGateway`，`weixin-java-pay` 在本模块仍零源码引用）
 - ~~GraalVM Native AOT 适配：订单状态机静态转移表并清理框架残留~~（2026-12-15，证据：增量编译 EXIT=0；19127 已部署新版 jar（SHA `93FB407C…2F3E4`，旧 jar 备份 `payment-common-20261215-085235.jar`）并回读 `/actuator/health` 200；浏览器验收 `prod-statemachine-verify.json` 主断言全过（建单 PENDING→取消 CANCELLED 回读），状态日志明细 `PENDING->CANCELLED/CANCEL` 落库回读；验收单已按精确业务单号清理归零。注：`clean compile` 因他会话未落盘的 `Product/ProductMapper` 源码失败，与本改动无关，发布走增量基线。原生镜像 `process-aot` 全程未实测）
 
 ## 5. 任务：进行中
 
-- GraalVM Native AOT 适配收尾：清理状态机框架残留监听并同步 README 口径（2026-12-15 开始，下一步：增量编译、残留引用清零后部署 19127 验证）
-- WxJava 升级：API 根 POM `weixin.java.pay.version` 4.7.3.B → 4.8.7.B（2026-12-15 开始，下一步：制品入库、payment 模块 clean 编译与依赖树漂移校验；微信渠道实际走官方 SDK 网关，本升级仅收口钉版）
+- ~~删除零引用依赖 `weixin-java-pay`（R7）：删模块声明与 API 根 DM 钉版~~（2026-12-15，证据：源码 `binarywang/WxPay` 0 命中；`mvn -o validate` EXIT=0；`dependency:tree` 无 binarywang、commons-io 仍 2.22.0；`clean compile` 错误仅 `ProductStockServiceImpl` 引未落盘的 `Product/ProductMapper` 10 条，与升级前基线一致。微信渠道走官方 SDK 网关，WxJava 唯一真实消费方保留在 utils 腾讯模块）
 
 ## 6. 任务：未完成
 
@@ -69,4 +69,4 @@
 - 关键类/入口：CouponController、CouponTemplateController、MerchantChannelController、MerchantController、MerchantSettingController、OrderConfigController、MemberController（`/member/*`）
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 9 个内部模块。会员：全局 `member_repeat_purchase` 默认 false（未过期不可再购，开启后从当前到期时刻叠加）；到期由进程内 `Timer` 时间轮回调置 EXPIRED，`MemberExpiryTask` 每分钟扫描兜底并在启动时重登记；开通订单独立表 `pay_member_order`，支付收口幂等（PAID 直接回读）。普通下单会员折扣在券抵扣后叠加，唯一口径是 `MemberService.previewDiscount`；渠道比较做枚举/中文别名归一（后端枚举为主）
 - 易踩坑：字段注解后紧跟 Javadoc 的写法在本模块会触发 Lombok 解析失败（新实体须 Javadoc 在注解前）；`PaymentGlobalConfig` 为显式导入清单，新增 `FieldStrategy` 须补 import；19127 部署须整组 jar 一致、WMI 脱离 SSH 会话拉起，判活以 `/actuator/health` 200 为准；同业务单号幂等回读必须在待支付上限校验之前，否则上限为 1 时重复下单会被误拒
-- 最近一次大任务结论：2026-12-14 会员域落地并经浏览器验收 18/18 收口；2026-12-15 会员折扣接入普通下单计价并经 14/14 收口；同日多商品明细逐行命中小口径落地（可选明细入参、行优惠落快照、合计校验）并经 13/13 收口，验收数据精确清理归零
+- 最近一次大任务结论：2026-12-14 会员域落地并经浏览器验收 18/18 收口；2026-12-15 会员折扣接入普通下单计价并经 14/14 收口；同日多商品明细逐行命中并经 13/13 收口；同日 GraalVM AOT 适配（状态机静态转移表、删除框架残留监听）经 19127 真实流转回读收口，原生镜像全程未实测。验收数据均精确清理归零

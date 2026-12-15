@@ -7985,5 +7985,25 @@
                 "name":  "<init>"
             }
         ]
+    },
+    {
+        "name":  "com.chua.common.support.network.discovery.DefaultServiceDiscovery",
+        "methods":  [
+            {
+                "name":  "<init>"
+            }
+        ]
+    },
+    {
+        "name":  "com.chua.starter.discovery.support.service.DiscoveryService",
+        "methods":  [
+            {
+                "name":  "<init>",
+                "parameterTypes":  [
+                    "com.chua.common.support.network.discovery.ServiceDiscovery",
+                    "java.util.Map"
+                ]
+            }
+        ]
     }
 ]

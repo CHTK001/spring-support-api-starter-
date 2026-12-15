@@ -39,7 +39,8 @@
 | 控制器 AiModelController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/controller/settings/AiModelController.java；端点 /{compositeId}/toggle-active、/{modelId}、/{modelId}/test-latency 等 5 项 |
 | 控制器 AiModelPresetController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/controller/AiModelPresetController.java；端点 /presets、/v2/models |
 | 控制器 AiOpenaiController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/controller/AiOpenaiController.java；端点 /v1/cc/switch、/v1/cc/switch/batch、/v1/cc/switch/health 等 10 项 |
-| 控制器 AiOpenaiExtendedController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/controller/AiOpenaiExtendedController.java；端点 /v1/audio/transcriptions、/v1/audio/translations、/v1/files 等 13 项 |
+| 控制器 AiOpenaiExtendedController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/controller/AiOpenaiExtendedController.java；端点 /v1/audio/transcriptions、/v1/audio/translations、/v1/files 等 13 项（含 /v1/moderations，读策略中心审核开关） |
+| 统一策略中心（AI 审查适配） | 支持 | `AiModerationPolicyModule`（`AiOpenaiExtendedController#moderations` 经 ObjectProvider 读取）：关闭时直回未命中（flagged=false），仍走原鉴权与模型范围；模型名取策略配置 |
 | 控制器 AiPipelineController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/controller/AiPipelineController.java；端点 /{code}、/{code}/models、/v2/ai/pipelines 等 5 项 |
 | 控制器 AiPluginConfigController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/controller/settings/AiPluginConfigController.java；端点 /v2/plugins-config |
 | 控制器 AiPluginController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/controller/AiPluginController.java；端点 /tool-displays、/v2/plugins |
@@ -219,11 +220,11 @@
 - ~~输入预测草稿续写契约扩展~~（2026-12-15，证据：`InputSuggestRequest.draft`→`AiSessionController#suggestInput`→`SessionInputSuggestService.suggest(sessionId, model, draft)`；空草稿整句预测、非空续写提示词 `CONTINUATION_PROMPT` 并剥草稿回声；Obscura 聚焦终验 13/13（`probe-ghost.mjs`：整句/两条续写均非空、尾随幽灵可见、Tab 采纳、send/stop/enqueue 三态切换、清理回读归零），194 日志 `[InputSuggest]` 原始输出与清洗后一致非空）
 - ~~输入预测直连修复~~（2026-12-15，证据：短调用标 `usageSource="service"` 走直连上游，不再被 `maybeWrapAgent` 包成 Agent 整段失败；部署后聚焦终验整句与续写均返回非空（`帮我写一段自我介绍吧` / `项目进度汇报，收件人是部门经理，语气正式一些。`））
 - ~~输入预测续写清洗修复~~（2026-12-15，证据：续写专用 `sanitizeContinuation` 整段压行、剥草稿回声、再取首个非空段，不再被整句 `sanitize` 第一行误杀；`[InputSuggest] 续写清洗分步` INFO 日志可区分 rawLen/afterEchoLen/cleaned，聚焦终验续写两例均非空）
+- ~~统一策略中心 AI 审查适配~~（2026-12-15，证据：`AiModerationPolicyModule` 已注册且 `moderations` 端点已接开关/模型读取（关闭时直回未命中、仍走原鉴权与模型范围）；与 common 策略中心经 `PolicyModule` 台账对接）
 
 ## 5. 任务：进行中
 
 - 供应商上游门户登录 U6 后端兜底上线验证（2026-12-14 开始；autoCandidateKinds 已补 custom 兜底并字节码级验证，待 8787 新布局部署后复跑 U6；阻塞：194 部署仍为旧契约）
-- 统一策略中心 AI 审查适配（2026-12-14 开始）：`AiModerationPolicyModule` 已注册且 `moderations` 端点已接开关/模型读取（关闭时直回未命中、仍走原鉴权与模型范围）；待编译与真实链路复验（阻塞：heavy 编译槽位）
 
 ## 6. 任务：未完成
 

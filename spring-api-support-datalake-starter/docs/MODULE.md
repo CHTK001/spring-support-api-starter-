@@ -1,4 +1,4 @@
-模块：spring-api-support-datalake-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-datalake-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-datalake-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-datalake-starter｜构建：pom.xml｜最后更新：2026-12-15
 
 ## 1. 模块说明
 
@@ -24,10 +24,11 @@
 ## 4. 任务：已完成
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~GraalVM Native 冒烟通过（补齐 DynamicDataSource/DefaultServiceDiscovery/DiscoveryService 反射 + CharsetConstant 惰性委派）~~（2026-12-15，证据：第七次 native 重建 BUILD SUCCESS，本地冒烟 LISTEN_AFTER_S=3、`/v2/datalake/stats` 200、WS_MB=127；actuator/health 404 为未暴露端点，与 Native 无关）
 
 ## 5. 任务：进行中
 
-- GraalVM Native 冒烟收口：补 `DynamicDataSource` 反射登记后重建并复测 18197（2026-12-15 开始，首次冒烟因 `MissingReflectionRegistrationError` 退出）
+- GraalVM 194 试点切换阻塞：2026-12-15 实测 172.16.9.194 的 22/18196 均不可达（SSH 超时、curl 000），`D:\datalake\native` 目录已就绪但 exe+dll 尚未上传；通道恢复后按 cutover 脚本（先备份 `start-datalake.ps1`，失败回滚 JVM）执行并探活 `/v2/datalake/stats`
 
 ## 6. 任务：未完成
 
