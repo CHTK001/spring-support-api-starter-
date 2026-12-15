@@ -21,3 +21,9 @@ plugin:
     data:
       scope:
         enable: false
+# Geo 瓦片代理（天地图 tk 只在服务端，前端 URL 不拼 tk；代理供本机出口受限时经本地代理回源）
+geo:
+  tianditu-token: ${GEO_TIANDITU_TOKEN:}
+  proxy:
+    enabled: ${GEO_PROXY_ENABLED:false}
+    url: ${GEO_PROXY_URL:}

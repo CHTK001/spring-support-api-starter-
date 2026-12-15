@@ -20,6 +20,7 @@ import com.chua.payment.support.service.WalletAccountService;
 import com.chua.payment.support.vo.QrCodeResult;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -44,7 +45,7 @@ public class PaymentChannelBridge {
     private final PaymentQrCodeProperties qrCodeProperties;
 
     public PaymentChannelBridge(ObjectMapper objectMapper,
-                                com.chua.payment.support.service.MerchantChannelService merchantChannelService,
+                                @Lazy com.chua.payment.support.service.MerchantChannelService merchantChannelService,
                                 WalletAccountService walletAccountService,
                                 WalletQrToken walletQrToken,
                                 PaymentQrCodeProperties qrCodeProperties) {

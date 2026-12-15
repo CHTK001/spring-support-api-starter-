@@ -17,6 +17,13 @@
   </properties>
 
   <dependencies>
+    <!-- Web 容器运行时：collect 的 StaticResourceMimeConfiguration 签名直接引用
+         WebServerFactoryCustomizer/TomcatServletWebServerFactory，部署壳必须提供；
+         Boot 4 的 starter-web 只是聚合门面，tomcat 实现随之进入运行时。 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
     <!-- 健康检查运行时：部署壳显式提供 -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
