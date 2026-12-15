@@ -1103,6 +1103,45 @@ public class ServerNodeRegistry {
         applyLong(setting::setResponseTimeout, config, "responseTimeout");
         applyBoolean(setting::setGzipEnabled, config, "gzipEnabled");
         applyBoolean(setting::setReactor, config, "reactor");
+        applyInt(setting::setWorkerThreads, config, "workerThreads");
+        applyInt(setting::setEventLoops, config, "eventLoops");
+        applyInt(setting::setBossThreads, config, "bossThreads");
+        applyInt(setting::setSoRcvBuf, config, "soRcvBuf");
+        applyInt(setting::setSoSndBuf, config, "soSndBuf");
+        applyInt(setting::setBufferSize, config, "bufferSize");
+    }
+
+    /**
+     * 解析后的线程/缓冲回显（只读）：按节点 config 走与运行态相同的
+     * {@link #buildSetting} + {@code resolve*} 统一解析，再逐项标注是否显式配置。
+     *
+     * <p>来源标记口径：config 里有&lt;非空&gt;同名键即显式；解析值恒为运行态真实消费值
+     * （{@code resolveEventLoops/resolveWorkerThreads/resolveBossThreads} 与
+     * {@code resolveSoRcvBuf/resolveSoSndBuf}，socket 缓冲回落协议下限与框架实现同口径）。</p>
+     *
+     * @param node   节点定义
+     * @param config 已解析的节点配置
+     * @return 回显映射，恒非空
+     */
+    public java.util.Map<String, Object> resolvedSettingOf(MsServerNode node, java.util.Map<String, Object> config) {
+        ServerNodeProtocol protocol = ServerNodeProtocol.of(node.getProtocol());
+        ServerSetting setting = buildSetting(node, protocol, config == null ? java.util.Map.of() : config);
+        java.util.LinkedHashMap<String, Object> state = new java.util.LinkedHashMap<>();
+        int floor = Math.max(setting.getBufferSize(), 16384);
+        putResolved(state, config, "eventLoops", setting.resolveEventLoops());
+        putResolved(state, config, "workerThreads", setting.resolveWorkerThreads());
+        putResolved(state, config, "bossThreads", setting.resolveBossThreads());
+        putResolved(state, config, "soRcvBuf", setting.resolveSoRcvBuf(floor));
+        putResolved(state, config, "soSndBuf", setting.resolveSoSndBuf(floor));
+        putResolved(state, config, "bufferSize", setting.getBufferSize());
+        return state;
+    }
+
+    private static void putResolved(java.util.LinkedHashMap<String, Object> state,
+                                    java.util.Map<String, Object> config, String key, Object value) {
+        state.put(key, value);
+        Object raw = config == null ? null : config.get(key);
+        state.put(key + "Explicit", raw != null && !String.valueOf(raw).isBlank());
     }
 
     /**

@@ -1210,7 +1210,8 @@ public class ServerManageServiceImpl implements ServerManageService {
                 runtime == null ? null : runtime.getError(),
                 runtime == null ? null : runtime.getServerUrl(),
                 serialStateOf(node, config, runtime),
-                runtimeMetricsOf(runtime));
+                runtimeMetricsOf(runtime),
+                nodeRegistry.resolvedSettingOf(node, config));
     }
 
     /**
