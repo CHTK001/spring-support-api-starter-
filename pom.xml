@@ -1408,6 +1408,9 @@
                                          必须 build-time 初始化，否则分析阶段报 UnsupportedFeatureException。 -->
                                     <buildArg>--initialize-at-build-time=org.apache.sshd.common.file.root.RootedFileSystemProvider</buildArg>
                                     <buildArg>--initialize-at-build-time=org.apache.sshd.sftp.client.fs.SftpFileSystemProviderFacade</buildArg>
+                                    <!-- Logback 是默认日志后端：build-time 初始化过的类会持有它的 Logger 静态字段，
+                                         官方 native 口径要求整包 build-time 初始化，否则分析阶段报 image heap 冲突。 -->
+                                    <buildArg>--initialize-at-build-time=ch.qos.logback</buildArg>
                                 </buildArgs>
                             </configuration>
                         </plugin>

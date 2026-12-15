@@ -106,6 +106,15 @@ public class SessionNextTaskService {
     private static final int DETAIL_LIMIT = 120;
 
     /**
+     * 联想调用的输出预算（token）。
+     *
+     * <p>推理型模型（deepseek/moss 等）的 reasoning 会先吃掉预算：预算太小或未设置时，
+     * 上游只回 reasoning、content 为空，联想就会被判成「模型没有给出可执行的下一步任务」，
+     * 面板永远不出现。这里给足一次 JSON 数组 + 少量思考的预算。</p>
+     */
+    private static final int MAX_TOKENS = 1024;
+
+    /**
      * 会话映射
      */
     private final SysAiSessionMapper sessionMapper;
@@ -274,6 +283,7 @@ public class SessionNextTaskService {
             AiChatRequest request = new AiChatRequest();
             request.setModel(model);
             request.setStream(false);
+            request.setMaxTokens(MAX_TOKENS);
             request.setSystemPrompt(systemPrompt(max));
             request.setMessages(List.of(Map.of("role", "user", "content",
                     "以下是本次会话的最近对话：\n\n" + transcript + "\n\n请给出接下来最值得做的任务。")));
