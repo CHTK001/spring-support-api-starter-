@@ -283,6 +283,9 @@ public class SessionNextTaskService {
             AiChatRequest request = new AiChatRequest();
             request.setModel(model);
             request.setStream(false);
+            // 直连上游：联想与预测同属短调用，不进会话 Agent 运行时（无 sessionId 时 Agent 必失败，
+            // 实测日志为「AgentChatClient 同步调用 Agent 失败: 输入为空」）。标 service 让 maybeWrapAgent 直通。
+            request.setUsageSource("service");
             request.setMaxTokens(MAX_TOKENS);
             request.setSystemPrompt(systemPrompt(max));
             request.setMessages(List.of(Map.of("role", "user", "content",
