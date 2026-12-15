@@ -33,6 +33,7 @@
 ## 4. 任务：已完成
 
 - ~~补齐签到等级后端闭环~~（2026-12-14，证据：`mvn -o -q clean compile -DskipTests -pl spring-api-support-common-signin-starter -am` EXIT=0；新增等级 DTO/实体/Mapper/服务与 V1.1 两文件制 DDL）
+- ~~README 尾部能力矩阵与开关小节补齐（无装配门控 + 推送协议与等级展示口径）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~签到配置审计表与同事务写入~~（2026-12-14，证据：`sign_in_config_audit` 并入 V1.1 DDL；`SignInLevelService.writeAudit` 在等级配置/积分规则保存同事务落修改人+前后快照；194 直连同值保存后回读审计行 2 条（`LEVEL_CONFIG`/`POINTS_RULE`，操作人 `admin`））
 - ~~前端签到三态、积分明细、日历翻月与管理页逐条保存~~（2026-12-14，证据：定向 `vue-tsc` 签到文件无新增错误；浏览器链路未实测）
 - ~~积分流水分页端点与下一里程碑快照~~（2026-12-14，证据：`SignInPointsService.pagePointsRecords` + `/signin/points-page/{userId}`；`SignInLevelDTO.nextStreak*`；后端编译 EXIT=0）

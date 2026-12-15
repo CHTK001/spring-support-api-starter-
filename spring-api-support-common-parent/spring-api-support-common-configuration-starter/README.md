@@ -189,3 +189,18 @@ Maven 坐标（父 POM `spring-api-support-common-parent`，版本随体系 `4.0
 
 **Q4：Controller 返回 Mono/Flux 不生效或被同步执行？**
 需同时满足 reactor-core 在 classpath 且当前是 Servlet Web 应用（`@ConditionalOnClass(Mono)` + `@ConditionalOnWebApplication(SERVLET)`）；异步超时由 `spring.reactive.async-timeout` 控制，默认 30000 毫秒。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 无总开关门控（类级无 `@ConditionalOnProperty`）；仅响应式追踪按 `@ConditionalOnClass(Mono)` + Servlet Web 条件装配（见 §9 Q4） |
+| HTTP 端点 | 不支持 | 本模块只提供自动装配与请求追踪基础设施，不包含 Controller/Filter/Interceptor（见 §9 Q1） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| （无总开关） | 自动配置类无条件装配（类级无 `@ConditionalOnProperty`）；响应式追踪另需 reactor 类与 Servlet Web 条件 | 随宿主装配生效；追踪存储按 `database`→`redis`→`memory` 逐级回退（见 §9 Q2） |

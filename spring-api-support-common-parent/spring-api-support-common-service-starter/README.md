@@ -244,3 +244,18 @@ plugin:
 2. **存量库启动报 `Column "sys_log_ua" not found`？** `CommonServiceSchemaInitializer` 会自动为 `sys_log`/`sys_setting` 补齐缺失列；若仍失败，检查数据库账号是否有 `ALTER TABLE` 权限——自愈失败只记录告警不阻断启动，但相关接口会 500。
 3. **内嵌文件服务器端口被占用？** 端口来自 `sys_file_system_setting`（默认 `8888`），可先调 `GET /v2/file/server/check-port?port=xxx` 预检，必要时 `POST /v2/file/server/stop` 后改端口再启动。
 4. **上传接口提示「仅支持图片文件」或「不支持的文件类型」？** `/v2/file/upload` 只放行 `image/*` 且扩展名必须在 `plugin.filesystem.upload.allowed-extensions` 白名单内，单文件不超过 `plugin.filesystem.upload.max-size-mb`；这是防止存储并回显可执行内容的安全约束，如需放开请同步评估风险。
+
+## 11. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（共 1 处 ConditionalOnProperty） | 支持 | `plugin.optional.enable=false`（`SpiOptionController` 类级，`havingValue="false"` + `matchIfMissing=true`，即缺省开启、显式 true 关闭，详见下开关表） |
+| HTTP 端点 | 支持 | 设置/文件/日志等公共服务面（见 §3 端点表）；Socket 实例注册见 §9 |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.optional.enable` | `@ConditionalOnProperty(prefix="plugin.optional", name="enable", havingValue="false", matchIfMissing=true)`（`SpiOptionController` 类级，反向门控） | 开启（未配置此键即装配 SPI 选项端点；显式 `enable=true` 反而关闭） |

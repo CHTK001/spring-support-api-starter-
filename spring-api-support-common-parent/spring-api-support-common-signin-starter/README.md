@@ -209,3 +209,18 @@ sequenceDiagram
 2. **积分规则能动态调整吗？** 能。积分值、描述、启停（`status`）均在 `sign_in_points_rule` 表中维护，签到时实时读取；但规则类型集合与里程碑阈值（3/7/30）是代码常量，新增类型需修改 `SignInPointsService`。
 3. **事件发布或推送失败会影响签到吗？** 不会。`SignInSuccessEvent` 的发布与 `SignInPushService` 的推送都在独立 `try-catch` 中，失败仅 `log.warn`；签到主流程（签到记录 + 积分流水）在同一事务内提交。
 4. **签到接口返回什么？** `ReturnResult<SignInResultDTO>`，字段包括 `success`、`alreadySigned`、`msg`、`todayPoints`、`streak`、`totalPoints`、`totalDays`、`pointsBreakdown`（每条规则的 `ruleType` / `points` / `description`）。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关 | 支持 | 无装配门控开关（签到/等级/推送按业务表与 `plugin.signin.push.*` 字段口径生效；等级开关 `XP_ENABLED` 关时仍发放积分、仅隐藏展示，见 §8） |
+| HTTP 端点 | 支持 | `/signin/**`（签到、日历、统计、等级读写与积分规则管理，见 §3 端点表） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3）；本模块未定义 SPI 接口，替换行为走宿主 `@Bean`/`@Primary` 覆盖 |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| （无装配总开关） | 签到自动配置无条件装配（类级无 `@ConditionalOnProperty`）；推送协议由 `plugin.signin.push.protocol`（缺省 `none`；`socket` 经 `ObjectProvider<SocketSessionTemplate>` 延迟取用）决定是否实时推送 | 签到与积分照常；等级展示由表内 `XP_ENABLED` 决定（关时 `enabled=false` 仅隐藏展示） |

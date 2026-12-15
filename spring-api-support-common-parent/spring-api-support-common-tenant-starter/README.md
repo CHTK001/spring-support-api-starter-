@@ -223,3 +223,21 @@ Maven 坐标（随 `spring-api-support-common-parent` 版本管理，当前 `4.0
 2. **为什么有时切库、有时不切？** `TenantDataSourceFilter` 排在 `AuthFilter`（`LOWEST_PRECEDENCE - 10`）之后（自身 `LOWEST_PRECEDENCE - 5`）：租户标识由认证结果写入会话，过滤器排在认证前或会话尚未写入时，首个请求会回落主库。
 3. **租户端启动报 `No qualifying bean of type SysServiceMapper`？** 客户端模式下 `DefaultTenantDataSyncProvider` 依赖服务端 mapper 包，`client.enable=true` 时会一并 `@MapperScan("com.chua.starter.tenant.server.mapper")`；若自行排除了 `TenantClientConfiguration` 就会缺失。
 4. **切库后读到别的租户的数据？** 检查是否设置了 `datasource-routing-fail-closed=false`（迁移期开关，会静默回退主库）；以及是否有接口用 `header` 来源却未做租户归属校验——`X-Tenant-Id` 可被客户端伪造，默认只信任会话中的 `tenantId`。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（多处 ConditionalOnProperty） | 支持 | `plugin.mybatis-plus.tenant.server.enable`（平台端同步与管理端点，`havingValue="true"` 无 matchIfMissing）、`plugin.mybatis-plus.tenant.client.enable`（客户端同步，无 matchIfMissing）、`plugin.mybatis-plus.tenant.{server,client}.tenant-line-enable`（同款无 matchIfMissing）、切库失败关闭相关键，详见下开关表 |
+| HTTP 端点 | 支持 | 平台端 `/v2/tenant/**` 管理面与租户同步通道（见 §3 端点表） |
+| SPI 提供与消费 | 支持 | `TenantDataSyncProvider`（默认实现 + 可自定义多实现按 order 生效）、`SyncMessageHandler` 索引登记 `TenantClientSyncHandler`（见 §8） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.mybatis-plus.tenant.server.enable` | `@ConditionalOnProperty(prefix="plugin.mybatis-plus.tenant.server", name="enable", havingValue="true")`（平台端同步注册器/处理器/发布器/端点配置多类共用，无 matchIfMissing） | 关闭（不装平台端同步与管理面） |
+| `plugin.mybatis-plus.tenant.client.enable` | `@ConditionalOnProperty(prefix="plugin.mybatis-plus.tenant.client", name="enable", havingValue="true")`（客户端同步处理器与定制器多类共用，无 matchIfMissing） | 关闭（无租户同步客户端） |
+| `plugin.mybatis-plus.tenant.{server,client}.tenant-line-enable` | 同前缀 `tenant-line-enable` 键（`TenantMybatisConfiguration` 两 Bean 级，无 matchIfMissing） | 关闭（不装租户行级拦截） |
+| `plugin.mybatis-plus.tenant.client.auto-add-column` | `@ConditionalOnProperty(prefix="plugin.mybatis-plus.tenant.client", name="auto-add-column", havingValue="true")`（`TenantAutoAddColumnInitializer`，无 matchIfMissing） | 关闭（不自动补列） |

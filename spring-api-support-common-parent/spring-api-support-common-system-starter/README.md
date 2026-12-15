@@ -218,3 +218,20 @@ plugin:
 2. **学生登录不可用，或 /actuator/health 报 HikariPool jdbcUrl is required**：学生库走条件装配，未配 `plugin.edu-auth.datasource.url` 时不创建 eduAuthDataSource；本模块已显式 setJdbcUrl 规避 Spring Boot 4.1 的 setUrl 缺失问题，出现报错先检查该前缀拼写。
 3. **三方登录回跳被拒**：`allowed-system-callback-hosts` 默认为空即 fail-closed，绝对地址一律拒绝；生产与开发都必须把前端 origin（如 http://localhost:8096）显式加入白名单。该属性由 sso 模块的 `SsoProperties` 绑定，排障细节见 [sso 模块 README](../../../spring-support-parent-starter/spring-support-oauth-third-starter/README.md)。
 4. **租户写接口 500：Invalid AES key length**：`tenant-password-cipher-key` 长度不是 16/24/32 字节；注意换密钥后旧密文不可解，需同步重置租户口令。
+
+## 10. 能力矩阵
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 配置开关（共 3 处 ConditionalOnProperty） | 支持 | `plugin.user-agreement.enable`（种子初始化器类级，matchIfMissing）、`plugin.system.feedback.menu.enabled`（菜单种子类级，matchIfMissing）、`plugin.edu-auth.datasource.url`（学生库数据源与学生登录服务，键存在才装配、无 havingValue），详见下开关表 |
+| HTTP 端点 | 支持 | 系统管理面（用户/角色/菜单/设置/公告/文件等，见 §3 端点表） |
+| SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3） |
+| 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
+
+## 配置开关
+
+| 开关 | 装配条件 | 不配置时 |
+|---|---|---|
+| `plugin.user-agreement.enable` | `@ConditionalOnProperty(prefix="plugin.user-agreement", name="enable", havingValue="true", matchIfMissing=true)`（`UserAgreementSettingInitializer` 类级） | 开启（未配置此键视为真，种子初始化装配） |
+| `plugin.system.feedback.menu.enabled` | `@ConditionalOnProperty(prefix="plugin.system.feedback.menu", name="enabled", havingValue="true", matchIfMissing=true)`（`FeedbackMenuInitializer` 类级） | 开启 |
+| `plugin.edu-auth.datasource.url` | `@ConditionalOnProperty(prefix="plugin.edu-auth", name="datasource.url", matchIfMissing=false)`（`EduAuthDataSourceConfiguration` + `StudentLoginService` 两处，键存在才装配，空值也算存在） | 关闭（未配 url 时不建学生库数据源、不装学生登录服务） |
