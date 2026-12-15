@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.payment.support.dto.WechatPayNotifyDTO;
 import com.chua.payment.support.dto.WechatRefundNotifyDTO;
 import com.chua.payment.support.dto.RefundSuccessDTO;
-import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.entity.MerchantChannel;
 import com.chua.payment.support.entity.PaymentOrder;
@@ -44,7 +44,8 @@ import java.util.Map;
   */
 @Slf4j
 @Service
-public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel implements PaymentNotifyService {
+public class PaymentNotifyServiceImpl implements PaymentNotifyService {
+    private final PaymentChannelBridge paymentChannelBridge;
 
      /**
       * 商户渠道映射器
@@ -82,7 +83,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
       * @param providerGatewayRegistry 支付渠道网关注册表
       * @param alipayPlatformSettings 支付宝接入参数平台默认值解析器
       */
-    public PaymentNotifyServiceImpl(MerchantChannelService merchantChannelService,
+    public PaymentNotifyServiceImpl(PaymentChannelBridge paymentChannelBridge, MerchantChannelService merchantChannelService,
                                     ObjectMapper objectMapper,
                                     MerchantChannelMapper merchantChannelMapper,
                                     PaymentOrderMapper paymentOrderMapper,
@@ -90,7 +91,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
                                     PaymentRefundOrderService paymentRefundOrderService,
                                     PaymentProviderGatewayRegistry providerGatewayRegistry,
                                     AlipayPlatformSettings alipayPlatformSettings) {
-        super(merchantChannelService, objectMapper);
+        this.paymentChannelBridge = paymentChannelBridge;
         this.merchantChannelMapper = merchantChannelMapper;
         this.paymentOrderMapper = paymentOrderMapper;
         this.paymentOrderService = paymentOrderService;
@@ -115,7 +116,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
       */
     public void handleWechatPayNotify(WechatPayNotifyDTO dto) {
         MerchantChannel channel = requireEnabledChannel(dto.channelId(), "WECHAT");
-        TencentWechatPayNotifyPayload payload = providerGatewayRegistry.tencentWechatPayGateway(providerSpi(channel, null))
+        TencentWechatPayNotifyPayload payload = providerGatewayRegistry.tencentWechatPayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .parsePayNotify(buildWechatProperties(channel), buildWechatNotifyRequest(dto.serialNumber(), dto.timestamp(), dto.nonce(
                     ), dto.signature(), dto.signType(), dto.body()));
 
@@ -124,7 +125,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
           * @param dto.orderNo() 路径中的订单号
           */
         validateNotifyOrderNo(dto.orderNo(), payload.orderNo());
-        PaymentOrder order = requireOrder(firstNonBlank(dto.orderNo(), payload.orderNo()));
+        PaymentOrder order = requireOrder(paymentChannelBridge.firstNonBlank(dto.orderNo(), payload.orderNo()));
          /**
           * 校验订单所属渠道
           * @param order 订单
@@ -141,7 +142,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
           * 校验金额一致
           * @param order.getOrderAmount() 订单应付金额
           */
-        validateAmount(order.getOrderAmount(), fenToYuan(payload.totalAmountFen()), "微信支付通知金额不匹配");
+        validateAmount(order.getOrderAmount(), paymentChannelBridge.fenToYuan(payload.totalAmountFen()), "微信支付通知金额不匹配");
 
         if (!StringUtils.hasText(payload.tradeState())) {
             throw new PaymentException("微信支付通知缺少交易状态");
@@ -159,12 +160,12 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
                     "wechat-notify");
             case "CLOSED", "REVOKED" -> {
                 if (canCancel(order.getStatus())) {
-                    paymentOrderService.cancelOrder(order.getId(), "wechat-notify", firstNonBlank(payload.tradeStateDesc(), "微信订单已关闭"));
+                    paymentOrderService.cancelOrder(order.getId(), "wechat-notify", paymentChannelBridge.firstNonBlank(payload.tradeStateDesc(), "微信订单已关闭"));
                 } else {
                     log.info("微信支付关闭通知已忽略 orderNo={}, status={}", order.getOrderNo(), order.getStatus());
                 }
             }
-            case "PAYERROR" -> paymentOrderService.payFail(order.getId(), firstNonBlank(payload.tradeStateDesc(), "微信支付失败"), "wechat-notify");
+            case "PAYERROR" -> paymentOrderService.payFail(order.getId(), paymentChannelBridge.firstNonBlank(payload.tradeStateDesc(), "微信支付失败"), "wechat-notify");
             case "NOTPAY", "USERPAYING", "ACCEPT" -> log.info("微信支付通知保持处理中 orderNo={}, tradeState={}", order.getOrderNo(), payload.tradeState());
             default -> log.info("微信支付通知未触发状态更新 orderNo={}, tradeState={}", order.getOrderNo(), payload.tradeState());
         }
@@ -186,7 +187,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
       */
     public void handleWechatRefundNotify(WechatRefundNotifyDTO dto) {
         MerchantChannel channel = requireEnabledChannel(dto.channelId(), "WECHAT");
-        TencentWechatRefundNotifyPayload payload = providerGatewayRegistry.tencentWechatPayGateway(providerSpi(channel, null))
+        TencentWechatRefundNotifyPayload payload = providerGatewayRegistry.tencentWechatPayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .parseRefundNotify(buildWechatProperties(channel), buildWechatNotifyRequest(dto.serialNumber(), dto.timestamp(), dto
                     .nonce(), dto.signature(), dto.signType(), dto.body()));
 
@@ -195,7 +196,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
           * @param dto.refundNo() 路径中的退款单号
           */
         validateNotifyRefundNo(dto.refundNo(), payload.refundNo());
-        PaymentRefundOrder refundOrder = resolveRefundOrder(firstNonBlank(dto.refundNo(), payload.refundNo()), payload.refundId()
+        PaymentRefundOrder refundOrder = resolveRefundOrder(paymentChannelBridge.firstNonBlank(dto.refundNo(), payload.refundNo()), payload.refundId()
             , payload.orderNo());
         PaymentOrder order = requireOrder(refundOrder.getOrderNo());
          /**
@@ -220,9 +221,9 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
           * 校验原订单金额一致
           * @param order.getOrderAmount() 订单应付金额
           */
-        validateAmount(order.getOrderAmount(), fenToYuan(payload.totalAmountFen()), "微信退款通知原订单金额不匹配");
+        validateAmount(order.getOrderAmount(), paymentChannelBridge.fenToYuan(payload.totalAmountFen()), "微信退款通知原订单金额不匹配");
 
-        BigDecimal refundAmount = fenToYuan(payload.refundAmountFen());
+        BigDecimal refundAmount = paymentChannelBridge.fenToYuan(payload.refundAmountFen());
         if (!StringUtils.hasText(payload.refundStatus())) {
             throw new PaymentException("微信退款通知缺少退款状态");
         }
@@ -235,13 +236,13 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
                       * 依次取报文退款号与本地第三方退款号
                       * @param payload.getRefundId() 报文中的退款号
                       */
-                    firstNonBlank(payload.refundId(), refundOrder.getThirdPartyRefundNo()),
+                    paymentChannelBridge.firstNonBlank(payload.refundId(), refundOrder.getThirdPartyRefundNo()),
                     "wechat-refund-notify",
                      /**
                       * 序列化为 JSON 文本
                       * @param payload 通知报文
                       */
-                    toJson(payload),
+                    paymentChannelBridge.toJson(payload),
                     "微信退款回调成功"));
             case "CLOSED", "ABNORMAL" -> paymentOrderService.refundFail(
                     refundOrder.getRefundNo(),
@@ -249,7 +250,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
                       * 序列化为 JSON 文本
                       * @param payload 通知报文
                       */
-                    toJson(payload),
+                    paymentChannelBridge.toJson(payload),
                     "wechat-refund-notify",
                     "微信退款失败:" + payload.refundStatus());
             case "PROCESSING" -> log.info("微信退款通知保持处理中 orderNo={}, refundNo={}, outRefundNo={}", order.getOrderNo(), refundOrder
@@ -270,7 +271,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
       */
     public void handleAlipayPayNotify(Long channelId, String orderNo, Map<String, String> params) {
         MerchantChannel channel = requireEnabledChannel(channelId, "ALIPAY");
-        AliyunAlipayPayNotifyPayload payload = providerGatewayRegistry.aliyunAlipayGateway(providerSpi(channel, null))
+        AliyunAlipayPayNotifyPayload payload = providerGatewayRegistry.aliyunAlipayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .verifyAndParsePayNotify(buildAlipayProperties(channel), buildAlipayNotifyRequest(params));
 
          /**
@@ -279,7 +280,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
           * @param payload.getOrderNo() 报文中的订单号
           */
         validateNotifyOrderNo(orderNo, payload.orderNo());
-        PaymentOrder order = requireOrder(firstNonBlank(orderNo, payload.orderNo()));
+        PaymentOrder order = requireOrder(paymentChannelBridge.firstNonBlank(orderNo, payload.orderNo()));
          /**
           * 校验订单所属渠道
           * @param order 订单
@@ -333,12 +334,12 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
      */
     public void handleAlipayRefundNotify(Long channelId, String refundNo, Map<String, String> params) {
         MerchantChannel channel = requireEnabledChannel(channelId, "ALIPAY");
-        AliyunAlipayRefundNotifyPayload payload = providerGatewayRegistry.aliyunAlipayGateway(providerSpi(channel, null))
+        AliyunAlipayRefundNotifyPayload payload = providerGatewayRegistry.aliyunAlipayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .verifyAndParseRefundNotify(buildAlipayProperties(channel), buildAlipayNotifyRequest(params));
 
         validateNotifyRefundNo(refundNo, payload.refundNo());
         PaymentRefundOrder refundOrder = resolveRefundOrder(
-                firstNonBlank(refundNo, payload.refundNo()), null, payload.orderNo());
+                paymentChannelBridge.firstNonBlank(refundNo, payload.refundNo()), null, payload.orderNo());
         PaymentOrder order = requireOrder(refundOrder.getOrderNo());
         validateRefundChannel(refundOrder, channel);
         validateOrderChannel(order, channel);
@@ -354,16 +355,16 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
             paymentOrderService.refundSuccess(new RefundSuccessDTO(
                     refundOrder.getRefundNo(),
                     refundFee,
-                    firstNonBlank(payload.tradeNo(), refundOrder.getThirdPartyRefundNo()),
+                    paymentChannelBridge.firstNonBlank(payload.tradeNo(), refundOrder.getThirdPartyRefundNo()),
                     "alipay-refund-notify",
-                    toJson(payload.rawParams()),
+                    paymentChannelBridge.toJson(payload.rawParams()),
                     "支付宝退款回调成功"));
             return;
         }
         if ("TRADE_CLOSED".equals(payload.tradeStatus())) {
             paymentOrderService.refundFail(
                     refundOrder.getRefundNo(),
-                    toJson(payload.rawParams()),
+                    paymentChannelBridge.toJson(payload.rawParams()),
                     "alipay-refund-notify",
                     "支付宝交易已关闭，退款未到账");
             return;
@@ -496,7 +497,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
                     paymentRefundOrderService.getLatestByOrderId(order.getId()));
         }
         if (refundOrder == null) {
-            throw new PaymentException("退款单不存在: " + firstNonBlank(refundNo, thirdPartyRefundNo, orderNo));
+            throw new PaymentException("退款单不存在: " + paymentChannelBridge.firstNonBlank(refundNo, thirdPartyRefundNo, orderNo));
         }
         return refundOrder;
     }
@@ -559,7 +560,7 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
             return null;
         }
         Long paidAmountFen = payload.payerTotalAmountFen() != null ? payload.payerTotalAmountFen() : payload.totalAmountFen();
-        return paidAmountFen == null ? null : fenToYuan(paidAmountFen);
+        return paidAmountFen == null ? null : paymentChannelBridge.fenToYuan(paidAmountFen);
     }
 
      /**
@@ -637,11 +638,11 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
       */
     private TencentWechatPayProperties buildWechatProperties(MerchantChannel channel) {
         TencentWechatPayProperties properties = new TencentWechatPayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "微信 AppId 不能为空"));
-        properties.setMerchantId(requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
-        properties.setApiV3Key(requiredText(decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
-        properties.setMerchantSerialNumber(requiredText(extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
+        properties.setAppId(paymentChannelBridge.requiredText(channel.getAppId(), "微信 AppId 不能为空"));
+        properties.setMerchantId(paymentChannelBridge.requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
+        properties.setPrivateKey(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
+        properties.setApiV3Key(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
+        properties.setMerchantSerialNumber(paymentChannelBridge.requiredText(paymentChannelBridge.extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
         properties.setNotifyUrl(channel.getNotifyUrl());
         return properties;
     }
@@ -655,17 +656,17 @@ public class PaymentNotifyServiceImpl extends AbstractMerchantPaymentChannel imp
     private AliyunAlipayProperties buildAlipayProperties(MerchantChannel channel) {
         AliyunAlipayProperties properties = new AliyunAlipayProperties();
         properties.setAppId(channel.getAppId());
-        properties.setPrivateKey(decryptValue(channel.getPrivateKey()));
+        properties.setPrivateKey(paymentChannelBridge.decryptValue(channel.getPrivateKey()));
         properties.setAlipayPublicKey(channel.getPublicKey());
         properties.setSandbox(channel.getSandboxMode() != null && channel.getSandboxMode() == 1);
-        properties.setServerUrl(extText(channel, "serverUrl"));
-        properties.setCharset(firstNonBlank(extText(channel, "charset"), "UTF-8"));
-        properties.setFormat(firstNonBlank(extText(channel, "format"), "json"));
-        properties.setSignType(firstNonBlank(extText(channel, "signType"), "RSA2"));
+        properties.setServerUrl(paymentChannelBridge.extText(channel, "serverUrl"));
+        properties.setCharset(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "charset"), "UTF-8"));
+        properties.setFormat(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "format"), "json"));
+        properties.setSignType(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "signType"), "RSA2"));
         alipayPlatformSettings.applyDefaults(properties, channel);
-        requiredText(properties.getAppId(), "支付宝应用ID不能为空");
-        requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
-        requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
+        paymentChannelBridge.requiredText(properties.getAppId(), "支付宝应用ID不能为空");
+        paymentChannelBridge.requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
+        paymentChannelBridge.requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
         return properties;
     }
 }

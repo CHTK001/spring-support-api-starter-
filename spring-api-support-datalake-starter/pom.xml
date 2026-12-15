@@ -175,6 +175,10 @@
         <!-- 仅 native 构建解除 Boot 插件 skip，让根 pluginManagement 的 process-aot 生效 -->
         <profile>
             <id>native</id>
+            <properties>
+                <!-- native 解跳过：已声明主类，本模块真正执行 native 构建（覆盖根 profile 的默认 true） -->
+                <chua.native.skip>false</chua.native.skip>
+            </properties>
             <build>
                 <plugins>
                     <plugin>

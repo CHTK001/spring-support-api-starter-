@@ -2,7 +2,7 @@ package com.chua.payment.support.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.payment.support.channel.WithdrawRequest;
+import com.chua.payment.support.dto.WithdrawRequest;
 import com.chua.payment.support.dto.WalletCancelWithdrawRequest;
 import com.chua.payment.support.entity.WalletOrder;
 import com.chua.payment.support.entity.WalletWithdrawApproval;

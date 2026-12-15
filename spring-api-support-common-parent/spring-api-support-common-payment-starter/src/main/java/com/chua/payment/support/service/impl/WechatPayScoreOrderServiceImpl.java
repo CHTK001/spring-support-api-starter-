@@ -2,7 +2,7 @@ package com.chua.payment.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.support.dto.WechatPayScoreCancelDTO;
 import com.chua.payment.support.dto.WechatPayScoreCompleteDTO;
 import com.chua.payment.support.dto.WechatPayScoreCreateDTO;
@@ -38,7 +38,8 @@ import com.chua.common.support.utils.IdUtils;
  * @since 4.0.0.50
  */
 @Service
-public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChannel implements WechatPayScoreOrderService {
+public class WechatPayScoreOrderServiceImpl implements WechatPayScoreOrderService {
+    private final PaymentChannelBridge paymentChannelBridge;
 
     /**
      * 微信支付分订单映射器
@@ -66,13 +67,13 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
      * @param providerGatewayRegistry 支付渠道网关注册表
      * @param paymentCallbackUrlResolver 支付回调地址解析器
      */
-    public WechatPayScoreOrderServiceImpl(MerchantChannelService merchantChannelService,
+    public WechatPayScoreOrderServiceImpl(PaymentChannelBridge paymentChannelBridge, MerchantChannelService merchantChannelService,
                                           ObjectMapper objectMapper,
                                           WechatPayScoreOrderMapper wechatPayScoreOrderMapper,
                                           MerchantChannelMapper merchantChannelMapper,
                                           PaymentProviderGatewayRegistry providerGatewayRegistry,
                                           PaymentCallbackUrlResolver paymentCallbackUrlResolver) {
-        super(merchantChannelService, objectMapper);
+        this.paymentChannelBridge = paymentChannelBridge;
         this.wechatPayScoreOrderMapper = wechatPayScoreOrderMapper;
         this.merchantChannelMapper = merchantChannelMapper;
         this.providerGatewayRegistry = providerGatewayRegistry;
@@ -105,14 +106,14 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
                 channel.getAppId(),
                 resolveServiceId(channel, request.serviceId()),
                 outOrderNo,
-                requiredText(request.openId(), "微信支付分 openId 不能为空"),
-                requiredText(firstNonBlank(
+                paymentChannelBridge.requiredText(request.openId(), "微信支付分 openId 不能为空"),
+                paymentChannelBridge.requiredText(paymentChannelBridge.firstNonBlank(
                         request.notifyUrl(),
-                        extText(channel, "payScoreNotifyUrl"),
-                        extText(channel, "paymentPointNotifyUrl"),
+                        paymentChannelBridge.extText(channel, "payScoreNotifyUrl"),
+                        paymentChannelBridge.extText(channel, "paymentPointNotifyUrl"),
                         paymentCallbackUrlResolver.defaultWechatPayScoreNotifyUrl(channel.getId(), outOrderNo)),
                         "微信支付分回调地址不能为空"),
-                firstNonBlank(request.serviceIntroduction(), extText(channel, "payScoreServiceName"), "微信支付分服务"),
+                paymentChannelBridge.firstNonBlank(request.serviceIntroduction(), paymentChannelBridge.extText(channel, "payScoreServiceName"), "微信支付分服务"),
                 request.startTime(),
                 request.endTime(),
                 amountToFen(request.totalAmount()),
@@ -124,7 +125,7 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
                 request.postDiscounts(),
                 request.extraParams());
 
-        TencentWechatPayScoreResponse response = providerGatewayRegistry.tencentWechatPayGateway(providerSpi(channel, null))
+        TencentWechatPayScoreResponse response = providerGatewayRegistry.tencentWechatPayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .createPayScoreOrder(buildWechatProperties(channel), gatewayRequest);
 
         WechatPayScoreOrder order = new WechatPayScoreOrder();
@@ -133,10 +134,10 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
         order.setUserId(request.userId());
         order.setOutOrderNo(outOrderNo);
         order.setServiceOrderNo(response.serviceOrderNo());
-        order.setAppId(firstNonBlank(channel.getAppId(), gatewayRequest.appId()));
+        order.setAppId(paymentChannelBridge.firstNonBlank(channel.getAppId(), gatewayRequest.appId()));
         order.setServiceId(gatewayRequest.serviceId());
         order.setOpenId(gatewayRequest.openId());
-        order.setState(firstNonBlank(response.state(), "CREATED"));
+        order.setState(paymentChannelBridge.firstNonBlank(response.state(), "CREATED"));
         order.setTotalAmount(request.totalAmount());
         order.setNotifyUrl(gatewayRequest.notifyUrl());
         order.setServiceIntroduction(gatewayRequest.serviceIntroduction());
@@ -146,8 +147,8 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
         order.setReason(gatewayRequest.reason());
         order.setPackageInfo(response.packageInfo());
         order.setAttach(gatewayRequest.attach());
-        order.setRequestPayload(toJson(request));
-        order.setResponsePayload(firstNonBlank(response.rawResponse(), toJson(response.rawData())));
+        order.setRequestPayload(paymentChannelBridge.toJson(request));
+        order.setResponsePayload(paymentChannelBridge.firstNonBlank(response.rawResponse(), paymentChannelBridge.toJson(response.rawData())));
         order.setRemark(request.remark());
         /**
          * 更新终态时间戳
@@ -207,7 +208,7 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
         WechatPayScoreOrder order = requireOrder(outOrderNo);
         MerchantChannel channel = requireEnabledWechatChannel(order.getChannelId());
         TencentWechatPayScoreRequest request = baseRequest(order);
-        TencentWechatPayScoreResponse response = providerGatewayRegistry.tencentWechatPayGateway(providerSpi(channel, null))
+        TencentWechatPayScoreResponse response = providerGatewayRegistry.tencentWechatPayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .queryPayScoreOrder(buildWechatProperties(channel), request);
         /**
          * 合并渠道响应
@@ -234,9 +235,9 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
         WechatPayScoreCompleteDTO actualRequest = request == null
                 ? new WechatPayScoreCompleteDTO(null, null, null, null, null, null, null, null) : request;
         TencentWechatPayScoreRequest base = baseRequest(order);
-        String finishType = firstNonBlank(actualRequest.finishType(), order.getFinishType(), "FINISH");
-        String reason = firstNonBlank(actualRequest.reason(), order.getReason(), "服务已完成");
-        String endTime = firstNonBlank(actualRequest.endTime(), order.getEndTime());
+        String finishType = paymentChannelBridge.firstNonBlank(actualRequest.finishType(), order.getFinishType(), "FINISH");
+        String reason = paymentChannelBridge.firstNonBlank(actualRequest.reason(), order.getReason(), "服务已完成");
+        String endTime = paymentChannelBridge.firstNonBlank(actualRequest.endTime(), order.getEndTime());
         Integer totalAmountFen = amountToFen(actualRequest.totalAmount() != null
                 ? actualRequest.totalAmount() : order.getTotalAmount());
         TencentWechatPayScoreRequest gatewayRequest = new TencentWechatPayScoreRequest(
@@ -257,7 +258,7 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
                 actualRequest.postDiscounts(),
                 actualRequest.extraParams());
 
-        TencentWechatPayScoreResponse response = providerGatewayRegistry.tencentWechatPayGateway(providerSpi(channel, null))
+        TencentWechatPayScoreResponse response = providerGatewayRegistry.tencentWechatPayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .completePayScoreOrder(buildWechatProperties(channel), gatewayRequest);
         if (actualRequest.totalAmount() != null) {
             order.setTotalAmount(actualRequest.totalAmount());
@@ -293,7 +294,7 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
         WechatPayScoreCancelDTO actualRequest = request == null
                 ? new WechatPayScoreCancelDTO(null, null, null) : request;
         TencentWechatPayScoreRequest base = baseRequest(order);
-        String reason = firstNonBlank(actualRequest.reason(), order.getReason(), "商户取消");
+        String reason = paymentChannelBridge.firstNonBlank(actualRequest.reason(), order.getReason(), "商户取消");
         TencentWechatPayScoreRequest gatewayRequest = new TencentWechatPayScoreRequest(
                 base.appId(),
                 base.serviceId(),
@@ -312,7 +313,7 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
                 base.postDiscounts(),
                 actualRequest.extraParams());
 
-        TencentWechatPayScoreResponse response = providerGatewayRegistry.tencentWechatPayGateway(providerSpi(channel, null))
+        TencentWechatPayScoreResponse response = providerGatewayRegistry.tencentWechatPayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .cancelPayScoreOrder(buildWechatProperties(channel), gatewayRequest);
         order.setReason(gatewayRequest.reason());
         if (StringUtils.hasText(actualRequest.remark())) {
@@ -345,17 +346,17 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
         if (StringUtils.hasText(outOrderNo) && StringUtils.hasText(payload.outOrderNo()) && !outOrderNo.equals(payload.outOrderNo())) {
             throw new PaymentException("微信支付分回调路径出订单号和报文出订单号不一致");
         }
-        WechatPayScoreOrder order = requireOrder(firstNonBlank(payload.outOrderNo(), outOrderNo));
+        WechatPayScoreOrder order = requireOrder(paymentChannelBridge.firstNonBlank(payload.outOrderNo(), outOrderNo));
         if (channelId != null && order.getChannelId() != null && !channelId.equals(order.getChannelId())) {
             throw new PaymentException("微信支付分回调渠道与订单渠道不一致");
         }
-        order.setServiceOrderNo(firstNonBlank(payload.serviceOrderNo(), order.getServiceOrderNo()));
-        order.setAppId(firstNonBlank(payload.appId(), order.getAppId()));
-        order.setServiceId(firstNonBlank(payload.serviceId(), order.getServiceId()));
-        order.setOpenId(firstNonBlank(payload.openId(), order.getOpenId()));
-        order.setState(firstNonBlank(payload.state(), order.getState()));
-        order.setFinishReason(firstNonBlank(payload.finishReason(), order.getFinishReason()));
-        order.setResponsePayload(firstNonBlank(responsePayload, toJson(payload.rawData()), order.getResponsePayload()));
+        order.setServiceOrderNo(paymentChannelBridge.firstNonBlank(payload.serviceOrderNo(), order.getServiceOrderNo()));
+        order.setAppId(paymentChannelBridge.firstNonBlank(payload.appId(), order.getAppId()));
+        order.setServiceId(paymentChannelBridge.firstNonBlank(payload.serviceId(), order.getServiceId()));
+        order.setOpenId(paymentChannelBridge.firstNonBlank(payload.openId(), order.getOpenId()));
+        order.setState(paymentChannelBridge.firstNonBlank(payload.state(), order.getState()));
+        order.setFinishReason(paymentChannelBridge.firstNonBlank(payload.finishReason(), order.getFinishReason()));
+        order.setResponsePayload(paymentChannelBridge.firstNonBlank(responsePayload, paymentChannelBridge.toJson(payload.rawData()), order.getResponsePayload()));
         /**
          * 更新终态时间戳
          * @param order 支付分订单
@@ -409,12 +410,12 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
      */
     private TencentWechatPayProperties buildWechatProperties(MerchantChannel channel) {
         TencentWechatPayProperties properties = new TencentWechatPayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "微信 AppId 不能为空"));
-        properties.setMerchantId(requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
-        properties.setApiV3Key(requiredText(decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
-        properties.setMerchantSerialNumber(requiredText(extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
-        properties.setNotifyUrl(firstNonBlank(channel.getNotifyUrl(), extText(channel, "payScoreNotifyUrl")));
+        properties.setAppId(paymentChannelBridge.requiredText(channel.getAppId(), "微信 AppId 不能为空"));
+        properties.setMerchantId(paymentChannelBridge.requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
+        properties.setPrivateKey(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
+        properties.setApiV3Key(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
+        properties.setMerchantSerialNumber(paymentChannelBridge.requiredText(paymentChannelBridge.extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
+        properties.setNotifyUrl(paymentChannelBridge.firstNonBlank(channel.getNotifyUrl(), paymentChannelBridge.extText(channel, "payScoreNotifyUrl")));
         return properties;
     }
 
@@ -453,10 +454,10 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
      * @param response 渠道响应
      */
     private void mergeResponse(WechatPayScoreOrder order, TencentWechatPayScoreResponse response) {
-        order.setServiceOrderNo(firstNonBlank(response.serviceOrderNo(), order.getServiceOrderNo()));
-        order.setState(firstNonBlank(response.state(), order.getState()));
-        order.setPackageInfo(firstNonBlank(response.packageInfo(), order.getPackageInfo()));
-        order.setResponsePayload(firstNonBlank(response.rawResponse(), toJson(response.rawData()), order.getResponsePayload()));
+        order.setServiceOrderNo(paymentChannelBridge.firstNonBlank(response.serviceOrderNo(), order.getServiceOrderNo()));
+        order.setState(paymentChannelBridge.firstNonBlank(response.state(), order.getState()));
+        order.setPackageInfo(paymentChannelBridge.firstNonBlank(response.packageInfo(), order.getPackageInfo()));
+        order.setResponsePayload(paymentChannelBridge.firstNonBlank(response.rawResponse(), paymentChannelBridge.toJson(response.rawData()), order.getResponsePayload()));
         /**
          * 更新终态时间戳
          * @param order 支付分订单
@@ -495,24 +496,24 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
      * @return 解析出的服务 ID
      */
     private String resolveServiceId(MerchantChannel channel, String requestServiceId) {
-        return requiredText(firstNonBlank(
+        return paymentChannelBridge.requiredText(paymentChannelBridge.firstNonBlank(
                 requestServiceId,
                 /**
                  * 读取渠道扩展配置 payScoreServiceId
                  * @param channel 渠道
                  */
-                extText(channel, "payScoreServiceId"),
+                paymentChannelBridge.extText(channel, "payScoreServiceId"),
                 /**
                  * 读取渠道扩展配置 serviceId
                  * @param channel 渠道
                  */
-                extText(channel, "serviceId"),
+                paymentChannelBridge.extText(channel, "serviceId"),
                 /**
                  * 读取渠道扩展配置 wechatPayScoreServiceId
                  * @param channel 渠道
                  */
-                extText(channel, "wechatPayScoreServiceId"),
-                extText(channel, "payMerchantConfigWechatPaymentPointServiceId")),
+                paymentChannelBridge.extText(channel, "wechatPayScoreServiceId"),
+                paymentChannelBridge.extText(channel, "payMerchantConfigWechatPaymentPointServiceId")),
                 "微信支付分服务ID不能为空");
     }
 
@@ -523,7 +524,7 @@ public class WechatPayScoreOrderServiceImpl extends AbstractMerchantPaymentChann
      * @return 转换后的分值
      */
     private Integer amountToFen(BigDecimal amount) {
-        return amount == null ? null : (int) yuanToFen(amount);
+        return amount == null ? null : (int) paymentChannelBridge.yuanToFen(amount);
     }
 
     /**

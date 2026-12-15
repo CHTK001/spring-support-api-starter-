@@ -185,6 +185,10 @@
          默认 JVM 构建仍保持 skip=true，不触发 AOT，也不改变薄 jar 产物。 -->
     <profile>
       <id>native</id>
+      <properties>
+        <!-- native 解跳过：已声明主类，本模块真正执行 native 构建（覆盖根 profile 的默认 true） -->
+        <chua.native.skip>false</chua.native.skip>
+      </properties>
       <build>
         <plugins>
           <plugin>

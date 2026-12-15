@@ -1,7 +1,7 @@
 package com.chua.payment.support.service.impl;
 
 import com.chua.payment.support.dto.WechatPayScoreNotifyDTO;
-import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.support.entity.MerchantChannel;
 import com.chua.payment.support.enums.ChannelStatus;
 import com.chua.payment.support.exception.PaymentException;
@@ -25,7 +25,8 @@ import org.springframework.util.StringUtils;
    * @since 4.0.0.50
    */
 @Service
-public class WechatPayScoreNotifyServiceImpl extends AbstractMerchantPaymentChannel implements WechatPayScoreNotifyService {
+public class WechatPayScoreNotifyServiceImpl implements WechatPayScoreNotifyService {
+    private final PaymentChannelBridge paymentChannelBridge;
 
       /**
        * 商户渠道映射器
@@ -48,12 +49,12 @@ public class WechatPayScoreNotifyServiceImpl extends AbstractMerchantPaymentChan
        * @param providerGatewayRegistry 支付渠道网关注册表
        * @param wechatPayScoreOrderService 微信支付分订单服务
        */
-    public WechatPayScoreNotifyServiceImpl(MerchantChannelService merchantChannelService,
+    public WechatPayScoreNotifyServiceImpl(PaymentChannelBridge paymentChannelBridge, MerchantChannelService merchantChannelService,
                                            ObjectMapper objectMapper,
                                            MerchantChannelMapper merchantChannelMapper,
                                            PaymentProviderGatewayRegistry providerGatewayRegistry,
                                            WechatPayScoreOrderService wechatPayScoreOrderService) {
-        super(merchantChannelService, objectMapper);
+        this.paymentChannelBridge = paymentChannelBridge;
         this.merchantChannelMapper = merchantChannelMapper;
         this.providerGatewayRegistry = providerGatewayRegistry;
         this.wechatPayScoreOrderService = wechatPayScoreOrderService;
@@ -76,7 +77,7 @@ public class WechatPayScoreNotifyServiceImpl extends AbstractMerchantPaymentChan
        */
     public TencentWechatPayScoreNotifyPayload handleNotify(WechatPayScoreNotifyDTO dto) {
         MerchantChannel channel = requireEnabledWechatChannel(dto.channelId());
-        TencentWechatPayScoreNotifyPayload payload = providerGatewayRegistry.tencentWechatPayGateway(providerSpi(channel, null))
+        TencentWechatPayScoreNotifyPayload payload = providerGatewayRegistry.tencentWechatPayGateway(paymentChannelBridge.providerSpi(channel, null))
                 .parsePayScoreNotify(buildWechatProperties(channel), buildWechatNotifyRequest(dto.serialNumber(), dto.timestamp(), dto
                     .nonce(), dto.signature(), dto.signType(), dto.body()));
         if (StringUtils.hasText(dto.outOrderNo()) && StringUtils.hasText(payload.outOrderNo()) && !dto.outOrderNo().equals(payload.outOrderNo())) {
@@ -141,11 +142,11 @@ public class WechatPayScoreNotifyServiceImpl extends AbstractMerchantPaymentChan
        */
     private TencentWechatPayProperties buildWechatProperties(MerchantChannel channel) {
         TencentWechatPayProperties properties = new TencentWechatPayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "微信 AppId 不能为空"));
-        properties.setMerchantId(requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
-        properties.setApiV3Key(requiredText(decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
-        properties.setMerchantSerialNumber(requiredText(extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
+        properties.setAppId(paymentChannelBridge.requiredText(channel.getAppId(), "微信 AppId 不能为空"));
+        properties.setMerchantId(paymentChannelBridge.requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
+        properties.setPrivateKey(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
+        properties.setApiV3Key(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
+        properties.setMerchantSerialNumber(paymentChannelBridge.requiredText(paymentChannelBridge.extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
         properties.setNotifyUrl(channel.getNotifyUrl());
         return properties;
     }

@@ -1,6 +1,6 @@
 package com.chua.payment.support.service.impl;
 
-import com.chua.payment.support.channel.PaymentChannelRegistry;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.support.cache.PaymentMerchantCache;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.payment.support.configuration.PaymentCipherService;
@@ -74,7 +74,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     /**
      * 支付渠道注册表
      */
-    private final PaymentChannelRegistry paymentChannelRegistry;
+    private final PaymentChannelBridge paymentChannelBridge;
     /** 与商户展示共用提交后失效边界。 */
     private final PaymentMerchantCache merchantCache;
     /** 解析商户默认通知地址。 */
@@ -576,7 +576,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
         if (channel == null || !ChannelStatus.ENABLED.getCode().equals(channel.getStatus())) {
             return;
         }
-        if (!paymentChannelRegistry.supports(channel.getChannelType(), channel.getChannelSubType())) {
+        if (!paymentChannelBridge.supports(channel.getChannelType(), channel.getChannelSubType())) {
             throw new PaymentException("当前版本未提供可启用的支付渠道实现: "
                     + channel.getChannelType()
                     + (StringUtils.hasText(channel.getChannelSubType()) ? "/" + channel.getChannelSubType() : ""));
@@ -673,7 +673,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
             if ("COMPOSITE".equalsIgnoreCase(targetChannel.getChannelType())) {
                 throw new PaymentException("运营配置不能嵌套指向 COMPOSITE 渠道");
             }
-            if (!paymentChannelRegistry.supports(targetChannel.getChannelType(), targetChannel.getChannelSubType())) {
+            if (!paymentChannelBridge.supports(targetChannel.getChannelType(), targetChannel.getChannelSubType())) {
                 throw new PaymentException("运营配置目标渠道当前版本不可执行: "
                         + targetChannel.getChannelType()
                         + "/" + targetChannel.getChannelSubType());

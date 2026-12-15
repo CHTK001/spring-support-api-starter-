@@ -1,9 +1,9 @@
 package com.chua.payment.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.chua.payment.support.channel.PaymentChannel;
-import com.chua.payment.support.channel.PaymentChannelRegistry;
-import com.chua.payment.support.channel.PaymentRequest;
+import com.chua.payment.spi.PaymentChannel;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
+import com.chua.payment.spi.request.PaymentRequest;
 import com.chua.payment.support.configuration.WalletQrToken;
 import com.chua.payment.support.dto.WalletPayRequest;
 import com.chua.payment.support.entity.MerchantChannel;
@@ -36,7 +36,7 @@ public class PaymentQrCodeServiceImpl implements PaymentQrCodeService {
 
     private final PaymentOrderMapper paymentOrderMapper;
     private final MerchantChannelMapper merchantChannelMapper;
-    private final PaymentChannelRegistry paymentChannelRegistry;
+    private final PaymentChannelBridge paymentChannelBridge;
     private final PaymentOrderService paymentOrderService;
     private final WalletAccountService walletAccountService;
     private final WalletQrToken walletQrToken;
@@ -54,13 +54,13 @@ public class PaymentQrCodeServiceImpl implements PaymentQrCodeService {
         if (channel == null) {
             throw new PaymentException("订单支付方式不存在: " + order.getChannelId());
         }
-        PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
+        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
         PaymentRequest request = new PaymentRequest(
                 order.getOrderNo(), order.getUserId(), order.getOrderAmount(),
                 order.getSubject(), order.getBody(), order.getNotifyUrl(), order.getReturnUrl(),
                 order.getCurrency(), order.getExpireTime(), null, null, null, null,
                 order.getBusinessOrderNo());
-        return paymentChannel.qrcode(channel, request);
+        return paymentChannelBridge.qrcode(channel, request);
     }
 
     @Override

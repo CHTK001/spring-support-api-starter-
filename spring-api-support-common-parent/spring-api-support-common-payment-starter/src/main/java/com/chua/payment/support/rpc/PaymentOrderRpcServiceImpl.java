@@ -2,7 +2,7 @@ package com.chua.payment.support.rpc;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.network.rpc.RpcService;
-import com.chua.payment.support.channel.PaymentResult;
+import com.chua.payment.spi.result.PaymentResult;
 import com.chua.payment.support.dto.OrderCreateDTO;
 import com.chua.payment.support.dto.OrderPayDTO;
 import com.chua.payment.support.dto.PaymentOrderPageRequest;

@@ -2,9 +2,9 @@ package com.chua.payment.support.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.payment.support.channel.RechargeRequest;
-import com.chua.payment.support.channel.TransferRequest;
-import com.chua.payment.support.channel.WithdrawRequest;
+import com.chua.payment.support.dto.RechargeRequest;
+import com.chua.payment.support.dto.TransferRequest;
+import com.chua.payment.support.dto.WithdrawRequest;
 import com.chua.payment.support.dto.WalletOrderQueryRequest;
 import com.chua.payment.support.dto.WalletRechargeDTO;
 import com.chua.payment.support.dto.WalletTransferDTO;

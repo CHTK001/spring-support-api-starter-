@@ -79,6 +79,10 @@
              同一轮仍产出 JVM fat jar 供回退，并额外生成 native 二进制。 -->
         <profile>
             <id>native</id>
+            <properties>
+                <!-- native 解跳过：已声明主类，本模块真正执行 native 构建（覆盖根 profile 的默认 true） -->
+                <chua.native.skip>false</chua.native.skip>
+            </properties>
             <build>
                 <plugins>
                     <plugin>

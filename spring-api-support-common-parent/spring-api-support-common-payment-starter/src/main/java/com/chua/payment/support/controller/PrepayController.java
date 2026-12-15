@@ -2,7 +2,7 @@ package com.chua.payment.support.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.payment.support.channel.PaymentResult;
+import com.chua.payment.spi.result.PaymentResult;
 import com.chua.payment.support.dto.ConsumeRequest;
 import com.chua.payment.support.dto.OrderCreateDTO;
 import com.chua.payment.support.dto.PrepayRequest;

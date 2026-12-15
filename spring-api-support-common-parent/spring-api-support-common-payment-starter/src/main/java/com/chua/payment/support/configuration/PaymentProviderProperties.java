@@ -1,6 +1,6 @@
 package com.chua.payment.support.configuration;
 
-import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.support.enums.PaymentChannelType;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -23,7 +23,7 @@ import org.springframework.util.StringUtils;
  * }</pre>
  *
  * <p>渠道级 {@code extConfig.providerSpi}（或 {@code providerExtension}/{@code spi}）优先级高于本配置，
- * 解析逻辑见 {@link AbstractMerchantPaymentChannel}。</p>
+ * 解析逻辑见 {@link PaymentChannelBridge}。</p>
  *
  * @author CH
  * @since 4.0.0.50
@@ -36,7 +36,7 @@ public class PaymentProviderProperties {
      * 默认 SPI，未显式配置各渠道时的兜底实现标识。
      *
      * <p>含义：渠道未配置专属 SPI（渠道级 extConfig 也未指定）时使用的 provider SPI 实现名。</p>
-     * <p>默认值：{@code default}（{@link AbstractMerchantPaymentChannel#DEFAULT_PROVIDER_SPI}）；
+     * <p>默认值：{@code default}（{@link PaymentChannelBridge#DEFAULT_PROVIDER_SPI}）；
      * 配置为空时解析阶段同样回落到 {@code default}。</p>
      * <p>YAML 示例：</p>
      * <pre>{@code
@@ -46,7 +46,7 @@ public class PaymentProviderProperties {
      *       default-spi: default
      * }</pre>
      */
-    private String defaultSpi = AbstractMerchantPaymentChannel.DEFAULT_PROVIDER_SPI;
+    private String defaultSpi = "default";
 
     /**
      * 支付宝渠道的 SPI 实现标识。
@@ -62,7 +62,7 @@ public class PaymentProviderProperties {
      *       alipay-spi: alipay
      * }</pre>
      */
-    private String alipaySpi = AbstractMerchantPaymentChannel.DEFAULT_PROVIDER_SPI;
+    private String alipaySpi = "default";
 
     /**
      * 微信渠道的 SPI 实现标识。
@@ -78,7 +78,7 @@ public class PaymentProviderProperties {
      *       wechat-spi: wechat-pay
      * }</pre>
      */
-    private String wechatSpi = AbstractMerchantPaymentChannel.DEFAULT_PROVIDER_SPI;
+    private String wechatSpi = "default";
 
     /**
      * 易支付渠道的 SPI 实现标识。
@@ -172,7 +172,7 @@ public class PaymentProviderProperties {
      * 按渠道类型解析对应的 SPI 实现标识。
      *
      * <p>渠道未配置专属 SPI 或渠道类型为空时，回退到 {@link #getDefaultSpi()}；
-     * 默认值同样为空时使用 {@link AbstractMerchantPaymentChannel#DEFAULT_PROVIDER_SPI}。</p>
+     * 默认值同样为空时使用 {@link PaymentChannelBridge#DEFAULT_PROVIDER_SPI}。</p>
      *
      * @param channelType 渠道类型
      * @return 解析出的渠道 SPI 实现标识
@@ -180,7 +180,7 @@ public class PaymentProviderProperties {
     public String resolveForChannelType(String channelType) {
         String fallback = StringUtils.hasText(defaultSpi)
                 ? defaultSpi
-                : AbstractMerchantPaymentChannel.DEFAULT_PROVIDER_SPI;
+                : "default";
         if (!StringUtils.hasText(channelType)) {
             return fallback;
         }

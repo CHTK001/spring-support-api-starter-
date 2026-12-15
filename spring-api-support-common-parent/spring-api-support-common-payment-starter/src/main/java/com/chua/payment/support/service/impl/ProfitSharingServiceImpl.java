@@ -3,7 +3,7 @@ package com.chua.payment.support.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.utils.IdUtils;
-import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.dto.ProfitSharingOrderQueryDTO;
 import com.chua.payment.support.dto.ProfitSharingReturnDTO;
@@ -65,7 +65,8 @@ import java.util.Map;
  */
 @Slf4j
 @Service
-public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel implements ProfitSharingService {
+public class ProfitSharingServiceImpl implements ProfitSharingService {
+    private final PaymentChannelBridge paymentChannelBridge;
 
     /**
      * 分账单号前缀
@@ -136,7 +137,7 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
      * @param providerGatewayRegistry  支付渠道网关注册表
      * @param alipayPlatformSettings   支付宝接入参数平台默认值解析器
      */
-    public ProfitSharingServiceImpl(MerchantChannelService merchantChannelService,
+    public ProfitSharingServiceImpl(PaymentChannelBridge paymentChannelBridge, MerchantChannelService merchantChannelService,
                                     ObjectMapper objectMapper,
                                     MerchantMapper merchantMapper,
                                     MerchantChannelMapper merchantChannelMapper,
@@ -146,7 +147,7 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
                                     ProfitSharingReturnMapper profitSharingReturnMapper,
                                     PaymentProviderGatewayRegistry providerGatewayRegistry,
                                     AlipayPlatformSettings alipayPlatformSettings) {
-        super(merchantChannelService, objectMapper);
+        this.paymentChannelBridge = paymentChannelBridge;
         this.merchantMapper = merchantMapper;
         this.merchantChannelMapper = merchantChannelMapper;
         this.paymentOrderMapper = paymentOrderMapper;
@@ -343,8 +344,8 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
                         order.getSharingOrderNo(),
                         shareReturn.getReturnNo(),
                         receiverAccount,
-                        yuanToFen(dto.amount()),
-                        firstNonBlank(dto.reason(), "分账回退"),
+                        paymentChannelBridge.yuanToFen(dto.amount()),
+                        paymentChannelBridge.firstNonBlank(dto.reason(), "分账回退"),
                         null);
                 TencentWechatProfitSharingReturnResponse response =
                         wechatGateway().returnProfitSharing(properties, request);
@@ -361,7 +362,7 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
                         order.getThirdPartyOrderNo(),
                         receiverAccount,
                         dto.amount(),
-                        firstNonBlank(dto.reason(), "分账回退"),
+                        paymentChannelBridge.firstNonBlank(dto.reason(), "分账回退"),
                         null);
                 AliyunAlipayProfitSharingReturnResponse response =
                         alipayGateway().returnProfitSharing(properties, request);
@@ -439,7 +440,7 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
         order.setThirdPartyOrderNo(event.getThirdPartyOrderNo());
         order.setTotalAmount(paidAmount);
         order.setSharingAmount(sharingAmount);
-        order.setReceivers(toJson(details));
+        order.setReceivers(paymentChannelBridge.toJson(details));
         order.setStatus(ProfitSharingOrderStatus.PENDING.getCode());
         order.setDeleted(0);
         profitSharingOrderMapper.insert(order);
@@ -462,7 +463,7 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("type", receiver.getType());
             item.put("account", receiver.getAccount());
-            item.put("amount", yuanToFen(order.getTotalAmount()
+            item.put("amount", paymentChannelBridge.yuanToFen(order.getTotalAmount()
                     .multiply(receiver.getRatio() == null ? BigDecimal.ZERO : receiver.getRatio())
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)));
             item.put("description", "订单分账:" + order.getOrderNo());
@@ -517,11 +518,11 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
      */
     private TencentWechatPayProperties buildWechatProperties(MerchantChannel channel) {
         TencentWechatPayProperties properties = new TencentWechatPayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "微信 AppId 不能为空"));
-        properties.setMerchantId(requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
-        properties.setApiV3Key(requiredText(decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
-        properties.setMerchantSerialNumber(requiredText(extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
+        properties.setAppId(paymentChannelBridge.requiredText(channel.getAppId(), "微信 AppId 不能为空"));
+        properties.setMerchantId(paymentChannelBridge.requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
+        properties.setPrivateKey(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
+        properties.setApiV3Key(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
+        properties.setMerchantSerialNumber(paymentChannelBridge.requiredText(paymentChannelBridge.extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
         properties.setNotifyUrl(channel.getNotifyUrl());
         return properties;
     }
@@ -535,17 +536,17 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
     private AliyunAlipayProperties buildAlipayProperties(MerchantChannel channel) {
         AliyunAlipayProperties properties = new AliyunAlipayProperties();
         properties.setAppId(channel.getAppId());
-        properties.setPrivateKey(decryptValue(channel.getPrivateKey()));
+        properties.setPrivateKey(paymentChannelBridge.decryptValue(channel.getPrivateKey()));
         properties.setAlipayPublicKey(channel.getPublicKey());
         properties.setSandbox(channel.getSandboxMode() != null && channel.getSandboxMode() == 1);
-        properties.setServerUrl(extText(channel, "serverUrl"));
-        properties.setCharset(firstNonBlank(extText(channel, "charset"), "UTF-8"));
-        properties.setFormat(firstNonBlank(extText(channel, "format"), "json"));
-        properties.setSignType(firstNonBlank(extText(channel, "signType"), "RSA2"));
+        properties.setServerUrl(paymentChannelBridge.extText(channel, "serverUrl"));
+        properties.setCharset(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "charset"), "UTF-8"));
+        properties.setFormat(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "format"), "json"));
+        properties.setSignType(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "signType"), "RSA2"));
         alipayPlatformSettings.applyDefaults(properties, channel);
-        requiredText(properties.getAppId(), "支付宝应用ID不能为空");
-        requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
-        requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
+        paymentChannelBridge.requiredText(properties.getAppId(), "支付宝应用ID不能为空");
+        paymentChannelBridge.requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
+        paymentChannelBridge.requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
         return properties;
     }
 

@@ -31,15 +31,57 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-redis-starter</artifactId>
     </dependency>
-    <!-- 腾讯支付网关：微信 APP / H5 / JSAPI 下单与回调 -->
+    <!-- 腾讯支付网关：微信支付分与分账回调（下单执行已移至 utils IJPay 实现） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-tencent-starter</artifactId>
     </dependency>
-    <!-- 支付宝网关：APP / WAP / Web 支付 -->
+    <!-- 支付宝网关：退款通知等回调处理（下单执行已移至 utils IJPay 实现） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-support-aliyun-starter</artifactId>
+    </dependency>
+    <!-- 支付 SPI 契约：通道配置与请求/结果，经桥接委托 utils IJPay 实现 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-pay-starter</artifactId>
+      <version>${utils.version}</version>
+    </dependency>
+    <!-- 微信支付 IJPay 实现（v2/v3） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-pay-wechat-starter</artifactId>
+      <version>${utils.version}</version>
+    </dependency>
+    <!-- 支付宝 IJPay 实现 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-pay-alipay-starter</artifactId>
+      <version>${utils.version}</version>
+    </dependency>
+    <!-- 银联支付 IJPay 实现 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-pay-unionpay-starter</artifactId>
+      <version>${utils.version}</version>
+    </dependency>
+    <!-- 京东支付 IJPay 实现 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-pay-jdpay-starter</artifactId>
+      <version>${utils.version}</version>
+    </dependency>
+    <!-- PayPal IJPay 实现 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-pay-paypal-starter</artifactId>
+      <version>${utils.version}</version>
+    </dependency>
+    <!-- QQ 钱包 IJPay 实现 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-pay-qq-starter</artifactId>
+      <version>${utils.version}</version>
     </dependency>
     <!-- 二维码渲染：复用 utils 层 zxing-starter 的 QrCode SPI 门面，前端零依赖直接展示 -->
     <dependency>

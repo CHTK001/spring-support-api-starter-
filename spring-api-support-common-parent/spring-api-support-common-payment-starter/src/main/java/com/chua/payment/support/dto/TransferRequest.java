@@ -1,4 +1,4 @@
-package com.chua.payment.support.channel;
+package com.chua.payment.support.dto;
 
 import java.math.BigDecimal;
 

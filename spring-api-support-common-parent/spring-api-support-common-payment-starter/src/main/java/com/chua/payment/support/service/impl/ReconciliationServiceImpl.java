@@ -3,7 +3,7 @@ package com.chua.payment.support.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.utils.IdUtils;
-import com.chua.payment.support.channel.support.AbstractMerchantPaymentChannel;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.support.configuration.AlipayPlatformSettings;
 import com.chua.payment.support.dto.ReconciliationDiffQueryDTO;
 import com.chua.payment.support.dto.ReconciliationStatementQueryDTO;
@@ -74,7 +74,8 @@ import java.util.zip.ZipInputStream;
  */
 @Slf4j
 @Service
-public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel implements ReconciliationService {
+public class ReconciliationServiceImpl implements ReconciliationService {
+    private final PaymentChannelBridge paymentChannelBridge;
 
     /**
      * 微信渠道类型
@@ -150,7 +151,7 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
      * @param providerGatewayRegistry 支付渠道网关注册表
      * @param alipayPlatformSettings  支付宝接入参数平台默认值解析器
      */
-    public ReconciliationServiceImpl(MerchantChannelService merchantChannelService,
+    public ReconciliationServiceImpl(PaymentChannelBridge paymentChannelBridge, MerchantChannelService merchantChannelService,
                                      ObjectMapper objectMapper,
                                      MerchantChannelMapper merchantChannelMapper,
                                      TransactionRecordMapper transactionRecordMapper,
@@ -158,7 +159,7 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
                                      ReconciliationDiffMapper diffMapper,
                                      PaymentProviderGatewayRegistry providerGatewayRegistry,
                                      AlipayPlatformSettings alipayPlatformSettings) {
-        super(merchantChannelService, objectMapper);
+        this.paymentChannelBridge = paymentChannelBridge;
         this.merchantChannelMapper = merchantChannelMapper;
         this.transactionRecordMapper = transactionRecordMapper;
         this.statementMapper = statementMapper;
@@ -746,7 +747,7 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
                         transaction.thirdPartyNo(), null, transaction.amount(), "本地存在支付流水、渠道账单无对应记录"));
             } else if (bill.amount().compareTo(transaction.amount()) != 0) {
                 diffs.add(buildDiff(channel, ReconciliationDiffType.AMOUNT_MISMATCH, orderNo,
-                        firstNonBlank(bill.thirdPartyNo(), transaction.thirdPartyNo()),
+                        paymentChannelBridge.firstNonBlank(bill.thirdPartyNo(), transaction.thirdPartyNo()),
                         bill.amount(), transaction.amount(), "双方均有记录但金额不一致"));
             }
         }
@@ -940,11 +941,11 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
      */
     private TencentWechatPayProperties buildWechatProperties(MerchantChannel channel) {
         TencentWechatPayProperties properties = new TencentWechatPayProperties();
-        properties.setAppId(requiredText(channel.getAppId(), "微信 AppId 不能为空"));
-        properties.setMerchantId(requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
-        properties.setPrivateKey(requiredText(decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
-        properties.setApiV3Key(requiredText(decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
-        properties.setMerchantSerialNumber(requiredText(extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
+        properties.setAppId(paymentChannelBridge.requiredText(channel.getAppId(), "微信 AppId 不能为空"));
+        properties.setMerchantId(paymentChannelBridge.requiredText(channel.getMerchantNo(), "微信商户号不能为空"));
+        properties.setPrivateKey(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getPrivateKey()), "微信商户私钥不能为空"));
+        properties.setApiV3Key(paymentChannelBridge.requiredText(paymentChannelBridge.decryptValue(channel.getApiKey()), "微信 APIv3 Key 不能为空"));
+        properties.setMerchantSerialNumber(paymentChannelBridge.requiredText(paymentChannelBridge.extText(channel, "merchantSerialNumber"), "微信商户证书序列号不能为空"));
         properties.setNotifyUrl(channel.getNotifyUrl());
         return properties;
     }
@@ -958,17 +959,17 @@ public class ReconciliationServiceImpl extends AbstractMerchantPaymentChannel im
     private AliyunAlipayProperties buildAlipayProperties(MerchantChannel channel) {
         AliyunAlipayProperties properties = new AliyunAlipayProperties();
         properties.setAppId(channel.getAppId());
-        properties.setPrivateKey(decryptValue(channel.getPrivateKey()));
+        properties.setPrivateKey(paymentChannelBridge.decryptValue(channel.getPrivateKey()));
         properties.setAlipayPublicKey(channel.getPublicKey());
         properties.setSandbox(channel.getSandboxMode() != null && channel.getSandboxMode() == 1);
-        properties.setServerUrl(extText(channel, "serverUrl"));
-        properties.setCharset(firstNonBlank(extText(channel, "charset"), "UTF-8"));
-        properties.setFormat(firstNonBlank(extText(channel, "format"), "json"));
-        properties.setSignType(firstNonBlank(extText(channel, "signType"), "RSA2"));
+        properties.setServerUrl(paymentChannelBridge.extText(channel, "serverUrl"));
+        properties.setCharset(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "charset"), "UTF-8"));
+        properties.setFormat(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "format"), "json"));
+        properties.setSignType(paymentChannelBridge.firstNonBlank(paymentChannelBridge.extText(channel, "signType"), "RSA2"));
         alipayPlatformSettings.applyDefaults(properties, channel);
-        requiredText(properties.getAppId(), "支付宝应用ID不能为空");
-        requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
-        requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
+        paymentChannelBridge.requiredText(properties.getAppId(), "支付宝应用ID不能为空");
+        paymentChannelBridge.requiredText(properties.getPrivateKey(), "支付宝私钥不能为空");
+        paymentChannelBridge.requiredText(properties.getAlipayPublicKey(), "支付宝公钥不能为空");
         return properties;
     }
 

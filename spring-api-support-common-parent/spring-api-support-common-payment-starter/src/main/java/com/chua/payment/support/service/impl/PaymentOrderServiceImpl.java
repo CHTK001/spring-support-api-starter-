@@ -3,12 +3,12 @@ package com.chua.payment.support.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.chua.payment.support.channel.PaymentChannel;
-import com.chua.payment.support.channel.PaymentChannelRegistry;
-import com.chua.payment.support.channel.PaymentRequest;
-import com.chua.payment.support.channel.PaymentResult;
-import com.chua.payment.support.channel.RefundRequest;
-import com.chua.payment.support.channel.RefundResult;
+import com.chua.payment.spi.PaymentChannel;
+import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
+import com.chua.payment.spi.request.PaymentRequest;
+import com.chua.payment.spi.result.PaymentResult;
+import com.chua.payment.spi.request.RefundRequest;
+import com.chua.payment.spi.result.RefundResult;
 import com.chua.payment.support.dto.CouponDiscountPreview;
 import com.chua.payment.support.dto.CreateRefundOrderDTO;
 import com.chua.payment.support.dto.MarkRefundedDTO;
@@ -118,7 +118,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
       /**
        * 支付渠道注册表
        */
-    private final PaymentChannelRegistry paymentChannelRegistry;
+    private final PaymentChannelBridge paymentChannelBridge;
     /**
      * 统一预支付服务（预付款回调入金）
      */
@@ -307,7 +307,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         order.setExpireTime(LocalDateTime.now().plusMinutes(resolveExpireMinutes(dto, merchant)));
         order.setDeleted(0);
 
-        com.chua.payment.support.channel.OrderCreateRequest createRequest = new com.chua.payment.support.channel.OrderCreateRequest(
+        com.chua.payment.spi.request.OrderCreateRequest createRequest = new com.chua.payment.spi.request.OrderCreateRequest(
                 orderNo,
                 dto.userId(),
                 payableAmount,
@@ -317,8 +317,8 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 businessOrderNo);
 
         if (payableAmount.signum() > 0) {
-            PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
-            com.chua.payment.support.channel.OrderCreateResult createResult = paymentChannel.createOrder(channel, createRequest);
+            PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
+            com.chua.payment.spi.result.OrderCreateResult createResult = paymentChannel.createOrder(channel, createRequest);
             if (!createResult.success()) {
                 throw new PaymentException("订单创建失败: " + createResult.message());
             }
@@ -460,7 +460,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
 
         MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
+        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
         String payerOpenId = dto != null ? dto.payerOpenId() : null;
         if (!StringUtils.hasText(payerOpenId)) {
             payerOpenId = userOpenIdResolver.resolveOpenId(order.getMerchantId(), order.getUserId(), order.getChannelType());
@@ -481,7 +481,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 dto != null ? dto.userAgent() : null,
                 order.getBusinessOrderNo());
 
-        PaymentResult result = paymentChannel.pay(channel, request);
+        PaymentResult result = paymentChannelBridge.pay(channel, request);
         PaymentOrder latest = requireOrder(id);
         if (StringUtils.hasText(result.tradeNo())) {
             latest.setThirdPartyOrderNo(result.tradeNo());
@@ -547,7 +547,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     public OrderVO syncOrder(Long id) {
         PaymentOrder order = requireOrder(id);
         MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
+        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
         PaymentResult result = paymentChannel.query(channel, order.getOrderNo());
         if ("PAID".equals(result.status())) {
               /**
@@ -847,7 +847,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         sendStateEvent(order.getId(), OrderEvent.REFUND, operatorVal);
 
         MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
+        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
 
         String refundNo = generateRefundNo();
         RefundRequest request = new RefundRequest(
@@ -865,7 +865,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 StringUtils.hasText(reason) ? "取消退款:" + reason : "取消退款",
                 operatorVal, requestPayload));
 
-        RefundResult result = paymentChannel.refund(channel, request);
+        RefundResult result = paymentChannelBridge.refund(channel, request);
         String responsePayload = safeJson(result);
         String thirdPartyRefundNo = firstNonBlank(result.tradeNo(), result.refundNo());
 
@@ -981,7 +981,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
 
         MerchantChannel channel = requireEnabledChannel(order.getChannelId());
-        PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
+        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
         String operator = defaultOperator(dto != null ? dto.operator() : null);
         if (!OrderState.REFUNDING.name().equals(order.getStatus())) {
             OrderTransitionResult transitionResult = sendStateEvent(order.getId(), OrderEvent.REFUND, operator);
@@ -1017,7 +1017,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 operator,
                 requestPayload));
 
-        RefundResult result = paymentChannel.refund(channel, request);
+        RefundResult result = paymentChannelBridge.refund(channel, request);
         String responsePayload = safeJson(result);
         String thirdPartyRefundNo = firstNonBlank(result.tradeNo(), result.refundNo());
         if ("REFUNDED".equals(result.status())) {
@@ -1457,7 +1457,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         if (!ChannelStatus.ENABLED.getCode().equals(targetChannel.getStatus())) {
             throw new PaymentException("运营配置目标渠道未启用");
         }
-        if (!paymentChannelRegistry.supports(targetChannel.getChannelType(), targetChannel.getChannelSubType())) {
+        if (!paymentChannelBridge.supports(targetChannel.getChannelType(), targetChannel.getChannelSubType())) {
             throw new PaymentException("运营配置目标渠道当前版本不可执行: "
                       + targetChannel.getChannelType() + "/" + targetChannel.getChannelSubType());
         }
@@ -1948,7 +1948,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         MerchantChannel channel = order.getChannelId() != null ? merchantChannelMapper.selectById(order.getChannelId()) : null;
         if (channel != null && StringUtils.hasText(order.getChannelType())) {
             try {
-                PaymentChannel paymentChannel = paymentChannelRegistry.getChannel(order.getChannelType(), order.getChannelSubType());
+                PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
                 paymentChannel.close(channel, order.getOrderNo());
             } catch (Exception e) {
                 log.warn("关闭第三方订单失败 orderNo={}", order.getOrderNo(), e);
