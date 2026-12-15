@@ -55,6 +55,13 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-osgi-starter</artifactId>
     </dependency>
+    <!-- MongoDB 写驱动运行时：datapool 的 MongoWriteSupport 签名直接引用驱动类，
+         部署壳必须提供（datapool 只以 provided 引用，版本由 api 根 DM 5.15.0 单源托管）。 -->
+    <dependency>
+      <groupId>org.mongodb</groupId>
+      <artifactId>mongodb-driver-sync</artifactId>
+      <scope>runtime</scope>
+    </dependency>
     <!-- 生产库驱动：部署壳自带，外部库启动开箱可用（R7：H2/SQLite 等嵌入式库不进生产部署壳） -->
     <dependency>
       <groupId>com.mysql</groupId>

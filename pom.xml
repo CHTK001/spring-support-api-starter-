@@ -1156,6 +1156,12 @@
                 <artifactId>commons-imaging</artifactId>
                 <version>1.0.0-alpha5</version>
             </dependency>
+            <!-- MongoDB 写驱动：datapool 只以 provided 引用，运行时由部署壳提供（与 parent 根 5.15.0 同线） -->
+            <dependency>
+                <groupId>org.mongodb</groupId>
+                <artifactId>mongodb-driver-sync</artifactId>
+                <version>5.15.0</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -1398,6 +1404,10 @@
                                     <buildArg>-H:+ReportExceptionStackTraces</buildArg>
                                     <buildArg>--initialize-at-run-time=io.netty.internal.tcnative.AsyncSSLPrivateKeyMethod</buildArg>
                                     <buildArg>--initialize-at-run-time=io.netty.internal.tcnative.SSL</buildArg>
+                                    <!-- SSHD 的 FileSystemProvider 由 JVM 服务发现持有实例、会进 image heap，
+                                         必须 build-time 初始化，否则分析阶段报 UnsupportedFeatureException。 -->
+                                    <buildArg>--initialize-at-build-time=org.apache.sshd.common.file.root.RootedFileSystemProvider</buildArg>
+                                    <buildArg>--initialize-at-build-time=org.apache.sshd.sftp.client.fs.SftpFileSystemProviderFacade</buildArg>
                                 </buildArgs>
                             </configuration>
                         </plugin>
