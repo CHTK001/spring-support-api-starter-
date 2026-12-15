@@ -43,7 +43,7 @@
 
 ## 5. 任务：进行中
 
-- socket 渠道实现迁出：`SocketMessagePush` 移入 spring-support-socket-starter 的 `socket-bean`，本模块索引只留 station/dispatcher/hook（2026-12-15 开始）
+- ~~socket 渠道实现迁出：`SocketMessagePush` 移入 spring-support-socket-starter 的 `socket-bean`，本模块索引只留 station/dispatcher/hook~~（2026-12-15，证据：clean compile EXIT=0、18170 渠道列表含 SOCKET-BEAN，提交 `5a16ca263`）
 
 ## 6. 任务：未完成
 

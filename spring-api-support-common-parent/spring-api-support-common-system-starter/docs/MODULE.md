@@ -89,7 +89,7 @@
 ## 5. 任务：进行中
 
 - GraalVM Native AOT 适配：本模块 MapperScan 改全限定名生成，与 message 侧对齐，避免同名接口在 tenanted 宿主下撞名（2026-12-15 开始，下一步：install 后复验 tenanted AOT）
-- 消息发送双映射收敛：删除 system 侧 `SysMessagePushController`/`SysMessagePushService(Impl)` 与模板 `/sync` 代理，`/v2/message/send*`、`/recipient/stats`、`/template/*` 只留 message 模块一套（2026-12-15 开始）
+- ~~消息发送双映射收敛：删除 system 侧 `SysMessagePushController`/`SysMessagePushService(Impl)` 与模板 `/sync` 代理，`/v2/message/send*`、`/recipient/stats`、`/template/*` 只留 message 模块一套~~（2026-12-15，证据：clean compile EXIT=0、Hook 内容发送 200 且接收端 HMAC 命中，提交 `ab63a7a46`）
 
 ## 6. 任务：未完成
 
