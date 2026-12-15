@@ -12,7 +12,6 @@ import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.system.pojo.message.MessageTemplateVO;
 import com.chua.starter.system.pojo.message.TemplatePreviewRequest;
 import com.chua.starter.system.pojo.message.TemplatePreviewResponse;
-import com.chua.starter.system.service.SysMessagePushService;
 import com.chua.starter.system.service.SysMessageTemplateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,11 +44,6 @@ public class SysMessageTemplateController {
      * 消息模板服务（模板库代理）
      */
     private final SysMessageTemplateService sysMessageTemplateService;
-
-    /**
-     * 消息推送服务，渠道侧模板同步由它执行
-     */
-    private final SysMessagePushService sysMessagePushService;
 
     /**
      * 模板分页列表
@@ -148,17 +142,4 @@ public class SysMessageTemplateController {
         return sysMessageTemplateService.previewTemplate(request);
     }
 
-    /**
-     * 按渠道同步已审核模板(channel=EMAIL/SMS，为空默认 SMS)
-     *
-     * @param channel 渠道，可选
-     * @return 同步条数
-     */
-    @Operation(summary = "按渠道同步模板")
-    @PostMapping("/sync")
-    @SysLog(module = "同步")
-    @Permission(value = "sys:message:template:sync", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
-    public ReturnResult<Integer> sync(@RequestParam(required = false) String channel) {
-        return sysMessagePushService.syncTemplates(channel);
-    }
 }
