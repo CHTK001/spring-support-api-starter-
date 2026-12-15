@@ -227,6 +227,7 @@
 
 ## 6. 任务：未完成
 
+- 全局模型服务两处未实现占位（`GlobalModelServiceImpl#getChatClient` 仅回 Spring 注入的 volatile 字段、`getImageClassifier` 恒回 null；`GlobalModelController` 未调用这两方法，前置：runtime/image 分组配置与真实 Bean 装配定版）
 - 暂无
 
 ## 7. 上下文说明（大任务后必更新）

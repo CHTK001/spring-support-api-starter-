@@ -56,11 +56,9 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
     </dependency>
-    <!-- 订单支付状态机自动配置 -->
-    <dependency>
-      <groupId>org.springframework.statemachine</groupId>
-      <artifactId>spring-statemachine-starter</artifactId>
-    </dependency>
+    <!-- 订单状态机：静态转移表（OrderStateMachineConfig），不引入框架依赖。
+         spring-statemachine-starter 的构建器 Bean 在 AOT 阶段无法生成代码，
+         会阻断 GraalVM Native 打包，故不再声明。 -->
     <!-- 实时推送：复用 socket-starter 已封装的 SSE 端点与会话模板，不重复实现传输 -->
     <dependency>
       <groupId>com.chua</groupId>

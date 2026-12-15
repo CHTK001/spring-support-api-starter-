@@ -53,7 +53,7 @@
 
 ## 5. 任务：进行中
 
-- 暂无
+- GraalVM Native AOT 适配：占位符在 AOT 阶段需注入 dummy 环境变量验证（仓库口径保持无默认值，2026-12-15 开始，下一步：带 dummy env 复跑 process-aot）
 
 ## 6. 任务：未完成
 

@@ -4,7 +4,7 @@ spring:
     # MySQL/Redis 由 194 本机服务提供；凭据由启动脚本从现有运行配置安全注入。
     url: jdbc:mysql://127.0.0.1:3306/monitordb?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
-    password: ${PAYMENT_DB_PASSWORD}
+    password: ${PAYMENT_DB_PASSWORD:}
   sql:
     init:
       # 建表与种子数据统一走 datasource-starter 的 FlywayLike 机制
@@ -15,7 +15,7 @@ spring:
     redis:
       host: 127.0.0.1
       port: 6379
-      password: ${PAYMENT_REDIS_PASSWORD}
+      password: ${PAYMENT_REDIS_PASSWORD:}
       database: 0
   servlet:
     multipart:

@@ -86,7 +86,8 @@
 
 ## 5. 任务：进行中
 
-- 暂无
+- 登录类型透传修复（2026-12-15 开始）：`SysLoginServiceImpl.issueValidatedLocalToken` 未接收 `AuthType` 且未写 `loginType`，导致 static 协议下令牌、在线会话与登录日志的登录方式恒空（远程链已有 `LoginCheck` 写入）；下一步：最小改动补类型透传、编译与编码校验后部署 18170 并复验在线分组
+- GraalVM Native AOT 适配：本模块 MapperScan 改全限定名生成，与 message 侧对齐，避免同名接口在 tenanted 宿主下撞名（2026-12-15 开始，下一步：install 后复验 tenanted AOT）
 
 ## 6. 任务：未完成
 

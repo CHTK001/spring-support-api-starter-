@@ -304,7 +304,7 @@ public class SysLoginServiceImpl implements SysLoginService {
      */
     private LoginAuthResult issueVerifiedToken(SysUser user, AuthType type, Map<String, Object> ext) {
         if (authProperties != null && "static".equalsIgnoreCase(authProperties.getProtocol())) {
-            return issueValidatedLocalToken(user);
+            return issueValidatedLocalToken(user, type);
         }
         if (LOGIN_TENANT_ID.get() != null) {
             return new LoginAuthResult(503, "远程可信登录尚不支持独立库租户");
@@ -378,9 +378,10 @@ public class SysLoginServiceImpl implements SysLoginService {
     /**
      * 已完成验证后构造本地令牌与认证会话。
      * @param user 已完成所有验证的账号
+     * @param type 登录类型（WEB / SMS / EMAIL 等），写入令牌供在线列表分组与登录日志归因
      * @return 正式认证结果
      */
-    private LoginAuthResult issueValidatedLocalToken(SysUser user) {
+    private LoginAuthResult issueValidatedLocalToken(SysUser user, AuthType type) {
         // 一次 连接 查询用户全部角色编码（带缓存），替代原来的两次 选择列表
         var roleCodes = getCachedRoleCodes(user.getSysUserId());
 
@@ -389,6 +390,7 @@ public class SysLoginServiceImpl implements SysLoginService {
         userResult.setNickName(user.getSysUserNickname());
         userResult.setUserId(String.valueOf(user.getSysUserId()));
         userResult.setPhone(user.getSysUserPhone());
+        userResult.setLoginType(type == null ? AuthType.WEB.name() : type.name());
         userResult.setRoles(roleCodes);
         // 只读账号：用户任一角色 sysRoleReadonly=1 则整账号只读
         userResult.setReadonly(resolveUserReadonly(user.getSysUserId()));

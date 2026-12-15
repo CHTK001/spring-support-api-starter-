@@ -27,7 +27,7 @@
 
 ## 5. 任务：进行中
 
-- 暂无
+- GraalVM Native 冒烟收口：补 `DynamicDataSource` 反射登记后重建并复测 18197（2026-12-15 开始，首次冒烟因 `MissingReflectionRegistrationError` 退出）
 
 ## 6. 任务：未完成
 

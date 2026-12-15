@@ -64,6 +64,13 @@
             <groupId>com.chua</groupId>
             <artifactId>utils-support-mqtt-starter</artifactId>
         </dependency>
+
+        <!-- Socket SSE 协议实现（POST /sse/connect，与 18196 同端口同源）：
+             数据湖快照双通道中 socket 一路的落点；开启需 application.yml 的 plugin.socket.enable=true -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-socket-sse-starter</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

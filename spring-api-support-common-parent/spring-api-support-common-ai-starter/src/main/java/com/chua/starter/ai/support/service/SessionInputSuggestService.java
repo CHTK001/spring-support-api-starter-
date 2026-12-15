@@ -242,7 +242,7 @@ public class SessionInputSuggestService {
             // 续写不能走整句 sanitize（只取第一行）：模型常回「草稿原文 + 换行 + 续写」，
             // 第一行是草稿回声、续写在第二行，整句清洗会把续写整行丢掉再被剥空。
             suggestion = sanitizeContinuation(text, continuationDraft);
-            log.debug("[InputSuggest] 续写清洗 sessionId={} model={} raw={} cleaned={}",
+            log.info("[InputSuggest] 续写清洗 sessionId={} model={} raw={} cleaned={}",
                     sessionId, model, abbreviate(text, 300), abbreviate(suggestion, 300));
         } else {
             suggestion = sanitize(text);
@@ -479,10 +479,13 @@ public class SessionInputSuggestService {
         }
         String cleaned = text.replace("```markdown", "").replace("```text", "")
                 .replace("```", "").replaceAll("\\s+", " ").trim();
+        String beforeQuotes = cleaned;
         cleaned = stripQuotes(cleaned);
         cleaned = stripPrefix(cleaned);
         String withoutEcho = stripDraftEcho(cleaned, draft);
         withoutEcho = stripQuotes(withoutEcho.trim());
+        log.info("[InputSuggest] 续写清洗分步 rawLen={} afterQuotes={} afterEchoLen={} draftLen={} cleaned={}",
+                text.length(), beforeQuotes.length(), withoutEcho.length(), draft == null ? 0 : draft.length(), abbreviate(withoutEcho, 300));
         if (withoutEcho.isEmpty()) {
             return "";
         }

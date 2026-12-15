@@ -44,6 +44,11 @@ plugin:
   # 本服务只承载数据湖业务，不装配平台其它业务模块的定时任务与鉴权客户端
   oauth:
     enable: false
+  # Socket SSE 推送（协议 sse，POST /sse/connect 与 18196 同端口）。
+  # DlServiceController 广播时 SSE 与 socket 双投；前端总览/服务管理订阅 datalake/services。
+  socket:
+    enable: true
+    protocol: sse
 
 management:
   endpoints:

@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.info.Contact;
 import io.swagger.v3.oas.annotations.info.Info;
 import io.swagger.v3.oas.annotations.info.License;
 import io.swagger.v3.oas.annotations.servers.Server;
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -33,7 +32,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableAsync
 @EnableScheduling
 @EnableCaching
-@MapperScan({"com.chua.starter.**.mapper"})
+// 宿主不声明 @MapperScan：system/message/service/tenant 各模块已在自己的自动配置里自扫
+// 本包 Mapper（system/message 两侧均用全限定名生成 Bean 名，避免同名 SysMessageLogMapper
+// 撞名）。宿主再扫一遍会在 AOT 阶段把两份注册撞名，故宿主只保留组件扫描。
 @SpringBootApplication(scanBasePackages = {
         "com.chua.starter.system",
         "com.chua.starter.tenant",

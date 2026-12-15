@@ -147,5 +147,5 @@
 
 - 关键类/入口：AcmeCertificateController、AcmeChallengeController、AgentArtifactController、AgentHostCollectProvider、ArthasController、DiscoveryFallbackController、HttpHostCollectProvider、LocalHostCollectProvider、OpenSshHostCollectProvider、PrometheusHostCollectProvider 等 12 项
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 19 个内部模块
-- 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
-- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
+- 易踩坑：`resolveCredential` 未命中时不得静默回落其他认证方式，必须显式报错；地址前缀合并必须保留认证字段（`authType/agentSocket`）；三处旁路透传（SFTP/ACME）曾漏传 agent，改动连接层时须同步核对。
+- 最近一次大任务结论：2026-12-15 SSH_AGENT 写路径补验完成——建身份/建主机/回读/删除归零全过（证据：`D:\ch\验收报告\07-平台能力\主机资产SSH认证\主机资产SSH认证.md` 第 4 节）

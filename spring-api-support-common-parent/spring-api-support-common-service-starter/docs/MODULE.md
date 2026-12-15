@@ -43,6 +43,7 @@
 
 ## 6. 任务：未完成
 
+- 第三方 OAuth 实现迁移 SPI（原因：`SysSettingServiceImpl:882` 的 JustAuth 直调待建立 SPI 扩展点后迁移；前置：OAuth 扩展点定版）
 - 暂无
 
 ## 7. 上下文说明（大任务后必更新）

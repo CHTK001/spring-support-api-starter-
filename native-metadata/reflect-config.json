@@ -7977,5 +7977,13 @@
         "allDeclaredMethods":  true,
         "allPublicMethods":  true,
         "allDeclaredFields":  true
+    },
+    {
+        "name":  "com.chua.starter.datasource.support.DynamicDataSource",
+        "methods":  [
+            {
+                "name":  "<init>"
+            }
+        ]
     }
 ]

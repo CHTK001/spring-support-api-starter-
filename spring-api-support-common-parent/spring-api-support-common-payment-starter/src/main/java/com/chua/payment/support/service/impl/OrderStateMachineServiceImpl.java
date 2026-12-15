@@ -11,12 +11,11 @@ import com.chua.payment.support.service.OrderStateMachineService;
 import com.chua.payment.support.service.CouponService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.Message;
-import org.springframework.messaging.support.MessageBuilder;
-import org.springframework.statemachine.StateMachine;
-import org.springframework.statemachine.config.StateMachineFactory;
+import com.chua.payment.support.statemachine.OrderStateMachineConfig;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 /**
  * 订单状态机服务实现，基于 Spring Statemachine 管理订单生命周期状态流转。
@@ -29,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class OrderStateMachineServiceImpl implements OrderStateMachineService {
 
-    private final StateMachineFactory<OrderState, OrderEvent> stateMachineFactory; // 状态机工厂
+    /** 订单状态转移表：按当前状态与事件给出目标状态（模型与 JVM 形态一致，AOT 友好）。 */
+    private final OrderStateMachineConfig stateMachineConfig;
     /**
      * 支付订单映射器
      */
@@ -68,21 +68,8 @@ public class OrderStateMachineServiceImpl implements OrderStateMachineService {
         }
 
         OrderState fromState = OrderState.valueOf(order.getStatus());
-        StateMachine<OrderState, OrderEvent> stateMachine = stateMachineFactory.getStateMachine();
-        stateMachine.start();
-        stateMachine.getStateMachineAccessor().doWithAllRegions(accessor ->
-                accessor.resetStateMachine(new org.springframework.statemachine.support.DefaultStateMachineContext<>(
-                        fromState, null, null, null))
-        );
-
-        Message<OrderEvent> message = MessageBuilder.withPayload(event)
-                .setHeader("orderId", orderId)
-                .setHeader("operator", operator)
-                .build();
-
-        boolean accepted = stateMachine.sendEvent(message);
-        if (!accepted) {
-            stateMachine.stop();
+        Optional<OrderState> nextState = stateMachineConfig.nextState(fromState, event);
+        if (nextState.isEmpty()) {
             PaymentOrder latest = paymentOrderMapper.selectForUpdate(orderId);
             if (isDuplicateTargetState(event, latest)) {
                 syncCoupon(latest);
@@ -93,33 +80,29 @@ public class OrderStateMachineServiceImpl implements OrderStateMachineService {
             return OrderTransitionResult.REJECTED;
         }
 
-        OrderState toState = stateMachine.getState().getId();
-        try {
-            int updated = paymentOrderMapper.update(null, new LambdaUpdateWrapper<PaymentOrder>()
-                    .eq(PaymentOrder::getId, orderId)
-                    .eq(PaymentOrder::getStatus, fromState.name())
-                    .and(wrapper -> wrapper.isNull(PaymentOrder::getDeleted).or().eq(PaymentOrder::getDeleted, 0))
-                    .set(PaymentOrder::getStatus, toState.name()));
-            if (updated == 0) {
-                PaymentOrder latest = paymentOrderMapper.selectForUpdate(orderId);
-                if (latest != null && toState.name().equals(latest.getStatus())) {
-                    syncCoupon(latest);
-                    log.info("订单状态已由其他节点完成流转 orderId={}, event={}, target={}", orderId, event, toState);
-                    return OrderTransitionResult.DUPLICATED;
-                }
-                log.warn("订单状态并发更新失败 orderId={}, fromState={}, event={}", orderId, fromState, event);
-                return OrderTransitionResult.REJECTED;
+        OrderState toState = nextState.get();
+        int updated = paymentOrderMapper.update(null, new LambdaUpdateWrapper<PaymentOrder>()
+                .eq(PaymentOrder::getId, orderId)
+                .eq(PaymentOrder::getStatus, fromState.name())
+                .and(wrapper -> wrapper.isNull(PaymentOrder::getDeleted).or().eq(PaymentOrder::getDeleted, 0))
+                .set(PaymentOrder::getStatus, toState.name()));
+        if (updated == 0) {
+            PaymentOrder latest = paymentOrderMapper.selectForUpdate(orderId);
+            if (latest != null && toState.name().equals(latest.getStatus())) {
+                syncCoupon(latest);
+                log.info("订单状态已由其他节点完成流转 orderId={}, event={}, target={}", orderId, event, toState);
+                return OrderTransitionResult.DUPLICATED;
             }
-
-            orderStateLogService.log(new com.chua.payment.support.dto.OrderStateLogRequest(
-                    orderId, fromState.name(), toState.name(), event.name(), operator,
-                    String.format("状态转换: %s -> %s", fromState.getDescription(), toState.getDescription())));
-            order.setStatus(toState.name());
-            syncCoupon(order);
-            return OrderTransitionResult.APPLIED;
-        } finally {
-            stateMachine.stop();
+            log.warn("订单状态并发更新失败 orderId={}, fromState={}, event={}", orderId, fromState, event);
+            return OrderTransitionResult.REJECTED;
         }
+
+        orderStateLogService.log(new com.chua.payment.support.dto.OrderStateLogRequest(
+                orderId, fromState.name(), toState.name(), event.name(), operator,
+                String.format("状态转换: %s -> %s", fromState.getDescription(), toState.getDescription())));
+        order.setStatus(toState.name());
+        syncCoupon(order);
+        return OrderTransitionResult.APPLIED;
     }
 
     /** 重复通知也只按订单当前状态做幂等联动，不重复操作日志或支付流水。 */
