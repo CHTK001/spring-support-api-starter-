@@ -505,6 +505,27 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
                 List.of("开通易支付商户号", "配置 H5 通道", "联调浏览器回跳和异步回调"),
                 List.of("建议同时配置统一回跳地址")));
 
+        list.add(guide("QQ", "NATIVE", "QQ钱包扫码支付开通", "QQ钱包", "https://pay.qq.com/", "https://pay.qq.com/", null,
+                "QQ 钱包统一下单扫码收款，IJPay-QQ 实现",
+                List.of("QQ钱包商户号", "应用 AppID", "支付密钥", "回调地址"),
+                List.of("开通 QQ 钱包商户", "填写 AppID 与商户号", "配置支付密钥", "配置回调地址"),
+                List.of("真实资金需 QQ 钱包商户凭据到位后小额验证")));
+        list.add(guide("UNIONPAY", "NATIVE", "银联扫码支付开通", "银联支付", "https://www.95516.com/", "https://www.95516.com/", null,
+                "银联网关统一下单收款，IJPay-UnionPay 实现",
+                List.of("银联商户号", "商户API密钥", "网关地址", "回调地址"),
+                List.of("开通银联商户", "填写商户号与API密钥", "配置网关与回调"),
+                List.of("真实资金需银联商户凭据到位后小额验证")));
+        list.add(guide("JDPAY", "WEB", "京东支付开通", "京东支付", "https://pay.jd.com/", "https://pay.jd.com/", null,
+                "京东支付收银台收款，IJPay-JDPay 实现",
+                List.of("京东支付应用ID", "商户号", "RSA私钥与公钥", "DES密钥", "回调地址"),
+                List.of("开通京东支付商户", "填写应用与商户信息", "配置RSA与DES密钥", "配置回调地址"),
+                List.of("真实资金需京东支付凭据到位后小额验证")));
+        list.add(guide("PAYPAL", "WEB", "PayPal开通", "PayPal", "https://www.paypal.com/", "https://developer.paypal.com/dashboard/", null,
+                "PayPal Orders API 国际收款，IJPay-PayPal 实现；沙箱先测，生产需真实 Client ID 与 Secret",
+                List.of("Client ID", "Secret", "回调地址"),
+                List.of("创建 PayPal 应用", "填写 Client ID 与 Secret", "按需开启沙箱位", "配置回调地址"),
+                List.of("真实资金需 PayPal 生产凭据到位后小额验证")));
+
         return list;
     }
 
