@@ -84,6 +84,7 @@
 - ~~在线列表可信口径修复（后端）~~（2026-12-14，证据：`SysOnlineServiceImpl`/`SysOnlineService`/`SysOnlineController`/`OnlineListVO` 编译产物时间 15:20:56–15:20:57 且 `javap` 确认 `users/total/truncated/loginActivityReady`；取数失败与计数失败抛真实错误、截断在筛选前判定、部门名批量补齐；18170 已部署新 jar（备份 `...bak-20261214-165636-onlinefix2`、新哈希 `3CBB513F…052391`）并健康通过，报告 `04-系统/在线用户/在线用户.md` 部署后复跑三段 43/43）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~登录类型透传修复~~（2026-12-15，证据：`SysLoginServiceImpl.issueValidatedLocalToken(SysUser, AuthType)` 补类型并 `setLoginType(type.name())`（远程链 `LoginCheck` 本已写入，断点仅在 static 本地签发）；`mvn -o compile` EXIT=0 后以 Maven 产物单类热补现网 `lib`（备份 `.bak-logintype-20261215-081110`、原哈希 `3CBB513F…052391`、新哈希 `178E019E…8B253`、条目 SHA 与暂存类 `DFBAF44C…42C043` 一致，未整包替换以免带入在途 `MapperScan` 改动）；部署中任务变 `Disabled`/`Queued` 且进程于 Socket 启动后消失（日志无异常栈），经 WMI 拉起 `start.cmd` 恢复探活 200 并清 Queued 残留；浏览器复验三段 43/43，图例「网页 1 个账号」、表格「登录方式」列「网页」、柱体 aria「网页，12-10，登录次数 1 次」，报告 `04-系统/在线用户/在线用户.md`）
+- ~~RESTful 统计窗口 RPS 双写字段~~（2026-12-15，证据：`RestfulStatsSummaryVO` 新增 `windowRps` 与历史 `windowQps` 同值双槽；`RestfulTrendPointVO` 新增 `rps` 与历史 `qps` 同值双槽；`RestfulStatsCollector` 两构造点同步传值（窗口请求数等于窗口 RPS）；common-system-starter `mvn -o compile -DskipTests` EXIT=0；三文件 BOM=0/U+FFFD=0；194 部署与浏览器复验待后端窗口恢复后补）
 
 ## 5. 任务：进行中
 

@@ -11,11 +11,12 @@ import java.util.List;
  * {@code RestfulTrendPoint} 一致。</p>
  *
  * @param second  Unix 秒
- * @param count   本秒请求数（即 QPS）
+ * @param count   本秒请求数（即窗口 RPS）
  * @param success 本秒成功数
  * @param fail    本秒失败数
  * @param avgMs   本秒平均耗时（毫秒），无请求时为 0
- * @param qps     本秒 QPS，与 count 同值（保留原字段以兼容前端）
+ * @param rps     本秒 RPS（现行口径），与 count 同值
+ * @param qps     历史 QPS，与 rps 同值（兼容老消费方）
  * @param ips     本秒各来源 IP 请求数，按次数降序，最多取前若干条
  *
  * @since 4.0.0
@@ -27,6 +28,7 @@ public record RestfulTrendPointVO(
         long success,
         long fail,
         long avgMs,
+        long rps,
         long qps,
         List<RestfulIpCountVO> ips
 ) {

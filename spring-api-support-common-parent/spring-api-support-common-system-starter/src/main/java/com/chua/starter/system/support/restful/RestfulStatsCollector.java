@@ -258,7 +258,7 @@ public final class RestfulStatsCollector {
                 totalRequests.get() > 0 ? totalDurationMs.get() / totalRequests.get() : 0,
                 windowCount, windowSuccess, windowFail,
                 windowCount > 0 ? windowDuration / windowCount : 0,
-                windowCount);
+                windowCount, windowCount);
 
         return new RestfulApiStatsVO(trend, summary, topUrls, topIps);
     }
@@ -278,7 +278,7 @@ public final class RestfulStatsCollector {
         ipRows.sort((x, y) -> Long.compare(y.count(), x.count()));
         return new RestfulTrendPointVO(p.second, p.count, p.success, p.fail,
                 p.count > 0 ? p.durationSum / p.count : 0,
-                p.count,
+                p.count, p.count,
                 ipRows.size() > TREND_IP_LIMIT ? new ArrayList<>(ipRows.subList(0, TREND_IP_LIMIT)) : ipRows);
     }
 

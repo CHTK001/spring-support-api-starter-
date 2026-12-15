@@ -14,7 +14,8 @@ package com.chua.starter.system.pojo.restful;
  * @param windowSuccess 滑动窗口内成功数
  * @param windowFail    滑动窗口内失败数
  * @param windowAvgMs  滑动窗口内平均耗时（毫秒），无请求时为 0
- * @param windowQps     滑动窗口内 QPS，与 windowCount 同值
+ * @param windowRps     滑动窗口内 RPS（现行口径），与 windowCount 同值
+ * @param windowQps     历史窗口 QPS，与 windowRps 同值（兼容老消费方）
  *
  * @since 4.0.0
  * @author CH
@@ -28,6 +29,7 @@ public record RestfulStatsSummaryVO(
         long windowSuccess,
         long windowFail,
         long windowAvgMs,
+        long windowRps,
         long windowQps
 ) {
 }
