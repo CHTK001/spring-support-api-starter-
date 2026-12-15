@@ -1162,6 +1162,22 @@
                 <artifactId>mongodb-driver-sync</artifactId>
                 <version>5.15.0</version>
             </dependency>
+            <!-- Mongo 驱动整族同版：只钉 sync 会让 Boot BOM 把 bson/core 拉回 5.8.1，形成跨版本组合 -->
+            <dependency>
+                <groupId>org.mongodb</groupId>
+                <artifactId>mongodb-driver-core</artifactId>
+                <version>5.15.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mongodb</groupId>
+                <artifactId>bson</artifactId>
+                <version>5.15.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mongodb</groupId>
+                <artifactId>bson-record-codec</artifactId>
+                <version>5.15.0</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -1411,6 +1427,13 @@
                                     <!-- Logback 是默认日志后端：build-time 初始化过的类会持有它的 Logger 静态字段，
                                          官方 native 口径要求整包 build-time 初始化，否则分析阶段报 image heap 冲突。 -->
                                     <buildArg>--initialize-at-build-time=ch.qos.logback</buildArg>
+                                    <buildArg>--initialize-at-build-time=ch.qos.logback.classic.Logger</buildArg>
+                                    <buildArg>--initialize-at-build-time=ch.qos.logback.core.spi.ContextAwareBase</buildArg>
+                                    <!-- OSGi（Felix）在 build-time 初始化后其静态状态会进 image heap，整包 build-time。 -->
+                                    <buildArg>--initialize-at-build-time=org.apache.felix.framework</buildArg>
+                                    <!-- Fastjson2 的 ObjectReader/Writer 静态注册表会在 build-time 初始化阶段持有实例，
+                                         必须整包 build-time 初始化，否则分析阶段报 image heap 冲突。 -->
+                                    <buildArg>--initialize-at-build-time=com.alibaba.fastjson2</buildArg>
                                 </buildArgs>
                             </configuration>
                         </plugin>

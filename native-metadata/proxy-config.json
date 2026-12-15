@@ -1,0 +1,1819 @@
+[
+  {
+    "interfaces": [
+      "jakarta.servlet.http.HttpServletRequest"
+    ]
+  },
+  {
+    "interfaces": [
+      "jakarta.servlet.http.HttpServletResponse"
+    ]
+  },
+  {
+    "interfaces": [
+      "jakarta.servlet.http.HttpSession"
+    ]
+  },
+  {
+    "interfaces": [
+      "jakarta.servlet.ServletRequest"
+    ]
+  },
+  {
+    "interfaces": [
+      "jakarta.servlet.ServletResponse"
+    ]
+  },
+  {
+    "interfaces": [
+      "java.security.Principal"
+    ]
+  },
+  {
+    "interfaces": [
+      "org.apache.ibatis.executor.Executor"
+    ]
+  },
+  {
+    "interfaces": [
+      "org.apache.ibatis.executor.statement.StatementHandler"
+    ]
+  },
+  {
+    "interfaces": [
+      "org.apache.ibatis.executor.parameter.ParameterHandler"
+    ]
+  },
+  {
+    "interfaces": [
+      "org.apache.ibatis.executor.resultset.ResultSetHandler"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.CouponMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.CouponTemplateMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.MemberOrderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.MemberPlanMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.MemberUserMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.MerchantChannelMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.MerchantMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.MerchantPaymentConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.MerchantWalletLimitMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.OrderItemMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.OrderPartitionConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.OrderStateLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.PaymentGlobalConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.PaymentNotifyErrorMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.PaymentNotifyLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.PaymentOrderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.PaymentRefundOrderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.ProductStockLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.ProductStockMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.ProfitSharingOrderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.ProfitSharingReceiverMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.ProfitSharingReturnMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.ReconciliationDiffMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.ReconciliationStatementMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.TransactionRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.WalletAccountLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.WalletAccountMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.WalletOrderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.WalletWithdrawApprovalMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.payment.support.mapper.WechatPayScoreOrderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.account.manage.mapper.ManageAccountMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.account.manage.mapper.SysAccountAkSkMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.account.manage.mapper.SysAccountAppKeyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.account.manage.mapper.SysAccountCookieMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.account.manage.mapper.SysAccountCreditConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.account.manage.mapper.SysAccountSecretMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.channel.mapper.ChannelHealthLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.channel.mapper.ChannelHealthMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.channel.mapper.SysAccountChannelConnectionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.channel.mapper.SysAccountChannelMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.channel.mapper.SysAccountChannelModelMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.AgentBrowserHostMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.AgentBrowserLaneMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.AgentBrowserSettingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.AgentBrowserTabMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiAgentMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiAlertRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiCompanionFigureMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiCompanionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiCompanionMemoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiCompanionSharedConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiCompanionSkillMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiConversationMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiConversationMessageMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiGenerateTaskMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiMcpServerMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiMemoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiModelMetricsMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiModelPriceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiNewsMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiProviderCreditAlertLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiProviderCreditHistoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiProviderCreditMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiProviderMetricMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.manage.mapper.SysAiSshHostMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiAppKeyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiAppKeyTopupLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiBotBindingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiBotMessageMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiFaceLibraryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiGlobalSettingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiGroupModelMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiImageLibraryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiKnowledgeBaseMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiKnowledgeGraphEntityMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiKnowledgeGraphRefMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiKnowledgeGraphRelationMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiKnowledgeLibraryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiManufacturerKeyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiManufacturerMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiMessageMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiModelSettingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiPricingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiPromptFormMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiReidLibraryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiRoleGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiRoleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiRolePromptMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiServiceAccessLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiServiceInstanceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiSessionCompressionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiSessionGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiSessionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiSessionSubAgentMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiSessionTodoMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiSessionTraceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiTavernGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiTavernMemberMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiTavernMessageMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiTemplateMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiTerminalSessionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiTokenMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiUsageDailyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiUsageMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiUsageSyncLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiUserSettingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiWorldActMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiWorldEventMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiWorldMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiWorldMessageMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiWorldNpcMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiWorldRelationshipMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.SysAiWorldSceneMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.settings.AiAlertMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.settings.AiGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.settings.AiModelMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.ai.support.mapper.settings.AiServiceStatusMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.asynctask.support.store.AsyncTaskMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.attendance.mapper.AttRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.attendance.mapper.AttRuleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.attendance.mapper.AttScheduleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectAlertRuleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectCategoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectDatasourceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectFieldMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectFlowMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectFlowVersionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectFunctionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectNoticeMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectSettingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectTaskLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectTaskMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.collect.mapper.CollectVariableMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsBackupHistoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsBackupPlanMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsBackupTaskItemMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsBackupTaskMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsDatasourceApiMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsDatasourceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsDatasourceMetricMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsDatasourceOperLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsDatasourceTunnelMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsJdbcDriverJarMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsMonitorNginxMetricMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsNginxDashboardMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsPrometheusDashboardMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsSchemaSnapshotMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsSyncTaskMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.datapool.support.mapper.MsSyncTaskRunLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceAccessRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceAlarmMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceAttendanceRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceBarrierGateMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceChannelMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceDoorMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceEventRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceGroupDeviceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceInfoMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceMetricLatestMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceOrganizationMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DevicePersonMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DevicePresetMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceProviderCredentialMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceSyncOutboxMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceSyncRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceTaskStateMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceVehicleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceVehiclePassCursorMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceVehiclePassMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceWebhookAppKeyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.device.support.mapper.DeviceWebhookReceiptMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.dimension.mapper.EduAppConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.dimension.mapper.EduClassMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.dimension.mapper.EduGradeMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.dimension.mapper.EduStudentMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.dimension.mapper.EduSubjectMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.dimension.mapper.EduTeacherClassMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.dimension.mapper.EduTeacherMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduAnswerSheetMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduExamMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduFunConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduHanziMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduHanziTongjiaMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduIdiomGradeMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduIdiomMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduInsectGuideMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduInsectMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduKnowledgeDocMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduKnowledgeFileMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduKnowledgePointMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduMarkingResultMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduMarkingSheetParseMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduMarkingTaskMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduPaperAssignMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduPaperHistoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduPaperMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduPaperQuestionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduPaperTemplateMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduPoemGradeMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduPoemMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduQuestionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduStudentDailyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduStudentProgressMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduWordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.eduai.mapper.EduWrongQuestionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.job.mybatis.store.ClusterMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.job.mybatis.store.JobLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.job.mybatis.store.JobMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.mapper.SysMessageLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.mapper.SysMessageProviderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.mapper.SysMessageRecipientMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.mapper.SysMessageStationMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.mapper.SysMessageTemplateMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.sendlog.mapper.SysAccountSendLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.template.mapper.SysAiChannelMessageTemplateMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.template.support.mapper.TemplateInfoMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.template.support.mapper.TemplateLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.template.support.mapper.TemplatePrinterMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.message.support.template.support.mapper.TemplateProviderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.mapper.MonitorSysGenServerComponentLayoutMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.mapper.MonitorSysGenServerLayoutMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorAlarmEventMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorAlarmMaintenanceWindowMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorAlarmPolicyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorAlarmRuleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorGatewayMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMetricConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMetricCpuMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMetricDiskMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMetricJvmMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMetricMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMetricMemoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMetricNetworkMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorMetricStatisticsMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorRedisMetricMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorRedisMetricStatisticsMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsMonitorTaskMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsTsharkPacketMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.monitor.support.mapper.MsTsharkSessionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.oauth.sso.support.mapper.SysFingerprintMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.oauth.sso.support.mapper.SysOAuthTraceLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.acme.mapper.MonitorAcmeAccountMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.acme.mapper.MonitorAcmeCertificateMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.acme.mapper.MonitorAcmeOrderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.HostMetricHistoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MonitorServerMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsExecJobMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsExecLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsMaintenancePlanMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsProxyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerHighlightRuleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerHostIdentityMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerHostMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerIdentityMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerKeyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerNodeMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerOperLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerProjectMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerProjectOpLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerPushConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsServerReleaseMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsTerminalBookmarkMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsTerminalSessionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.server.support.mapper.MsTerminalSnippetMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysBankBinsMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysCityMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysDictItemMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysDictItemPropertyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysDictMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysFileSystemGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysFileSystemMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysFileSystemPartMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysFileSystemSettingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysHolidayMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysRequestStatisticsMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysRequestTraceBehaviorMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysRequestTraceRawMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysSettingGroupMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysSettingHistoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.service.mapper.SysSettingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.signin.mapper.SignInConfigAuditMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.signin.mapper.SignInLevelConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.signin.mapper.SignInLevelRuleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.signin.mapper.SignInPointsRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.signin.mapper.SignInPointsRuleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.signin.mapper.SignInRecordMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.software.mapper.SwDirectoryMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.software.mapper.SwJobMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.software.mapper.SwProviderMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.software.mapper.SwSettingMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.software.mapper.SwSoftwareMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.software.mapper.SwVersionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.sso.mapper.SysUserThirdPartyMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.sso.mapper.SysWechatUserMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysAccountMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysAnnouncementMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysAnnouncementReadMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysAppIdMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysAvatarFrameMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysDeptMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysDeptPrincipalRelMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysErrorLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysFeedbackMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysIpBlackwhiteMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysMenuMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysMessageLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysMessageMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysMessageRecipientMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysMiniMenuMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysOrnamentMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysPolicyConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysPostMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysRoleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysRoleMenuMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysSmsLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserAvatarFrameMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserAvatarOutfitMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserConfigMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserLayoutMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserLogMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserOrnamentGrantMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserOrnamentMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserPostMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserRoleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserTripartiteBindMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserWallpaperMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysUserWallpaperUploadMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.system.mapper.SysWallpaperMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.taskdistribution.support.mapper.TaskStoreMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tenant.server.mapper.SysServiceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tenant.server.mapper.SysServiceMenuMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tenant.server.mapper.SysServiceModuleItemMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tenant.server.mapper.SysServiceModuleMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tenant.server.mapper.SysServicePlanMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tenant.server.mapper.SysTenantMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tenant.server.mapper.SysTenantServiceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tenant.server.mapper.TenantServiceMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tshark.support.mapper.MsTsharkPacketMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "com.chua.starter.tshark.support.mapper.MsTsharkSessionMapper"
+    ]
+  },
+  {
+    "interfaces": [
+      "org.apache.ibatis.executor.parameter.ParameterHandler",
+      "org.apache.ibatis.executor.resultset.ResultSetHandler"
+    ]
+  },
+  {
+    "interfaces": [
+      "org.apache.ibatis.executor.Executor",
+      "org.apache.ibatis.executor.statement.StatementHandler",
+      "org.apache.ibatis.executor.resultset.ResultSetHandler"
+    ]
+  },
+  {
+    "interfaces": [
+      "org.apache.ibatis.executor.statement.StatementHandler",
+      "org.apache.ibatis.executor.Executor"
+    ]
+  },
+  {
+    "interfaces": [
+      "org.apache.ibatis.executor.Executor",
+      "org.apache.ibatis.executor.statement.StatementHandler",
+      "org.apache.ibatis.executor.parameter.ParameterHandler",
+      "org.apache.ibatis.executor.resultset.ResultSetHandler"
+    ]
+  }
+]
