@@ -1,11 +1,13 @@
 package com.chua.payment.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.payment.support.dto.MemberDiscountLinesPreviewDTO;
 import com.chua.payment.support.dto.MemberOpenDTO;
 import com.chua.payment.support.dto.MemberOpenPayDTO;
 import com.chua.payment.support.dto.MemberPlanDTO;
 import com.chua.payment.support.service.MemberService;
 import com.chua.payment.support.support.PaymentAccountPrincipalResolver;
+import com.chua.payment.support.vo.MemberDiscountLinesPreviewVO;
 import com.chua.payment.support.vo.MemberDiscountPreviewVO;
 import com.chua.payment.support.vo.MemberOrderVO;
 import com.chua.payment.support.vo.MemberPlanVO;
@@ -172,6 +174,44 @@ public class MemberController {
                                                                  HttpServletRequest request) {
         ReturnResult<MemberDiscountPreviewVO> denied = denyIfNecessary(request);
         return denied != null ? denied : ReturnResult.ok(memberService.previewDiscount(merchantId, userId, productId, channelType, originalAmount));
+    }
+
+    @Operation(summary = "会员折扣多行试算（与普通下单多商品明细同口径）")
+    @PostMapping("/discount-preview/lines")
+    public ReturnResult<MemberDiscountLinesPreviewVO> previewDiscountLines(@RequestBody MemberDiscountLinesPreviewDTO dto,
+                                                                           HttpServletRequest request) {
+        ReturnResult<MemberDiscountLinesPreviewVO> denied = denyIfNecessary(request);
+        if (denied != null) {
+            return denied;
+        }
+        if (dto == null || dto.merchantId() == null || dto.userId() == null || dto.items() == null || dto.items().isEmpty()) {
+            return ReturnResult.error("400", "多行试算须提供商户、用户与至少一行明细");
+        }
+        java.util.List<Long> productIds = new java.util.ArrayList<>();
+        java.util.List<BigDecimal> amounts = new java.util.ArrayList<>();
+        for (MemberDiscountLinesPreviewDTO.Item item : dto.items()) {
+            if (item == null || item.amount() == null || item.amount().compareTo(BigDecimal.ZERO) < 0) {
+                return ReturnResult.error("400", "试算明细金额不能为负数");
+            }
+            productIds.add(item.productId());
+            amounts.add(item.amount());
+        }
+        MemberDiscountPreviewVO summary = memberService.previewDiscountLines(
+                dto.merchantId(), dto.userId(), productIds, dto.channelType(), amounts);
+        java.util.List<MemberDiscountLinesPreviewVO.Line> lines = new java.util.ArrayList<>();
+        for (int i = 0; i < dto.items().size(); i++) {
+            MemberDiscountPreviewVO linePreview = memberService.previewDiscount(
+                    dto.merchantId(), dto.userId(), productIds.get(i), dto.channelType(), amounts.get(i));
+            BigDecimal lineDiscount = linePreview != null && linePreview.discountAmount() != null
+                    ? linePreview.discountAmount() : BigDecimal.ZERO;
+            BigDecimal linePayable = amounts.get(i).subtract(lineDiscount).max(BigDecimal.ZERO);
+            boolean matched = Boolean.TRUE.equals(linePreview != null ? linePreview.memberActive() : null)
+                    && lineDiscount.compareTo(BigDecimal.ZERO) > 0;
+            lines.add(new MemberDiscountLinesPreviewVO.Line(productIds.get(i), amounts.get(i), linePayable, lineDiscount, matched));
+        }
+        return ReturnResult.ok(new MemberDiscountLinesPreviewVO(
+                summary.memberActive(), summary.planId(), summary.planName(), summary.discountRate(),
+                summary.originalAmount(), summary.payableAmount(), summary.discountAmount(), lines));
     }
 
     /**
