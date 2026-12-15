@@ -27,7 +27,23 @@ public enum PaymentChannelType {
     /**
      * WALLET，钱包余额支付渠道
      */
-    WALLET("WALLET", "钱包");
+    WALLET("WALLET", "钱包"),
+    /**
+     * QQ，QQ 钱包支付渠道
+     */
+    QQ("QQ", "QQ钱包"),
+    /**
+     * UNIONPAY，银联支付渠道
+     */
+    UNIONPAY("UNIONPAY", "银联支付"),
+    /**
+     * JDPAY，京东支付渠道
+     */
+    JDPAY("JDPAY", "京东支付"),
+    /**
+     * PAYPAL，PayPal 渠道
+     */
+    PAYPAL("PAYPAL", "PayPal");
 
     /**
      * 代码

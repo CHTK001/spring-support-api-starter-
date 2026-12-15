@@ -658,6 +658,30 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
             requireText(channel.getApiKey(), "易支付 API 密钥不能为空");
             return;
         }
+        if ("QQ".equals(channelType)) {
+            requireText(channel.getAppId(), "QQ钱包 AppId 不能为空");
+            requireText(channel.getMerchantNo(), "QQ钱包商户号不能为空");
+            requireText(channel.getApiKey(), "QQ钱包支付密钥不能为空");
+            return;
+        }
+        if ("UNIONPAY".equals(channelType)) {
+            requireText(channel.getMerchantNo(), "银联商户号不能为空");
+            requireText(channel.getApiKey(), "银联商户API密钥不能为空");
+            return;
+        }
+        if ("JDPAY".equals(channelType)) {
+            requireText(channel.getAppId(), "京东支付应用ID不能为空");
+            requireText(channel.getMerchantNo(), "京东支付商户号不能为空");
+            requireText(channel.getPrivateKey(), "京东支付RSA私钥不能为空");
+            requireText(channel.getPublicKey(), "京东支付RSA公钥不能为空");
+            requireText(channel.getApiKey(), "京东支付DES密钥不能为空");
+            return;
+        }
+        if ("PAYPAL".equals(channelType)) {
+            requireText(firstText(channel.getAppId(), extText(parseExtConfig(channel.getExtConfig()), "clientId")), "PayPal Client ID 不能为空");
+            requireText(firstText(channel.getApiKey(), extText(parseExtConfig(channel.getExtConfig()), "secret"), channel.getPrivateKey()), "PayPal Secret 不能为空");
+            return;
+        }
         if ("COMPOSITE".equals(channelType) && "AGGREGATE_ROUTE".equals(channelSubType)) {
             Long targetChannelId = resolveRouteChannelId(channel.getExtConfig());
             if (targetChannelId == null) {
