@@ -25,7 +25,7 @@
 | SPI 接口 | 别名 | 实现类 | 所在模块 | 状态 | 依据 |
 | --- | --- | --- | --- | --- | --- |
 | com.chua.common.support.task.message.MessagePush | dispatcher | com.chua.starter.message.support.push.DispatcherMessagePush | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.common.support.task.message.MessagePush 索引登记；本模块源码含实现类 |
-| com.chua.common.support.task.message.MessagePush | socket | com.chua.starter.message.support.push.SocketMessagePush | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.common.support.task.message.MessagePush 索引登记；本模块源码含实现类 |
+| com.chua.common.support.task.message.MessagePush | socket（消费） | com.chua.socket.support.push.SocketBeanMessagePush | spring-support-socket-starter | 支持 | 本模块只消费渠道结果；实现迁入 socket-starter 的 socket-bean 适配（2026-12-15），索引在本模块已摘除 socket 行 |
 | com.chua.common.support.task.message.MessagePush | station | com.chua.starter.message.support.push.StationMessagePush | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.common.support.task.message.MessagePush 索引登记；本模块源码含实现类 |
 | com.chua.common.support.task.message.MessagePush | hook | com.chua.starter.message.support.push.WebhookMessagePush | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.common.support.task.message.MessagePush 索引登记；本模块源码含实现类 |
 | com.chua.starter.account.spi.AccountKindProvider | email | com.chua.starter.message.support.mail.EmailKindProvider | spring-api-support-common-message-starter | 支持 | META-INF/extensions/com.chua.starter.account.spi.AccountKindProvider 索引登记；本模块源码含实现类 |
@@ -43,7 +43,7 @@
 
 ## 5. 任务：进行中
 
-- 暂无
+- socket 渠道实现迁出：`SocketMessagePush` 移入 spring-support-socket-starter 的 `socket-bean`，本模块索引只留 station/dispatcher/hook（2026-12-15 开始）
 
 ## 6. 任务：未完成
 
@@ -51,7 +51,7 @@
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：DispatcherMessagePush、EmailKindProvider、MessageTemplateController、SendLogController、SmsKindProvider、SmsTemplateSyncController、SocketMessagePush、StationMessagePush、SysMessageController、TemplateController 等 12 项
+- 关键类/入口：DispatcherMessagePush、EmailKindProvider、MessageTemplateController、SendLogController、SmsKindProvider、SmsTemplateSyncController、StationMessagePush、SysMessageController、TemplateController 等 12 项（socket 渠道实现已迁出至 socket-starter 的 SocketBeanMessagePush）
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 8 个内部模块
 - 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
 - 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
