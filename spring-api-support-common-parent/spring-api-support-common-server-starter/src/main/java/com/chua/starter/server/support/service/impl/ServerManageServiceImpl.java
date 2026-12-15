@@ -7,6 +7,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.network.frp.FrpServer;
 import com.chua.common.support.network.com.ComProxyFrames;
 import com.chua.common.support.network.server.Server;
+import com.chua.common.support.network.server.ServerMetrics;
 import com.chua.common.support.network.server.filter.ServerFilter;
 import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.spi.definition.DescribeOptional;
@@ -1208,7 +1209,55 @@ public class ServerManageServiceImpl implements ServerManageService {
                 runtime == null ? "STOPPED" : runtime.status(),
                 runtime == null ? null : runtime.getError(),
                 runtime == null ? null : runtime.getServerUrl(),
-                serialStateOf(node, config, runtime));
+                serialStateOf(node, config, runtime),
+                runtimeMetricsOf(runtime));
+    }
+
+    /**
+     * 节点级运行指标快照（源为运行时 {@code Server.getMetrics()} 的只读派生值）。
+     *
+     * <p>未运行、运行时无 {@code Server} 实例或实现不支持指标（{@code getMetrics()==null}，
+     * 如若干非 AbstractServer 系实现）时返回 null，前端据此显「暂无样本」而不是 0。
+     * {@code averageRps} 与历史 {@code averageQps} 同值双写，与全站 RPS/QPS 双轨口径一致。</p>
+     *
+     * @param runtime 运行时（可为 null）
+     * @return 指标映射；不可用时为 null
+     */
+    private Map<String, Object> runtimeMetricsOf(RuntimeServer runtime) {
+        if (runtime == null || runtime.getServer() == null) {
+            return null;
+        }
+        ServerMetrics metrics;
+        try {
+            metrics = runtime.getServer().getMetrics();
+        } catch (RuntimeException e) {
+            log.debug("[ServerManage] 节点 [{}] 指标读取失败: {}", runtime.getName(), e.getMessage());
+            return null;
+        }
+        if (metrics == null) {
+            return null;
+        }
+        java.util.LinkedHashMap<String, Object> state = new java.util.LinkedHashMap<>();
+        double averageRps = metrics.getAverageRps();
+        state.put("averageRps", averageRps);
+        state.put("averageQps", metrics.getAverageQps());
+        state.put("errorRate", metrics.getErrorRate());
+        state.put("successRate", metrics.getSuccessRate());
+        state.put("rejectRate", metrics.getConnectionRejectRate());
+        state.put("p50Ms", metrics.getLatencyQuantileMillis(0.50d));
+        state.put("p99Ms", metrics.getLatencyQuantileMillis(0.99d));
+        state.put("maxMs", metrics.getMaxLatencyMillis());
+        state.put("avgMs", metrics.getAverageLatencyMillis());
+        state.put("activeRequests", metrics.getActiveRequests());
+        state.put("peakActive", metrics.getPeakActive());
+        state.put("totalRequests", metrics.getTotalRequests());
+        state.put("errorCount", metrics.getErrorCount());
+        state.put("activeConnections", metrics.getActiveConnections());
+        state.put("peakConnections", metrics.getPeakConnections());
+        state.put("totalConnections", metrics.getTotalConnections());
+        state.put("rejectedConnections", metrics.getRejectedConnections());
+        state.put("uptimeMillis", metrics.getUptime());
+        return state;
     }
 
     /**

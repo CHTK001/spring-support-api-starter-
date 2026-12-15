@@ -135,10 +135,11 @@
 - ~~P3C 逐文件深度审查分类 SipTunnel/ComAgent 的 System.out~~（2026-12-14，证据：SipTunnel.main:389-394/422/432 与 ComAgent.main:200/204/208 均为 CLI 入口帮助/错误输出，非业务日志误用，保持不改；见全仓 P3C 报告五次增量）
 - ~~P3C 逐文件深度审查修复 SipTunnel 静态经典线程池工厂~~（2026-12-14，证据：`Executors.newCachedThreadPool` 改显式 `ThreadPoolExecutor(0, MAX, 60s, SynchronousQueue, sip-* 守护工厂)`，编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 - ~~P3C 逐文件深度审查修复 ServerNodeRegistry 裸构造器实例化~~（2026-12-14，证据：双参代理构造改为 `ReflectUtils.newInstance`，无匹配构造器回退语义不变；编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
+- ~~节点级运行指标快照（runtimeMetrics）~~（2026-12-15，证据：`ServerNodeView` 新增 `runtimeMetrics` 槽位；`ServerManageServiceImpl.runtimeMetricsOf` 只读组装 `Server.getMetrics()` 派生值（averageRps/averageQps 同值双写、errorRate/successRate/rejectRate/p50Ms/p99Ms/maxMs/activeRequests/peakActive/totalRequests/errorCount/activeConnections/peakConnections/totalConnections/rejectedConnections/uptimeMillis），未运行或实现不支持指标时为 null；common-server `mvn -o compile` EXIT=0；三文件 BOM=0/U+FFFD=0；前端详情区消费与浏览器验收待下一步）
 
 ## 5. 任务：进行中
 
-- 暂无（SSH_AGENT 已完成，见 §4；串口增强 MCP 工具面与控制权已完成，见 §4；串口切换 COM 已完成，见 §4）
+- 节点表单解析回显（P2，2026-12-15 开始）：`resolveEventLoops/resolveWorkerThreads/resolveBossThreads/resolveSoRcvBuf/resolveSoSndBuf` 的解析结果与显式来源徽标；需后端只读回显接口先行，前端不按公式自算。
 
 ## 6. 任务：未完成
 

@@ -23,6 +23,10 @@ import java.util.Map;
  * @param error       最近一次启动错误信息
  * @param serverUrl   访问地址（运行中才有值）
  * @param serialState 串口类节点运行态（com/com-proxy）：device/tokenConfigured/agentOnline/serialOpen/clientCount/lastError
+ * @param runtimeMetrics 节点级运行指标快照（仅运行中且实现提供指标时非空）：
+ *                       averageRps/averageQps（历史同值）/errorRate/successRate/rejectRate/p50Ms/p99Ms/maxMs/
+ *                       activeRequests/peakActive/totalRequests/errorCount/activeConnections/peakConnections/
+ *                       totalConnections/rejectedConnections/uptimeMillis；未运行或不支持指标的实现为 null
  * @author CH
  * @since 4.0.0.42
  */
@@ -42,7 +46,8 @@ public record ServerNodeView(
         @Schema(description = "运行状态: RUNNING / STOPPED / ERROR") String status,
         @Schema(description = "最近一次启动错误信息") String error,
         @Schema(description = "访问地址（运行中才有值）", example = "http://127.0.0.1:18080/") String serverUrl,
-        @Schema(description = "串口类节点运行态（仅 com/com-proxy 非空）") Map<String, Object> serialState) {
+        @Schema(description = "串口类节点运行态（仅 com/com-proxy 非空）") Map<String, Object> serialState,
+        @Schema(description = "节点级运行指标快照（仅运行中且实现提供 ServerMetrics 时非空）") Map<String, Object> runtimeMetrics) {
 
     /**
      * 兼容构造（不带串口运行态）：旧调用点与旧前端按原 15 参签名工作。
@@ -67,6 +72,6 @@ public record ServerNodeView(
                           Map<String, Object> config, List<ServerFilterDescriptor> filters,
                           String status, String error, String serverUrl) {
         this(id, name, protocol, protocolDesc, engine, host, port, enabled, remark, config, filters,
-                status, error, serverUrl, null);
+                status, error, serverUrl, null, null);
     }
 }
