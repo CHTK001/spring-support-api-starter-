@@ -138,6 +138,7 @@
 - ~~P3C 逐文件深度审查修复 ServerNodeRegistry 裸构造器实例化~~（2026-12-14，证据：双参代理构造改为 `ReflectUtils.newInstance`，无匹配构造器回退语义不变；编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
 - ~~节点级运行指标快照（runtimeMetrics）~~（2026-12-15，证据：`ServerNodeView` 新增 `runtimeMetrics` 槽位；`ServerManageServiceImpl.runtimeMetricsOf` 只读组装 `Server.getMetrics()` 派生值（averageRps/averageQps 同值双写、errorRate/successRate/rejectRate/p50Ms/p99Ms/maxMs/activeRequests/peakActive/totalRequests/errorCount/activeConnections/peakConnections/totalConnections/rejectedConnections/uptimeMillis），未运行或实现不支持指标时为 null；common-server `mvn -o compile` EXIT=0；三文件 BOM=0/U+FFFD=0；前端详情区消费与浏览器验收待下一步）
 - ~~节点解析回显（resolvedSetting）与线程/缓冲映射~~（2026-12-15，证据：`ServerNodeRegistry.applyCommonOptions` 补映射 workerThreads/eventLoops/bossThreads/soRcvBuf/soSndBuf/bufferSize；`resolvedSettingOf` 按运行态同款 `buildSetting`+`resolve*` 组装解析值并逐项标 Explicit；`ServerNodeView` 新增 `resolvedSetting` 槽位；common-server `mvn -o compile` EXIT=0（首轮失败为并发会话 ComAgent 中间态，重跑后 EXIT=0）；前端表单补 6 项可选字段与详情回显小节，浏览器验收 5/5 见前端 MODULE §4）
+- ~~服务管理预检/批量/模板导入导出（后端契约与纯规则收口）~~（2026-12-15，证据：新增 `POST /precheck` dry-run（纯校验在 `ServerNodeRules.validate`，实例层仅补查名/监听冲突与探活）、`POST /batch/start|stop|delete` 逐条汇总、`GET /templates`、`POST /export` 掩码导出、`POST /import` 停止态建节点；纯规则收口到 `ServerNodeRules`（协议目录 `protocolCatalog`、模板 `templateList`、批量去重 `dedupeIds`、端口探活 `probeBind`），`ServerManageServiceImpl` 不再留空 mapper 降级；模块全量 `mvn -o test` 30/30（`ServerManageServiceProtocolTest` 10/10 不构造服务 + SPI 三类 20/20）EXIT=0，编码 BOM=0/STRICT=True/FFFD=0；2026-12-15 两轮续查 8082 仍 000 无监听未起进程，8082 真链路与浏览器逐控件未实测）
 
 ## 5. 任务：进行中
 
@@ -152,5 +153,5 @@
 
 - 关键类/入口：AcmeCertificateController、AcmeChallengeController、AgentArtifactController、AgentHostCollectProvider、ArthasController、DiscoveryFallbackController、HttpHostCollectProvider、LocalHostCollectProvider、OpenSshHostCollectProvider、PrometheusHostCollectProvider 等 12 项
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 19 个内部模块
-- 易踩坑：`resolveCredential` 未命中时不得静默回落其他认证方式，必须显式报错；地址前缀合并必须保留认证字段（`authType/agentSocket`）；三处旁路透传（SFTP/ACME）曾漏传 agent，改动连接层时须同步核对。
+- 易踩坑：`resolveCredential` 未命中时不得静默回落其他认证方式，必须显式报错；地址前缀合并必须保留认证字段（`authType/agentSocket`）；三处旁路透传（SFTP/ACME）曾漏传 agent，改动连接层时须同步核对。服务管理纯规则只写在 `ServerNodeRules`：需要查库/查注册表的判定留在 `ServerManageServiceImpl` 实例方法，JUnit 不得为测纯逻辑构造完整服务，也不得在 impl 里留 `nodeMapper == null` 式空守卫。
 - 最近一次大任务结论：2026-12-15 SSH_AGENT 写路径补验完成——建身份/建主机/回读/删除归零全过（证据：`D:\ch\验收报告\07-平台能力\主机资产SSH认证\主机资产SSH认证.md` 第 4 节）

@@ -10,7 +10,6 @@ import com.chua.common.support.network.server.Server;
 import com.chua.common.support.network.server.ServerMetrics;
 import com.chua.common.support.network.server.filter.ServerFilter;
 import com.chua.common.support.spi.ServiceProvider;
-import com.chua.common.support.spi.definition.DescribeOptional;
 import com.chua.common.support.spi.definition.ServiceDefinition;
 import com.chua.starter.server.support.entity.MsServerNode;
 import com.chua.starter.server.support.enums.ServerNodeProtocol;
@@ -23,28 +22,36 @@ import com.chua.starter.server.support.server.model.FrpRuleManageVO;
 import com.chua.starter.server.support.server.model.ServerFilterDescriptor;
 import com.chua.starter.server.support.server.model.ServerFilterTypeMetaVO;
 import com.chua.starter.server.support.server.model.ServerHotUpdateResult;
+import com.chua.starter.server.support.server.model.ServerNodeBatchResultVO;
+import com.chua.starter.server.support.server.model.ServerNodePrecheckVO;
 import com.chua.starter.server.support.server.model.ServerNodeRequest;
 import com.chua.starter.server.support.server.model.ServerNodeSummary;
+import com.chua.starter.server.support.server.model.ServerNodeTemplateVO;
 import com.chua.starter.server.support.server.model.ServerNodeView;
 import com.chua.starter.server.support.server.model.ServerPluginParamVO;
 import com.chua.starter.server.support.server.model.ServerProtocolMetaVO;
 import com.chua.starter.server.support.service.ServerManageService;
+import com.chua.starter.server.support.service.ServerNodeRules;
 import com.chua.starter.server.support.service.ServerOperLogService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.net.Socket;
 import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * 服务管理 —— 协议服务器节点管理服务实现。
@@ -143,7 +150,7 @@ public class ServerManageServiceImpl implements ServerManageService {
                     new LambdaQueryWrapper<MsServerNode>().orderByAsc(MsServerNode::getId));
             List<ServerNodeView> views = new ArrayList<>();
             for (MsServerNode node : nodes) {
-                if (isProxyProtocol(node.getProtocol())) {
+                if (ServerNodeRules.isProxyProtocol(node.getProtocol())) {
                     views.add(toView(node));
                 }
             }
@@ -151,20 +158,6 @@ public class ServerManageServiceImpl implements ServerManageService {
         } catch (Exception e) {
             return ReturnResult.error(e.getMessage());
         }
-    }
-
-    /**
-     * 判断协议是否属于代理类（反向代理 / TCP 代理 / socks 等）。
-     *
-     * @param protocol 协议编码
-     * @return 是代理类返回 真
-     */
-    private boolean isProxyProtocol(String protocol) {
-        if (protocol == null) {
-            return false;
-        }
-        String p = protocol.toLowerCase();
-        return p.contains("proxy") || p.contains("socks") || p.contains("tunnel");
     }
 
     @Override
@@ -244,6 +237,124 @@ public class ServerManageServiceImpl implements ServerManageService {
         } catch (Exception e) {
             return ReturnResult.error(e.getMessage());
         }
+    }
+
+    @Override
+    public ReturnResult<ServerNodePrecheckVO> precheck(Long excludeId, ServerNodeRequest request) {
+        try {
+            return ReturnResult.ok(doPrecheck(excludeId, request));
+        } catch (Exception e) {
+            log.error("[ServerManage] 节点预检失败 - {}", e.getMessage(), e);
+            return ReturnResult.error(e.getMessage());
+        }
+    }
+
+    /**
+     * 预检编排：纯校验走 {@link ServerNodeRules#validate}，实例层只补查库与探活。
+     *
+     * <p>只读不写：不落库、不启服、不构造 Server 实例。端口探活在库内冲突
+     * 已判 ERROR 时跳过实际 bind（已被自家节点占用必然 bind 失败，探活只会重复报一遍）；
+     * 探活失败只回 WARNING（可能为 UDP 协议或权限受限），不阻断保存——
+     * 真实 bind 结果以启动为准，预检只提前暴露大概率失败。</p>
+     *
+     * @param excludeId 编辑时排除的节点 ID，新建传 null
+     * @param request   待检请求体
+     * @return 预检结果（校验类问题以 issues 回传，恒不抛校验异常）
+     */
+    ServerNodePrecheckVO doPrecheck(Long excludeId, ServerNodeRequest request) {
+        ServerNodePrecheckVO base = ServerNodeRules.validate(request);
+        List<ServerNodePrecheckVO.Issue> issues = new ArrayList<>(base.issues());
+        String host = base.resolvedHost();
+        Integer port = base.resolvedPort();
+
+        // 名称唯一（与 create/update 同口径，排除自身）：纯校验只判空，查库留给实例层
+        String name = request == null ? "" : (request.getName() == null ? "" : request.getName().trim());
+        if (!name.isBlank()) {
+            MsServerNode dup = findByName(name, excludeId);
+            if (dup != null) {
+                issues.add(1, new ServerNodePrecheckVO.Issue("ERROR", "name",
+                        "服务名称「" + name + "」已存在，请换一个", dup.getId(), dup.getName()));
+            }
+        }
+
+        // 端口冲突：库内已登记的监听（含停止态定义，保存即可预见启服失败）
+        boolean portConflict = false;
+        if (port != null && port >= 1 && port <= 65535 && ServerNodeRules.isValidHostText(host)) {
+            MsServerNode conflict = findListenConflict(host, port, excludeId);
+            if (conflict != null) {
+                portConflict = true;
+                issues.add(new ServerNodePrecheckVO.Issue("ERROR", "port",
+                        "监听地址已被节点「" + conflict.getName() + "」占用（" + host + ":" + port + "）",
+                        conflict.getId(), conflict.getName()));
+            }
+        }
+
+        // 端口探活：仅在库内无冲突且地址合法时尝试临时 bind 一次；
+        // 编辑自身且自身正在运行同一地址时跳过（自占不算冲突）。探活本体在 ServerNodeRules。
+        if (!portConflict && port != null && port >= 1 && port <= 65535
+                && ServerNodeRules.isValidHostText(host)) {
+            boolean selfListening = excludeId != null && isSelfListening(excludeId, host, port);
+            if (!selfListening) {
+                String probeFail = ServerNodeRules.probeBind(host, port);
+                if (probeFail != null) {
+                    issues.add(new ServerNodePrecheckVO.Issue("WARNING", "port",
+                            "端口探活未通过（" + probeFail + "），保存后启服可能失败，请确认该端口未被其它进程占用", null, ""));
+                }
+            }
+        }
+
+        boolean ok = issues.stream().noneMatch(i -> "ERROR".equals(i.level()));
+        return new ServerNodePrecheckVO(ok, issues, host, port);
+    }
+
+    /** 按名查节点（排除自身），无则 null */
+    private MsServerNode findByName(String name, Long excludeId) {
+        LambdaQueryWrapper<MsServerNode> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(MsServerNode::getName, name.trim());
+        if (excludeId != null) {
+            wrapper.ne(MsServerNode::getId, excludeId);
+        }
+        wrapper.last("LIMIT 1");
+        return nodeMapper.selectOne(wrapper);
+    }
+
+    /**
+     * 查监听冲突：同端口且地址重叠（通配 0.0.0.0/:: 与任意地址重叠；具体地址仅同地址算冲突）。
+     *
+     * @param host      请求监听地址（已归一化trim）
+     * @param port      请求监听端口
+     * @param excludeId 排除的节点 ID
+     * @return 首个冲突节点，无则 null
+     */
+    private MsServerNode findListenConflict(String host, int port, Long excludeId) {
+        LambdaQueryWrapper<MsServerNode> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(MsServerNode::getPort, port);
+        if (excludeId != null) {
+            wrapper.ne(MsServerNode::getId, excludeId);
+        }
+        for (MsServerNode node : nodeMapper.selectList(wrapper)) {
+            String other = node.getHost() == null || node.getHost().isBlank()
+                    ? "0.0.0.0" : node.getHost().trim();
+            if (ServerNodeRules.hostsOverlap(host, other)) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    /** 自身节点是否正以该地址运行（编辑自身不改监听时探活应跳过） */
+    private boolean isSelfListening(Long excludeId, String host, int port) {
+        RuntimeServer runtime = nodeRegistry.get(excludeId);
+        if (runtime == null || !runtime.isRunning()) {
+            return false;
+        }
+        MsServerNode self = nodeMapper.selectById(excludeId);
+        if (self == null || self.getPort() == null || self.getPort() != port) {
+            return false;
+        }
+        String selfHost = self.getHost() == null || self.getHost().isBlank()
+                ? "0.0.0.0" : self.getHost().trim();
+        return ServerNodeRules.hostsOverlap(host, selfHost);
     }
 
     @Override
@@ -333,6 +444,252 @@ public class ServerManageServiceImpl implements ServerManageService {
         } catch (Exception e) {
             return ReturnResult.error(e.getMessage());
         }
+    }
+
+    @Override
+    public ReturnResult<ServerNodeBatchResultVO> batchStart(List<Long> ids) {
+        return doBatch(ids, "start");
+    }
+
+    @Override
+    public ReturnResult<ServerNodeBatchResultVO> batchStop(List<Long> ids) {
+        return doBatch(ids, "stop");
+    }
+
+    @Override
+    public ReturnResult<ServerNodeBatchResultVO> batchDelete(List<Long> ids) {
+        return doBatch(ids, "delete");
+    }
+
+    /**
+     * 批量启停/删除：去重后逐条复用单条语义，单条失败不中断其余并逐条回传原因。
+     * 不做原子事务：已成功的条目不回滚，与单条接口「逐个点」的真实结果一致。
+     *
+     * @param ids  节点 ID 列表
+     * @param action start/stop/delete
+     * @return 汇总结果
+     */
+    private ReturnResult<ServerNodeBatchResultVO> doBatch(List<Long> ids, String action) {
+        try {
+            List<Long> unique = ServerNodeRules.dedupeIds(ids);
+            List<ServerNodeBatchResultVO.Item> items = new ArrayList<>();
+            int succeeded = 0;
+            for (Long id : unique) {
+                MsServerNode node = id == null ? null : nodeMapper.selectById(id);
+                String name = node == null ? "" : (node.getName() == null ? "" : node.getName());
+                if (node == null) {
+                    items.add(new ServerNodeBatchResultVO.Item(id, name, false, "节点不存在: " + id));
+                    continue;
+                }
+                try {
+                    if ("start".equals(action)) {
+                        RuntimeServer existing = nodeRegistry.get(id);
+                        if (existing != null && existing.isRunning()) {
+                            items.add(new ServerNodeBatchResultVO.Item(id, name, true, "已在运行，跳过启动"));
+                            succeeded++;
+                            continue;
+                        }
+                        nodeRegistry.start(node);
+                        items.add(new ServerNodeBatchResultVO.Item(id, name, true, "已启动"));
+                    } else if ("stop".equals(action)) {
+                        nodeRegistry.stop(id);
+                        items.add(new ServerNodeBatchResultVO.Item(id, name, true, "已停止"));
+                    } else if ("delete".equals(action)) {
+                        // 与单条 delete 同口径：先登记快照（操作日志在方法返回后才发出），再停、删、清日志
+                        ServerOperLogNodeSnapshot.capture(node);
+                        nodeRegistry.remove(id);
+                        nodeMapper.deleteById(id);
+                        serverOperLogService.purge(id);
+                        items.add(new ServerNodeBatchResultVO.Item(id, name, true, "已删除"));
+                    } else {
+                        items.add(new ServerNodeBatchResultVO.Item(id, name, false, "未知批量动作: " + action));
+                        continue;
+                    }
+                    succeeded++;
+                } catch (Exception e) {
+                    log.warn("[ServerManage] 批量{}失败: id={} name={} - {}", action, id, name, e.getMessage());
+                    items.add(new ServerNodeBatchResultVO.Item(id, name, false,
+                            ("start".equals(action) ? "节点启动失败: " : "") + e.getMessage()));
+                }
+            }
+            int failed = items.size() - succeeded;
+            ServerNodeBatchResultVO result = new ServerNodeBatchResultVO(unique.size(), succeeded, failed, items);
+            if (failed > 0) {
+                return ReturnResult.error(partialFailureCode(),
+                        "批量" + actionLabel(action) + "完成：成功 " + succeeded + " / 失败 " + failed, result);
+            }
+            return ReturnResult.ok(result);
+        } catch (Exception e) {
+            log.error("[ServerManage] 批量{}失败 - {}", action, e.getMessage(), e);
+            return ReturnResult.error(e.getMessage());
+        }
+    }
+
+    private static String actionLabel(String action) {
+        return switch (action) {
+            case "start" -> "启动";
+            case "stop" -> "停止";
+            case "delete" -> "删除";
+            default -> action;
+        };
+    }
+
+    @Override
+    public ReturnResult<List<ServerNodeTemplateVO.Template>> templates() {
+        try {
+            return ReturnResult.ok(ServerNodeRules.templateList());
+        } catch (Exception e) {
+            log.error("[ServerManage] 模板查询失败 - {}", e.getMessage(), e);
+            return ReturnResult.error(e.getMessage());
+        }
+    }
+
+    @Override
+    public ReturnResult<ServerNodeTemplateVO.ExportBundle> exportNodes(List<Long> ids) {
+        try {
+            List<Long> unique = ServerNodeRules.dedupeIds(ids);
+            List<ServerNodeRequest> nodes = new ArrayList<>();
+            for (Long id : unique) {
+                MsServerNode node = nodeMapper.selectById(id);
+                if (node == null) {
+                    continue;
+                }
+                ServerNodeView view = toView(node);
+                ServerNodeRequest req = new ServerNodeRequest();
+                req.setName(view.name());
+                req.setProtocol(view.protocol());
+                req.setEngine(view.engine());
+                req.setHost(view.host());
+                req.setPort(view.port());
+                req.setEnabled(view.enabled());
+                req.setRemark(view.remark());
+                req.setConfig(view.config() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(view.config()));
+                req.setFilters(view.filters() == null ? new ArrayList<>() : new ArrayList<>(view.filters()));
+                nodes.add(ServerNodeTemplateVO.maskedCopy(req));
+            }
+            ServerNodeTemplateVO.ExportBundle bundle = new ServerNodeTemplateVO.ExportBundle();
+            bundle.setVersion(1);
+            bundle.setExportedAt(LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
+            bundle.setNodes(nodes);
+            return ReturnResult.ok(bundle);
+        } catch (Exception e) {
+            log.error("[ServerManage] 节点导出失败 - {}", e.getMessage(), e);
+            return ReturnResult.error(e.getMessage());
+        }
+    }
+
+    @Override
+    public ReturnResult<ServerNodeTemplateVO.ImportResult> importNodes(ServerNodeTemplateVO.ImportRequest request) {
+        try {
+            if (request == null || request.getNodes() == null || request.getNodes().isEmpty()) {
+                ServerNodeTemplateVO.ImportResult empty = new ServerNodeTemplateVO.ImportResult(
+                        0, 0, 0, 0, List.of(), List.of());
+                return ReturnResult.ok(empty);
+            }
+            String onConflict = request.getOnConflict() == null ? "skip" : request.getOnConflict().trim().toLowerCase();
+            if (!"skip".equals(onConflict) && !"rename".equals(onConflict)) {
+                return ReturnResult.error("同名策略只支持 skip/rename");
+            }
+            List<ServerNodeTemplateVO.ImportResult.ImportItem> items = new ArrayList<>();
+            List<ServerNodeView> created = new ArrayList<>();
+            int createdCount = 0;
+            int skipped = 0;
+            int failed = 0;
+            // 本批已建名称集合：批内同名也要判冲突，避免逐条查库漏判批内重名
+            Set<String> batchNames = new HashSet<>();
+            for (ServerNodeRequest src : request.getNodes()) {
+                String rawName = src == null || src.getName() == null ? "" : src.getName().trim();
+                if (src == null || rawName.isBlank()) {
+                    failed++;
+                    items.add(new ServerNodeTemplateVO.ImportResult.ImportItem(rawName, "", "failed", "节点名称不能为空"));
+                    continue;
+                }
+                // 导入恒停止态：强制 enabled=0 并清运行态字段，不自动启服
+                ServerNodeRequest req = copyRequest(src);
+                req.setEnabled(0);
+                boolean nameTaken = batchNames.contains(rawName) || findByName(rawName, null) != null;
+                if (nameTaken) {
+                    if ("rename".equals(onConflict)) {
+                        String renamed = uniqueImportName(rawName, batchNames);
+                        if (renamed == null) {
+                            failed++;
+                            items.add(new ServerNodeTemplateVO.ImportResult.ImportItem(rawName, "", "failed", "同名节点过多，无法自动改名"));
+                            continue;
+                        }
+                        req.setName(renamed);
+                    } else {
+                        skipped++;
+                        items.add(new ServerNodeTemplateVO.ImportResult.ImportItem(rawName, "", "skipped", "节点名称已存在，跳过导入"));
+                        continue;
+                    }
+                }
+                // 预检拦截：名称/协议/端口/后端不合法的条目整条失败，不部分落库
+                ServerNodePrecheckVO check = doPrecheck(null, req);
+                if (!check.ok()) {
+                    String msg = check.issues().stream()
+                            .filter(i -> "ERROR".equals(i.level()))
+                            .map(ServerNodePrecheckVO.Issue::message)
+                            .reduce((a, b) -> a + "；" + b)
+                            .orElse("预检未通过");
+                    failed++;
+                    items.add(new ServerNodeTemplateVO.ImportResult.ImportItem(rawName, "", "failed", msg));
+                    continue;
+                }
+                try {
+                    ServerNodeProtocol protocol = requireProtocol(req);
+                    requireUniqueName(req.getName(), null);
+                    MsServerNode node = new MsServerNode();
+                    applyRequest(node, req, protocol, null);
+                    // 导入恒停止态：applyRequest 已按 enabled=0 落库，此处再钉一次防 req 被改
+                    node.setEnabled(0);
+                    nodeMapper.insert(node);
+                    batchNames.add(req.getName());
+                    createdCount++;
+                    created.add(toView(node));
+                    items.add(new ServerNodeTemplateVO.ImportResult.ImportItem(rawName, req.getName(), "created", "已导入（停止态）"));
+                } catch (Exception e) {
+                    failed++;
+                    items.add(new ServerNodeTemplateVO.ImportResult.ImportItem(rawName, "", "failed", e.getMessage()));
+                }
+            }
+            int requested = request.getNodes().size();
+            ServerNodeTemplateVO.ImportResult result = new ServerNodeTemplateVO.ImportResult(
+                    requested, createdCount, skipped, failed, items, created);
+            if (failed > 0) {
+                return ReturnResult.error(partialFailureCode(),
+                        "导入完成：建成 " + createdCount + " / 跳过 " + skipped + " / 失败 " + failed, result);
+            }
+            return ReturnResult.ok(result);
+        } catch (Exception e) {
+            log.error("[ServerManage] 节点导入失败 - {}", e.getMessage(), e);
+            return ReturnResult.error(e.getMessage());
+        }
+    }
+
+    /** 导入改名：name-import、name-import-2… 找第一个未占用名，找不到返回 null */
+    private String uniqueImportName(String base, Set<String> batchNames) {
+        for (int i = 1; i <= 99; i++) {
+            String candidate = i == 1 ? base + "-import" : base + "-import-" + i;
+            if (!batchNames.contains(candidate) && findByName(candidate, null) == null) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /** 深拷贝请求体（导入时改名/改启用态不污染入参对象） */
+    private static ServerNodeRequest copyRequest(ServerNodeRequest src) {
+        ServerNodeRequest copy = new ServerNodeRequest();
+        copy.setName(src.getName());
+        copy.setProtocol(src.getProtocol());
+        copy.setEngine(src.getEngine());
+        copy.setHost(src.getHost());
+        copy.setPort(src.getPort());
+        copy.setEnabled(src.getEnabled());
+        copy.setRemark(src.getRemark());
+        copy.setConfig(src.getConfig() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(src.getConfig()));
+        copy.setFilters(src.getFilters() == null ? new ArrayList<>() : new ArrayList<>(src.getFilters()));
+        return copy;
     }
 
     @Override
@@ -533,101 +890,9 @@ public class ServerManageServiceImpl implements ServerManageService {
         return l == null ? r == null : l.equals(r);
     }
 
-    /**
-     * HTTP 引擎变体（SPI 注册但不应出现在协议下拉中）。
-     *
-     * <p>它们是「引擎名」不是「协议名」：{@code jdk/nio/aio} 只是
-     * {@code jdk-http/nio-http/aio-http} 的短名，{@code vertx-http} 是
-     * Vert.x 实现的引擎名，故从协议列表剔除，
-     * 改由 {@link #httpEngines()} 作为 HTTP 协议的可选引擎下发。</p>
-     */
-    private static final Set<String> HTTP_ENGINE_ALIASES =
-            Set.of("jdk", "nio", "aio", "jdk-http", "nio-http", "aio-http", "vertx-http");
-
-    /**
-     * HTTP 协议的可选引擎（来源：Server SPI 实际注册名）。
-     *
-     * <p>原先引擎候选在前端硬编码为 jdk/nio/aio，新增 HTTP 实现时必须同步改前端；
-     * 现在改为问 SPI 注册表 —— 谁注册了 {@code *-http} 家族名，谁就是候选引擎。</p>
-     *
-     * @return 引擎名清单（去重、已排序）；无匹配时返回仅默认引擎的兜底列表
-     */
-    private List<String> httpEngines() {
-        String fallback = ServerNodeProtocol.HTTP.getDefaultEngine();
-        List<String> found = new ArrayList<>();
-        ServiceProvider.of(Server.class).forDefinitionEach(definition -> {
-            String name = definition.getName();
-            if (name == null || name.isBlank()) {
-                return;
-            }
-            String alias = name.toLowerCase();
-            // 引擎家族：短名（jdk/nio/aio）与显式 -http 变体（jdk-http/nio-http/aio-http），
-            // 外挂的 iocp 别名也属 AioHttpServer，一并纳入。
-            boolean isHttpFamily = HTTP_ENGINE_ALIASES.contains(alias) || "iocp".equals(alias);
-            if (isHttpFamily && !found.contains(alias)) {
-                found.add(alias);
-            }
-        });
-        if (found.isEmpty()) {
-            return List.of(fallback);
-        }
-        // 默认引擎排首位，其余按字典序，保证下拉顺序稳定
-        found.remove(fallback);
-        found.sort(String::compareTo);
-        found.add(0, fallback);
-        return found;
-    }
-
     @Override
     public ReturnResult<List<ServerProtocolMetaVO>> protocols() {
-        List<ServerProtocolMetaVO> result = new ArrayList<>();
-        Set<String> covered = new HashSet<>();
-        List<String> engines = httpEngines();
-        // 1. 内置四类基础协议（含默认端口/引擎等富元数据）
-        for (ServerNodeProtocol protocol : ServerNodeProtocol.values()) {
-            result.add(new ServerProtocolMetaVO(protocol.getCode(), protocol.getAlias(), protocol.getDesc(),
-                    protocol.getDefaultPort(), protocol.getDefaultEngine(), protocol.isRequiresBackend(), false, null,
-                    // HTTP 的引擎候选来自 SPI 注册表；其余协议引擎唯一，无需列表
-                    protocol == ServerNodeProtocol.HTTP ? engines : List.of(protocol.getDefaultEngine())));
-            covered.add(protocol.getAlias().toLowerCase());
-        }
-        // 2. SPI 动态发现的其它 Server 实现（去重、剔除 HTTP 引擎变体）
-        ServiceProvider.of(Server.class).forDefinitionEach(definition -> {
-            String name = definition.getName();
-            if (name == null || name.isBlank()) {
-                return;
-            }
-            String alias = name.toLowerCase();
-            if (covered.contains(alias) || HTTP_ENGINE_ALIASES.contains(alias)) {
-                return;
-            }
-            result.add(new ServerProtocolMetaVO(name, alias, describeOf(definition, alias),
-                    spiDefaultPort(alias), alias,
-                    alias.contains("proxy") && !alias.contains("socks"), true, paramsOf(definition),
-                    // SPI 协议自身即单一实现，引擎就是它自己的注册名
-                    List.of(alias)));
-            covered.add(alias);
-        });
-        return ReturnResult.ok(result);
-    }
-
-    /**
-     * SPI 动态协议的默认端口。
-     *
-     * <p>目录里其余 SPI 项（TCP/UDP 变体等）本就没有固定端口语义，保持 {@code null}；
-     * Modbus 是例外：502 是其固定标准端口，前端新建节点应默认填 502 而不是空值，
-     * 否则用户每次都要手填且容易填错。只认注册名本身，不读实现类常量，
-     * 避免为一个端口把 utils 层实现类反向绑进本模块。</p>
-     *
-     * @param alias 小写注册名
-     * @return 默认端口；无公认默认端口时返回 {@code null}
-     */
-    private static Integer spiDefaultPort(String alias) {
-        return switch (alias) {
-            case "modbus", "modbus-tcp", "modbus-udp" -> 502;
-            case "ftp", "ftps" -> 21;
-            default -> null;
-        };
+        return ReturnResult.ok(ServerNodeRules.protocolCatalog());
     }
 
     /**
@@ -705,7 +970,7 @@ public class ServerManageServiceImpl implements ServerManageService {
             if (name == null || name.isBlank()) {
                 return;
             }
-            result.add(new ServerFilterTypeMetaVO(name, describe, paramsOf(definition), null,
+            result.add(new ServerFilterTypeMetaVO(name, describe, ServerNodeRules.paramsOf(definition), null,
                     groupOf(definition, name), detailPageOf(name), detailKindOf(name), detailLabelOf(name), true));
         });
         // 4. 通用插件: ServerFilter 全限定类名
@@ -1040,14 +1305,7 @@ public class ServerManageServiceImpl implements ServerManageService {
      * @return 协议枚举（SPI 动态协议返回 空）
      */
     private ServerNodeProtocol requireProtocol(ServerNodeRequest request) {
-        ServerNodeProtocol protocol = ServerNodeProtocol.of(request.getProtocol());
-        if (protocol != null) {
-            return protocol;
-        }
-        if (ServiceProvider.of(Server.class).isSupport(request.getProtocol())) {
-            return null; // SPI 动态协议
-        }
-        throw new IllegalArgumentException("不支持的协议类型: " + request.getProtocol());
+        return ServerNodeRules.resolveProtocol(request.getProtocol());
     }
 
     /**
@@ -1317,40 +1575,6 @@ public class ServerManageServiceImpl implements ServerManageService {
             state.put("lastError", null);
         }
         return state;
-    }
-
-    /**
-     * SPI 定义的描述文案：优先 @SpiDescribe，其次类简单名。
-     *
-     * @param definition SPI 定义
-     * @param alias      小写别名
-     * @return 描述
-     */
-    private String describeOf(ServiceDefinition definition, String alias) {
-        String describe = definition.getDescribe();
-        if (describe != null && !describe.isBlank()) {
-            return describe;
-        }
-        Class<?> implClass = definition.getImplClass();
-        return implClass != null ? implClass.getSimpleName() : alias;
-    }
-
-    /**
-     * SPI 定义的配置模板（来自 @SpiDescribe.optional / @SpiParam）。
-     *
-     * @param definition SPI 定义
-     * @return 参数列表（name/defaultValue/desc/type）
-     */
-    private List<ServerPluginParamVO> paramsOf(ServiceDefinition definition) {
-        List<ServerPluginParamVO> params = new ArrayList<>();
-        List<DescribeOptional> optional = definition.getDescribeOptional();
-        if (CollectionUtils.isEmpty(optional)) {
-            return params;
-        }
-        for (DescribeOptional o : optional) {
-            params.add(new ServerPluginParamVO(o.getName(), o.getDefaultValue(), o.getDescribe(), o.getType(), null));
-        }
-        return params;
     }
 
     @Override

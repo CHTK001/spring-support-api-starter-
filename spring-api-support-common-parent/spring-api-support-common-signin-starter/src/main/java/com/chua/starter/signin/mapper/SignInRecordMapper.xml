@@ -13,9 +13,20 @@
         ORDER BY sign_date ASC
     </select>
 
+    <select id="selectByUserIdAndMonth" resultType="com.chua.starter.signin.model.SignInRecord">
+        SELECT id, user_id, sign_date, points, streak, create_time, update_time
+        FROM sign_in_record
+        WHERE user_id = #{userId} AND DATE_FORMAT(sign_date, '%Y-%m') = #{yearMonth}
+        ORDER BY sign_date ASC
+    </select>
+
     <select id="selectByUserIdOrderByDateDesc" resultType="com.chua.starter.signin.model.SignInRecord">
         SELECT id, user_id, sign_date, points, streak, create_time, update_time
         FROM sign_in_record WHERE user_id = #{userId} ORDER BY sign_date DESC
+    </select>
+
+    <select id="selectTotalDaysByUserId" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM sign_in_record WHERE user_id = #{userId}
     </select>
 
     <select id="selectMaxStreakByUserId" resultType="java.lang.Integer">

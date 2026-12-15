@@ -260,6 +260,49 @@ public class ProfitSharingServiceImpl extends AbstractMerchantPaymentChannel imp
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public ProfitSharingOrderVO syncSharingOrder(String sharingOrderNo) {
+        ProfitSharingOrder order = requireBySharingOrderNo(sharingOrderNo);
+        if (!CHANNEL_TYPE_WECHAT.equalsIgnoreCase(order.getChannelType())) {
+            throw new PaymentException("当前渠道暂不支持分账状态同步（仅微信渠道支持）: " + order.getChannelType());
+        }
+        if (ProfitSharingOrderStatus.SUCCEEDED.getCode().equals(order.getStatus())
+                || ProfitSharingOrderStatus.FAILED.getCode().equals(order.getStatus())
+                || ProfitSharingOrderStatus.RETURNED.getCode().equals(order.getStatus())) {
+            return convertToVO(order);
+        }
+        if (!StringUtils.hasText(order.getThirdPartyOrderNo())) {
+            throw new PaymentException("分账单缺少微信支付订单号（transaction_id），无法向渠道同步: " + sharingOrderNo);
+        }
+        MerchantChannel channel = requireChannel(order);
+        TencentWechatPayProperties properties = buildWechatProperties(channel);
+        TencentWechatProfitSharingResponse response;
+        try {
+            response = wechatGateway().queryProfitSharingOrder(
+                    properties, order.getSharingOrderNo(), order.getThirdPartyOrderNo());
+        } catch (Exception e) {
+            log.error("分账状态同步异常: sharingOrderNo={}", order.getSharingOrderNo(), e);
+            throw new PaymentException("向微信支付同步分账状态失败: " + e.getMessage());
+        }
+        if (response == null || !response.success()) {
+            String message = response == null ? "微信网关无响应" : response.message();
+            throw new PaymentException("向微信支付同步分账状态失败: " + message);
+        }
+        ProfitSharingOrderStatus status = mapWechatOrderState(response.state());
+        order.setStatus(status.getCode());
+        if (StringUtils.hasText(response.orderId())) {
+            order.setChannelOrderNo(response.orderId());
+        }
+        if (status == ProfitSharingOrderStatus.SUCCEEDED || status == ProfitSharingOrderStatus.FAILED) {
+            order.setFinishAt(LocalDateTime.now());
+            order.setFailReason(status == ProfitSharingOrderStatus.FAILED ? response.message() : null);
+        }
+        profitSharingOrderMapper.updateById(order);
+        log.info("分账状态同步完成: sharingOrderNo={}, status={}", order.getSharingOrderNo(), order.getStatus());
+        return convertToVO(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public ProfitSharingReturnVO returnSharing(ProfitSharingReturnDTO dto) {
         if (dto == null || !StringUtils.hasText(dto.sharingOrderNo())) {
             throw new PaymentException("分账单号不能为空");

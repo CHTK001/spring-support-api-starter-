@@ -5,6 +5,8 @@ import com.chua.payment.support.cache.PaymentMerchantCache;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.payment.support.configuration.PaymentCipherService;
 import com.chua.payment.support.configuration.AlipayPlatformSettings;
+import com.chua.payment.support.provider.PaymentProviderGatewayRegistry;
+import com.chua.starter.tencent.support.properties.TencentWechatPayProperties;
 import com.chua.payment.support.dto.ChannelConfigDTO;
 import com.chua.payment.support.entity.Merchant;
 import com.chua.payment.support.entity.MerchantChannel;
@@ -17,6 +19,7 @@ import com.chua.payment.support.mapper.MerchantMapper;
 import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.service.MerchantChannelService;
 import com.chua.payment.support.service.PaymentCallbackUrlResolver;
+import com.chua.payment.support.vo.ChannelCredentialCheckVO;
 import com.chua.payment.support.vo.MerchantChannelVO;
 import com.chua.payment.support.vo.PaymentMethodGuideVO;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -28,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,6 +81,8 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     private final PaymentCallbackUrlResolver paymentCallbackUrlResolver;
     /** 支付宝接入参数平台默认值解析器（启用校验与客户端属性回落共用）。 */
     private final AlipayPlatformSettings alipayPlatformSettings;
+    /** 渠道网关注册表（凭据自检取微信网关做只读查单）。 */
+    private final PaymentProviderGatewayRegistry providerGatewayRegistry;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -261,6 +267,140 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
         boolean deleted = channelMapper.deleteById(id) > 0;
         merchantCache.evictAfterCommit();
         return deleted;
+    }
+
+    @Override
+    /**
+     * 渠道凭据自检：只做本地完备性检查 + 微信只读查单，不下单、不落库。
+     * @param id 渠道标识
+     * @return 自检结论
+     */
+    public ChannelCredentialCheckVO testChannelCredential(Long id) {
+        MerchantChannel channel = requireChannel(id);
+        String channelType = upper(channel.getChannelType());
+        String channelSubType = channel.getChannelSubType();
+        LocalDateTime now = LocalDateTime.now();
+        if (!"WECHAT".equals(channelType)) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "UNSUPPORTED",
+                    "该渠道暂不支持凭据自检（无低成本只读接口），请通过真实小额订单验证", now);
+        }
+        // 先做本地完备性检查；缺项时不打微信侧，避免用错凭据空打签名错误。
+        String serial = extText(parseExtConfig(channel.getExtConfig()), "merchantSerialNumber");
+        String missing = firstMissingWechatField(channel, serial);
+        if (missing != null) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "PARAM_INVALID",
+                    "本地配置不完整，缺少：" + missing, now);
+        }
+        TencentWechatPayProperties properties = new TencentWechatPayProperties();
+        properties.setAppId(channel.getAppId());
+        properties.setMerchantId(channel.getMerchantNo());
+        properties.setPrivateKey(paymentCipherService.decrypt(channel.getPrivateKey()));
+        properties.setApiV3Key(paymentCipherService.decrypt(channel.getApiKey()));
+        properties.setMerchantSerialNumber(serial);
+        properties.setNotifyUrl(channel.getNotifyUrl());
+        String probeOrderNo = "CREDCHECK" + System.currentTimeMillis();
+        try {
+            var gateway = providerGatewayRegistry.tencentWechatPayGateway();
+            if (gateway == null) {
+                return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "UNSUPPORTED",
+                        "微信网关未装配，无法自检", now);
+            }
+            switch (upper(channelSubType)) {
+                case "MINI_PROGRAM" -> gateway.queryMiniProgramOrder(properties, probeOrderNo);
+                case "APP" -> gateway.queryAppOrder(properties, probeOrderNo);
+                case "NATIVE" -> gateway.queryNativeOrder(properties, probeOrderNo);
+                case "H5", "MWEB", "WEB" -> gateway.queryH5Order(properties, probeOrderNo);
+                default -> gateway.queryJsapiOrder(properties, probeOrderNo);
+            }
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "OK",
+                    "凭据校验通过（探测订单已由微信侧受理）", LocalDateTime.now());
+        } catch (Exception e) {
+            return classifyWechatCheckError(channel, channelType, channelSubType, probeOrderNo, e);
+        }
+    }
+
+    /**
+     * 本地完备性检查：按微信下单所需字段顺序返回首个缺失项名，齐全返回 null。
+     *
+     * @param channel 渠道
+     * @param serial  商户证书序列号（extConfig）
+     * @return 缺失字段中文名；齐全为 null
+     */
+    private String firstMissingWechatField(MerchantChannel channel, String serial) {
+        if (!StringUtils.hasText(channel.getAppId())) {
+            return "AppId";
+        }
+        if (!StringUtils.hasText(channel.getMerchantNo())) {
+            return "商户号";
+        }
+        if (!StringUtils.hasText(channel.getPrivateKey())) {
+            return "商户私钥";
+        }
+        if (!StringUtils.hasText(channel.getApiKey())) {
+            return "APIv3 密钥";
+        }
+        if (!StringUtils.hasText(serial)) {
+            return "商户证书序列号（extConfig.merchantSerialNumber）";
+        }
+        return null;
+    }
+
+    /**
+     * 按微信网关异常分类自检结论：订单不存在=签名链已通过；其余按报文关键字归类。
+     * 结论文案不回显密钥与私钥内容。
+     *
+     * @param channel 渠道
+     * @param channelType 渠道类型
+     * @param channelSubType 渠道子类型
+     * @param probeOrderNo 探测订单号
+     * @param e 网关异常
+     * @return 自检结论
+     */
+    private ChannelCredentialCheckVO classifyWechatCheckError(MerchantChannel channel, String channelType,
+                                                              String channelSubType, String probeOrderNo, Exception e) {
+        String detail = String.valueOf(e.getMessage() == null ? "" : e.getMessage());
+        String joined = (e.getClass().getSimpleName() + " " + detail).toLowerCase(Locale.ROOT);
+        if (joined.contains("order_not_exist") || joined.contains("order not exist")
+                || joined.contains("不存在") || joined.contains("not found")) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "ORDER_NOT_FOUND",
+                    "凭据校验通过：微信侧已验签并返回「订单不存在」（探测单号 " + probeOrderNo + "），私钥/证书序列号/APIv3 密钥匹配",
+                    LocalDateTime.now());
+        }
+        if (joined.contains("signature") || joined.contains("sign") || joined.contains("auth")
+                || joined.contains("certificate") || joined.contains("unauthorized")
+                || joined.contains("permission") || joined.contains("签名") || joined.contains("证书")) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "CREDENTIAL_INVALID",
+                    "凭据校验失败：微信侧拒绝签名或证书（请核对商户私钥、证书序列号与 APIv3 密钥是否同商户同套）",
+                    LocalDateTime.now());
+        }
+        if (joined.contains("not_enough") || joined.contains("noauth") || joined.contains("appid")
+                || joined.contains("mchid") || joined.contains("参数")) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "PARAM_INVALID",
+                    "参数校验未通过：请核对 AppId 与商户号绑定关系及 extConfig 字段（" + abbreviate(detail, 160) + "）",
+                    LocalDateTime.now());
+        }
+        if (joined.contains("timeout") || joined.contains("connect") || joined.contains("network")
+                || joined.contains("unknownhost") || joined.contains("超时") || joined.contains("连接")) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "NETWORK_ERROR",
+                    "网络不可达：未能连通微信支付网关（" + abbreviate(detail, 160) + "）", LocalDateTime.now());
+        }
+        return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "PARAM_INVALID",
+                "自检未通过（" + abbreviate(detail.isBlank() ? e.getClass().getSimpleName() : detail, 200) + "）",
+                LocalDateTime.now());
+    }
+
+    /**
+     * 截断长文案，避免网关异常原文刷屏。
+     *
+     * @param text 原文
+     * @param max 最大长度
+     * @return 截断后文案
+     */
+    private String abbreviate(String text, int max) {
+        if (text == null) {
+            return "";
+        }
+        return text.length() <= max ? text : text.substring(0, max) + "…";
     }
 
     @Override

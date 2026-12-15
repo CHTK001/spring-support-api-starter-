@@ -70,6 +70,14 @@ public class ProfitSharingController {
         return denied != null ? denied : ReturnResult.ok(profitSharingService.getBySharingOrderNo(sharingOrderNo));
     }
 
+    @Operation(summary = "同步分账单状态（微信渠道）")
+    @PostMapping("/orders/{sharingOrderNo}/sync")
+    public ReturnResult<ProfitSharingOrderVO> syncOrder(@PathVariable String sharingOrderNo,
+                                                         HttpServletRequest request) {
+        ReturnResult<ProfitSharingOrderVO> denied = denyIfNecessary(request);
+        return denied != null ? denied : ReturnResult.ok(profitSharingService.syncSharingOrder(sharingOrderNo));
+    }
+
     @Operation(summary = "发起分账回退")
     @PostMapping("/returns")
     public ReturnResult<ProfitSharingReturnVO> returnSharing(@RequestBody ProfitSharingReturnDTO dto,

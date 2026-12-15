@@ -1,0 +1,3 @@
+com.chua.starter.system.support.verify.SmsSecondFactorChannel
+com.chua.starter.system.support.verify.EmailSecondFactorChannel
+com.chua.starter.system.support.verify.TotpSecondFactorChannel

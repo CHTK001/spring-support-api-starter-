@@ -1,29 +1,28 @@
 package com.chua.starter.system.login;
 
 import com.chua.starter.oauth.client.support.user.LoginIssuancePolicy;
-import com.chua.starter.system.properties.SecondFactorProperties;
 import java.util.Map;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
  * 统一阻止远程签发绕过首次身份验证或宿主二次认证。
+ *
+ * <p>全局总闸已改为 Setting {@code other.secondFactor.enable}，
+ * 本策略只判入口可信性，不再读 properties 总开关。</p>
+ *
  * @author CH
  */
 @Component
-@RequiredArgsConstructor
 public class SystemLoginIssuancePolicy implements LoginIssuancePolicy {
     /** 只允许统一登录流程签发的可信认证方式。 */
     private static final Set<String> VERIFIED_TYPES = Set.of("WEB", "SMS", "EMAIL", "THIRD_PARTY");
-    /** 二次认证开关。 */
-    private final SecondFactorProperties properties;
 
     @Override
     public String rejectReason(String principal, String credential, String authType, Object ext) {
         String type = authType.toUpperCase(java.util.Locale.ROOT);
         boolean verified = ext instanceof Map<?, ?> map && Boolean.TRUE.equals(map.get("verifiedLogin"));
-        boolean proofRequired = verified || properties.enabled() || Set.of("SMS", "EMAIL", "THIRD_PARTY").contains(type);
+        boolean proofRequired = verified || Set.of("SMS", "EMAIL", "THIRD_PARTY").contains(type);
         if (!proofRequired) {
             return null;
         }

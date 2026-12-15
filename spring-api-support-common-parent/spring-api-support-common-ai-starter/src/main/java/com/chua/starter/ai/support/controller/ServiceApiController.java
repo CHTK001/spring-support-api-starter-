@@ -17,6 +17,12 @@ import org.springframework.context.event.EventListener;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -346,6 +352,84 @@ public class ServiceApiController {
             instanceMapper.updateById(inst);
         }
         return Map.of("ok", true);
+    }
+
+    /**
+     * 连通测试：对该实例已启用的端点发一次真实探测请求。
+     *
+     * <p>只判「端口是否在听、端点是否可达」，不伪造上游模型结论：
+     * 优先已启用的模型清单端点，返回 HTTP 状态码与耗时；未运行或连接失败
+     * 明确回 {@code ok:false} 与可读错误，前端据此提示排查。</p>
+     *
+     * @param id 服务实例标识
+     * @return 探测结果（ok/status/latencyMs/endpoint/error）
+     */
+    @PostMapping("/v2/service/instances/{id}/test")
+    public Map<String, Object> testInstance(@PathVariable String id) {
+        SysAiServiceInstance inst = instanceMapper.selectById(id);
+        if (inst == null) {
+            return Map.of("ok", false, "error", "实例不存在");
+        }
+        Map<String, Object> result = new LinkedHashMap<>(6);
+        result.put("instanceId", id);
+        result.put("port", inst.getPort());
+        if (!instanceManager.isRunning(id)) {
+            result.put("ok", false);
+            result.put("error", "实例未运行，请先启动");
+            return result;
+        }
+        String path = pickProbePath(inst);
+        long started = System.nanoTime();
+        String endpoint = "http://127.0.0.1:" + inst.getPort() + path;
+        result.put("endpoint", endpoint);
+        try {
+            if (path != null && path.startsWith("/v1/models")) {
+                HttpClient client = HttpClient.newBuilder()
+                        .connectTimeout(Duration.ofSeconds(3))
+                        .build();
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(java.net.URI.create(endpoint))
+                        .timeout(Duration.ofSeconds(5))
+                        .GET()
+                        .build();
+                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                result.put("status", response.statusCode());
+                result.put("ok", response.statusCode() < 500);
+                if (response.statusCode() >= 500) {
+                    result.put("error", "上游端点返回 HTTP " + response.statusCode());
+                }
+            } else {
+                try (Socket socket = new Socket()) {
+                    socket.connect(new InetSocketAddress("127.0.0.1", inst.getPort()), 3000);
+                    result.put("ok", true);
+                    result.put("status", 0);
+                }
+            }
+        } catch (Exception e) {
+            result.put("ok", false);
+            result.put("error", "连接失败：" + e.getMessage());
+        } finally {
+            result.put("latencyMs", (System.nanoTime() - started) / 1_000_000);
+        }
+        return result;
+    }
+
+    /**
+     * 选探测路径：优先已启用的模型清单，没有则回落裸端口探测。
+     *
+     * @param inst 服务实例
+     * @return 探测路径或 null（仅端口探测）
+     */
+    private static String pickProbePath(SysAiServiceInstance inst) {
+        Integer models = inst.getModelsEnabled();
+        if (models == null || models == 1) {
+            return "/v1/models";
+        }
+        Integer pricing = inst.getPricingEnabled();
+        if (pricing != null && pricing == 1) {
+            return "/v1/pricing";
+        }
+        return null;
     }
 
     /**

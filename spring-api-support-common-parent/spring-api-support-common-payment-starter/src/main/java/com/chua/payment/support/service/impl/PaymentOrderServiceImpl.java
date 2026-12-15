@@ -51,6 +51,8 @@ import com.chua.payment.support.service.PaymentRefundOrderService;
 import com.chua.payment.support.service.TransactionRecordService;
 import com.chua.payment.support.vo.MemberDiscountPreviewVO;
 import com.chua.payment.support.spi.UserOpenIdResolver;
+import com.chua.payment.support.support.ChannelPayloadMasker;
+import com.chua.payment.support.vo.OrderChannelPayloadVO;
 import com.chua.payment.support.vo.OrderItemVO;
 import com.chua.payment.support.vo.OrderStateLogVO;
 import com.chua.payment.support.vo.OrderVO;
@@ -374,7 +376,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
        * @return 返回值
       */
     public OrderVO getOrder(Long id) {
-        return convertToVO(requireOrder(id), null);
+        return convertToDetailVO(requireOrder(id));
     }
 
     @Override
@@ -2144,7 +2146,51 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 order.getDeleted(),
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
-                toItemVOs(order.getId(), items));
+                toItemVOs(order.getId(), items),
+                null);
+    }
+
+    /**
+     * 附带渠道报文的详情转换（仅 getOrder 详情入口调用；列表走 {@link #convertToVO} 不回填，避免逐单多查）。
+     *
+     * @param order 订单
+     * @return 带渠道报文的订单视图
+     */
+    private OrderVO convertToDetailVO(PaymentOrder order) {
+        OrderVO base = convertToVO(order, null);
+        return new OrderVO(
+                base.id(), base.orderNo(), base.businessOrderNo(), base.merchantId(), base.merchantName(),
+                base.channelId(), base.channelName(), base.userId(), base.channelType(), base.channelSubType(),
+                base.orderAmount(), base.paidAmount(), base.refundAmount(), base.discountAmount(),
+                base.currency(), base.status(), base.statusDesc(), base.subject(), base.body(),
+                base.notifyUrl(), base.returnUrl(), base.expireTime(), base.payTime(),
+                base.completeTime(), base.refundTime(), base.thirdPartyOrderNo(), base.remark(),
+                base.deleted(), base.createdAt(), base.updatedAt(), base.items(),
+                buildChannelPayload(order));
+    }
+
+    /**
+     * 取订单最近一笔流水的请求/响应报文组装渠道报文（密钥在 {@link ChannelPayloadMasker} 单点脱敏）。
+     *
+     * @param order 订单
+     * @return 渠道报文；无流水时仅交易号与渠道类型
+     */
+    private OrderChannelPayloadVO buildChannelPayload(PaymentOrder order) {
+        TransactionRecord latest = null;
+        if (order.getOrderNo() != null) {
+            Page<TransactionRecord> page = transactionRecordService.listByOrderNo(order.getOrderNo(), 1, 1);
+            if (page != null && page.getRecords() != null && !page.getRecords().isEmpty()) {
+                latest = page.getRecords().get(0);
+            }
+        }
+        return new OrderChannelPayloadVO(
+                order.getThirdPartyOrderNo(),
+                order.getChannelType(),
+                order.getChannelSubType(),
+                latest == null ? "" : ChannelPayloadMasker.mask(latest.getRequestPayload()),
+                latest == null ? "" : ChannelPayloadMasker.mask(latest.getResponsePayload()),
+                latest == null ? null : latest.getTransactionNo(),
+                latest == null ? null : latest.getTransactionType());
     }
 
       /**

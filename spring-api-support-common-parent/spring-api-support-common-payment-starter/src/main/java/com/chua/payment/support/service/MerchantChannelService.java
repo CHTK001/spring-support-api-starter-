@@ -2,6 +2,7 @@ package com.chua.payment.support.service;
 
 import com.chua.payment.support.dto.ChannelConfigDTO;
 import com.chua.payment.support.entity.MerchantChannel;
+import com.chua.payment.support.vo.ChannelCredentialCheckVO;
 import com.chua.payment.support.vo.MerchantChannelVO;
 import com.chua.payment.support.vo.PaymentMethodGuideVO;
 
@@ -93,4 +94,13 @@ public interface MerchantChannelService {
      * @return 获取到的钱包渠道
      */
     MerchantChannel getWalletChannel(Long merchantId);
+
+    /**
+     * 渠道凭据自检（只读探测：不下单、不落库）。
+     * <p>微信渠道用不存在的探测订单号查单：订单不存在即证明签名与证书链已通过；
+     * 支付宝等无低成本只读接口的渠道回明确「暂不支持」，不伪造连通结论。</p>
+     * @param id 渠道标识
+     * @return 自检结论（分类见 {@link ChannelCredentialCheckVO}）
+     */
+    ChannelCredentialCheckVO testChannelCredential(Long id);
 }

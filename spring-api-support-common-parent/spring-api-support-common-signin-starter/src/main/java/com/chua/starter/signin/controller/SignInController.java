@@ -5,6 +5,7 @@ import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
+import com.chua.starter.signin.dto.SignInConfigAuditPageDTO;
 import com.chua.starter.signin.dto.SignInDayDTO;
 import com.chua.starter.signin.dto.SignInLevelConfigDTO;
 import com.chua.starter.signin.dto.SignInLevelConfigUpdateRequest;
@@ -242,8 +243,34 @@ public class SignInController {
     public ReturnResult<List<SignInRankDTO>> rank(
             @RequestParam(defaultValue = "7") Integer period,
             @RequestParam(defaultValue = "20") Integer limit) {
-        requireLogin();
-        return ReturnResult.ok(signInLevelService.getRank(period, limit));
+        CurrentUser user = requireLogin();
+        Long currentUserId = null;
+        try {
+            if (user != null && user.getUserId() != null && !user.getUserId().isBlank() && !"0".equals(user.getUserId())) {
+                currentUserId = Long.valueOf(user.getUserId());
+            }
+        } catch (NumberFormatException ignored) {
+            currentUserId = null;
+        }
+        return ReturnResult.ok(signInLevelService.getRank(period, limit, currentUserId));
+    }
+
+    /**
+     * 配置审计分页（管理员端）：按创建时间倒序，可按动作过滤。
+     *
+     * @param action 动作过滤（LEVEL_CONFIG / POINTS_RULE），为空查全部
+     * @param page 页码，默认 1
+     * @param pageSize 每页条数，默认 20（上限 100）
+     * @return 审计分页
+     */
+    @Operation(summary = "管理员：配置审计分页")
+    @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
+    @GetMapping("/config-audit/page")
+    public ReturnResult<SignInConfigAuditPageDTO> pageConfigAudit(
+            @RequestParam(required = false) String action,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        return ReturnResult.ok(signInLevelService.pageConfigAudit(action, page, pageSize));
     }
 
     /**

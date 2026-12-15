@@ -27,6 +27,18 @@ public interface TileDownloaderService {
     DownloadResult downloadTiles(TileSource source, Bounds bounds, int zoom, String proxy, boolean parallel);
 
     /**
+     * 下载单张瓦片（供前端底图代理按张取图）。
+     *
+     * @param source 图源配置
+     * @param x      瓦片列
+     * @param y      瓦片行
+     * @param z      缩放级别
+     * @param proxy  代理地址（可为 空）
+     * @return 瓦片字节；上游失败返回 空（由调用方映射 502）
+     */
+    byte[] downloadTile(TileSource source, int x, int y, int z, String proxy);
+
+    /**
      * 瓦片下载结果记录。
      *
      * @param tiles     下载成功的瓦片 映射，键 格式 "{z}_{x}_{y}"，值 为原始字节

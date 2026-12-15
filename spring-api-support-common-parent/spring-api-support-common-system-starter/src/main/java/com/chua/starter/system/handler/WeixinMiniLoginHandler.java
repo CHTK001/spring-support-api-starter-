@@ -104,6 +104,10 @@ public class WeixinMiniLoginHandler implements LoginHandler {
                 return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "小程序身份关联服务未配置");
             }
             var user = identities.resolve(openid, phoneNumber, request);
+            if (user == null) {
+                return ReturnResult.error(REQUEST_PARAM_ERROR.getCode(), "手机号未注册，请先通过短信验证码注册");
+            }
+            // 仅openid无手机号时按手机号查库直登（见下方手机号分支）
 
             // 身份事务已提交后才能进入二次认证或签发令牌。
             String address = getIpAddress(request);

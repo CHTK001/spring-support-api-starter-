@@ -35,13 +35,15 @@ public interface ServerOperLogService {
      *
      * @param nodeId 节点 ID
      * @param action 操作码过滤，空则不过滤
+     * @param keyword 关键字（操作对象/说明/操作人/请求路径模糊匹配），空则不过滤
+     * @param success 结果过滤：1 成功 / 0 失败，空则不过滤（null 未判定不单独筛）
      * @param from   起始时间，空则不过滤
      * @param to     截止时间，空则不过滤
      * @param page   页码，从 1 开始
      * @param size   每页条数
      * @return 分页结果
      */
-    ReturnResult<Page<ServerOperLogVO>> page(Long nodeId, String action,
+    ReturnResult<Page<ServerOperLogVO>> page(Long nodeId, String action, String keyword, Integer success,
                                             LocalDateTime from, LocalDateTime to,
                                             Integer page, Integer size);
 

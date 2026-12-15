@@ -8,6 +8,7 @@ import com.chua.starter.attendance.dto.AttRuleSaveRequest;
 import com.chua.starter.attendance.dto.AttScheduleDTO;
 import com.chua.starter.attendance.dto.AttScheduleUpdateRequest;
 import com.chua.starter.attendance.dto.AttStatsDTO;
+import com.chua.starter.attendance.dto.AttStatsPageDTO;
 import com.chua.starter.attendance.dto.AttTodayDTO;
 import com.chua.starter.attendance.service.AttService;
 import com.chua.starter.common.support.annotations.Permission;
@@ -121,10 +122,13 @@ public class AttController {
     @Operation(summary = "管理员：打卡统计")
     @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
     @GetMapping("/stats")
-    public ReturnResult<List<AttStatsDTO>> stats(
+    public ReturnResult<AttStatsPageDTO> stats(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
-        return ReturnResult.ok(attService.stats(start, end, null));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end,
+            @RequestParam(required = false) String displayName,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "20") Integer pageSize) {
+        return ReturnResult.ok(attService.statsPage(start, end, displayName, page, pageSize));
     }
 
     private CurrentUser currentUser() {

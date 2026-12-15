@@ -93,7 +93,7 @@ public final class ServerNodePager {
             if (!proto.isEmpty() && !proto.equals(view.protocol())) {
                 continue;
             }
-            if (!state.isEmpty() && !state.equals(view.status())) {
+            if (!state.isEmpty() && !statusMatches(state, view.status())) {
                 continue;
             }
             if (!kw.isEmpty() && !searchableText(view).contains(kw)) {
@@ -102,6 +102,23 @@ public final class ServerNodePager {
             result.add(view);
         }
         return result;
+    }
+
+    /**
+     * 状态筛选匹配：精确状态按字面匹配；请求值 {@code UNKNOWN} 是筛选分桶名，
+     * 命中所有不在 RUNNING/STOPPED/ERROR 三枚举内的行（含空串与历史脏值）。
+     * 三枚举字面值本身也照常可筛，不与分桶名冲突。
+     *
+     * @param requested 请求的 status 参数（已 trim）
+     * @param actual    行的运行状态（可能为空串）
+     * @return 是否命中
+     */
+    static boolean statusMatches(String requested, String actual) {
+        if ("UNKNOWN".equals(requested)) {
+            String s = actual == null ? "" : actual;
+            return !"RUNNING".equals(s) && !"STOPPED".equals(s) && !"ERROR".equals(s);
+        }
+        return requested.equals(actual == null ? "" : actual);
     }
 
     /**

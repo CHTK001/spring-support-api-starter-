@@ -2,6 +2,7 @@ package com.chua.starter.system.service;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.lang.json.Json;
+import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.utils.DigestUtils;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.entity.system.SysUser;
@@ -9,21 +10,27 @@ import com.chua.starter.oauth.client.support.enums.AuthType;
 import com.chua.starter.oauth.client.support.user.SecondFactorChallenge;
 import com.chua.starter.system.event.SecondFactorEvent;
 import com.chua.starter.system.pojo.verify.VerifyCodeSentVO;
-import com.chua.starter.system.properties.SecondFactorProperties;
 import com.chua.starter.system.properties.VerifyCodeProperties;
+import com.chua.starter.system.support.verify.SecondFactorChannel;
 import com.chua.starter.system.support.verify.VerifyCodeStorage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * 首次身份校验后的短信二次认证。挑战只存身份引用，不持有任何正式令牌。
+ * 统一二次认证：全局只看 Setting 总闸，用户自选 SMS / EMAIL / TOTP 三选一。
+ *
+ * <p>全局 {@code other.secondFactor.enable} 关闭时全部放行（含已开启用户）；
+ * 开启时仅对已选方式且就绪的用户发挑战，未选/未就绪用户直接放行不锁死。
+ * 挑战只存身份引用，不持有任何正式令牌。</p>
+ *
  * @author CH
  */
 @Slf4j
@@ -32,88 +39,141 @@ import java.util.UUID;
 public class SecondFactorService {
     /** 共享挑战键前缀。 */
     private static final String PREFIX = "auth:second-factor:";
-    /** 总开关与挑战有效期。 */
-    private final SecondFactorProperties properties;
-    /** 验证错误次数上限。 */
+    /** 挑战有效期（固定 5 分钟，与全局配置解耦）。 */
+    private static final Duration CHALLENGE_TTL = Duration.ofMinutes(5);
+    /** 全局总闸 Setting 码（config 分组，运行时热读）。 */
+    public static final String GLOBAL_ENABLE_CODE = "other.secondFactor.enable";
+    /** 验证错误次数上限与码长。 */
     private final VerifyCodeProperties verifyProperties;
     /** 共享 CAS 存储。 */
     private final VerifyCodeStorage storage;
-    /** 真实验证码渠道。 */
-    private final VerifyCodeService verifyCodeService;
     /** 生命周期扩展点。 */
     private final ApplicationEventPublisher publisher;
+    /** Setting 读取（总闸）。 */
+    private final com.chua.starter.service.SysSettingService sysSettingService;
 
     /**
-     * 创建挑战；关闭时返回 null，配置缺失时明确拒绝。
+     * 创建挑战；总闸关闭或用户未选/未就绪时返回 null（放行），渠道不可用时明确拒绝。
+     *
      * @param user 首次校验通过的账号
      * @param tenantId 已建立的租户上下文
      * @param authType 首次登录方式
      * @param ext 服务端生成的登录归因
-     * @return 挑战，或关闭时 null
+     * @return 挑战，或放行时 null
      */
     public SecondFactorChallenge begin(SysUser user, String tenantId, AuthType authType, Map<String, Object> ext) {
-        if (!properties.enabled()) {
+        if (!globalEnabled()) {
             return null;
         }
-        String channel = properties.channel();
-        String target = resolveTarget(user, channel);
-        if (!verifyCodeService.configured(channel)) {
-            throw new IllegalStateException("二次认证" + ("EMAIL".equals(channel) ? "邮箱" : "短信") + "渠道未配置或不可用");
+        String method = effectiveMethod(user);
+        if (method == null) {
+            return null;
         }
+        SecondFactorChannel channel = provider(method);
+        if (channel == null || !channel.configured()) {
+            throw new IllegalStateException("二次认证" + label(method) + "渠道未配置或不可用");
+        }
+        if (!channel.readyFor(user)) {
+            // 用户已选但未就绪（被解绑目标等）：不锁死登录，与未选同口径放行并留痕
+            log.warn("[second-factor] 用户已选方式未就绪，放行 userId={} method={}", user.getSysUserId(), method);
+            return null;
+        }
+        String target = targetOf(user, method);
         String token = UUID.randomUUID().toString() + UUID.randomUUID();
-        long expiresAt = System.currentTimeMillis() + properties.ttl().toMillis();
-        Pending pending = new Pending(user.getSysUserId(), tenantId, channel, target,
+        long expiresAt = System.currentTimeMillis() + CHALLENGE_TTL.toMillis();
+        Pending pending = new Pending(user.getSysUserId(), tenantId, method, target,
                 authType, ext, expiresAt, 0, false);
-        if (!storage.engine().compareAndSet(key(token), null, Json.toJson(pending), properties.ttl())) {
+        if (!storage.engine().compareAndSet(key(token), null, Json.toJson(pending), CHALLENGE_TTL)) {
             throw new IllegalStateException("二次认证挑战创建失败，请重新登录");
         }
         publish(pending, SecondFactorEvent.Phase.CHALLENGED);
-        return new SecondFactorChallenge(token, channel, maskTarget(target, channel),
+        return new SecondFactorChallenge(token, method, channel.maskedTarget(user),
                 expiresAt, verifyProperties.length());
     }
 
     /**
-     * 按渠道取投递目标。
+     * 全局总闸：Setting {@code other.secondFactor.enable}，缺行默认关闭。
      *
-     * <p>SMS 取已绑定手机号、EMAIL 取已绑定邮箱；目标缺失或格式不合法时明确拒绝，
-     * <b>不做跨渠道降级</b>——把 OTP 发到用户没预期的位置比拒绝登录更危险。</p>
-     *
-     * @param user    账号
-     * @param channel 渠道（SMS / EMAIL）
-     * @return 投递目标
+     * @return true 表示开启
      */
-    private String resolveTarget(SysUser user, String channel) {
-        if ("EMAIL".equals(channel)) {
-            String email = user.getSysUserEmail();
-            if (StringUtils.isBlank(email) || !email.trim().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
-                throw new IllegalStateException("账号未绑定可用邮箱，请先在个人中心绑定邮箱或联系管理员");
+    public boolean globalEnabled() {
+        try {
+            var rows = sysSettingService.list(new com.chua.starter.service.pojo.setting.SysSettingUpdate(), null);
+            if (rows != null) {
+                for (var row : rows) {
+                    if (GLOBAL_ENABLE_CODE.equals(row.getSysSettingCode())) {
+                        return "true".equalsIgnoreCase(String.valueOf(row.getSysSettingValue()).trim());
+                    }
+                }
             }
-            return email.trim();
+        } catch (RuntimeException e) {
+            log.debug("[second-factor] 读取全局总闸失败，按关闭处理: {}", e.getMessage());
         }
-        String phone = user.getSysUserPhone();
-        if (phone == null || !phone.matches("^1[3-9]\\d{9}$")) {
-            throw new IllegalStateException("账号未绑定可用手机号，请联系管理员配置二次认证");
-        }
-        return phone;
+        return false;
     }
 
     /**
-     * 脱敏展示：邮箱保留首字符与域名，手机号保留后四位。
+     * 用户实际生效方式：显式选择优先；未选时已绑 TOTP 密钥者推断为 TOTP（兼容存量）。
      *
-     * @param target  投递目标
-     * @param channel 渠道
-     * @return 脱敏串
+     * @param user 账号
+     * @return SMS/EMAIL/TOTP 或 null（未启用）
      */
-    private String maskTarget(String target, String channel) {
-        if ("EMAIL".equals(channel)) {
-            int at = target.indexOf('@');
-            return at <= 0 ? "****" : target.charAt(0) + "****" + target.substring(at);
-        }
-        return "****" + target.substring(target.length() - 4);
+    public String effectiveMethod(SysUser user) {
+        return user == null ? null : user.effectiveSecondFactorMethod();
     }
 
     /**
-     * 只向挑战内的已绑定手机号发送验证码，客户端不能指定投递目标。
+     * 就绪检查：逐个启用用户看其所选方式是否就绪（未选视为就绪，不锁死）。
+     *
+     * @param users 全部用户（调用方负责过滤启用态）
+     * @return 就绪结果（channel 回填所选方式分布的代表值，未选不计缺失）
+     */
+    public Readiness readiness(java.util.List<SysUser> users) {
+        boolean enabled = globalEnabled();
+        boolean channelReady = true;
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        if (users != null) {
+            for (SysUser user : users) {
+                if (user == null || StringUtils.isBlank(user.getSysUserUsername())) {
+                    continue;
+                }
+                String method = effectiveMethod(user);
+                if (method == null) {
+                    continue;
+                }
+                SecondFactorChannel channel = provider(method);
+                boolean ok = channel != null && channel.configured() && channel.readyFor(user);
+                if (channel != null && !channel.configured()) {
+                    channelReady = false;
+                }
+                if (!ok) {
+                    missing.add(user.getSysUserUsername());
+                }
+            }
+        }
+        boolean ready = !enabled || (channelReady && missing.isEmpty());
+        return new Readiness(enabled, "USER", channelReady, ready, missing);
+    }
+
+    /**
+     * 就绪检查结果。
+     *
+     * @param enabled 当前是否已开（总闸）
+     * @param channel 固定为 USER（按用户选择）
+     * @param channelReady 所涉渠道是否都可用
+     * @param ready 是否全部就绪（总闸关时恒 true）
+     * @param missing 未就绪用户名单（仅已选未就绪者）
+     */
+    public record Readiness(boolean enabled, String channel, boolean channelReady, boolean ready,
+                            java.util.List<String> missing) {
+        public Readiness {
+            missing = missing == null ? java.util.List.of() : java.util.List.copyOf(missing);
+        }
+    }
+
+    /**
+     * 向挑战绑定目标下发验证码（TOTP 无下发，直接返回成功策略）。
+     *
      * @param token 挑战凭证
      * @return 真实投递结果
      */
@@ -122,17 +182,37 @@ public class SecondFactorService {
         if (pending == null || pending.processing()) {
             return ReturnResult.error("二次认证已失效，请重新登录");
         }
-        // 仅邮箱 OTP 使用字母数字混排；短信保持纯数字，避免接收端输错/识别率问题。
-        boolean letters = "EMAIL".equals(pending.channel());
-        ReturnResult<VerifyCodeSentVO> result = verifyCodeService.send(pending.channel(), biz(token), pending.target(), letters);
-        if (result.isOk()) {
-            publish(pending, SecondFactorEvent.Phase.CODE_SENT);
+        SecondFactorChannel channel = provider(pending.channel());
+        if (channel == null) {
+            return ReturnResult.error("二次认证方式不可用");
         }
-        return result;
+        if ("TOTP".equals(pending.channel())) {
+            publish(pending, SecondFactorEvent.Phase.CODE_SENT);
+            return ReturnResult.ok(new VerifyCodeSentVO("验证器 App", verifyProperties.length(),
+                    60, 0));
+        }
+        try {
+            // send 内部已走 VerifyCodeService 落存储；此处仅触发下发
+            channel.send(new SysUser() {{
+                setSysUserId(pending.userId());
+                setSysUserPhone("SMS".equals(pending.channel()) ? pending.target() : null);
+                setSysUserEmail("EMAIL".equals(pending.channel()) ? pending.target() : null);
+                setSysUserEmailVerified(1);
+            }}, biz(token));
+        } catch (Exception e) {
+            return ReturnResult.error(e.getMessage() == null ? "验证码发送失败" : e.getMessage());
+        }
+        publish(pending, SecondFactorEvent.Phase.CODE_SENT);
+        int expireSeconds = 300;
+        return ReturnResult.ok(new VerifyCodeSentVO(channel.maskedTarget(new SysUser() {{
+            setSysUserPhone("SMS".equals(pending.channel()) ? pending.target() : null);
+            setSysUserEmail("EMAIL".equals(pending.channel()) ? pending.target() : null);
+        }}), verifyProperties.length(), 60, expireSeconds));
     }
 
     /**
      * 查询服务端身份引用；调用方须在签发前回读账号状态及绑定目标。
+     *
      * @param token 挑战凭证
      * @return 未失效挑战或 null
      */
@@ -146,11 +226,14 @@ public class SecondFactorService {
 
     /**
      * 有界记次后校验验证码并原子核销挑战；并发请求最多一个成功。
+     * TOTP 需要真实密钥：调用方须先回读用户行再传入（见 SysLoginServiceImpl）。
+     *
      * @param token 挑战凭证
-     * @param code 短信验证码
+     * @param code 验证码
+     * @param user 已回读的用户行（TOTP 取密钥、SMS/EMAIL 取目标）
      * @return 成功核销的身份，失败为 null
      */
-    public Pending consume(String token, String code) {
+    public Pending consume(String token, String code, SysUser user) {
         if (StringUtils.isBlank(token) || token.length() > 100 || code == null
                 || code.length() != verifyProperties.length()) {
             return null;
@@ -162,11 +245,21 @@ public class SecondFactorService {
         if (pending == null || pending.processing() || pending.attempts() >= verifyProperties.maxAttempts()) {
             return null;
         }
-        // 邮箱 OTP 为字母数字混排（后端 LETTER_DIGITS），统一转大写后比对；短信仍为纯数字。
-        String submitted = "EMAIL".equals(pending.channel()) ? code.trim().toUpperCase(java.util.Locale.ROOT) : code.trim();
-        boolean formatOk = "EMAIL".equals(pending.channel())
-                ? submitted.matches("^[A-Z0-9]+$")
-                : submitted.matches("^[0-9]+$");
+        SecondFactorChannel channel = provider(pending.channel());
+        if (channel == null) {
+            return null;
+        }
+        SysUser carrier = new SysUser();
+        carrier.setSysUserId(pending.userId());
+        carrier.setSysUserPhone("SMS".equals(pending.channel()) ? pending.target() : null);
+        carrier.setSysUserEmail("EMAIL".equals(pending.channel()) ? pending.target() : null);
+        carrier.setSysUserEmailVerified(1);
+        carrier.setSysUserTotpCode("TOTP".equals(pending.channel()) ? pending.target() : null);
+        String submitted = "EMAIL".equals(pending.channel())
+                ? code.trim().toUpperCase(java.util.Locale.ROOT) : code.trim();
+        boolean formatOk = "SMS".equals(pending.channel()) || "TOTP".equals(pending.channel())
+                ? submitted.matches("^[0-9]+$")
+                : submitted.matches("^[A-Z0-9]+$");
         if (!formatOk) {
             return null;
         }
@@ -176,7 +269,13 @@ public class SecondFactorService {
         if (!engine.compareAndSet(key, value, next, null)) {
             return null;
         }
-        if (!verifyCodeService.verify(pending.channel(), biz(token), pending.target(), submitted)) {
+        boolean ok;
+        if ("TOTP".equals(pending.channel())) {
+            ok = user != null && channel.verify(user, biz(token), submitted);
+        } else {
+            ok = channel.verify(carrier, biz(token), submitted);
+        }
+        if (!ok) {
             Pending retry = new Pending(pending.userId(), pending.tenantId(), pending.channel(), pending.target(),
                     pending.authType(), pending.ext(), pending.expiresAt(), reserved.attempts(), false);
             engine.compareAndSet(key, next, reserved.attempts() >= verifyProperties.maxAttempts()
@@ -198,7 +297,8 @@ public class SecondFactorService {
         }
         Pending pending = Json.fromJson(value, Pending.class);
         return pending != null && pending.userId() != null && pending.authType() != null
-                && ("SMS".equals(pending.channel()) || "EMAIL".equals(pending.channel()))
+                && ("SMS".equals(pending.channel()) || "EMAIL".equals(pending.channel())
+                || "TOTP".equals(pending.channel()))
                 && pending.expiresAt() > System.currentTimeMillis() ? pending : null;
     }
 
@@ -221,11 +321,42 @@ public class SecondFactorService {
         }
     }
 
+    private SecondFactorChannel provider(String method) {
+        if (method == null) {
+            return null;
+        }
+        try {
+            return ServiceProvider.of(SecondFactorChannel.class).getExtension(method);
+        } catch (RuntimeException e) {
+            log.debug("[second-factor] 取方式实现失败: method={}, exception={}", method, e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    private String targetOf(SysUser user, String method) {
+        if ("EMAIL".equals(method)) {
+            return user.getSysUserEmail() == null ? null : user.getSysUserEmail().trim();
+        }
+        if ("SMS".equals(method)) {
+            return user.getSysUserPhone();
+        }
+        return "TOTP";
+    }
+
+    private String label(String method) {
+        return switch (method) {
+            case "EMAIL" -> "邮箱";
+            case "TOTP" -> "动态口令";
+            default -> "短信";
+        };
+    }
+
     /**
      * 服务端挑战快照。
+     *
      * @param userId 用户 ID
      * @param tenantId 租户标识
-     * @param channel 验证渠道
+     * @param channel 验证方式（SMS / EMAIL / TOTP，沿用字段名 channel）
      * @param target 创建时的绑定目标
      * @param authType 首次身份验证方式
      * @param ext 服务端归因信息

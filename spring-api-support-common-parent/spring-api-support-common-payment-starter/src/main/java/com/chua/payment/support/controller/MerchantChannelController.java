@@ -3,6 +3,7 @@ package com.chua.payment.support.controller;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.payment.support.dto.ChannelConfigDTO;
 import com.chua.payment.support.service.MerchantChannelService;
+import com.chua.payment.support.vo.ChannelCredentialCheckVO;
 import com.chua.payment.support.vo.MerchantChannelVO;
 import com.chua.payment.support.vo.PaymentMethodGuideVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -138,6 +139,18 @@ public class MerchantChannelController {
      */
     public ReturnResult<Boolean> disableChannel(@PathVariable Long id) {
         return ReturnResult.ok(channelService.disableChannel(id));
+    }
+
+    @Operation(summary = "渠道凭据自检（只读探测，不下单）")
+    @PostMapping("/{id}/credential-check")
+    /**
+     * 凭据自检
+     *
+     * @param id 标识
+     * @return 自检结论
+     */
+    public ReturnResult<ChannelCredentialCheckVO> testChannelCredential(@PathVariable Long id) {
+        return ReturnResult.ok(channelService.testChannelCredential(id));
     }
 
     @Operation(summary = "删除渠道")

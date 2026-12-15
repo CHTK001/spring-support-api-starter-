@@ -121,7 +121,7 @@ public class GeoTileSources {
      */
     private TileSource makeTianditu(String token, String layer, String name, int maxZoom) {
         String firstChar = layer.substring(0, 1).toLowerCase();
-        String url = "https://t" + firstChar + TIANDITU_HOST + ".gov.cn/" + layer + "_wmts?"
+        String url = "https://t" + firstChar + ".tianditu.gov.cn/" + layer + "_w/wmts?"
                 + "service=wmts&request=GetTile&version=1.0.0&layer=" + layer
                 + "&styles=default&tileMatrixSet=w&format=tiles&tk=" + token
                 + "&TileMatrix={z}&TileRow={y}&TileCol={x}";

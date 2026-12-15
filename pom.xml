@@ -1315,6 +1315,16 @@
              native-image 的资源配置统一放行（META-INF/extensions/** 等）。 -->
         <profile>
             <id>native</id>
+            <!-- 通用守卫（2026-12-15）：必须用文件存在性激活。显式 -Pnative 会无条件激活
+                 profile，property 守卫拦不住；file 守卫则只让声明了主类、且主类文件在
+                 本模块 src 下的宿主真正启用，未声明的库模块随同一条 -Pnative 命令自动跳过，
+                 不再因缺主类在 package 阶段报 Please specify class 而中断整个 Reactor。
+                 配置文件固定在各宿主 pom.xml 内可被简单 grep 到的主类行。 -->
+            <activation>
+                <file>
+                    <exists>${basedir}/src/main/java/com/chua/starter/geo/GeoApplication.java</exists>
+                </file>
+            </activation>
             <properties>
                 <native.maven.plugin.version>1.1.1</native.maven.plugin.version>
                 <native.image.name>${project.artifactId}</native.image.name>

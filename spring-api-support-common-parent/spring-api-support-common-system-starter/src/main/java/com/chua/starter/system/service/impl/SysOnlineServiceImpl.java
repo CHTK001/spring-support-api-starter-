@@ -161,9 +161,23 @@ public class SysOnlineServiceImpl implements SysOnlineService {
             return new OnlineLoginHistoryVO(name, windowDays, 0, 0, 0, null, List.of(), List.of());
         }
 
+        // 日维度已按登录类型拆行；时间轴按日期合并计数，类型明细保留在列表行内供热度图使用
         Map<String, OnlineLoginDayStat> statsByDate = new HashMap<>();
         for (OnlineLoginDayStat stat : dayStats) {
-            statsByDate.put(String.valueOf(stat.date()), stat);
+            String dateKey = String.valueOf(stat.date());
+            OnlineLoginDayStat exist = statsByDate.get(dateKey);
+            if (exist == null) {
+                statsByDate.put(dateKey, stat);
+                continue;
+            }
+            LocalDateTime lastTime = stat.lastTime() != null && (exist.lastTime() == null || stat.lastTime().isAfter(exist.lastTime()))
+                    ? stat.lastTime() : exist.lastTime();
+            String ips = mergeIpCsv(exist.ips(), stat.ips());
+            statsByDate.put(dateKey, new OnlineLoginDayStat(exist.username(), exist.date(), exist.loginType(),
+                    defaultValue(exist.total()) + defaultValue(stat.total()),
+                    defaultValue(exist.success()) + defaultValue(stat.success()),
+                    defaultValue(exist.fail()) + defaultValue(stat.fail()),
+                    lastTime, ips));
         }
         List<OnlineLoginDayVO> items = new ArrayList<>(windowDays);
         int total = 0;
@@ -374,7 +388,28 @@ public class SysOnlineServiceImpl implements SysOnlineService {
         }
         return new OnlineLoginDayVO(String.valueOf(stat.date()),
                 defaultValue(stat.total()), defaultValue(stat.success()), defaultValue(stat.fail()),
-                ips, stat.lastTime());
+                ips, stat.lastTime(), normalizeLoginType(stat.loginType()));
+    }
+
+    private String mergeIpCsv(String left, String right) {
+        LinkedHashSet<String> merged = new LinkedHashSet<>();
+        for (String csv : new String[]{left, right}) {
+            if (!hasText(csv)) {
+                continue;
+            }
+            for (String ip : csv.split(",")) {
+                String trimmed = trim(ip);
+                if (null != trimmed) {
+                    merged.add(trimmed);
+                }
+            }
+        }
+        return String.join(",", merged);
+    }
+
+    private String normalizeLoginType(String loginType) {
+        String value = trim(loginType);
+        return null == value ? "UNKNOWN" : value.toUpperCase(java.util.Locale.ROOT);
     }
 
     /**

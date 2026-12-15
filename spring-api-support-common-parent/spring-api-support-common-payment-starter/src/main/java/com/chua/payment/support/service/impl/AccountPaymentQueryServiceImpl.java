@@ -19,6 +19,8 @@ import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.mapper.TransactionRecordMapper;
 import com.chua.payment.support.service.AccountPaymentQueryService;
 import com.chua.payment.support.service.OrderStateLogService;
+import com.chua.payment.support.support.ChannelPayloadMasker;
+import com.chua.payment.support.vo.OrderChannelPayloadVO;
 import com.chua.payment.support.vo.OrderItemVO;
 import com.chua.payment.support.vo.OrderStateLogVO;
 import com.chua.payment.support.vo.OrderVO;
@@ -210,7 +212,35 @@ public class AccountPaymentQueryServiceImpl implements AccountPaymentQueryServic
                 order.getDeleted(),
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
-                items.stream().map(this::toItemVO).toList());
+                items.stream().map(this::toItemVO).toList(),
+                buildChannelPayload(order));
+    }
+
+    /**
+     * 取订单最近一笔流水的请求/响应报文组装渠道报文（密钥在 {@link ChannelPayloadMasker} 单点脱敏）。
+     *
+     * @param order 订单
+     * @return 渠道报文；无流水时仅交易号与渠道类型
+     */
+    private OrderChannelPayloadVO buildChannelPayload(PaymentOrder order) {
+        TransactionRecord latest = null;
+        if (order.getOrderNo() != null) {
+            List<TransactionRecord> rows = transactionRecordMapper.selectList(new LambdaQueryWrapper<TransactionRecord>()
+                    .eq(TransactionRecord::getOrderNo, order.getOrderNo())
+                    .orderByDesc(TransactionRecord::getCreatedAt)
+                    .last("LIMIT 1"));
+            if (rows != null && !rows.isEmpty()) {
+                latest = rows.get(0);
+            }
+        }
+        return new OrderChannelPayloadVO(
+                order.getThirdPartyOrderNo(),
+                order.getChannelType(),
+                order.getChannelSubType(),
+                latest == null ? "" : ChannelPayloadMasker.mask(latest.getRequestPayload()),
+                latest == null ? "" : ChannelPayloadMasker.mask(latest.getResponsePayload()),
+                latest == null ? null : latest.getTransactionNo(),
+                latest == null ? null : latest.getTransactionType());
     }
 
       /**

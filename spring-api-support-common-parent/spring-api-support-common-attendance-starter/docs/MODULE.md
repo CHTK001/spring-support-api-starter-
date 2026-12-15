@@ -1,5 +1,5 @@
 
-模块：spring-api-support-common-attendance-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-attendance-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-common-attendance-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-attendance-starter｜构建：pom.xml｜最后更新：2026-12-15
 
 ## 1. 模块说明
 
@@ -15,11 +15,11 @@
 | --- | --- | --- |
 | 打卡规则（次数 2/4、时间窗、区域开关/半径、节假日跳过） | 支持 | `AttService.saveRule/listRules` 与 `/attendance/rules`；临时栈 API 已验规则列表与改窗保存 |
 | 用户打卡（窗口命中、区域距离、幂等去重） | 支持 | `POST /attendance/checkin/{userId}`；临时改窗双打同一 `recordId` 且 `alreadyCheckedIn=true`，窗口外明确拒绝 |
-| 今日状态（应打/已打/下一窗口/节假日跳过） | 支持 | `GET /attendance/today/{userId}`；临时栈返回 `workdayRequired=true/checkinCount=2/nextSlot=1` |
-| 按周排班生成（已有不覆盖） | 支持 | `POST /attendance/schedules/generate`；临时栈生成周一至周日 7 行（5 上班 + 2 休息） |
-| 逐条调整排班（含请假预留字段） | 支持 | `PUT /attendance/schedules/{id}`；字段未做浏览器实测 |
+| 今日状态（应打/已打/窗口明细/状态原因/节假日跳过） | 支持 | `GET /attendance/today/{userId}` 返回 `windows/statusReason/holidayProviderAvailable/locationRequired/serverTime`（`AttWindowDTO`）；2026-12-15 194 复验窗口 1 已错过、窗口 2 未开始、`statusReason=REQUIRED` |
+| 按周排班生成（已有不覆盖） | 支持 | `POST /attendance/schedules/generate`；临时栈生成周一至周日 7 行（5 上班 + 2 休息）；按日期调整时校验无冲突行 |
+| 逐条调整排班（含请假预留字段） | 支持 | `PUT /attendance/schedules/{id}`；改日期时校验该用户当日无冲突排班；字段未做浏览器实测 |
 | 当日兜底排班 | 支持 | 打卡时无当日排班且规则开启自动排班时补一行，节假日跳过日生成休息行且不要求打卡 |
-| 打卡统计（应打/实打/缺卡/请假） | 支持 | `GET /attendance/stats`；临时栈区间 2026-12-14~20 返回应打 10/缺卡 10 |
+| 打卡统计（应打/实打/缺卡/请假，服务端分页） | 支持 | `GET /attendance/stats` 返回 `AttStatsPageDTO{records,total,page,pageSize}`（`AttService.statsPage`）；2026-12-15 194 复验分页信封正常（无排班时 total=0） |
 | 考勤前端页（用户打卡 + 管理规则/排班/统计） | 支持 | `@pages/attendance` 的 `AttMine.vue`/`AttManage.vue`；定向类型检查无新增错误，浏览器未实测 |
 
 ## 3. SPI 支持矩阵
@@ -34,10 +34,11 @@
 - ~~打卡后端闭环（规则/打卡/排班/统计）与幂等~~（2026-12-14，证据：临时栈 API 规则列表、按周生成、窗口拒绝、窗口内幂等双打、统计返回；双模块 `mvn -o clean compile` EXIT=0）
 - ~~考勤前端页（用户打卡 + 管理规则/排班/统计）与宿主接线~~（2026-12-14，证据：`@pages/attendance` 路由/菜单 + system 壳展开 + vite/tsconfig 别名；定向 `vue-tsc` 考勤文件无新增错误）
 - ~~P3C 逐文件深度审查修复 AttService 单语句大括号缺失~~（2026-12-14，证据：`updateSchedule` 5 处条件赋值与 `matchSlot` 1 处跳过循环共 6 处已补大括号，旧扫描命中清零；见全仓 P3C 报告五次增量）
+- ~~今日窗口明细/状态原因、统计分页与排班日期冲突校验~~（2026-12-15，证据：`AttWindowDTO`/`AttStatsPageDTO` 新增；`GET /attendance/today/2` 194 复验含 `windows/statusReason/serverTime`；`GET /attendance/stats?page&pageSize` 返回分页信封；`mvn -o package` EXIT=0，新 jar 已发布 194）
 
 ## 5. 任务：进行中
 
-- 正式宿主接线与浏览器生产级复验（2026-12-14 开始）：194 后端已同源发布并直连复验（今日状态/规则/统计均 200）；浏览器登录拼图底图在 Obscura 下未加载，打卡前端真点仍待拼图可用时复验。
+- 浏览器登录后真点复验（2026-12-14 开始，2026-12-15 续）：194 增强版已发布并直连复验（今日窗口/规则/统计分页均 200）；CDP 9222 无监听且规则禁止私自启动浏览器，打卡前端真点仍待 9222 可用时复验。
 
 ## 6. 任务：未完成
 
@@ -48,5 +49,5 @@
 
 - 关键类/入口：`AttController`（`/attendance/**`）、`AttService`（规则校验、窗口命中、幂等打卡、按周排班、当日兜底、统计）；入口为 `AttendanceAutoConfiguration`。
 - 当前有效口径：次数只允许 2/4；幂等键 `att:{userId}:{date}:{slot}` 只防当前进程窗口内重复，唯一键 `(user_id, checkin_date, slot_no)` 兜底；节假日跳过开启时休息日生成 `isWorkday=0` 排班且不要求打卡。
-- 易踩坑：`IdempotentTemplate` 在 `strategy.template` 包，common 配置只扫 `support.service`，宿主未扫到时必须补 Bean；打卡时间窗按服务端 `LocalDateTime.now()` 命中，前端不得自算窗口。
-- 最近一次大任务结论：后端与前端源码均已落地并通过编译/定向类型检查；194 已同源发布并直连复验（今日状态、规则、统计均通）；浏览器打卡链路因登录拼图底图未加载仍为未实测。
+- 易踩坑：`IdempotentTemplate` 在 `strategy.template` 包，common 配置只扫 `support.service`，宿主未扫到时必须补 Bean；打卡时间窗按服务端 `LocalDateTime.now()` 命中，前端不得自算窗口；今日窗口状态由服务端按当前时间逐窗计算（`DONE/OPEN/UPCOMING/MISSED`），前端只展示。
+- 最近一次大任务结论：后端与前端源码均已落地并通过编译/定向类型检查；194 已再次发布增强版（考勤 jar `00ABF37A...F85686F`）并直连复验（今日窗口明细、规则、统计分页均通）；浏览器打卡链路因 9222 无监听仍为未实测。

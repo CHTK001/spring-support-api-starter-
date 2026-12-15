@@ -21,7 +21,7 @@
   </resultMap>
   <sql id="Base_Column_List">
     <!--@mbg.generated-->
-    sys_log_id, sys_log_username, sys_log_address, sys_log_url, sys_log_param, sys_log_from, 
+    sys_log_id, sys_log_username, sys_log_address, sys_log_url, sys_log_param, sys_log_from,
     sys_log_status, sys_log_message, create_name, create_by, create_time, update_time, update_name, update_by
   </sql>
 
@@ -156,6 +156,7 @@
     <constructor>
       <arg column="username" javaType="java.lang.String" />
       <arg column="login_date" javaType="java.time.LocalDate" />
+      <arg column="login_type" javaType="java.lang.String" />
       <arg column="total" javaType="java.lang.Integer" />
       <arg column="success" javaType="java.lang.Integer" />
       <arg column="fail" javaType="java.lang.Integer" />
@@ -185,11 +186,12 @@
     ORDER BY last_time DESC
   </select>
 
-  <!-- 用户 + 日期维度聚合：给「最近 N 天登录」时间轴用，登录成功与失败都计入 -->
+  <!-- 用户 + 日期 + 登录类型维度聚合：给「最近 N 天登录」时间轴与在线热度图按真实类型拆分用 -->
   <select id="listLoginDayStats" resultMap="LoginDayStatMap">
     SELECT
       sul.sys_log_username AS username,
       CAST(sul.create_time AS DATE) AS login_date,
+      COALESCE(NULLIF(UPPER(TRIM(sul.sys_log_login_type)), CHAR(0)), 'UNKNOWN') AS login_type,
       COUNT(*) AS total,
       SUM(CASE WHEN sul.sys_log_status = 1 THEN 1 ELSE 0 END) AS success,
       SUM(CASE WHEN sul.sys_log_status = 0 THEN 1 ELSE 0 END) AS fail,
@@ -202,7 +204,8 @@
       <foreach collection="usernames" item="username" open="(" close=")" separator=",">
         #{username}
       </foreach>
-    GROUP BY sul.sys_log_username, CAST(sul.create_time AS DATE)
+    GROUP BY sul.sys_log_username, CAST(sul.create_time AS DATE),
+      COALESCE(NULLIF(UPPER(TRIM(sul.sys_log_login_type)), CHAR(0)), 'UNKNOWN')
     ORDER BY login_date ASC
   </select>
 </mapper>

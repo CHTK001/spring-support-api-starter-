@@ -74,14 +74,7 @@ public class DefaultLoginHandler implements LoginHandler {
                 return ReturnResult.error(USERNAME_OR_PASSWORD_ERROR.getCode(), "账号或者密码不正确");
             }
 
-            // 3) 仅当该用户已绑定 TOTP 时才校验动态码（未绑定不拦截，与全局开关无关）
-            ReturnResult<LoginResult> totp = sysLoginService.verifyBoundTotp(user, loginData);
-            if (null != totp) {
-                // 口令已正确，缺 / 错动态码不计为密码失败
-                sysLoginService.publishLoginLog(loginData, request, fingerprint, null, totp.getMsg(), System.currentTimeMillis() - startTime);
-                return totp;
-            }
-
+            // 3) 二次验证统一走挑战：口令通过后进入签发，issueVerifiedLogin 按用户所选方式发挑战
             // 4) 校验全部通过，签发令牌
             LoginAuthResult accessToken = sysLoginService.issueLocalToken(user);
 

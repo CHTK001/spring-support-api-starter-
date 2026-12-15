@@ -5,6 +5,7 @@ import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import com.chua.starter.common.support.user.UserOption;
 import com.chua.starter.common.support.user.UserQuery;
+import com.chua.starter.signin.dto.SignInConfigAuditPageDTO;
 import com.chua.starter.signin.dto.SignInLevelConfigDTO;
 import com.chua.starter.signin.dto.SignInLevelConfigUpdateRequest;
 import com.chua.starter.signin.dto.SignInLevelDTO;
@@ -314,9 +315,10 @@ public class SignInLevelService {
      *
      * @param period 周期天数，仅接受 7 或 30
      * @param limit 返回条数上限（上限 100）
-     * @return 排行榜行（rank 从 1 开始）
+     * @param currentUserId 当前用户标识（用于计算本人排名；为 null 时不查本人行）
+     * @return 排行榜行（rank 从 1 开始，含本人行时排在末尾并标注 isMe）
      */
-    public List<SignInRankDTO> getRank(int period, int limit) {
+    public List<SignInRankDTO> getRank(int period, int limit, Long currentUserId) {
         if (period != 7 && period != 30) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "排行榜周期只能是 7 或 30 天");
         }
@@ -345,7 +347,61 @@ public class SignInLevelService {
                     row.currentStreak()
             ));
         }
+        // 本人不在前 limit 名时，追加一行本人真实排名（避免用户找不到自己）
+        if (currentUserId != null && result.stream().noneMatch(r -> currentUserId.equals(r.userId()))) {
+            SignInRankDTO mine = rankOfUser(currentUserId, start, end);
+            if (mine != null) result.add(mine);
+        }
         return List.copyOf(result);
+    }
+
+    /** 兼容旧签名：不查本人行 */
+    public List<SignInRankDTO> getRank(int period, int limit) {
+        return getRank(period, limit, null);
+    }
+
+    private SignInRankDTO rankOfUser(Long userId, java.time.LocalDate start, java.time.LocalDate end) {
+        // 全量聚合取排名：窗口内人数通常不大，直接查全量再定位，避免再写一份 SQL 口径
+        List<SignInRankDTO> all = recordMapper.selectRankPage(start, end, 10000);
+        for (int i = 0; i < all.size(); i++) {
+            if (userId.equals(all.get(i).userId())) {
+                SignInRankDTO row = all.get(i);
+                Map<Long, UserOption> users = loadUsers(List.of(userId));
+                UserOption user = users.get(userId);
+                SignInLevelDTO level = getLevelState(userId);
+                return new SignInRankDTO(
+                        i + 1,
+                        row.userId(),
+                        displayName(user),
+                        level.enabled() ? level.level() : null,
+                        level.enabled() ? level.title() : null,
+                        row.signInDays(),
+                        row.periodPoints(),
+                        row.totalPoints(),
+                        row.currentStreak()
+                );
+            }
+        }
+        return null;
+    }
+
+    /** 配置审计分页（管理员端）：按创建时间倒序，可按动作过滤。 */
+    public SignInConfigAuditPageDTO pageConfigAudit(String action, int page, int pageSize) {
+        int safePage = Math.max(1, page);
+        int safeSize = Math.max(1, Math.min(100, pageSize));
+        long total = auditMapper.selectCount(Wrappers.<SignInConfigAudit>lambdaQuery()
+                .eq(action != null && !action.isBlank(), SignInConfigAudit::getAction, action));
+        List<SignInConfigAudit> rows = auditMapper.selectList(Wrappers.<SignInConfigAudit>lambdaQuery()
+                .eq(action != null && !action.isBlank(), SignInConfigAudit::getAction, action)
+                .orderByDesc(SignInConfigAudit::getCreateTime)
+                .orderByDesc(SignInConfigAudit::getId)
+                .last("LIMIT " + safeSize + " OFFSET " + ((long) (safePage - 1) * safeSize)));
+        List<SignInConfigAuditPageDTO.SignInConfigAuditDTO> views = rows.stream()
+                .map(r -> new SignInConfigAuditPageDTO.SignInConfigAuditDTO(
+                        r.getId(), r.getOperatorId(), r.getOperatorName(), r.getAction(), r.getTargetId(),
+                        r.getBeforeJson(), r.getAfterJson(), r.getCreateTime()))
+                .toList();
+        return new SignInConfigAuditPageDTO(views, total, safePage, safeSize);
     }
 
     private void writeAudit(String action, Long targetId, String beforeJson, String afterJson) {

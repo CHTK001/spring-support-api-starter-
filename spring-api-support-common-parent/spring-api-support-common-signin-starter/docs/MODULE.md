@@ -1,5 +1,5 @@
 
-模块：spring-api-support-common-signin-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-signin-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-common-signin-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-signin-starter｜构建：pom.xml｜最后更新：2026-12-15
 
 ## 1. 模块说明
 
@@ -18,6 +18,8 @@
 | 经验等级换算（XP=累计积分） | 支持 | `SignInLevelService.getLevelState` 与 `/signin/level/{userId}`；含下一连续里程碑与预计天数 |
 | 等级配置与积分规则管理 | 支持 | `SignInLevelService.saveLevelConfig/updatePointsRule` 与 `/signin/level-config`、`/signin/points-rules` |
 | 积分流水分页查询 | 支持 | `SignInPointsService.pagePointsRecords` + `/signin/points-page/{userId}`，按创建时间倒序并回填累计余额 |
+| 配置审计分页查询 | 支持 | `SignInLevelService.pageConfigAudit` + `GET /signin/config-audit/page`（`SignInConfigAuditPageDTO`），194 只读复验返回 2 条（动作过滤 `LEVEL_CONFIG` 返回 1 条） |
+| 周期排行榜本人排名补行 | 支持 | `SignInLevelService.getRank(period,limit,currentUserId)`：本人不在前 limit 名时按同一聚合 SQL 追加真实排名；2026-12-15 194 空榜返回空数组自洽 |
 | 管理员汇总（含名称/等级补齐） | 降级 | `SignInLevelService.enrichSummary` 依赖宿主 `UserQuery`；未装配时名称降级为空，不直读用户表 |
 | 生产级浏览器验收（签到成功链路） | 未实测 | 共享 8096 后端未装配当前签到 starter，登记卡与签到写入均未实测 |
 
@@ -34,10 +36,11 @@
 - ~~签到配置审计表与同事务写入~~（2026-12-14，证据：`sign_in_config_audit` 并入 V1.1 DDL；`SignInLevelService.writeAudit` 在等级配置/积分规则保存同事务落修改人+前后快照；194 直连同值保存后回读审计行 2 条（`LEVEL_CONFIG`/`POINTS_RULE`，操作人 `admin`））
 - ~~前端签到三态、积分明细、日历翻月与管理页逐条保存~~（2026-12-14，证据：定向 `vue-tsc` 签到文件无新增错误；浏览器链路未实测）
 - ~~积分流水分页端点与下一里程碑快照~~（2026-12-14，证据：`SignInPointsService.pagePointsRecords` + `/signin/points-page/{userId}`；`SignInLevelDTO.nextStreak*`；后端编译 EXIT=0）
+- ~~配置审计分页、排行榜本人排名、日历/统计聚合与事件提交后发布~~（2026-12-15，证据：`GET /signin/config-audit/page` 194 只读复验 `records=2,total=2`；`getRank` 本人补行；日历 `selectByUserIdAndMonth` 一次查全月；统计 `selectTotalDaysByUserId`；`SignInSuccessEvent` 改 `afterCommit`；`mvn -o package` 两模块 EXIT=0，新 jar 已发布 194 并直连复验通过）
 
 ## 5. 任务：进行中
 
-- 正式宿主接线与浏览器生产级复验（2026-12-14 开始）：194 后端已同源发布并直连复验通过；浏览器登录拼图底图在 Obscura 下未加载，登录后真点仍待拼图可用时复验。
+- 浏览器登录后真点复验（2026-12-14 开始，2026-12-15 续）：194 增强版已发布并直连复验（审计分页/等级/统计/排行榜均 200）；CDP 9222 无监听且规则禁止私自启动浏览器，登录拼图在 Obscura 下仍跑不动，登录后真点签到/流水/审计抽屉仍待 9222 可用时复验。
 
 ## 6. 任务：未完成
 
@@ -51,5 +54,5 @@
 
 - 关键类/入口：`SignInController`（`/signin/**`）、`SignInService`（签到主链路）、`SignInLevelService`（等级换算与配置）、`SignInPointsService`（积分计算与流水分页）；入口为 `SignInAutoConfiguration`。
 - 当前有效口径：XP=累计签到积分，不另建经验流水；等级规则与 XP 开关归签到模块；连续奖励仅在连续天数恰好等于 3/7/30 时发放。
-- 易踩坑：`UserSignInSummaryDTO` 只能用规范构造器（记录映射禁止重载），汇总名称不得直查用户表；等级配置保存为全量替换，先删后插须在同一事务。
-- 最近一次大任务结论：后端等级闭环、积分流水分页、配置审计写入与菜单国际化已源码补齐并通过编译；194 已同源发布并直连复验（登录、等级/统计/规则读取、负值 400、同值保存与审计回读均通）；视觉已收敛到 koi 令牌（签到包硬色 grep 为 0）；浏览器登录拼图底图在 Obscura 下未加载，登录后真点仍为未实测。
+- 易踩坑：`UserSignInSummaryDTO` 只能用规范构造器（记录映射禁止重载），汇总名称不得直查用户表；等级配置保存为全量替换，先删后插须在同一事务；事件必须提交后发布（回滚时推送会与库内状态不一致）；日历逐日单查会被放大为 N+1，必须一次查全月再映射。
+- 最近一次大任务结论：后端等级闭环、积分流水分页、配置审计写入与分页、菜单国际化已源码补齐并通过编译；194 已再次发布增强版（签到 jar `6713C78A...578928`）并直连复验（登录、等级/统计/规则/审计分页/负值 400 均通）；视觉已收敛到 koi 令牌（签到包硬色 grep 为 0）；浏览器登录拼图底图仍未完成，登录后真点仍为未实测。

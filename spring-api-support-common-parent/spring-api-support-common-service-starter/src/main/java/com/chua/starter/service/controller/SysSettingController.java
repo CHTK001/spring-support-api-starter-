@@ -225,6 +225,7 @@ public class SysSettingController {
         applyAliveSocketUrlOnEntities(settings);
         List<SysSettingVO> records = new LinkedList<>(BeanUtils.copyPropertiesList(settings, SysSettingVO.class));
         records.add(emailVerifyCapability());
+        records.add(emailLoginCapability());
         records.add(smsLoginCapability());
         records.add(apiBaseUrlConfig());
         SysSettingVO fileServer = fileServerConfig();
@@ -486,6 +487,26 @@ public class SysSettingController {
         derived.setSysSettingValueType("Boolean");
         derived.setSysSettingGroup("default");
         derived.setSysSettingRemark("服务器邮箱发信通道是否已配置");
+        return derived;
+    }
+
+    /**
+     * 派生能力开关：邮箱登录是否可用（与邮箱验证码同口径）。
+     *
+     * <p>登录页的「邮箱登录」入口看此值，不再靠 `other.emailLogin.enable`
+     * 未配置时默认开放的猜测：发信通道不可用时入口应直接隐藏。</p>
+     *
+     * @return 能力开关配置项
+     */
+    private SysSettingVO emailLoginCapability() {
+        MailDeliveryCapability capability = mailDeliveryCapabilityProvider.getIfAvailable(() -> MailDeliveryCapability.NONE);
+        SysSettingVO derived = new SysSettingVO();
+        derived.setSysSettingName("EmailLoginOpen");
+        derived.setSysSettingCode("other.emailLogin.enable");
+        derived.setSysSettingValue(String.valueOf(capability.available()));
+        derived.setSysSettingValueType("Boolean");
+        derived.setSysSettingGroup("default");
+        derived.setSysSettingRemark("服务器邮箱发信通道是否已配置（邮箱登录）");
         return derived;
     }
 

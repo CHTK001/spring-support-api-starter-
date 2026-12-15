@@ -1,1 +1,1 @@
-com.chua.starter.account.mail.impl.EmailAccountVerifier
+com.chua.starter.message.support.mail.impl.EmailAccountVerifier

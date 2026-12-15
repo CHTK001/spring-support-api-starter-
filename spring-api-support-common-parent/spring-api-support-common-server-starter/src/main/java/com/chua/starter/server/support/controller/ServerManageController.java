@@ -7,8 +7,11 @@ import com.chua.starter.server.support.server.ServerEventStreamRegistry;
 import com.chua.starter.server.support.server.model.FrpRuleManageVO;
 import com.chua.starter.server.support.server.model.ServerFilterTypeMetaVO;
 import com.chua.starter.server.support.server.model.ServerHotUpdateResult;
+import com.chua.starter.server.support.server.model.ServerNodeBatchResultVO;
+import com.chua.starter.server.support.server.model.ServerNodePrecheckVO;
 import com.chua.starter.server.support.server.model.ServerNodeRequest;
 import com.chua.starter.server.support.server.model.ServerNodeSummary;
+import com.chua.starter.server.support.server.model.ServerNodeTemplateVO;
 import com.chua.starter.server.support.server.model.ServerNodeView;
 import com.chua.starter.server.support.server.model.ServerProtocolMetaVO;
 import com.chua.starter.server.support.service.ServerManageService;
@@ -162,6 +165,95 @@ public class ServerManageController {
     @PostMapping
     public ReturnResult<ServerNodeView> create(@RequestBody ServerNodeRequest request) {
         return serverManageService.create(request);
+    }
+
+    /**
+     * 节点预检（dry-run）。
+     *
+     * @param excludeId 编辑时排除的节点 ID（query excludeId），新建不传
+     * @param request   待检请求体
+     * @return 预检结果（问题以 issues 回传，不落库不启服）
+     */
+    @Operation(summary = "节点预检（dry-run）", description = "名称/协议/地址/端口/后端与过滤器校验 + 端口探活；不落库、不启服")
+    @PostMapping("/precheck")
+    public ReturnResult<ServerNodePrecheckVO> precheck(@RequestParam(required = false) Long excludeId,
+                                                       @RequestBody ServerNodeRequest request) {
+        return serverManageService.precheck(excludeId, request);
+    }
+
+    /**
+     * 批量启动。
+     *
+     * @param request 批量请求（ids）
+     * @return 逐条结果汇总
+     */
+    @Operation(summary = "批量启动服务器节点", description = "逐条执行，已运行幂等跳过计成功，单条失败不中断其余")
+    @SysLog(name = "批量启动服务器节点")
+    @PostMapping("/batch/start")
+    public ReturnResult<ServerNodeBatchResultVO> batchStart(@RequestBody ServerNodeBatchResultVO.BatchRequest request) {
+        return serverManageService.batchStart(request == null ? null : request.getIds());
+    }
+
+    /**
+     * 批量停止。
+     *
+     * @param request 批量请求（ids）
+     * @return 逐条结果汇总
+     */
+    @Operation(summary = "批量停止服务器节点", description = "逐条执行，仅停止运行实例，定义保留")
+    @SysLog(name = "批量停止服务器节点")
+    @PostMapping("/batch/stop")
+    public ReturnResult<ServerNodeBatchResultVO> batchStop(@RequestBody ServerNodeBatchResultVO.BatchRequest request) {
+        return serverManageService.batchStop(request == null ? null : request.getIds());
+    }
+
+    /**
+     * 批量删除。
+     *
+     * @param request 批量请求（ids）
+     * @return 逐条结果汇总
+     */
+    @Operation(summary = "批量删除服务器节点", description = "逐条先停止再删除定义并清操作日志，单条失败不中断其余")
+    @SysLog(name = "批量删除服务器节点")
+    @PostMapping("/batch/delete")
+    public ReturnResult<ServerNodeBatchResultVO> batchDelete(@RequestBody ServerNodeBatchResultVO.BatchRequest request) {
+        return serverManageService.batchDelete(request == null ? null : request.getIds());
+    }
+
+    /**
+     * 节点模板列表。
+     *
+     * @return 模板清单（预设请求体，套用后默认停止态）
+     */
+    @Operation(summary = "查询节点模板", description = "预设请求体清单，只回填表单不落库")
+    @GetMapping("/templates")
+    public ReturnResult<List<ServerNodeTemplateVO.Template>> templates() {
+        return serverManageService.templates();
+    }
+
+    /**
+     * 导出选中节点。
+     *
+     * @param request 批量请求（ids）
+     * @return 导出包（敏感配置掩码，不含运行态与主键）
+     */
+    @Operation(summary = "导出服务器节点", description = "敏感配置掩码，不含运行态与主键")
+    @PostMapping("/export")
+    public ReturnResult<ServerNodeTemplateVO.ExportBundle> exportNodes(@RequestBody ServerNodeBatchResultVO.BatchRequest request) {
+        return serverManageService.exportNodes(request == null ? null : request.getIds());
+    }
+
+    /**
+     * 导入节点。
+     *
+     * @param request 导入请求（nodes + 同名策略 skip/rename）
+     * @return 逐条结果汇总与建成视图；建成恒停止态，不自动启服
+     */
+    @Operation(summary = "导入服务器节点", description = "逐条建为停止态；同名按策略跳过或改名")
+    @SysLog(name = "导入服务器节点")
+    @PostMapping("/import")
+    public ReturnResult<ServerNodeTemplateVO.ImportResult> importNodes(@RequestBody ServerNodeTemplateVO.ImportRequest request) {
+        return serverManageService.importNodes(request);
     }
 
     /**

@@ -10,7 +10,9 @@ import com.chua.starter.attendance.dto.AttRuleSaveRequest;
 import com.chua.starter.attendance.dto.AttScheduleDTO;
 import com.chua.starter.attendance.dto.AttScheduleUpdateRequest;
 import com.chua.starter.attendance.dto.AttStatsDTO;
+import com.chua.starter.attendance.dto.AttStatsPageDTO;
 import com.chua.starter.attendance.dto.AttTodayDTO;
+import com.chua.starter.attendance.dto.AttWindowDTO;
 import com.chua.starter.attendance.mapper.AttRecordMapper;
 import com.chua.starter.attendance.mapper.AttRuleMapper;
 import com.chua.starter.attendance.mapper.AttScheduleMapper;
@@ -190,9 +192,10 @@ public class AttService {
         }
     }
 
-    /** 今日打卡状态（用户端）。 */
+    /** 今日打卡状态（用户端）：窗口状态与原因由服务端计算，前端只展示。 */
     public AttTodayDTO today(Long userId) {
         LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
         AttSchedule schedule = scheduleFor(userId, today);
         AttRule rule = resolveRule(userId, schedule);
         List<AttRecord> todayRecords = recordMapper.selectList(
@@ -201,25 +204,56 @@ public class AttService {
                         .eq(AttRecord::getCheckinDate, today)
                         .orderByAsc(AttRecord::getSlotNo));
         List<AttRecordDTO> views = todayRecords.stream().map(r -> toRecordDTO(r, false)).toList();
+        String serverTime = now.toString();
+        boolean holidayAvailable = firstHolidayProvider() != null;
         if (rule == null) {
-            return AttTodayDTO.of(userId, null, false, false, 0, List.of(), null, null, views);
+            return AttTodayDTO.of(userId, null, false, false, 0, List.of(), null, null, views,
+                    List.of(), "NO_RULE", holidayAvailable, false, serverTime);
         }
         boolean required = isWorkdayRequired(rule, schedule, today);
         boolean holidaySkip = Integer.valueOf(1).equals(rule.getSkipHoliday()) && isHoliday(today);
+        boolean locationRequired = Integer.valueOf(1).equals(rule.getLocationEnabled());
         int expected = expectedCount(schedule, rule);
         List<Integer> checked = todayRecords.stream().map(AttRecord::getSlotNo).toList();
+        Map<Integer, Long> recordIdBySlot = todayRecords.stream()
+                .collect(Collectors.toMap(AttRecord::getSlotNo, AttRecord::getId, (a, b) -> a));
+        List<AttWindowDTO> windows = new ArrayList<>();
         Integer nextSlot = null;
         String nextStart = null;
-        if (required) {
-            for (int i = 1; i <= expected; i++) {
-                if (!checked.contains(i)) {
-                    nextSlot = i;
-                    nextStart = windowStart(rule, i);
-                    break;
-                }
+        LocalTime nowTime = now.toLocalTime();
+        for (int slot = 1; slot <= expected; slot++) {
+            String start = windowStart(rule, slot);
+            String end = windowEnd(rule, slot);
+            String status;
+            if (recordIdBySlot.containsKey(slot)) {
+                status = "DONE";
+            } else if (!required) {
+                status = "UPCOMING";
+            } else if (start != null && end != null && !nowTime.isBefore(parseWindowTime(start)) && !nowTime.isAfter(parseWindowTime(end))) {
+                status = "OPEN";
+            } else if (end != null && nowTime.isAfter(parseWindowTime(end))) {
+                status = "MISSED";
+            } else {
+                status = "UPCOMING";
+            }
+            windows.add(new AttWindowDTO(slot, start, end, status, locationRequired, recordIdBySlot.get(slot)));
+            if (nextSlot == null && required && !checked.contains(slot)) {
+                nextSlot = slot;
+                nextStart = start;
             }
         }
-        return AttTodayDTO.of(userId, rule.getId(), required, holidaySkip, expected, checked, nextSlot, nextStart, views);
+        String reason;
+        if (schedule != null && schedule.getLeaveType() != null && !schedule.getLeaveType().isBlank()) {
+            reason = "LEAVE";
+        } else if (!required && holidaySkip) {
+            reason = "HOLIDAY_SKIP";
+        } else if (!required) {
+            reason = schedule == null ? "NO_SCHEDULE" : "REST_DAY";
+        } else {
+            reason = "REQUIRED";
+        }
+        return AttTodayDTO.of(userId, rule.getId(), required, holidaySkip, expected, checked, nextSlot, nextStart, views,
+                windows, reason, holidayAvailable, locationRequired, serverTime);
     }
 
     // ------------------------------------------------------------ 排班
@@ -297,6 +331,10 @@ public class AttService {
                 row.setRemark(request.remark());
             }
             if (request.scheduleDate() != null) {
+                AttSchedule conflict = scheduleFor(row.getUserId(), request.scheduleDate());
+                if (conflict != null && !conflict.getId().equals(row.getId())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "该用户在所选日期已有排班");
+                }
                 row.setScheduleDate(request.scheduleDate());
             }
         }
@@ -355,6 +393,17 @@ public class AttService {
                     row.workdayCount(), row.holidaySkipCount(), row.leaveCount());
         }).filter(java.util.Objects::nonNull).toList();
         return List.copyOf(enriched);
+    }
+
+    /** 打卡统计分页（管理员端）：后端聚合后按页返回，避免前端全量拉取再切片。 */
+    public AttStatsPageDTO statsPage(LocalDate start, LocalDate end, String displayNameKeyword, int page, int pageSize) {
+        int safePage = Math.max(1, page);
+        int safeSize = Math.max(1, Math.min(100, pageSize));
+        List<AttStatsDTO> all = stats(start, end, displayNameKeyword);
+        long total = all.size();
+        int from = Math.min(all.size(), (safePage - 1) * safeSize);
+        int to = Math.min(all.size(), from + safeSize);
+        return new AttStatsPageDTO(all.subList(from, to), total, safePage, safeSize);
     }
 
     // ------------------------------------------------------------ 内部
@@ -512,6 +561,10 @@ public class AttService {
                 .eq(AttRecord::getUserId, userId)
                 .eq(AttRecord::getCheckinDate, date)
                 .eq(AttRecord::getSlotNo, slot));
+    }
+
+    private LocalTime parseWindowTime(String value) {
+        return LocalTime.parse(value, HH_MM);
     }
 
     private boolean isHoliday(LocalDate date) {

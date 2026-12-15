@@ -260,8 +260,8 @@ public class SysLoginServiceImpl implements SysLoginService {
             if (user == null) {
                 return null;
             }
-            ReturnResult<LoginResult> totp = verifyBoundTotp(user, loginData);
-            return totp == null ? issueLocalToken(user) : new LoginAuthResult(403, totp.getMsg());
+            // TOTP 已并入统一二次挑战（用户所选方式），口令通过后走 issueLocalToken 发起挑战
+            return issueLocalToken(user);
         } finally {
             clearLoginTenantContext();
         }
@@ -334,7 +334,7 @@ public class SysLoginServiceImpl implements SysLoginService {
             if (!usableLoginUser(user) || !Objects.equals(boundTargetOf(user, pending.channel()), pending.target())) {
                 return ReturnResult.error("账号或已绑定目标已变化，请重新登录");
             }
-            var verified = secondFactorService.consume(challengeToken, code);
+            var verified = secondFactorService.consume(challengeToken, code, user);
             if (verified == null || !Objects.equals(verified.userId(), pending.userId())
                     || !Objects.equals(verified.tenantId(), pending.tenantId())) {
                 return ReturnResult.error("验证码错误、次数已用尽或二次认证已失效");
@@ -372,7 +372,13 @@ public class SysLoginServiceImpl implements SysLoginService {
      * @return 已绑定手机号或邮箱，可能为 null
      */
     private String boundTargetOf(SysUser user, String channel) {
-        return "EMAIL".equalsIgnoreCase(channel) ? user.getSysUserEmail() : user.getSysUserPhone();
+        if ("EMAIL".equalsIgnoreCase(channel)) {
+            return user.getSysUserEmail() == null ? null : user.getSysUserEmail().trim();
+        }
+        if ("TOTP".equalsIgnoreCase(channel)) {
+            return "TOTP";
+        }
+        return user.getSysUserPhone();
     }
 
     /**
@@ -703,31 +709,6 @@ public class SysLoginServiceImpl implements SysLoginService {
         if (support != null) {
             support.clear();
         }
-    }
-
-    /**
-     * 口令校验通过后，对“已绑定 TOTP”的用户校验动态码。
-     *
-     * @param user 已认证的本地用户
-     * @param loginData 登录入参（含动态码）
-     * @return null 表示通过或无需校验；否则返回错误（缺少动态码时消息为“请输入动态验证码”）
-     */
-    public ReturnResult<LoginResult> verifyBoundTotp(SysUser user, LoginData loginData) {
-        if (user == null || StringUtils.isBlank(user.getSysUserTotpCode())) {
-            return null;
-        }
-        String otp = loginData.getOtpCode();
-        if (StringUtils.isBlank(otp)) {
-            return ReturnResult.error(RESOURCE_CAPTCHA_ERROR.getCode(), "请输入动态验证码");
-        }
-        var verifyResult = simpleSysUserService.verify(otp, user.getSysUserUsername());
-        if (verifyResult == null || !Boolean.TRUE.equals(verifyResult.getData())) {
-            return ReturnResult.error(
-                    RESOURCE_CAPTCHA_ERROR.getCode(),
-                    StringUtils.defaultString(verifyResult != null ? verifyResult.getMsg() : null, "动态验证码错误或已过期")
-            );
-        }
-        return null;
     }
 
     /**

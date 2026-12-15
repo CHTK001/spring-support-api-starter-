@@ -36,12 +36,14 @@ public class ServerOperLogController {
     /**
      * 按节点分页查操作日志。
      *
-     * @param id     节点 ID
-     * @param action 操作码过滤，空则全部
-     * @param from   起始时间（{@code 2026-11-10T05:00:00} 或 {@code 2026-11-10 05:00:00}），空则不限
-     * @param to     截止时间（同上），空则不限
-     * @param page   页码，从 1 开始
-     * @param size   每页条数，服务端封顶 200
+     * @param id      节点 ID
+     * @param action  操作码过滤，空则全部
+     * @param keyword 关键字（操作对象/说明/操作人/请求路径模糊匹配），空则不限
+     * @param success 结果过滤：1 成功 / 0 失败，空则不限
+     * @param from    起始时间（{@code 2026-11-10T05:00:00} 或 {@code 2026-11-10 05:00:00}），空则不限
+     * @param to      截止时间（同上），空则不限
+     * @param page    页码，从 1 开始
+     * @param size    每页条数，服务端封顶 200
      * @return 分页结果
      */
     @Operation(summary = "服务节点操作日志分页", description = "最新在前；按节点 ID 必填过滤")
@@ -49,6 +51,8 @@ public class ServerOperLogController {
     public ReturnResult<Page<ServerOperLogVO>> page(
             @PathVariable Long id,
             @RequestParam(required = false) String action,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer success,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(required = false) Integer page,
@@ -61,6 +65,9 @@ public class ServerOperLogController {
         } catch (IllegalArgumentException e) {
             return ReturnResult.error(e.getMessage());
         }
-        return operLogService.page(id, action, fromTime, toTime, page, size);
+        if (success != null && success != 0 && success != 1) {
+            return ReturnResult.error("结果过滤只支持 1=成功 / 0=失败");
+        }
+        return operLogService.page(id, action, keyword, success, fromTime, toTime, page, size);
     }
 }

@@ -65,7 +65,7 @@ public class ServerOperLogServiceImpl implements ServerOperLogService {
     }
 
     @Override
-    public ReturnResult<Page<ServerOperLogVO>> page(Long nodeId, String action,
+    public ReturnResult<Page<ServerOperLogVO>> page(Long nodeId, String action, String keyword, Integer success,
                                                     LocalDateTime from, LocalDateTime to,
                                                     Integer page, Integer size) {
         if (nodeId == null) {
@@ -74,11 +74,18 @@ public class ServerOperLogServiceImpl implements ServerOperLogService {
         long current = page == null || page < 1 ? 1L : page;
         long perPage = size == null || size < 1 ? 20L : Math.min(size, MAX_PAGE_SIZE);
 
+        String kw = keyword == null ? "" : keyword.trim();
         LambdaQueryWrapper<MsServerOperLog> wrapper = new LambdaQueryWrapper<MsServerOperLog>()
                 .eq(MsServerOperLog::getNodeId, nodeId)
                 .ge(from != null, MsServerOperLog::getCreateTime, from)
                 .le(to != null, MsServerOperLog::getCreateTime, to)
                 .eq(action != null && !action.isBlank(), MsServerOperLog::getAction, action)
+                .eq(success != null, MsServerOperLog::getSuccess, success)
+                .and(!kw.isEmpty(), w -> w
+                        .like(MsServerOperLog::getTarget, kw)
+                        .or().like(MsServerOperLog::getDetail, kw)
+                        .or().like(MsServerOperLog::getOperator, kw)
+                        .or().like(MsServerOperLog::getRequestUrl, kw))
                 // 最新在前：操作日志是「刚刚发生了什么」的时间线，倒序才不用翻页
                 .orderByDesc(MsServerOperLog::getCreateTime)
                 .orderByDesc(MsServerOperLog::getId);

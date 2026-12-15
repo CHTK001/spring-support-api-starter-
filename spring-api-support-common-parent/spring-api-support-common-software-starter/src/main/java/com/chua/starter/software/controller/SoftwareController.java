@@ -4,6 +4,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
+import com.chua.starter.software.dto.SoftwareBatchCheckRequest;
 import com.chua.starter.software.dto.SoftwareOption;
 import com.chua.starter.software.dto.SoftwareQuery;
 import com.chua.starter.software.entity.SwJob;
@@ -90,6 +91,12 @@ public class SoftwareController {
     @PostMapping(value={"/{id}/check"})
     public ReturnResult<SwJob> check(@PathVariable Long id, @RequestParam(defaultValue="false") boolean download, @RequestParam(required=false) Long directoryId) {
         return ReturnResult.ok(this.catalogService.checkSoftwareAsync(id, download, directoryId));
+    }
+
+    @Operation(summary="批量检查选中的软件")
+    @PostMapping(value={"/check-batch"})
+    public ReturnResult<SwJob> checkBatch(@RequestBody SoftwareBatchCheckRequest request) {
+        return ReturnResult.ok(this.catalogService.checkSoftwaresAsync(request.softwareIds(), Boolean.TRUE.equals(request.download()), request.directoryId()));
     }
 
     @Operation(summary="\u4e0b\u8f7d\u8f6f\u4ef6\u7684\u6700\u65b0\u7248\u672c")

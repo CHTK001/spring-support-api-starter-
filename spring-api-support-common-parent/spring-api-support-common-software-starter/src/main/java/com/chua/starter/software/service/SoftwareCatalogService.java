@@ -36,6 +36,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -83,8 +84,13 @@ public class SoftwareCatalogService {
         if ("check".equals(type)) {
             Long providerId = longParam(params, "providerId");
             Long softwareId = longParam(params, "softwareId");
+            List<Long> softwareIds = longListParam(params, "softwareIds");
             boolean download = boolParam(params, "download");
             Long directoryId = longParam(params, "directoryId");
+            if (softwareIds != null && !softwareIds.isEmpty()) {
+                return new SoftwareJobService.JobPlan(type, source.getTitle(), params,
+                        ctx -> runCheckSoftwares(ctx, softwareIds, download, directoryId));
+            }
             if (softwareId != null) {
                 return new SoftwareJobService.JobPlan(type, source.getTitle(), params,
                         ctx -> runCheckSoftware(ctx, softwareId, download, directoryId));
@@ -420,6 +426,70 @@ public class SoftwareCatalogService {
         return this.jobService.submitPlan(new SoftwareJobService.JobPlan("check",
                 "检查软件：" + software.getName(), params,
                 ctx -> runCheckSoftware(ctx, softwareId, download, directoryId)));
+    }
+
+    /**
+     * 批量检查选中的软件：只对请求集合内的软件对应提供商执行既有检查编排，
+     * 不扩大到全部已启用提供商。重复 ID 去重保序；未匹配提供商记失败不中断整批。
+     */
+    public SwJob checkSoftwaresAsync(List<Long> softwareIds, boolean download, Long directoryId) {
+        if (softwareIds == null || softwareIds.isEmpty()) {
+            throw new IllegalArgumentException("请选择要检查的软件");
+        }
+        LinkedHashSet<Long> distinct = new LinkedHashSet<>();
+        for (Long softwareId : softwareIds) {
+            if (softwareId != null) {
+                distinct.add(softwareId);
+            }
+        }
+        if (distinct.isEmpty()) {
+            throw new IllegalArgumentException("请选择要检查的软件");
+        }
+        List<Long> ids = List.copyOf(distinct);
+        StringBuilder idsJson = new StringBuilder();
+        for (int i = 0; i < ids.size(); i++) {
+            if (i > 0) {
+                idsJson.append(',');
+            }
+            idsJson.append(ids.get(i));
+        }
+        String params = "{\"softwareIds\":[" + idsJson + "],\"download\":" + download + ",\"directoryId\":" + directoryId + "}";
+        return this.jobService.submitPlan(new SoftwareJobService.JobPlan("check",
+                "批量检查软件（" + ids.size() + " 个）", params,
+                ctx -> runCheckSoftwares(ctx, ids, download, directoryId)));
+    }
+
+    private void runCheckSoftwares(SoftwareJobService.JobContext ctx, List<Long> softwareIds,
+                                   boolean download, Long directoryId) throws Exception {
+        ctx.setTotal(softwareIds.size());
+        CheckSummary summary = new CheckSummary();
+        List<SwProvider> providers = new ArrayList<>();
+        for (Long softwareId : softwareIds) {
+            ctx.checkCancelled();
+            SwSoftware software = null;
+            try {
+                software = this.getSoftware(softwareId);
+                SwProvider provider = this.providerService.match(software.getName());
+                if (provider == null) {
+                    throw new IllegalArgumentException("未找到匹配的提供商: " + software.getName());
+                }
+                ctx.step("检查：" + software.getName());
+                summary.merge(this.checkOne(provider));
+                if (!providers.contains(provider)) {
+                    providers.add(provider);
+                }
+            } catch (Exception e) {
+                ++summary.failed;
+                String label = software == null ? String.valueOf(softwareId) : software.getName();
+                log.debug("[software-check] 批量检查失败: software={}, error={}", label, e.getMessage());
+                ctx.note("检查失败：" + label + " - " + e.getMessage());
+            }
+        }
+        if (download) {
+            summary.downloaded = this.downloadPending(ctx, providers, directoryId);
+        }
+        ctx.result(summary.toJson());
+        this.eventService.publishCatalog("check-softwares-batch");
     }
 
     @Transactional(rollbackFor={Exception.class})

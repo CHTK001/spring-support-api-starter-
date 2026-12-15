@@ -189,12 +189,23 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
     `sys_user_must_change_password` int NULL DEFAULT 0 COMMENT '是否强制修改密码: 0-否 1-是',
     `sys_user_email_verified` INT NULL DEFAULT 0 COMMENT '邮箱是否已验证: 0-未验证 1-已验证',
     `sys_user_email_verify_time` datetime NULL DEFAULT NULL COMMENT '邮箱验证通过时间',
+    `sys_user_second_factor_method` varchar(16) NULL DEFAULT NULL COMMENT '二次验证方式 NONE/SMS/EMAIL/TOTP（用户自选）',
     PRIMARY KEY (`sys_user_id`),
     UNIQUE INDEX `sys_user_uk_username` (`sys_user_username`, `sys_user_delete`),
     UNIQUE INDEX `sys_user_uk_email` (`sys_user_email`, `sys_user_delete`),
     INDEX `sys_user_idx_dept_id` (`sys_dept_id`),
     INDEX `sys_user_idx_phone` (`sys_user_phone`)
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4  COMMENT = '用户表 - 存储系统用户账号基本信息';
+
+-- 存量库补列：二次验证方式（信息架构守卫，幂等）
+SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_user' AND COLUMN_NAME = 'sys_user_second_factor_method');
+SET @ddl := IF(@col_exists = 0,
+  'ALTER TABLE sys_user ADD COLUMN sys_user_second_factor_method varchar(16) NULL DEFAULT NULL COMMENT ''二次验证方式 NONE/SMS/EMAIL/TOTP（用户自选）''',
+  'SELECT ''skip: sys_user_second_factor_method exists'' AS note');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- =====================================================
 -- 角色-菜单关系表 (sys_role_menu)

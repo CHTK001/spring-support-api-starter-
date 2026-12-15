@@ -5,8 +5,11 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.server.support.server.model.FrpRuleManageVO;
 import com.chua.starter.server.support.server.model.ServerFilterTypeMetaVO;
 import com.chua.starter.server.support.server.model.ServerHotUpdateResult;
+import com.chua.starter.server.support.server.model.ServerNodeBatchResultVO;
+import com.chua.starter.server.support.server.model.ServerNodePrecheckVO;
 import com.chua.starter.server.support.server.model.ServerNodeRequest;
 import com.chua.starter.server.support.server.model.ServerNodeSummary;
+import com.chua.starter.server.support.server.model.ServerNodeTemplateVO;
 import com.chua.starter.server.support.server.model.ServerNodeView;
 import com.chua.starter.server.support.server.model.ServerProtocolMetaVO;
 
@@ -84,6 +87,63 @@ public interface ServerManageService {
      * @return 节点视图
      */
     ReturnResult<ServerNodeView> create(ServerNodeRequest request);
+
+    /**
+     * 节点预检（dry-run）：只校验不落库、不启服；端口冲突含库内已登记监听与
+     * 本机实际占用探活（临时 socket bind 探活，失败回 WARNING 不阻断）。
+     *
+     * @param excludeId 排除的节点 ID（编辑场景传当前 id，新建传 null）
+     * @param request   待检请求体
+     * @return 预检结果（恒返结论对象，校验类问题以 issues 回传不抛错）
+     */
+    ReturnResult<ServerNodePrecheckVO> precheck(Long excludeId, ServerNodeRequest request);
+
+    /**
+     * 批量启动（逐条执行，单条失败不中断其余；已运行幂等跳过计成功）。
+     *
+     * @param ids 节点 ID 列表
+     * @return 逐条结果汇总
+     */
+    ReturnResult<ServerNodeBatchResultVO> batchStart(List<Long> ids);
+
+    /**
+     * 批量停止（逐条执行，定义保留）。
+     *
+     * @param ids 节点 ID 列表
+     * @return 逐条结果汇总
+     */
+    ReturnResult<ServerNodeBatchResultVO> batchStop(List<Long> ids);
+
+    /**
+     * 批量删除（逐条先停后删并清操作日志，单条失败不中断其余）。
+     *
+     * @param ids 节点 ID 列表
+     * @return 逐条结果汇总
+     */
+    ReturnResult<ServerNodeBatchResultVO> batchDelete(List<Long> ids);
+
+    /**
+     * 节点模板列表（预设请求体，只回填表单不落库；套用后默认停止态）。
+     *
+     * @return 模板清单
+     */
+    ReturnResult<List<ServerNodeTemplateVO.Template>> templates();
+
+    /**
+     * 导出选中节点为便携包（敏感配置掩码，不含运行态与主键）。
+     *
+     * @param ids 节点 ID 列表
+     * @return 导出包
+     */
+    ReturnResult<ServerNodeTemplateVO.ExportBundle> exportNodes(List<Long> ids);
+
+    /**
+     * 导入节点（逐条建为停止态，不自动启服；同名按策略跳过或改名）。
+     *
+     * @param request 导入请求
+     * @return 逐条结果汇总与建成视图
+     */
+    ReturnResult<ServerNodeTemplateVO.ImportResult> importNodes(ServerNodeTemplateVO.ImportRequest request);
 
     /**
      * 更新节点（全量替换；若运行中先停止，启用=1 时按新配置重新拉起）。

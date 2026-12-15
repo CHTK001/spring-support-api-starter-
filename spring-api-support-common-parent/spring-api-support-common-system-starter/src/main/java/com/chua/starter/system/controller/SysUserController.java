@@ -437,6 +437,88 @@ public class SysUserController {
     }
 
     /**
+     * 读取本人二次验证偏好（所选方式 + 实际生效方式 + 总闸说明）。
+     *
+     * @param userId 当前登录用户标识
+     * @return 偏好
+     */
+    @Operation(summary = "读取本人二次验证偏好")
+    @GetMapping("/second-factor/preference")
+    public ReturnResult<java.util.Map<String, Object>> secondFactorPreference(
+            @Parameter(hidden = true) @UserValue("sysUserId") Long userId) {
+        if (null == userId) {
+            return ReturnResult.illegal("请重新登录或者联系管理员");
+        }
+        SysUser self = sysUserService.getById(userId);
+        if (self == null) {
+            return ReturnResult.illegal("用户信息不存在");
+        }
+        String chosen = self.getSysUserSecondFactorMethod();
+        String effective = self.effectiveSecondFactorMethod();
+        return ReturnResult.ok(java.util.Map.of(
+                "chosen", chosen == null ? "" : chosen,
+                "effective", effective == null ? "" : effective,
+                "totpBound", StringUtils.isNotBlank(self.getSysUserTotpCode()),
+                "emailVerified", Integer.valueOf(1).equals(self.getSysUserEmailVerified()),
+                "hasPhone", StringUtils.isNotBlank(self.getSysUserPhone())));
+    }
+
+    /**
+     * 保存本人二次验证偏好（NONE/SMS/EMAIL/TOTP 三选一；所选未就绪时拒绝）。
+     *
+     * @param userId 当前登录用户标识
+     * @param token  当前token
+     * @param request 偏好请求
+     * @return 空结果
+     */
+    @Operation(summary = "保存本人二次验证偏好")
+    @PostMapping("/second-factor/preference")
+    @SysLog(module = "保存")
+    public ReturnResult<Boolean> saveSecondFactorPreference(
+            @Parameter(hidden = true) @UserValue("sysUserId") Long userId,
+            @Parameter(hidden = true) @UserValue("token") String token,
+            @RequestBody java.util.Map<String, Object> request) {
+        if (null == userId) {
+            return ReturnResult.illegal("请重新登录或者联系管理员");
+        }
+        Object raw = request == null ? null : request.get("method");
+        String method = raw == null ? "" : String.valueOf(raw).trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("NONE", "SMS", "EMAIL", "TOTP").contains(method)) {
+            return ReturnResult.illegal("二次验证方式不合法");
+        }
+        SysUser self = sysUserService.getById(userId);
+        if (self == null) {
+            return ReturnResult.illegal("用户信息不存在");
+        }
+        if ("SMS".equals(method) && (StringUtils.isBlank(self.getSysUserPhone())
+                || !self.getSysUserPhone().matches("^1[3-9]\\d{9}$"))) {
+            return ReturnResult.illegal("未绑定可用手机号，无法选择短信二次验证");
+        }
+        if ("EMAIL".equals(method) && (!Integer.valueOf(1).equals(self.getSysUserEmailVerified())
+                || StringUtils.isBlank(self.getSysUserEmail()))) {
+            return ReturnResult.illegal("邮箱未验证，无法选择邮箱二次验证");
+        }
+        if ("TOTP".equals(method) && StringUtils.isBlank(self.getSysUserTotpCode())) {
+            return ReturnResult.illegal("未绑定验证器，无法选择动态口令二次验证");
+        }
+        boolean updated = sysUserService.lambdaUpdate()
+                .eq(SysUser::getSysUserId, userId.intValue())
+                .set(SysUser::getSysUserSecondFactorMethod, method)
+                .update();
+        if (!updated) {
+            return ReturnResult.error("保存失败");
+        }
+        if (StringUtils.isNotBlank(token)) {
+            try {
+                AuthClientExecute.getInstance().upgrade(token, UpgradeType.VERSION);
+            } catch (Exception e) {
+                log.debug("[user] 操作失败，已忽略: {}", e.getMessage());
+            }
+        }
+        return ReturnResult.ok(true);
+    }
+
+    /**
      * 新增用户。
      *
      * @param sysUserUpdate 用户新增参数

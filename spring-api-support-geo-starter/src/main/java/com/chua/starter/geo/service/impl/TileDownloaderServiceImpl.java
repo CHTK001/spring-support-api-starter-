@@ -143,6 +143,26 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
     }
 
     /**
+     * 下载单张瓦片：拼 URL → 走缓存 → 回源下载。供前端底图代理端点按张取图。
+     */
+    @Override
+    public byte[] downloadTile(TileSource source, int x, int y, int z, String proxy) {
+        String key = source.id() + ":" + z + "_" + x + "_" + y;
+        if (properties.getTile().isCacheEnabled()) {
+            byte[] cached = cacheService.get(key);
+            if (ArrayUtils.isNotEmpty(cached)) {
+                return cached;
+            }
+        }
+        String url = buildTileUrl(source, x, y, z);
+        byte[] data = doDownload(url, source, proxy);
+        if (ArrayUtils.isNotEmpty(data) && properties.getTile().isCacheEnabled()) {
+            cacheService.put(key, data);
+        }
+        return data;
+    }
+
+    /**
      * doDownload。
      *
      * @param url URL，不允许为 null
@@ -160,7 +180,7 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
                      * @return 选择的结果
                      */
                     .followRedirects(HttpClient.Redirect.NORMAL);
-            if (StringUtils.isNotEmpty(proxy) && !url.contains("tianditu")) {
+            if (StringUtils.isNotEmpty(proxy)) {
                 URI proxyUri = new URI(proxy);
                 builder.proxy(new ProxySelector() {
                     @Override
@@ -175,21 +195,27 @@ public class TileDownloaderServiceImpl implements TileDownloaderService {
                 });
             }
             HttpClient client = builder.build();
-            HttpRequest request = HttpRequest.newBuilder()
+            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("User-Agent", "GeoD-Web/1.0")
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
                     .header("Accept", "image/*")
                     .timeout(Duration.ofSeconds(properties.getTile().getTimeoutSeconds()))
-                    .GET()
-                    .build();
+                    .GET();
+            // 天地图 tk 为浏览器端类型：无浏览器 UA/Referer 时服务端回 403（301012），后端代理必须带上
+            if (url.contains("tianditu.gov.cn")) {
+                requestBuilder.header("Referer", "https://www.tianditu.gov.cn/");
+            }
+            HttpRequest request = requestBuilder.build();
             HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 200 && response.body() != null) {
                 return response.body();
             }
-            log.warn("[{}] HTTP {} for {}", source.id(), response.statusCode(), url);
+            log.warn("[{}] HTTP {} (url 已脱敏)", source.id(), response.statusCode());
             return null;
         } catch (Exception e) {
-            log.warn("[{}] 下载失败 {}: {}", source.id(), url, e.getMessage());
+            // 异常信息为空时记类名（连接重置等），URL 不入日志（tk 脱敏）
+            String detail = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            log.warn("[{}] 下载失败: {}", source.id(), detail);
             return null;
         }
     }

@@ -25,5 +25,12 @@ public record OnlineLoginDayVO(
         @Schema(description = "成功次数") Integer success,
         @Schema(description = "失败次数") Integer fail,
         @Schema(description = "当日登录IP") List<String> ips,
-        @Schema(description = "当日最近登录时间") LocalDateTime lastTime) {
+        @Schema(description = "当日最近登录时间") LocalDateTime lastTime,
+        @Schema(description = "登录类型（大写，缺失为 UNKNOWN）") String loginType) {
+
+    /** 兼容旧构造：无类型时归一为 UNKNOWN。 */
+    public OnlineLoginDayVO(String date, Integer total, Integer success, Integer fail,
+                            List<String> ips, LocalDateTime lastTime) {
+        this(date, total, success, fail, ips, lastTime, "UNKNOWN");
+    }
 }

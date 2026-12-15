@@ -40,12 +40,29 @@ public interface SignInRecordMapper extends BaseMapper<SignInRecord> {
     List<LocalDate> selectDatesByUserIdAndMonth(Long userId, String yearMonth);
 
     /**
+     * 查询用户在指定月份的签到记录（含积分，一次查全月）。
+     *
+     * @param userId    用户标识
+     * @param yearMonth 年月，格式 yyyy-MM
+     * @return 签到记录列表（按日期升序）
+     */
+    List<SignInRecord> selectByUserIdAndMonth(Long userId, String yearMonth);
+
+    /**
      * 查询用户全部签到记录，按日期倒序排列。
      *
      * @param userId 用户标识
      * @return 签到记录列表
      */
     List<SignInRecord> selectByUserIdOrderByDateDesc(Long userId);
+
+    /**
+     * 查询用户累计签到天数。
+     *
+     * @param userId 用户标识
+     * @return 累计天数，无记录返回 0
+     */
+    Integer selectTotalDaysByUserId(Long userId);
 
     /**
      * 查询用户历史最高连续签到天数。

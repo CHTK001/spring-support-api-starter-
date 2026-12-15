@@ -15,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -203,11 +205,25 @@ public class SignInService {
                     pointsBreakdown
             );
 
-            // 发布签到成功事件（推送、消息、积分等消费方按需订阅）
+            // 发布签到成功事件（推送、消息、积分等消费方按需订阅）：
+            // 必须等事务提交后再发，否则消费方可能在提交前读到旧状态。
             try {
-                eventPublisher.publishEvent(new SignInSuccessEvent(userId, result));
+                if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            try {
+                                eventPublisher.publishEvent(new SignInSuccessEvent(userId, result));
+                            } catch (Exception e) {
+                                log.warn("发布签到成功事件失败，不影响签到流程: {}", e.getMessage());
+                            }
+                        }
+                    });
+                } else {
+                    eventPublisher.publishEvent(new SignInSuccessEvent(userId, result));
+                }
             } catch (Exception e) {
-                log.warn("发布签到成功事件失败，不影响签到流程: {}", e.getMessage());
+                log.warn("注册签到成功事件失败，不影响签到流程: {}", e.getMessage());
             }
 
             log.info("用户 {} 签到成功，连续 {} 天，获得 {} 积分", userId, streak, todayPoints);
@@ -248,12 +264,9 @@ public class SignInService {
      * @return 日历项列表
      */
     public List<SignInDayDTO> getCalendar(Long userId, String yearMonth) {
-        List<LocalDate> signedDates = recordMapper.selectDatesByUserIdAndMonth(userId, yearMonth);
-        return signedDates.stream().map(date -> {
-            // 获取该日期的签到记录积分
-            SignInRecord record = recordMapper.selectByUserIdAndDate(userId, date);
-            return new SignInDayDTO(date, true, record != null ? record.getPoints() : 0);
-        }).collect(Collectors.toList());
+        return recordMapper.selectByUserIdAndMonth(userId, yearMonth).stream()
+                .map(record -> new SignInDayDTO(record.getSignDate(), true, record.getPoints() == null ? 0 : record.getPoints()))
+                .collect(Collectors.toList());
     }
 
     /**
@@ -263,7 +276,7 @@ public class SignInService {
      * @return 签到统计
      */
     public SignInStatsDTO getStats(Long userId) {
-        List<SignInRecord> allRecords = recordMapper.selectByUserIdOrderByDateDesc(userId);
+        Integer totalDays = recordMapper.selectTotalDaysByUserId(userId);
         Integer maxStreak = recordMapper.selectMaxStreakByUserId(userId);
         Integer totalPoints = recordMapper.selectTotalPointsByUserId(userId);
         LocalDate today = LocalDate.now();
@@ -271,7 +284,7 @@ public class SignInService {
 
         SignInStatsDTO stats = new SignInStatsDTO(
                 userId,
-                allRecords.size(),
+                totalDays == null ? 0 : totalDays,
                 todayRecord != null ? todayRecord.getStreak() : 0,
                 maxStreak != null ? maxStreak : 0,
                 totalPoints != null ? totalPoints : 0,

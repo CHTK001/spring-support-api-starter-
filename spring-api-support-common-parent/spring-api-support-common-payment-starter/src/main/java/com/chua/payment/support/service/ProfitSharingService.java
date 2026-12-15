@@ -47,6 +47,15 @@ public interface ProfitSharingService {
     ProfitSharingOrderVO getBySharingOrderNo(String sharingOrderNo);
 
     /**
+     * 向渠道网关同步分账单状态并回写本地状态。
+     * <p>微信渠道调用 {@code GET /v3/profitsharing/orders/{out_order_no}} 回写状态；
+     * 支付宝渠道暂无对应同步能力，返回明确不支持。</p>
+     * @param sharingOrderNo 分账单号
+     * @return 同步后的分账单视图
+     */
+    ProfitSharingOrderVO syncSharingOrder(String sharingOrderNo);
+
+    /**
      * 对已成功的分账单发起回退
      *
      * @param dto 回退参数

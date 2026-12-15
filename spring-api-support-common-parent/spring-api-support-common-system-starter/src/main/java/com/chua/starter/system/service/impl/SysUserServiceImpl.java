@@ -307,8 +307,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         }
 
         // 自助资料更新不能绕过验证码绑定流程直接改短信登录身份；管理员编辑仍走既有管理路径。
-        if (null == sysUserId && null != sysUser.getSysUserPhone()
-                && !Objects.equals(sysUser.getSysUserPhone(), sysUser1.getSysUserPhone())) {
+        // 空值视为未提交（个人中心整表保存时手机号为空不应触发守卫，后续统一保留原值）。
+        if (null == sysUserId && StringUtils.isNotBlank(sysUser.getSysUserPhone())
+                && !Objects.equals(sysUser.getSysUserPhone().trim(), sysUser1.getSysUserPhone())) {
             return ReturnResult.illegal("手机号变更请通过验证码验证");
         }
 
