@@ -281,8 +281,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
         String channelSubType = channel.getChannelSubType();
         LocalDateTime now = LocalDateTime.now();
         if (!"WECHAT".equals(channelType)) {
-            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "UNSUPPORTED",
-                    "该渠道暂不支持凭据自检（无低成本只读接口），请通过真实小额订单验证", now);
+            return probeNonWechatCredential(channel, channelType, channelSubType, now);
         }
         // 先做本地完备性检查；缺项时不打微信侧，避免用错凭据空打签名错误。
         String serial = extText(parseExtConfig(channel.getExtConfig()), "merchantSerialNumber");
@@ -317,6 +316,137 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
         } catch (Exception e) {
             return classifyWechatCheckError(channel, channelType, channelSubType, probeOrderNo, e);
         }
+    }
+
+    /**
+     * 非微信渠道的凭据自检：先做本地完备性检查，再用「不存在的探测单号」查单。
+     *
+     * <p>查单是只读接口：上游接受签名并返回"订单不存在"即证明凭据可用；
+     * 返回签名/应用/密钥类错误则判凭据无效。钱包与运营网关没有第三方凭据，直接标不支持。</p>
+     *
+     * @param channel        渠道台账
+     * @param channelType    渠道类型（大写）
+     * @param channelSubType 渠道子类型
+     * @param now            开始时间
+     * @return 自检结论
+     */
+    private ChannelCredentialCheckVO probeNonWechatCredential(MerchantChannel channel, String channelType,
+                                                              String channelSubType, LocalDateTime now) {
+        if ("WALLET".equals(channelType) || "COMPOSITE".equals(channelType)) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "UNSUPPORTED",
+                    "钱包与运营网关不使用第三方凭据，无需自检", now);
+        }
+        if (!paymentChannelBridge.supports(channelType, channelSubType)) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "UNSUPPORTED",
+                    "该支付方式当前版本暂未实现，无法自检凭据", now);
+        }
+        String missing = firstMissingThirdPartyField(channel, channelType);
+        if (missing != null) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "PARAM_INVALID",
+                    "本地配置不完整，缺少：" + missing, now);
+        }
+        String probeOrderNo = "CREDCHECK" + System.currentTimeMillis();
+        try {
+            com.chua.payment.spi.result.PaymentResult result = paymentChannelBridge.query(channel, probeOrderNo);
+            return classifyProbe(channel, channelType, channelSubType,
+                    result == null ? "" : String.valueOf(result.message()), true);
+        } catch (Exception e) {
+            return classifyProbe(channel, channelType, channelSubType, String.valueOf(e.getMessage()), false);
+        }
+    }
+
+    /**
+     * 把探针返回归类成自检结论。
+     *
+     * <p>顺序必须是「网络/TLS → 凭据 → 受理」：先判网络类，否则 TLS 证书失败这类
+     * 环境错误会落进「上游已受理」被误报成凭据通过（实测沙箱证书过期时曾如此）。</p>
+     *
+     * @param channel        渠道台账
+     * @param channelType    渠道类型（大写）
+     * @param channelSubType 渠道子类型
+     * @param text           探针返回或异常文案
+     * @param fromResult     是否来自上游响应（true）还是抛异常（false）
+     * @return 自检结论
+     */
+    private ChannelCredentialCheckVO classifyProbe(MerchantChannel channel, String channelType, String channelSubType,
+                                                   String text, boolean fromResult) {
+        if (matchesNetworkError(text)) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType,
+                    "NETWORK_ERROR", "无法连接上游（不是凭据问题）：" + abbreviate(text, 160), LocalDateTime.now());
+        }
+        if (matchesCredentialError(text)) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType,
+                    "CREDENTIAL_INVALID", "上游拒绝签名或凭据：" + abbreviate(text, 160), LocalDateTime.now());
+        }
+        if (!fromResult) {
+            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType,
+                    "PARAM_INVALID", "上游返回不可判定错误：" + abbreviate(text, 160), LocalDateTime.now());
+        }
+        return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "OK",
+                "凭据校验通过（探测单已被上游受理，返回：" + abbreviate(text, 80) + "）", LocalDateTime.now());
+    }
+
+    /**
+     * 非微信渠道的必填项检查（与 utils 各渠道实现的必填口径一致）。
+     *
+     * @param channel     渠道台账
+     * @param channelType 渠道类型（大写）
+     * @return 首个缺失字段中文名；齐全返回 null
+     */
+    private String firstMissingThirdPartyField(MerchantChannel channel, String channelType) {
+        Map<String, Object> ext = parseExtConfig(channel.getExtConfig());
+        return switch (channelType) {
+            case "ALIPAY" -> !StringUtils.hasText(channel.getAppId()) ? "支付宝应用 ID"
+                    : !StringUtils.hasText(channel.getPrivateKey()) ? "应用私钥"
+                    : !StringUtils.hasText(channel.getPublicKey()) ? "支付宝公钥" : null;
+            case "EPAY" -> !StringUtils.hasText(channel.getMerchantNo()) ? "易支付商户号"
+                    : !StringUtils.hasText(channel.getApiKey()) ? "易支付 API 密钥" : null;
+            case "QQ" -> !StringUtils.hasText(channel.getAppId()) ? "QQ 钱包 AppId"
+                    : !StringUtils.hasText(channel.getMerchantNo()) ? "QQ 钱包商户号"
+                    : !StringUtils.hasText(channel.getApiKey()) ? "QQ 钱包支付密钥" : null;
+            case "UNIONPAY" -> !StringUtils.hasText(channel.getMerchantNo()) ? "银联商户号"
+                    : !StringUtils.hasText(channel.getApiKey()) ? "银联商户 API 密钥" : null;
+            case "JDPAY" -> !StringUtils.hasText(channel.getAppId()) ? "京东支付应用 ID"
+                    : !StringUtils.hasText(channel.getMerchantNo()) ? "京东支付商户号"
+                    : !StringUtils.hasText(channel.getPrivateKey()) ? "RSA 私钥"
+                    : !StringUtils.hasText(channel.getPublicKey()) ? "RSA 公钥"
+                    : !StringUtils.hasText(channel.getApiKey()) ? "DES 密钥" : null;
+            case "PAYPAL" -> !StringUtils.hasText(firstText(channel.getAppId(),
+                    extText(ext, "clientId"))) ? "PayPal Client ID"
+                    : !StringUtils.hasText(firstText(channel.getApiKey(), extText(ext, "secret"),
+                    channel.getPrivateKey())) ? "PayPal Secret" : null;
+            default -> null;
+        };
+    }
+
+    /**
+     * 上游错误是否属于「签名/凭据被拒」（判定凭据不可用的关键特征词）。
+     *
+     * @param text 上游错误文本
+     * @return 命中返回 true
+     */
+    private boolean matchesCredentialError(String text) {
+        if (!StringUtils.hasText(text)) {
+            return false;
+        }
+        return java.util.regex.Pattern.compile(
+                        "(?i)(sign|签名|invalid app|appid|应用id|应用 id|密钥|私钥|证书|credential|unauthorized|401|403)")
+                .matcher(text).find();
+    }
+
+    /**
+     * 上游错误是否属于网络不可达（区别于凭据错误，不能判成凭据无效）。
+     *
+     * @param text 错误文本
+     * @return 命中返回 true
+     */
+    private boolean matchesNetworkError(String text) {
+        if (!StringUtils.hasText(text)) {
+            return false;
+        }
+        return java.util.regex.Pattern.compile(
+                        "(?i)(timeout|timed out|超时|connect|连接|unknown host|unreachable|ssl|tls|pkix|certificate|handshake|证书过期|refused|no route)")
+                .matcher(text).find();
     }
 
     /**

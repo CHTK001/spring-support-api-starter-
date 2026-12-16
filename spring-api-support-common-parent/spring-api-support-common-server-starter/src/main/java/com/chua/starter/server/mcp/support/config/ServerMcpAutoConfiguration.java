@@ -20,6 +20,10 @@ import java.util.List;
  * <p>只在 MCP 端点开启时注册工具贡献者；未开启时本模块不产生任何 Bean，
  * 也不影响 server 模块自身。</p>
  *
+ * <p>开关与 parent 的 {@code McpAutoConfiguration} 同口径：缺省开启
+ * （{@code matchIfMissing=true}），显式 {@code plugin.mcp.enabled=false} 才关闭，
+ * 避免「父模块端点已开、资产工具却没注册」的口径分裂。</p>
+ *
  * <p>业务服务用 {@link ObjectProvider} 延迟取用：自动配置解析期的
  * {@code @ConditionalOnBean} 看不到用户 {@code @Bean} 方法的定义，会把已存在
  * 的业务服务误判为缺失；延迟到工具清单收集时再判断，缺失则贡献空列表。</p>
@@ -28,7 +32,7 @@ import java.util.List;
  * @since 4.0.0.51
  */
 @AutoConfiguration(after = McpAutoConfiguration.class)
-@ConditionalOnProperty(prefix = "plugin.mcp", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "plugin.mcp", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ServerMcpAutoConfiguration {
 
     /**

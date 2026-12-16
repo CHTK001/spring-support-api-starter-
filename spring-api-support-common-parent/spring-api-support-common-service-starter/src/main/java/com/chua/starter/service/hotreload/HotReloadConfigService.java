@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class HotReloadConfigService {
+public class HotReloadConfigService implements HotReloadCacheEvictor {
 
     /**
      * 热重载配置缓存名

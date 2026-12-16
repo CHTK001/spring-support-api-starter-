@@ -33,6 +33,7 @@ import com.chua.starter.service.dto.setting.SysSettingThirdPartyCredential;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.service.event.HotReloadChangedEvent;
 import com.chua.starter.service.hotreload.HotReloadConfigService;
+import com.chua.starter.service.hotreload.HotReloadSettingRefresher;
 import com.chua.starter.service.pojo.setting.SysSettingUpdate;
 import com.chua.common.support.network.net.SocketAddressUtils;
 import com.chua.starter.sso.support.SystemCallbackPolicy;
@@ -133,6 +134,15 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
     @Autowired
     @Lazy
     private HotReloadConfigService hotReloadConfigService;
+
+    /**
+     * 通用热更新门面（可缺失：宿主未装配策略中心）。
+     *
+     * <p>删除热更新配置后经它清理缓存，与保存路径同一条编排线；
+     * 缺失时回落 {@link HotReloadConfigService} 直接清理。</p>
+     */
+    @Autowired(required = false)
+    private com.chua.starter.common.support.api.hotupdate.HotUpdateFlow hotUpdateFlow;
 
     /**
      * 套接字服务是否启用
@@ -591,9 +601,9 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
             return ReturnResult.error("删除失败");
         }
         // 先清值缓存（按配置编码），再清列表缓存
-        if (null != hotReloadConfigService && StringUtils.hasText(existing.getSysSettingCode())) {
-            hotReloadConfigService.evict(existing.getSysSettingCode().trim());
-        }
+        String deletedCode = StringUtils.hasText(existing.getSysSettingCode())
+                ? existing.getSysSettingCode().trim() : "";
+        runHotUpdateAfterCommit(deletedCode);
         clearHotReloadCache();
         // 记录删除历史（与通用删除一致）
         try {
@@ -699,6 +709,55 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
             return;
         }
         applicationEventPublisher.publishEvent(event);
+    }
+
+    /**
+     * 删除热更新配置后，提交事务再走热更新门面（清理值缓存）。
+     *
+     * <p>不直接清缓存：事务尚未提交时清掉，并发请求会回填一条即将被回滚的旧值。
+     * 门面缺失（宿主未装配策略中心）时回落 {@link HotReloadConfigService} 直接清理，
+     * 行为与迁移前一致。</p>
+     *
+     * @param code 被删除配置的编码（空表示整组）
+     */
+    private void runHotUpdateAfterCommit(String code) {
+        Runnable task = () -> {
+            String trimmed = code == null ? "" : code.trim();
+            com.chua.starter.common.support.api.hotupdate.HotUpdateFlow flow = this.hotUpdateFlow;
+            if (flow != null) {
+                String assetId = trimmed.isEmpty()
+                        ? HotReloadSettingRefresher.PREFIX
+                        : HotReloadSettingRefresher.KEY_PREFIX + trimmed;
+                java.util.Map<String, Object> values = new java.util.LinkedHashMap<>(4);
+                values.put("code", trimmed);
+                values.put("deleted", true);
+                com.chua.starter.common.support.api.hotupdate.HotUpdateState state =
+                        flow.run(assetId, values, null);
+                if (state.applied()) {
+                    return;
+                }
+                log.warn("热更新门面清理删除配置失败，回落直接清缓存: code={}, phase={}, msg={}",
+                        trimmed, state.phase(), state.message());
+            }
+            if (null == hotReloadConfigService) {
+                return;
+            }
+            if (trimmed.isEmpty()) {
+                hotReloadConfigService.evictAll();
+            } else {
+                hotReloadConfigService.evict(trimmed);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+            return;
+        }
+        task.run();
     }
 
     @Override
