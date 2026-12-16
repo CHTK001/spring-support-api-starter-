@@ -252,6 +252,16 @@
               <skip>false</skip>
             </configuration>
           </plugin>
+          <!-- 临时：本机多会话内存波动导致 OOM，压低并行度换取更小峰值；构建验证通过后回退 -->
+          <plugin>
+            <groupId>org.graalvm.buildtools</groupId>
+            <artifactId>native-maven-plugin</artifactId>
+            <configuration>
+              <buildArgs combine.children="append">
+                <buildArg>-H:NumberOfThreads=4</buildArg>
+              </buildArgs>
+            </configuration>
+          </plugin>
         </plugins>
       </build>
     </profile>
