@@ -172,6 +172,8 @@
 
 ## 支付域资金并发口径（2026-12-09 用户纠正后定版）
 
+- **钱包动账规则已下沉 utils（2026-12-16，批次 1）**：`utils-support-pay-wallet-starter` 的 `WalletLedger` 持有余额增减/冻结/解冻/到账确认/失败退还的规则、金额精度、幂等键与流水口径；本模块将来只提供 `WalletStore`（MyBatis + `inTransaction`）、`WalletMerchantGate`、`WalletIdempotency` 三个实现。**当前迁移未完成**（`WalletAccountServiceImpl` 仍在执行动账），批次 2/3 见 `spring-support-parent-starter/spring-support-pay-starter/docs/WALLET-DOWN-MIGRATION.md`，半迁移期不得删除旧实现。
+
 - 资金类操作（充值/支付/退款/转账/提现）遇到并发冲突，**不要靠加大乐观锁重试次数或加退避来掩盖**。用户明确要求复用本轮新增的幂等能力：
   - 同业务单号幂等走 `PaymentIdempotentSupport`（底层 utils-common `IdempotentFlow` + KvEngine），钱包与库存用不同键前缀（`payment:wallet:idempotent` / `payment:stock:idempotent`）；重复请求返回当前余额而不是重复记账。
   - 同一账户不同业务单号的并发，再叠加 `PaymentLockSupport` 按账户串行（如 `payment:wallet:account:<merchant>:<user>`）。
