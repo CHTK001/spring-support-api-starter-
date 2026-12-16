@@ -1,4 +1,4 @@
-模块：spring-api-support-common-server-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter｜构建：pom.xml｜最后更新：2026-12-15
+模块：spring-api-support-common-server-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter｜构建：pom.xml｜最后更新：2026-12-16
 
 ## 1. 模块说明
 
@@ -141,11 +141,11 @@
 - ~~节点级运行指标快照（runtimeMetrics）~~（2026-12-15，证据：`ServerNodeView` 新增 `runtimeMetrics` 槽位；`ServerManageServiceImpl.runtimeMetricsOf` 只读组装 `Server.getMetrics()` 派生值（averageRps/averageQps 同值双写、errorRate/successRate/rejectRate/p50Ms/p99Ms/maxMs/activeRequests/peakActive/totalRequests/errorCount/activeConnections/peakConnections/totalConnections/rejectedConnections/uptimeMillis），未运行或实现不支持指标时为 null；common-server `mvn -o compile` EXIT=0；三文件 BOM=0/U+FFFD=0；前端详情区消费与浏览器验收待下一步）
 - ~~节点解析回显（resolvedSetting）与线程/缓冲映射~~（2026-12-15，证据：`ServerNodeRegistry.applyCommonOptions` 补映射 workerThreads/eventLoops/bossThreads/soRcvBuf/soSndBuf/bufferSize；`resolvedSettingOf` 按运行态同款 `buildSetting`+`resolve*` 组装解析值并逐项标 Explicit；`ServerNodeView` 新增 `resolvedSetting` 槽位；common-server `mvn -o compile` EXIT=0（首轮失败为并发会话 ComAgent 中间态，重跑后 EXIT=0）；前端表单补 6 项可选字段与详情回显小节，浏览器验收 5/5 见前端 MODULE §4）
 - ~~服务管理预检/批量/模板导入导出（后端契约与纯规则收口）~~（2026-12-15，证据：新增 `POST /precheck` dry-run（纯校验在 `ServerNodeRules.validate`，实例层仅补查名/监听冲突与探活）、`POST /batch/start|stop|delete` 逐条汇总、`GET /templates`、`POST /export` 掩码导出、`POST /import` 停止态建节点；纯规则收口到 `ServerNodeRules`（协议目录 `protocolCatalog`、模板 `templateList`、批量去重 `dedupeIds`、端口探活 `probeBind`），`ServerManageServiceImpl` 不再留空 mapper 降级；模块全量 `mvn -o test` 30/30（`ServerManageServiceProtocolTest` 10/10 不构造服务 + SPI 三类 20/20）EXIT=0，编码 BOM=0/STRICT=True/FFFD=0；2026-12-15 两轮续查 8082 仍 000 无监听未起进程，8082 真链路与浏览器逐控件未实测）
+- ~~线程/缓冲解析回显与运行指标的 194 真链路验收~~（2026-12-16，证据：`mvn -o -q compile`/`package` EXIT=0，`target` 与 194 lib jar 内 `ServerNodeView` 均含 `resolvedSetting/runtimeMetrics`（备份 `spring-api-support-common-server-starter-4.0.0.51.jar.bak-rps-20261216-142224`，替换后 8082 25 秒内就绪、新 PID 晚于换包时间）；API 闭环：建节点返回 `RESOLVED={eventLoops:3,…bufferSize:16384}` 六项全 `*Explicit=true`、`RUNTIME` 含 `averageRps/averageQps/p50Ms/p99Ms/activeConnections/uptimeMillis`，`DELETE` 后列表/汇总归零；浏览器（Playwright 自带 Chromium，回退判据：Obscura 0.2.9 跑 vite dev 页 `#app` 恒 0）分段——登录 4/4、表单创建 5/5（六字段写入，列表回读 id=214）、详情 9/9（运行指标区/线程与缓冲区/显式值 + API 三断言）、删除取消 4/4（确认框出现、零 DELETE、节点保留）、确认删除 2/2（DELETE 200、列表消失）；收尾 0 节点、summary total=0）
 
 ## 5. 任务：进行中
 
-- 节点表单解析回显（P2，2026-12-15 开始）：后端 `applyCommonOptions` 补映射 workerThreads/eventLoops/bossThreads/soRcvBuf/soSndBuf/bufferSize；`ServerNodeView` 新增 `resolvedSetting` 只读回显解析值与显/隐来源；前端表单补可选字段与回显小节。验收：本模块编译 + 前端定向类型检查 + 共享 8848 浏览器真点（后端恢复后）。
-- 暂无（串口参数与枚举已完成，见 §4）
+- 暂无（节点表单解析回显与运行指标已完成，见 §4）
 
 ## 6. 任务：未完成
 
@@ -156,4 +156,4 @@
 - 关键类/入口：AcmeCertificateController、AcmeChallengeController、AgentArtifactController、AgentHostCollectProvider、ArthasController、DiscoveryFallbackController、HttpHostCollectProvider、LocalHostCollectProvider、OpenSshHostCollectProvider、PrometheusHostCollectProvider 等 12 项
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 19 个内部模块
 - 易踩坑：`resolveCredential` 未命中时不得静默回落其他认证方式，必须显式报错；地址前缀合并必须保留认证字段（`authType/agentSocket`）；三处旁路透传（SFTP/ACME）曾漏传 agent，改动连接层时须同步核对。服务管理纯规则只写在 `ServerNodeRules`：需要查库/查注册表的判定留在 `ServerManageServiceImpl` 实例方法，JUnit 不得为测纯逻辑构造完整服务，也不得在 impl 里留 `nodeMapper == null` 式空守卫。
-- 最近一次大任务结论：2026-12-15 SSH_AGENT 写路径补验完成——建身份/建主机/回读/删除归零全过（证据：`D:\ch\验收报告\07-平台能力\主机资产SSH认证\主机资产SSH认证.md` 第 4 节）
+- 最近一次大任务结论：2026-12-16 线程/缓冲解析回显与节点运行指标的 194 真链路验收完成——194 换入含 `resolvedSetting/runtimeMetrics` 的 common-server jar 后，API 建节点回读六项解析值全 `*Explicit=true`、runtimeMetrics 含 RPS/分位/连接数/uptime，删除后列表与汇总归零；浏览器分段（登录 4/4、表单创建 5/5、详情 9/9、删除取消 4/4、确认删除 2/2）全过。踩坑：194 的 lib 里 jar 常落在于源码提交之后（本轮替换前仍是 12-14 构建，接口无新字段），判断「功能是否上线」必须用真实请求验字段，不能只看源码或 SHA；换 jar 后须确认新 PID 创建时间晚于换包时间。
