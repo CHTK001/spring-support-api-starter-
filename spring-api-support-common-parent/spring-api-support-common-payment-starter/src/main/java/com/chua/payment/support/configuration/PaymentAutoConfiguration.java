@@ -1,6 +1,17 @@
 package com.chua.payment.support.configuration;
 
+import com.chua.payment.support.lock.PaymentIdempotentSupport;
+import com.chua.payment.support.mapper.MerchantMapper;
+import com.chua.payment.support.mapper.WalletAccountLogMapper;
+import com.chua.payment.support.mapper.WalletAccountMapper;
 import com.chua.payment.support.spi.UserOpenIdResolver;
+import com.chua.payment.support.wallet.MerchantWalletGate;
+import com.chua.payment.support.wallet.PaymentWalletIdempotency;
+import com.chua.payment.support.wallet.WalletMybatisStore;
+import com.chua.payment.wallet.WalletIdempotency;
+import com.chua.payment.wallet.WalletLedger;
+import com.chua.payment.wallet.WalletMerchantGate;
+import com.chua.payment.wallet.WalletStore;
 import com.chua.starter.common.support.serviceinfo.ServiceInfoContributor;
 import com.chua.starter.common.support.serviceinfo.ServiceInfoRegistry;
 import com.chua.starter.common.support.strategy.template.IdempotentTemplate;
@@ -11,6 +22,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * 支付模块自动配置类，注册默认支付 OpenId 解析器与服务信息登记。
@@ -62,5 +74,60 @@ public class PaymentAutoConfiguration {
         return registry -> {
             registry.registerFlag("payment", "支付", true, "支付模块");
         };
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(WalletStore.class)
+    /**
+     * 钱包存储实现：余额条件更新 + 流水同事务。
+     *
+     * @param walletAccountMapper    账户映射器
+     * @param walletAccountLogMapper 流水映射器
+     * @param transactionManager     事务管理器
+     * @return 钱包存储实现
+     */
+    public WalletStore walletStore(WalletAccountMapper walletAccountMapper,
+                                   WalletAccountLogMapper walletAccountLogMapper,
+                                   PlatformTransactionManager transactionManager) {
+        return new WalletMybatisStore(walletAccountMapper, walletAccountLogMapper, transactionManager);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(WalletMerchantGate.class)
+    /**
+     * 商户钱包闸门：读商户台账判断是否允许动账。
+     *
+     * @param merchantMapper 商户映射器
+     * @return 商户钱包闸门
+     */
+    public WalletMerchantGate walletMerchantGate(MerchantMapper merchantMapper) {
+        return new MerchantWalletGate(merchantMapper);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(WalletIdempotency.class)
+    /**
+     * 钱包幂等适配器：复用支付域幂等场景。
+     *
+     * @param idempotentSupport 支付域幂等门面
+     * @return 钱包幂等实现
+     */
+    public WalletIdempotency walletIdempotency(PaymentIdempotentSupport idempotentSupport) {
+        return new PaymentWalletIdempotency(idempotentSupport);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(WalletLedger.class)
+    /**
+     * 钱包动账内核：规则在 utils，存储/闸门/幂等由本模块提供。
+     *
+     * @param walletStore   钱包存储
+     * @param merchantGate  商户闸门
+     * @param walletIdempotency 幂等实现
+     * @return 动账内核
+     */
+    public WalletLedger walletLedger(WalletStore walletStore, WalletMerchantGate merchantGate,
+                                     WalletIdempotency walletIdempotency) {
+        return new WalletLedger(walletStore, merchantGate, walletIdempotency);
     }
 }

@@ -389,7 +389,7 @@ Spring 层扩展：自定义 `ReleaseAiCapability` Bean 替换默认实现（带
 
 | 功能 | 状态 | 依据 |
 |---|---|---|
-| 配置开关（本模块无类级总开关） | 支持 | 模块本身无 `@ConditionalOnProperty`（见 Q2）；`plugin.monitor.local-asset.enabled`（本机资产登记，matchIfMissing）、`monitor.acme.enabled`（ACME 三处，matchIfMissing）、`plugin.mcp.enabled`（MCP 资产工具，无 matchIfMissing + Servlet Web），详见下开关表 |
+| 配置开关（本模块无类级总开关） | 支持 | 模块本身无 `@ConditionalOnProperty`（见 Q2）；`plugin.monitor.local-asset.enabled`（本机资产登记，matchIfMissing）、`monitor.acme.enabled`（ACME 三处，matchIfMissing）、`plugin.mcp.enabled`（MCP 资产工具，matchIfMissing——2026-12-16 与 parent `McpAutoConfiguration` 口径统一），详见下开关表 |
 | HTTP 端点 | 支持 | `/ms/server/**` 服务器资产面 + `/v1/cert/**`（ACME）+ `/mcp`（开关开启时） |
 | SPI 提供（索引文件） | 支持 | 资产/包管理器/探测等 SPI 按接口 FQN 索引登记（见 §8） |
 | 模块文档 | 支持 | README.md + docs/MODULE.md（本矩阵） |
@@ -400,4 +400,4 @@ Spring 层扩展：自定义 `ReleaseAiCapability` Bean 替换默认实现（带
 |---|---|---|
 | `plugin.monitor.local-asset.enabled` | `@ConditionalOnProperty(prefix="plugin.monitor.local-asset", name="enabled", havingValue="true", matchIfMissing=true)`（`LocalHostAssetRegistrar`） | 开启（不配置即登记本机资产） |
 | `monitor.acme.enabled` | `@ConditionalOnProperty(prefix="monitor.acme", name="enabled", havingValue="true", matchIfMissing=true)`（`AcmeAutoConfiguration` 与 `AcmeCertificateRenewJob` 两处） | 开启（ACME 组件与续签任务装配） |
-| `plugin.mcp.enabled` | `@ConditionalOnProperty(prefix="plugin.mcp", name="enabled", havingValue="true")`（`ServerMcpAutoConfiguration`，无 matchIfMissing + Servlet Web） | 关闭（不暴露 `/mcp` 资产工具） |
+| `plugin.mcp.enabled` | `@ConditionalOnProperty(prefix="plugin.mcp", name="enabled", havingValue="true", matchIfMissing=true)`（`ServerMcpAutoConfiguration`，与 parent MCP 同口径；仍需 Servlet Web） | 开启（贡献资产工具）；显式 false 才关闭 |

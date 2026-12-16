@@ -31,6 +31,9 @@ import com.chua.payment.support.service.WalletAccountService;
 import com.chua.payment.support.service.WalletLimitService;
 import com.chua.payment.support.vo.WalletAccountPageVO;
 import com.chua.payment.support.vo.WalletAccountVO;
+import com.chua.payment.wallet.WalletAccountSnapshot;
+import com.chua.payment.wallet.WalletException;
+import com.chua.payment.wallet.WalletLedger;
 import com.chua.starter.common.support.strategy.template.IdempotentTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -103,6 +106,10 @@ public class WalletAccountServiceImpl implements WalletAccountService {
      * 支付订单映射器（统计券抵扣后被冻结的金额）
      */
     private final PaymentOrderMapper paymentOrderMapper;
+    /**
+     * 钱包动账内核（规则在 utils）：本批只切只读路径，写路径仍由本类执行
+     */
+    private final WalletLedger walletLedger;
 
     @Override
      /**
@@ -112,11 +119,19 @@ public class WalletAccountServiceImpl implements WalletAccountService {
       * @return 返回值
      */
     public WalletAccountVO getAccount(Long merchantId, Long userId) {
-        WalletAccount account = findAccount(merchantId, userId);
-        if (account == null) {
+        if (merchantId == null || userId == null) {
             throw new PaymentException("钱包账户不存在");
         }
-        return toVO(account);
+        // 只读路径已切到 utils 动账内核：异常类型不变，返回字段与既有 VO 一致。
+        WalletAccountSnapshot snapshot;
+        try {
+            snapshot = walletLedger.account(merchantId, userId);
+        } catch (WalletException e) {
+            throw new PaymentException(e.getMessage());
+        }
+        return new WalletAccountVO(snapshot.id(), snapshot.merchantId(), snapshot.userId(),
+                snapshot.availableBalance(), snapshot.frozenBalance(), snapshot.status(),
+                snapshot.createdAt(), snapshot.updatedAt());
     }
 
     @Override
