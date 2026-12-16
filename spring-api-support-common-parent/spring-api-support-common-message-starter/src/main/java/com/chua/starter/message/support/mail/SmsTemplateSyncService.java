@@ -22,14 +22,13 @@ import java.util.Map;
  *
  * <p>不绑定厂商：按账号 {@code vendor} 解析 {@link MessagePush} SPI，调用通用的
  * {@link MessagePush#listTemplates()}，把取回的模板按 {@code templateCode} 落到
- * 消息模板表（kind=SMS / EMAIL）。阿里 / 腾讯 / 百度等实现由宿主按需引入。</p>
+ * 消息模板表（kind=SMS / EMAIL）。短信统一由 {@code utils-support-sms-starter} 的
+ * {@code sms} 通道提供（sms4j）。</p>
  *
- * <p><b>能力边界</b>：各通道实现都查厂商云端。阿里云实现查
- * {@code QuerySmsTemplateList} 且只保留 {@code AUDIT_PASS} 审核通过的模板；
- * 腾讯云实现查 {@code DescribeSmsTemplateList}（v20210111）且只保留审核状态码为 0
- * （审核通过且已生效）的模板；百度云实现查 {@code /sms/v3/template} 且只保留
- * {@code READY}（审核通过，模板可用）的模板。云端没有模板时 {@code fetched} 为 0，
- * 即为真实空读数。界面据此区分提示。</p>
+ * <p><b>能力边界</b>：邮件实现查邮件服务端；sms4j 只做短信下发、不提供运营商模板枚举，
+ * 因此 {@code sms} 通道的 {@code listTemplates()} 恒为已登记项（当前为空），
+ * 短信模板同步的 {@code fetched} 为 0 属真实读数，模板由厂商控制台维护。
+ * 界面据此区分提示，不得把空读数渲染成「同步失败」。</p>
  *
  * <p>同一 code 已存在时更新名称与内容，保留原有默认 / 排序 / 启停设置。</p>
  *

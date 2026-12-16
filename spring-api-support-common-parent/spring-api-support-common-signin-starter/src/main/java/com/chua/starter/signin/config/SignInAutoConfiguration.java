@@ -47,11 +47,14 @@ public class SignInAutoConfiguration {
      * <p>provider / lockType 不写死——单机可用 object，分布式改 redis（需宿主装配 Redisson）；
      * 配了未注册的名称会在装配期报错并列出已注册名单。</p>
      *
+     * <p>返回类型是本模块自己的 {@link SignInIdempotentProperties}（父类是共享的配置载体），
+     * 避免与打卡模块的同类 Bean 在按类型注入时冲突。</p>
+     *
      * @return 幂等配置
      */
     @Bean
     @ConfigurationProperties(prefix = "plugin.signin.idempotent")
-    public IdempotentProperties signinIdempotentProperties() {
-        return new IdempotentProperties();
+    public SignInIdempotentProperties signinIdempotentProperties() {
+        return new SignInIdempotentProperties();
     }
 }

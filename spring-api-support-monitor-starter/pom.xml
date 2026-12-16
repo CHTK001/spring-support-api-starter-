@@ -69,6 +69,11 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-datalake-starter</artifactId>
         </dependency>
+        <!-- 低代码页面搭建：/v2/lowcode/** 管理端点与页面 schema 落库 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-lowcode-starter</artifactId>
+        </dependency>
         <!-- 隧道管理：部署环境选择端口映射能力 -->
         <dependency>
             <groupId>com.chua</groupId>

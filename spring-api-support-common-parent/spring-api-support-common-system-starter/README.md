@@ -207,7 +207,7 @@ plugin:
 | AbstractUserLoginService | META-INF/extensions SPI | 登录身份实现；已有 UserLoginService、TenantUserLoginService（StudentLoginService 属 UserInfoService SPI） |
 | UserInfoService | META-INF/extensions SPI（oauth-client 契约） | 10 个实现，按登录类型加载用户信息（含 Dingtalk/Gitee/Github/Google/企业微信/微信小程序/临时令牌） |
 | VerifyCodeChannel | META-INF/extensions SPI | 验证码通道；默认 EmailVerifyCodeChannel，可扩展短信等 |
-| MessagePush | META-INF/extensions SPI | 推送通道；AliyunSmsMessagePush、TencentSmsMessagePush、LogMessagePush |
+| MessagePush | META-INF/extensions SPI | 推送通道；`sms`（`utils-support-sms-starter`，厂商由 `sms.supplier` 决定）、`LogMessagePush` |
 | HotReloadRuntimeConsumer | Spring 事件 | 订阅 HotReloadChangedEvent 实现配置热更新（分发见 HotReloadChangedListener） |
 | ServiceInfoContributor | Spring Bean | 向服务信息面板登记端点与标志位 |
 | InnerInterceptor | MyBatis-Plus | 数据权限拦截器可按宿主替换 |

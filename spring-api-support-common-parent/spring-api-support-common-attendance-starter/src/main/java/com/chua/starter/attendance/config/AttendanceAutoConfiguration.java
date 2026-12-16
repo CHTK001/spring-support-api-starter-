@@ -38,11 +38,14 @@ public class AttendanceAutoConfiguration {
      *
      * <p>provider / lockType 不写死——单机 object、分布式 redis（需宿主装配 Redisson）。</p>
      *
+     * <p>返回类型是本模块自己的 {@link AttendanceIdempotentProperties}，与签到模块的同名载体
+     * 类型不同，避免按类型注入时出现两个候选。</p>
+     *
      * @return 幂等配置
      */
     @Bean
     @ConfigurationProperties(prefix = "plugin.attendance.idempotent")
-    public IdempotentProperties attendanceIdempotentProperties() {
-        return new IdempotentProperties();
+    public AttendanceIdempotentProperties attendanceIdempotentProperties() {
+        return new AttendanceIdempotentProperties();
     }
 }

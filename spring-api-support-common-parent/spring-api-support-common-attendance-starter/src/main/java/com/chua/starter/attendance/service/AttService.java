@@ -21,7 +21,7 @@ import com.chua.starter.attendance.model.AttRecord;
 import com.chua.starter.attendance.model.AttRule;
 import com.chua.starter.attendance.model.AttSchedule;
 import com.chua.starter.common.support.idempotent.IdempotentFlowSupport;
-import com.chua.starter.common.support.idempotent.IdempotentProperties;
+import com.chua.starter.attendance.config.AttendanceIdempotentProperties;
 import com.chua.starter.common.support.user.UserOption;
 import com.chua.starter.common.support.user.UserQuery;
 import lombok.RequiredArgsConstructor;
@@ -77,7 +77,7 @@ public class AttService {
     private final ObjectProvider<UserQuery> userQueryProvider;
 
     /** 幂等配置（plugin.attendance.idempotent：provider / lockType / ttl） */
-    private final IdempotentProperties idempotentProperties;
+    private final AttendanceIdempotentProperties idempotentProperties;
 
     /**
      * 装配幂等流：提供者与锁类型来自配置，按名取不到锁实现时严格失败（不静默降级）。

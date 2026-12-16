@@ -8060,5 +8060,24 @@
         "allPublicConstructors": true,
         "allDeclaredMethods": true,
         "allPublicMethods": true
+    },
+    {
+        "name": "org.apache.ibatis.type.EnumTypeHandler",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true,
+        "allDeclaredMethods": true,
+        "allPublicMethods": true
+    },
+    {
+        "name": "org.apache.ibatis.type.EnumOrdinalTypeHandler",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true,
+        "allDeclaredMethods": true,
+        "allPublicMethods": true
+    },
+    {
+        "name": "org.apache.ibatis.type.TypeHandler",
+        "allDeclaredMethods": true,
+        "allPublicMethods": true
     }
 ]

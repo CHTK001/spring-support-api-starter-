@@ -81,7 +81,7 @@ import java.util.Properties;
  * @see LoginCheck 登录检查服务
  */
 @Slf4j
-@Configuration
+@Configuration(proxyBeanMethods = false)
 @RequiredArgsConstructor
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @EnableConfigurationProperties({
@@ -120,8 +120,7 @@ public class EnableAuthServerConfiguration implements BeanDefinitionRegistryPost
     /**
      * 多协议 服务端 管理器(注入,启动 HTTP/KCP/r套接字/TCP 等认证服务器)
      */
-    @org.springframework.beans.factory.annotation.Autowired
-    private OauthProtocolServerManager oauthProtocolServerManager;
+    /** 多协议管理器改为运行时从上下文获取，避免与 @Bean 方法形成循环依赖 */
 
     /**
      * 创建多协议 服务端 管理器。
@@ -244,10 +243,8 @@ public class EnableAuthServerConfiguration implements BeanDefinitionRegistryPost
         registry.registerFlag("auth-server-aksk-check", "鉴权服务",
                 authServerProperties.isOpenCheckAkSk(), "AK/SK 密钥校验", null);
  // 启动多协议认证 服务端
-        OauthProtocolServerManager manager = oauthProtocolServerManager;
-        if (manager == null && applicationContext != null) {
-            manager = applicationContext.getBean(OauthProtocolServerManager.class);
-        }
+        OauthProtocolServerManager manager = applicationContext == null ? null
+                : applicationContext.getBeanProvider(OauthProtocolServerManager.class).getIfAvailable();
         if (manager != null) {
             manager.startAll();
         } else {

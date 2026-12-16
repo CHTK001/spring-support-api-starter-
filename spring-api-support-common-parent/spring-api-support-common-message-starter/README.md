@@ -273,9 +273,7 @@ pom 内依赖以实际 POM 为准，Swagger 注解通过 `spring-support-swagger
 | 渠道（SPI 扩展名） | 依赖 artifactId | SPI 实现类 |
 |---|---|---|
 | `email` | `utils-support-email-starter` | `com.chua.email.support.EmailPush` |
-| `alibaba-sms` | `utils-support-alibaba-starter` | `com.chua.alibaba.support.sms.AlibabaSmsMessagePush` |
-| `tencent-sms` | `utils-support-tencentcloud-starter` | `com.chua.tencentcloud.support.sms.TencentSmsMessagePush` |
-| `baidu-sms` | `utils-support-baidu-starter` | `com.chua.baidu.support.sms.BaiduSmsMessagePush` |
+| `sms`（含 `sms4j` 别名） | `utils-support-sms-starter` | `com.chua.sms.support.SmsMessagePush`（厂商由 `sms.supplier` 决定：alibaba / tencent / baidu / huawei 等） |
 | `dingding` | `utils-support-dingding-starter` | `com.chua.dingding.support.message.DingdingMessagePush` |
 | `feishu` | `utils-support-hunyuan-starter` | `com.chua.hunyuan.support.message.FeishuMessagePush` |
 | `wechat` | `utils-support-wechat-starter` | `com.chua.wechat.support.message.WechatMessagePush` |

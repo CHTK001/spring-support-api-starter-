@@ -316,6 +316,12 @@
                 <artifactId>spring-support-datalake-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
+            <!-- 低代码页面搭建（schema 存储/草稿发布/渲染取数）：monitor 宿主装配 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-lowcode-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-osgi-starter</artifactId>

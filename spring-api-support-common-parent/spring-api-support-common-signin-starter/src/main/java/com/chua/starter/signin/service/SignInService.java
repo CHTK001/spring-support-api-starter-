@@ -2,7 +2,7 @@ package com.chua.starter.signin.service;
 
 import com.chua.common.support.task.idempotent.IdempotentFlow;
 import com.chua.starter.common.support.idempotent.IdempotentFlowSupport;
-import com.chua.starter.common.support.idempotent.IdempotentProperties;
+import com.chua.starter.signin.config.SignInIdempotentProperties;
 import com.chua.starter.signin.dto.SignInDayDTO;
 import com.chua.starter.signin.dto.SignInPointDTO;
 import com.chua.starter.signin.dto.SignInResultDTO;
@@ -72,7 +72,7 @@ public class SignInService {
     private final SignInLevelService levelService;
 
     /** 幂等配置（plugin.signin.idempotent：provider / lockType / ttl） */
-    private final IdempotentProperties idempotentProperties;
+    private final SignInIdempotentProperties idempotentProperties;
 
     /**
      * 装配幂等流：提供者与锁类型来自配置，按名取不到锁实现时严格失败（不静默降级）。
