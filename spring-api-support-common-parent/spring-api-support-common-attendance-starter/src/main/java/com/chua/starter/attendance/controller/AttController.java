@@ -81,7 +81,7 @@ public class AttController {
     /** 保存打卡规则（管理员端）。 */
     @Operation(summary = "管理员：保存打卡规则")
     @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
-    @PutMapping("/rules/{id}")
+    @PutMapping({"/rules", "/rules/{id}"})
     public ReturnResult<AttRuleDTO> saveRule(@PathVariable(required = false) Long id,
                                              @RequestBody AttRuleSaveRequest request) {
         return ReturnResult.ok(attService.saveRule(id, request));

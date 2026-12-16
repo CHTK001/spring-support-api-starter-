@@ -15,6 +15,7 @@
 | --- | --- | --- |
 | 打卡规则（次数 2/4、时间窗、区域开关/半径、节假日跳过） | 支持 | `AttService.saveRule/listRules` 与 `/attendance/rules`；临时栈 API 已验规则列表与改窗保存 |
 | 用户打卡（窗口命中、区域距离、幂等去重） | 支持 | `POST /attendance/checkin/{userId}`；临时改窗双打同一 `recordId` 且 `alreadyCheckedIn=true`，窗口外明确拒绝 |
+| 幂等可配置（provider / 锁类型 / TTL） | 支持 | `plugin.attendance.idempotent.*` 经 `IdempotentFlowSupport` 装配（同签到口径）；跨实例由 `att_record(user_id,checkin_date,slot_no)` 唯一键兜底 |
 | 今日状态（应打/已打/窗口明细/状态原因/节假日跳过） | 支持 | `GET /attendance/today/{userId}` 返回 `windows/statusReason/holidayProviderAvailable/locationRequired/serverTime`（`AttWindowDTO`）；2026-12-15 194 复验窗口 1 已错过、窗口 2 未开始、`statusReason=REQUIRED` |
 | 按周排班生成（已有不覆盖） | 支持 | `POST /attendance/schedules/generate`；临时栈生成周一至周日 7 行（5 上班 + 2 休息）；按日期调整时校验无冲突行 |
 | 逐条调整排班（含请假预留字段） | 支持 | `PUT /attendance/schedules/{id}`；改日期时校验该用户当日无冲突排班；字段未做浏览器实测 |

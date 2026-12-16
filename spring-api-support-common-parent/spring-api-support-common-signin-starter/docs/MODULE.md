@@ -14,6 +14,7 @@
 | 功能 | 状态 | 依据 |
 | --- | --- | --- |
 | 每日签到、连续天数、积分发放、防重 | 支持 | `SignInService.signIn` + `SignInPointsService.calculatePoints`；后端编译通过，浏览器写入未实测 |
+| 幂等可配置（provider / 锁类型 / TTL） | 支持 | `plugin.signin.idempotent.{provider,lockType,lockWaitMs,strictLock,ttlSeconds}` 经 `IdempotentFlowSupport` 装配；装配期校验 SPI 名（未注册即报错并列出名单），`strictLock` 默认 true；跨实例由 `sign_in_record` 唯一键兜底 |
 | 月度日历与统计 | 支持 | `SignInService.getCalendar/getStats` 与 `/signin/calendar/{userId}`、`/signin/stats/{userId}` |
 | 经验等级换算（XP=累计积分） | 支持 | `SignInLevelService.getLevelState` 与 `/signin/level/{userId}`；含下一连续里程碑与预计天数 |
 | 等级配置与积分规则管理 | 支持 | `SignInLevelService.saveLevelConfig/updatePointsRule` 与 `/signin/level-config`、`/signin/points-rules` |
