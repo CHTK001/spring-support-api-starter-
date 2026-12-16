@@ -2,6 +2,7 @@ package com.chua.starter.signin.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.chua.starter.signin.dto.SignInRankDTO;
+import com.chua.starter.signin.dto.SignInUserSummaryRow;
 import com.chua.starter.signin.dto.UserSignInSummaryDTO;
 import com.chua.starter.signin.model.SignInRecord;
 import org.apache.ibatis.annotations.Mapper;
@@ -93,9 +94,9 @@ public interface SignInRecordMapper extends BaseMapper<SignInRecord> {
      *
      * @param offset 起始偏移量
      * @param limit  每页条数
-     * @return 用户签到汇总列表
+     * @return 仅含聚合列的投影行（名称与等级由服务层补齐）
      */
-    List<UserSignInSummaryDTO> selectUserSummaryPage(Long offset, Integer limit);
+    List<SignInUserSummaryRow> selectUserSummaryPage(Long offset, Integer limit);
 
     /**
      * 统计参与签到的用户总数（管理员端）。

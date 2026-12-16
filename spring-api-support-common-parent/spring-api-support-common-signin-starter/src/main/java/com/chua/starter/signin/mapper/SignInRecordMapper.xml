@@ -42,7 +42,7 @@
         SELECT COALESCE(SUM(points), 0) FROM sign_in_record WHERE user_id = #{userId}
     </select>
 
-    <select id="selectUserSummaryPage" resultType="com.chua.starter.signin.dto.UserSignInSummaryDTO">
+    <select id="selectUserSummaryPage" resultType="com.chua.starter.signin.dto.SignInUserSummaryRow">
         SELECT s.user_id AS userId,
                COUNT(*) AS signInDays,
                SUM(s.points) AS totalPoints,

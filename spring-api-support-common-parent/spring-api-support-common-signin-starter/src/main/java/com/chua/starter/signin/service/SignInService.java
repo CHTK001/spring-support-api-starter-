@@ -280,7 +280,21 @@ public class SignInService {
      */
     public List<UserSignInSummaryDTO> getUserSummaryPage(int page, int pageSize) {
         long offset = (long) (page - 1) * pageSize;
-        return recordMapper.selectUserSummaryPage(offset, pageSize);
+        return recordMapper.selectUserSummaryPage(offset, pageSize).stream()
+                // 聚合行 → 规范视图：名称/等级先留空，由 getEnrichedUserSummaryPage 补齐
+                .map(row -> new UserSignInSummaryDTO(
+                        row.userId(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        row.currentStreak(),
+                        row.maxStreak(),
+                        row.lastSignInDate(),
+                        row.signInDays(),
+                        row.totalPoints()))
+                .toList();
     }
 
     /**
