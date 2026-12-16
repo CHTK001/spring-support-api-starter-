@@ -75,6 +75,7 @@
 | 控制器 ApiChatController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/manage/api/ApiChatController.java；端点 /{conversationId}、/{conversationId}/approvals/check、/{conversationId}/artifacts 等 27 项 |
 | 控制器 ApiCompanionController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/manage/api/ApiCompanionController.java；端点 /api/companion、/companions、/companions/{companionId} 等 31 项 |
 | 其余控制器（共 141 个，超出展示上限） | 支持 | 扫描计数控制器 141 个，清单见关键类列表 |
+| 人脸多标签属性端点 `POST /v2/face/attributes/detail` | 支持 | `FaceController#attributeDetail` → `AiFaceServiceImpl#analyzeAttributeDetail` → `FaceClientManager#currentAttributeAnalyzer`；`attribute_model` 按模型能力分流（多标签/单标签），不支持时明确报错；ONNX 侧 cface 属性模型真推理 16/16，报告 `D:\ch\验收报告\01-AI控制台\cface三件套接入\` |
 
 ## 3. SPI 支持矩阵
 
@@ -223,6 +224,7 @@
 - ~~输入预测续写清洗修复~~（2026-12-15，证据：续写专用 `sanitizeContinuation` 整段压行、剥草稿回声、再取首个非空段，不再被整句 `sanitize` 第一行误杀；`[InputSuggest] 续写清洗分步` INFO 日志可区分 rawLen/afterEchoLen/cleaned，聚焦终验续写两例均非空）
 - ~~统一策略中心 AI 审查适配~~（2026-12-15，证据：`AiModerationPolicyModule` 已注册且 `moderations` 端点已接开关/模型读取（关闭时直回未命中、仍走原鉴权与模型范围）；与 common 策略中心经 `PolicyModule` 台账对接）
 - ~~联想下一步任务直连上游与输出预算修复~~（2026-12-16，证据：`SessionNextTaskService.refresh` 补 `request.setUsageSource("service")` 与 `setMaxTokens(1024)`——此前被 `maybeWrapAgent` 包成 Agent 调用，194 日志 `AgentChatClient 同步调用 Agent 失败: 输入为空`，任何模型都返回「模型没有给出可执行的下一步任务」；修复后 deepseek-free 三组种子均返回 3 条可执行建议，194 单类补丁部署（条目 1780 不变、类 SHA256 `730F25B8…7310`，备份 `.bak-nexttasktoken-20261215-220653`）；浏览器真实链路 19/23，面板可见/折叠/展开/重新联想/点选发送/关闭消失全部通过，报告 `D:\ch\验收报告\01-AI控制台\会话输入后续任务联想与草稿续写\`）
+- ~~人脸多标签属性端点接入（cface 三件套之一）~~（2026-12-16，证据：`mvn -o compile` EXIT=0（4 文件）；新增 `POST /v2/face/attributes/detail` 与 `FaceClientManager#currentAttributeAnalyzer/attributeCapability`，按 `attribute_model` 的模型能力分流，单标签模型走原 `/attributes` 不被静默降级；ONNX 真推理 16/16，报告 `D:\ch\验收报告\01-AI控制台\cface三件套接入\`。**前端属性面板与浏览器验收未做**，需部署含权重的后端后另行验收）
 
 ## 5. 任务：进行中
 
