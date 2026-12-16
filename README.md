@@ -113,7 +113,10 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 │   ├── spring-api-support-common-monitor-starter        # 核心层：监控、告警与指标采集
 │   ├── spring-api-support-common-account-starter        # 核心层：账号、渠道与凭据（AppKey / AK-SK）
 │   ├── spring-api-support-common-server-starter         # 核心层：服务器资产、运维与发布（含 MCP 工具适配）
-│   └── spring-api-support-common-ai-starter             # 核心层：完整 AI 业务与诊断端点
+│   ├── spring-api-support-common-ai-starter             # 核心层：完整 AI 业务与诊断端点
+│   ├── spring-api-support-common-attendance-starter     # 核心层：通用打卡考勤（打卡/补卡、规则、排班、统计）
+│   ├── spring-api-support-common-software-starter       # 核心层：软件资源维护（目录扫描、提供商 SPI、版本与更新事件）
+│   └── spring-api-support-common-colabbook-starter      # 核心层：ColabBook 门户（仅占位 POM，源码未入库）
 ├── spring-api-support-oauth-starter/                  # 应用层：OAuth 单点登录服务端
 ├── spring-api-support-system-starter/                 # 应用层：平台端
 ├── spring-api-support-monitor-starter/                # 应用层：服务器监控 / ACME 证书
@@ -121,6 +124,8 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 ├── spring-api-support-scheduler-starter/      # 应用层：采集调度载体
 └── spring-api-support-geo-starter/                    # 应用层：地理空间数据服务（:18171）
 ```
+
+应用层另有三个可部署壳：`spring-api-support-datalake-starter`（数据湖，:18196）、`spring-api-support-eduai-starter`（教育 AI 工作台，:19095）、`spring-api-support-payment-starter`（支付宿主，:19127），均只做装配与打包。
 
 ## 模块速查表
 
@@ -138,7 +143,6 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-common-entity-starter` | 基础层 | 统一实体定义，按业务域分包 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-entity-starter/README.md) |
 | `spring-api-support-common-service-starter` | 核心层 | 通用服务：字典、文件、设置、OAuth 认证支撑等 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-service-starter/README.md) |
 | `spring-api-support-common-system-starter` | 核心层 | 系统服务：用户、角色、菜单、部门与 `/v2/user/**` 登录体系 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-system-starter/README.md) |
-| `spring-support-oauth-third-starter` | 核心层 | 第三方登录（SSO）：Gitee / GitHub / Google / OIDC / 微信 / 11 个通用平台，绑定、解绑、已绑定登录、首次登录换票；本地账密与令牌经 `SsoLoginBridge` 委托宿主 | — | [📖 文档](../spring-support-parent-starter/spring-support-oauth-third-starter/README.md) |
 | `spring-api-support-common-tenant-starter` | 核心层 | 多租户：租户/服务/服务模块管理与租户数据同步 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-tenant-starter/README.md) |
 | `spring-api-support-common-signin-starter` | 核心层 | 通用签到：每日签到 + 连续天数 + 积分 + 签到成功事件（推送协议可配） | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-signin-starter/README.md) |
 | `spring-api-support-common-eduai-starter` | 核心层 | 教育 AI：题库、组卷、阅卷、知识库、错题与考试 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-eduai-starter/README.md) |
@@ -149,6 +153,14 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 | `spring-api-support-common-account-starter` | 核心层 | 账号与渠道：服务凭据（AppKey / AK-SK / 密钥库）、模型目录、信箱与发送日志 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-account-starter/README.md) |
 | `spring-api-support-common-server-starter` | 核心层 | 服务器资产与运维：主机、远程终端、ACME、发布与排期 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-server-starter/README.md) |
 | `spring-api-support-common-ai-starter` | 核心层 | 完整 AI 业务：对话、Agent、RAG、生成、模型网关与只读诊断 | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-ai-starter/README.md) |
+| `spring-api-support-common-attendance-starter` | 核心层 | 通用打卡考勤：打卡/补卡、考勤规则、排班生成与统计（与签到分表分业务） | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-attendance-starter/README.md) |
+| `spring-api-support-common-software-starter` | 核心层 | 软件资源维护：目录扫描、提供商 SPI、版本检查与下载任务、运行事件 SSE（UpdateProvider 服务端面） | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-software-starter/README.md) |
+| `spring-api-support-common-colabbook-starter` | 核心层 | ColabBook 门户（**仅占位 POM，源码未入库**） | — | [📖 文档](./spring-api-support-common-parent/spring-api-support-common-colabbook-starter/README.md) |
+| `spring-api-support-datalake-starter` | 应用层 | 数据湖部署壳：装配 `DatalakeServer` 与 `/v2/datalake/**`（`DatalakeApplication`） | 18196 | [📖 文档](./spring-api-support-datalake-starter/README.md) |
+| `spring-api-support-eduai-starter` | 应用层 | 教育 AI 工作台部署壳：题库/组卷/阅卷/知识库/错题/考试/采集（`EduAiApplication`） | 19095 | [📖 文档](./spring-api-support-eduai-starter/README.md) |
+| `spring-api-support-payment-starter` | 应用层 | 支付系统部署壳：启动类 + 鉴权装配 + 打包（`PaymentServerApplication`） | 19127 | [📖 文档](./spring-api-support-payment-starter/README.md) |
+
+> 第三方登录（SSO）的 `spring-support-oauth-third-starter` 位于 **parent 仓**，不属本仓 reactor；本表只列本仓模块。
 
 ## 依赖关系
 
