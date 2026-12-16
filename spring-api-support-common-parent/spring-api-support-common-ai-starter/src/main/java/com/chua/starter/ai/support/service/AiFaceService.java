@@ -318,6 +318,18 @@ public interface AiFaceService {
     String analyzeAttributes(byte[] imageData);
 
     /**
+     * 人脸属性分析（多标签，一次输出性别/年龄/表情/口罩/眼镜/帽子/胡子/肤色）。
+     *
+     * <p>与 {@link #analyzeAttributes(byte[])} 共用 {@code attribute_model} 配置，按模型能力分流：
+     * 配置的是多标签模型（如 cface attr）时走这里；否则抛"当前属性模型不支持多标签"，
+     * 由调用方改用单标签接口，**不把 8 个头压成 1 个标签冒充结果**。</p>
+     *
+     * @param imageData 人脸图像字节
+     * @return 属性键值对（键见 {@code FaceAttributeInfo#toMap()}）
+     */
+    java.util.Map<String, Object> analyzeAttributeDetail(byte[] imageData);
+
+    /**
      * 人脸表情识别（辅助能力）。
      *
      * @param imageData 图片字节

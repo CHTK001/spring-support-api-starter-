@@ -4,6 +4,7 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.common.support.vector.VectorCompareAlgorithm;
 import com.chua.common.support.vector.VectorStorage;
 import com.chua.common.support.vector.VectorStorageProvider;
+import com.chua.deeplearning.support.face.FaceAttributeAnalyzer;
 import com.chua.deeplearning.support.face.FaceDetector;
 import com.chua.deeplearning.support.face.FacePipeline;
 import com.chua.deeplearning.support.face.FaceQualityAssessor;
@@ -28,6 +29,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -371,6 +373,42 @@ public class FaceClientManager {
             }
         }
         return current;
+    }
+
+    /**
+     * 获取当前多标签属性分析器（懒加载，一次输出 8 个头）。
+     *
+     * <p>与 {@link #currentAttributeClassifier()} 共用同一个配置项 {@code attribute_model}，
+     * 但按"模型能力"分流：模型注册在多标签能力下时返回分析器，注册在单标签分类能力下时返回 null，
+     * 调用方据此回落到 {@code analyzeAttributes} 的单标签结果。**不做静默降级**——
+     * 把 8 个头砍成 1 个标签再声称"属性分析成功"会给出错误结论。</p>
+     *
+     * @return 多标签分析器；未配置或该模型不支持多标签时返回 null
+     */
+    public FaceAttributeAnalyzer currentAttributeAnalyzer() {
+        String model = settingReader.getStr(GROUP, "attribute_model");
+        if (StringUtils.isBlank(model)) {
+            return null;
+        }
+        List<String> multiLabel = FaceAttributeAnalyzer.listModels();
+        if (multiLabel == null || !multiLabel.contains(model)) {
+            return null;
+        }
+        return FaceAttributeAnalyzer.create(model);
+    }
+
+    /**
+     * 当前配置的属性模型支持的能力：{@code multi-label} 或 {@code single-label}。
+     *
+     * @return 能力标识；未配置属性模型时返回 null
+     */
+    public String attributeCapability() {
+        String model = settingReader.getStr(GROUP, "attribute_model");
+        if (StringUtils.isBlank(model)) {
+            return null;
+        }
+        List<String> multiLabel = FaceAttributeAnalyzer.listModels();
+        return multiLabel != null && multiLabel.contains(model) ? "multi-label" : "single-label";
     }
 
     /**
