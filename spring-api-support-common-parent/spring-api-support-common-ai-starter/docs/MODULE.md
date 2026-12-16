@@ -225,6 +225,7 @@
 - ~~统一策略中心 AI 审查适配~~（2026-12-15，证据：`AiModerationPolicyModule` 已注册且 `moderations` 端点已接开关/模型读取（关闭时直回未命中、仍走原鉴权与模型范围）；与 common 策略中心经 `PolicyModule` 台账对接）
 - ~~联想下一步任务直连上游与输出预算修复~~（2026-12-16，证据：`SessionNextTaskService.refresh` 补 `request.setUsageSource("service")` 与 `setMaxTokens(1024)`——此前被 `maybeWrapAgent` 包成 Agent 调用，194 日志 `AgentChatClient 同步调用 Agent 失败: 输入为空`，任何模型都返回「模型没有给出可执行的下一步任务」；修复后 deepseek-free 三组种子均返回 3 条可执行建议，194 单类补丁部署（条目 1780 不变、类 SHA256 `730F25B8…7310`，备份 `.bak-nexttasktoken-20261215-220653`）；浏览器真实链路 19/23，面板可见/折叠/展开/重新联想/点选发送/关闭消失全部通过，报告 `D:\ch\验收报告\01-AI控制台\会话输入后续任务联想与草稿续写\`）
 - ~~人脸多标签属性端点接入（cface 三件套之一）~~（2026-12-16，证据：`mvn -o compile` EXIT=0（4 文件）；新增 `POST /v2/face/attributes/detail` 与 `FaceClientManager#currentAttributeAnalyzer/attributeCapability`，按 `attribute_model` 的模型能力分流，单标签模型走原 `/attributes` 不被静默降级；ONNX 真推理 16/16，报告 `D:\ch\验收报告\01-AI控制台\cface三件套接入\`。**前端属性面板与浏览器验收未做**，需部署含权重的后端后另行验收）
+- ~~人脸向量库维度守卫（换特征模型不再静默毁索引）~~（2026-12-16，证据：`FaceClientManager.guardIndexDimension/writeIndexDimension`，建库后落 `<索引>.dim`（如 `512 jvector`），换维度抛可读异常（含前后维度与要清理的文件），存量索引缺标记只告警不拦；运行期探针 `IndexDimensionGuardProbe` **10/10**（全新放行/写标记/同维度放行/512→128 被拦且消息含两维度与路径/存量兼容/临时目录清理）；编译 EXIT=0）
 
 ## 5. 任务：进行中
 

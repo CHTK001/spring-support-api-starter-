@@ -740,8 +740,82 @@ public class FaceClientManager {
             log.warn("[Face] 人脸向量索引目录创建失败，索引可能无法落盘: {} -> {}",
                     indexPath.getParent(), ex.getMessage());
         }
+        guardIndexDimension(indexPath, dimension, name);
         config.put(JVectorVectorStorageProvider.KEY_INDEX_PATH, indexPath.toAbsolutePath().toString());
-        return VectorStorageProvider.createDynamic(name, dimension, compare, config);
+        VectorStorage storage = VectorStorageProvider.createDynamic(name, dimension, compare, config);
+        // 建库成功后落维度标记：下次换特征模型（如 512→128）时 guardIndexDimension 才有依据拦住
+        writeIndexDimension(indexPath, dimension, name);
+        return storage;
+    }
+
+    /**
+     * 维度守卫：同一份索引文件不允许换维度打开。
+     *
+     * <p><b>为什么必须拦：</b>jvector 只按「当前声明的维度」建图/读图，**不校验磁盘上那份索引
+     * 是多少维**。换特征模型（典型：512 维 arc-face → 128 维 cface）时若继续用同一个文件，
+     * 读到的是另一个维度的图，表现为 1:N 直接抛 search 失败或返回垃圾分数——而且重启后依旧，
+     * 排查时只看到「登记成功但搜不到人」。历史上维度 256→512 已经这样整条链路断过一次。</p>
+     *
+     * <p><b>做法：</b>建库时在索引旁落一个 {@code <索引>.dim} 记录「首次创建的维度」。
+     * 维度不一致就抛可读异常（谁在什么时候改的、改前改后各是多少、该清哪个文件），
+     * 而不是静默打开。索引已存在但没有标记文件（老数据）时只告警并继续——那是存量部署，
+     * 不能因为缺一个我们新加的标记文件就起不来。</p>
+     *
+     * @param indexPath 索引路径（不含扩展名）
+     * @param dimension 当前特征模型声明的维度
+     * @param provider  向量库实现名（写进标记文件，换实现也要重建）
+     */
+    static void guardIndexDimension(Path indexPath, int dimension, String provider) {
+        Path metaPath = Paths.get(indexPath.toAbsolutePath() + ".dim");
+        boolean indexExists = Files.exists(indexPath) || Files.exists(Paths.get(indexPath + ".vectors"));
+        if (!Files.exists(metaPath)) {
+            if (indexExists) {
+                log.warn("[Face] 人脸向量索引已存在但没有维度标记（{}）：按当前 {} 维打开。"
+                        + "若此前用的是别的维度，1:N 会直接失败，请清空该索引后重新登记", indexPath, dimension);
+            }
+            return;
+        }
+        try {
+            String text = Files.readString(metaPath, java.nio.charset.StandardCharsets.UTF_8).trim();
+            String[] parts = text.split("\\s+");
+            int previous = Integer.parseInt(parts[0]);
+            String previousProvider = parts.length > 1 ? parts[1] : "";
+            if (previous != dimension) {
+                throw new IllegalStateException("人脸向量库按 " + previous + " 维建立，当前特征模型声明 "
+                        + dimension + " 维。换维度会破坏既有索引：请先备份并删除 " + indexPath.toAbsolutePath()
+                        + " 与 " + indexPath.toAbsolutePath() + ".vectors（或把 feature_model 改回原模型）后重试");
+            }
+            if (!previousProvider.isEmpty() && !previousProvider.equalsIgnoreCase(provider)) {
+                log.warn("[Face] 人脸向量库实现由 {} 改为 {}：索引格式可能不兼容，建议清空索引后重建",
+                        previousProvider, provider);
+            }
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.warn("[Face] 人脸向量库维度标记读取失败（{}）：按当前 {} 维继续 -> {}",
+                    metaPath, dimension, ex.getMessage());
+        }
+    }
+
+    /**
+     * 首次建库后落维度标记（已存在则不覆盖）。
+     *
+     * @param indexPath 索引路径（不含扩展名）
+     * @param dimension 当前维度
+     * @param provider  向量库实现名
+     */
+    static void writeIndexDimension(Path indexPath, int dimension, String provider) {
+        Path metaPath = Paths.get(indexPath.toAbsolutePath() + ".dim");
+        if (Files.exists(metaPath)) {
+            return;
+        }
+        try {
+            Files.writeString(metaPath, dimension + " " + provider + System.lineSeparator(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception ex) {
+            log.warn("[Face] 人脸向量库维度标记写入失败（{}）-> {}；下次换模型时无法拦截维度不一致",
+                    metaPath, ex.getMessage());
+        }
     }
 
     /**
