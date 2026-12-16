@@ -38,10 +38,11 @@
 - ~~前端签到三态、积分明细、日历翻月与管理页逐条保存~~（2026-12-14，证据：定向 `vue-tsc` 签到文件无新增错误；浏览器链路未实测）
 - ~~积分流水分页端点与下一里程碑快照~~（2026-12-14，证据：`SignInPointsService.pagePointsRecords` + `/signin/points-page/{userId}`；`SignInLevelDTO.nextStreak*`；后端编译 EXIT=0）
 - ~~配置审计分页、排行榜本人排名、日历/统计聚合与事件提交后发布~~（2026-12-15，证据：`GET /signin/config-audit/page` 194 只读复验 `records=2,total=2`；`getRank` 本人补行；日历 `selectByUserIdAndMonth` 一次查全月；统计 `selectTotalDaysByUserId`；`SignInSuccessEvent` 改 `afterCommit`；`mvn -o package` 两模块 EXIT=0，新 jar 已发布 194 并直连复验通过）
+- ~~签到幂等迁到 `IdempotentFlow` 门户~~（2026-12-16，证据：`SignInService.signIn` 改为 `IdempotentFlow.of("signin").ttl(10m).provider("lock").execute(userId:date, () -> doSignIn(...))`，重复/处理中返回 null 后回读库内记录；跨实例由 `sign_in_record(user_id, sign_date)` 唯一键兜底（`DuplicateKeyException` 回读）；删除 `IdempotentTemplate`/`LockTemplate` 与 `SignInAutoConfiguration` 兜底 Bean，并删除零引用依赖 `spring-support-redis-starter`；`mvn -o -q compile` EXIT=0）
 
 ## 5. 任务：进行中
 
-- 浏览器登录后真点复验（2026-12-14 开始，2026-12-15 续）：194 增强版已发布并直连复验（审计分页/等级/统计/排行榜均 200）；CDP 9222 无监听且规则禁止私自启动浏览器，登录拼图在 Obscura 下仍跑不动，登录后真点签到/流水/审计抽屉仍待 9222 可用时复验。
+- 浏览器登录后真点复验（2026-12-16 结论）：194 增强版已发布并直连复验（审计分页/等级/统计/排行榜均 200）；签到页已在 vite dev 下真实渲染一次（六个 `/signin/**` 请求 + 统计卡截图），其余控件真点被 Obscura `blob:` wasm Worker 失败挡住，生产产物路径同样失败；探针 `temp/signin-194-accept/browser-accept2.cjs` 就绪。
 
 ## 6. 任务：未完成
 
@@ -55,5 +56,5 @@
 
 - 关键类/入口：`SignInController`（`/signin/**`）、`SignInService`（签到主链路）、`SignInLevelService`（等级换算与配置）、`SignInPointsService`（积分计算与流水分页）；入口为 `SignInAutoConfiguration`。
 - 当前有效口径：XP=累计签到积分，不另建经验流水；等级规则与 XP 开关归签到模块；连续奖励仅在连续天数恰好等于 3/7/30 时发放。
-- 易踩坑：`UserSignInSummaryDTO` 只能用规范构造器（记录映射禁止重载），汇总名称不得直查用户表；等级配置保存为全量替换，先删后插须在同一事务；事件必须提交后发布（回滚时推送会与库内状态不一致）；日历逐日单查会被放大为 N+1，必须一次查全月再映射。
+- 易踩坑：`UserSignInSummaryDTO` 只能用规范构造器（记录映射禁止重载），汇总名称不得直查用户表；等级配置保存为全量替换，先删后插须在同一事务；事件必须提交后发布（回滚时推送会与库内状态不一致）；日历逐日单查会被放大为 N+1，必须一次查全月再映射。**幂等只有一套**：`IdempotentFlow` 门户（`provider("lock")` 单实例串行）+ 数据库唯一键兜底，不要再引入 `IdempotentTemplate` 或第二套 Redis 锁；`execute` 返回 null 表示重复/处理中，必须回读库内记录而不是直接报错。
 - 最近一次大任务结论：后端等级闭环、积分流水分页、配置审计写入与分页、菜单国际化已源码补齐并通过编译；194 已再次发布增强版（签到 jar `6713C78A...578928`）并直连复验（登录、等级/统计/规则/审计分页/负值 400 均通）；视觉已收敛到 koi 令牌（签到包硬色 grep 为 0）；浏览器登录拼图底图仍未完成，登录后真点仍为未实测。

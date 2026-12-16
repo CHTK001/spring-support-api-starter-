@@ -1,7 +1,6 @@
 package com.chua.starter.signin.service;
 
-import com.chua.starter.common.support.strategy.template.IdempotentTemplate;
-import com.chua.starter.redis.support.template.LockTemplate;
+import com.chua.common.support.task.idempotent.IdempotentFlow;
 import com.chua.starter.signin.dto.SignInDayDTO;
 import com.chua.starter.signin.dto.SignInPointDTO;
 import com.chua.starter.signin.dto.SignInResultDTO;
@@ -13,6 +12,7 @@ import com.chua.starter.signin.model.SignInRecord;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -29,7 +29,8 @@ import java.util.stream.Collectors;
  * 签到核心服务
  *
  * <p>提供每日签到、防抖、连续天数计算、积分发放等完整签到业务逻辑。
- * 防抖机制使用 Redis 分布式锁 + 数据库唯一索引双层保障。</p>
+ * 幂等使用 utils-common 的 {@code IdempotentFlow} 门户（provider=lock 单实例串行），
+ * 跨实例并发由 {@code sign_in_record(user_id, sign_date)} 唯一索引兜底。</p>
  *
  * <p>签到成功后发布 {@link SignInSuccessEvent}，供推送、消息、积分等消费方按需订阅；
  * 本模块不内置成就或其它业务判定。</p>
@@ -42,20 +43,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SignInService {
 
-    /**
-     * 分布式锁 键 前缀，格式：锁:signin:{用户id}:{日期}
-     */
-    private static final String LOCK_KEY_PREFIX = "signin:lock:";
+    /** 幂等场景名（与业务解耦，真正的键由 userId + 日期组成） */
+    private static final String SCENE_SIGNIN = "signin";
 
-    /**
-     * 防抖锁等待时间（毫秒），0 表示非阻塞，获取不到立即返回失败
-     */
-    private static final long LOCK_WAIT_MILLIS = 0L;
-
-    /**
-     * 防抖锁持有时间（秒），防止锁未释放导致死锁
-     */
-    private static final long LOCK_LEASE_SECONDS = 10L;
+    /** 幂等记录有效期：覆盖跨日重试窗口，过期后由数据库已签到判定兜底 */
+    private static final Duration SIGNIN_IDEMPOTENT_TTL = Duration.ofMinutes(10);
 
     /**
      * 签到记录 映射器
@@ -68,11 +60,6 @@ public class SignInService {
     private final SignInPointsService pointsService;
 
     /**
-     * 分布式锁模板（Redis Redisson 实现，由 spring-support-redis-starter 自动装配）
-     */
-    private final LockTemplate lockTemplate;
-
-    /**
      * 事件发布器，用于发布签到成功事件
      */
     private final ApplicationEventPublisher eventPublisher;
@@ -81,11 +68,6 @@ public class SignInService {
      * 经验等级服务（管理员汇总的名称/等级补齐）
      */
     private final SignInLevelService levelService;
-
-    /**
-     * 幂等模板（common-starter）：同一用户同一天签到请求只执行一次
-     */
-    private final IdempotentTemplate idempotentTemplate;
 
     /**
      * 用户签到操作。
@@ -107,65 +89,36 @@ public class SignInService {
     @Transactional(rollbackFor = Exception.class)
     public SignInResultDTO signIn(Long userId) {
         LocalDate today = LocalDate.now();
-        String lockKey = LOCK_KEY_PREFIX + userId + ":" + today;
-        String idempotentKey = "signin:" + userId + ":" + today;
 
-        // 幂等：同一用户同一天重复提交（含网络重试）只允许执行一次写入。
-        // 幂等模板先占位，重复请求直接回今日已签到结果，不重复发积分。
-        boolean acquired = idempotentTemplate.tryAcquire(idempotentKey, 10, java.util.concurrent.TimeUnit.SECONDS);
-        if (!acquired) {
-            SignInRecord existing = recordMapper.selectByUserIdAndDate(userId, today);
-            if (existing != null) {
-                return new SignInResultDTO(
-                        false,
-                        true,
-                        "今日已签到",
-                        existing.getPoints(),
-                        existing.getStreak(),
-                        recordMapper.selectTotalPointsByUserId(userId),
-                        recordMapper.selectByUserIdOrderByDateDesc(userId).size(),
-                        null
-                );
-            }
-            return new SignInResultDTO(false, true, "请勿重复签到", null, null, null, null, null);
-        }
-        boolean success = false;
-        try {
-        // 并发串行：同一用户同一天的并发请求经分布式锁串行，避免同时读到“未签到”。
-        boolean locked = lockTemplate.tryLock(lockKey, Duration.ofMillis(LOCK_WAIT_MILLIS),
-                Duration.ofSeconds(LOCK_LEASE_SECONDS), () -> {});
-        if (!locked) {
-            idempotentTemplate.release(idempotentKey);
-            SignInResultDTO result = new SignInResultDTO(
-                    false,
-                    true,
-                    "请勿重复签到",
-                    null,
-                    null,
-                    null,
-                    null,
-                    null
-            );
+        // 幂等门户：同一用户同一天只允许执行一次写入（含网络重试）。
+        // 抢占失败（重复 / 处理中）返回 null，由下方回读库内状态作为幂等响应；
+        // provider=lock 负责单实例内串行，跨实例并发由 sign_in_record(user_id, sign_date) 唯一键兜底。
+        SignInResultDTO result = IdempotentFlow.of(SCENE_SIGNIN)
+                .ttl(SIGNIN_IDEMPOTENT_TTL)
+                .provider("lock")
+                .execute(userId + ":" + today, () -> doSignIn(userId, today));
+        if (result != null) {
             return result;
         }
+        SignInRecord existing = recordMapper.selectByUserIdAndDate(userId, today);
+        return existing != null
+                ? alreadySigned(userId, existing)
+                : new SignInResultDTO(false, true, "请勿重复签到", null, null, null, null, null);
+    }
 
+    /**
+     * 真实签到写入（幂等门户内的唯一执行体）。
+     *
+     * @param userId 用户标识
+     * @param today  签到日期
+     * @return 签到结果
+     */
+    private SignInResultDTO doSignIn(Long userId, LocalDate today) {
         try {
-            // 校验今日是否已签到
+            // 校验今日是否已签到（门户只挡并发，历史重复仍以库为准）
             SignInRecord existing = recordMapper.selectByUserIdAndDate(userId, today);
             if (existing != null) {
-                SignInResultDTO result = new SignInResultDTO(
-                        false,
-                        true,
-                        "今日已签到",
-                        existing.getPoints(),
-                        existing.getStreak(),
-                        recordMapper.selectTotalPointsByUserId(userId),
-                        recordMapper.selectByUserIdOrderByDateDesc(userId).size(),
-                        null
-                );
-                success = false;
-                idempotentTemplate.complete(idempotentKey, false);
-                return result;
+                return alreadySigned(userId, existing);
             }
 
             // 查询昨日签到记录，计算连续天数
@@ -227,23 +180,37 @@ public class SignInService {
             }
 
             log.info("用户 {} 签到成功，连续 {} 天，获得 {} 积分", userId, streak, todayPoints);
-            success = true;
-            idempotentTemplate.complete(idempotentKey, true);
             return result;
-
-        } catch (Exception e) {
-            log.error("签到失败: userId={}, error={}", userId, e.getMessage(), e);
-            idempotentTemplate.release(idempotentKey);
-            throw new RuntimeException("签到失败: " + e.getMessage(), e);
-        } finally {
-            lockTemplate.release(lockKey);
-        }
-        } catch (RuntimeException e) {
-            if (!success) {
-                idempotentTemplate.release(idempotentKey);
+        } catch (DuplicateKeyException e) {
+            // 跨实例并发：唯一键兜底命中，回读已存在记录作为幂等响应
+            SignInRecord duplicated = recordMapper.selectByUserIdAndDate(userId, today);
+            if (duplicated != null) {
+                return alreadySigned(userId, duplicated);
             }
             throw e;
+        } catch (Exception e) {
+            log.error("签到失败: userId={}, error={}", userId, e.getMessage(), e);
+            throw new RuntimeException("签到失败: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * 已签到幂等响应：积分与累计数据按库内现状回填，不重复发分。
+     *
+     * @param userId   用户标识
+     * @param existing 已存在的签到记录
+     * @return 幂等结果
+     */
+    private SignInResultDTO alreadySigned(Long userId, SignInRecord existing) {
+        return new SignInResultDTO(
+                false,
+                true,
+                "今日已签到",
+                existing.getPoints(),
+                existing.getStreak(),
+                recordMapper.selectTotalPointsByUserId(userId),
+                recordMapper.selectByUserIdOrderByDateDesc(userId).size(),
+                null);
     }
 
     /**

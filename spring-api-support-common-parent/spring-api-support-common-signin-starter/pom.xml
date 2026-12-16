@@ -20,11 +20,6 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-mybatis-starter</artifactId>
     </dependency>
-    <!-- Redis 分布式锁：签到防抖使用 LockTemplate（Redisson 实现） -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>spring-support-redis-starter</artifactId>
-    </dependency>
     <!-- Socket 会话契约：签到推送只用 SocketSessionTemplate 接口，实现由部署壳选择 -->
     <dependency>
       <groupId>com.chua</groupId>

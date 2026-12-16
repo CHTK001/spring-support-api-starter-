@@ -65,6 +65,8 @@ public class AccountPaymentQueryServiceImpl implements AccountPaymentQueryServic
         * 订单商品明细映射器
         */
     private final OrderItemMapper orderItemMapper;
+    /** 支付通道桥接：按 utils 支付 SPI 目录判定订单支付方式是否已实现。 */
+    private final com.chua.payment.support.channel.bridge.PaymentChannelBridge paymentChannelBridge;
 
     @Override
     public Page<OrderVO> listOrdersByUser(UserOrderQueryRequest request) {
@@ -213,7 +215,22 @@ public class AccountPaymentQueryServiceImpl implements AccountPaymentQueryServic
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
                 items.stream().map(this::toItemVO).toList(),
-                buildChannelPayload(order));
+                buildChannelPayload(order),
+                supportsChannel(order.getChannelType(), order.getChannelSubType()),
+                supportsChannel(order.getChannelType(), order.getChannelSubType())
+                        ? OrderVO.SUPPORT_LABEL_IMPLEMENTED : OrderVO.SUPPORT_LABEL_UNIMPLEMENTED);
+    }
+
+    /** 该订单支付方式当前版本是否已实现（SPI 缺失时按未实现处理，不抛异常打断查询）。 */
+    private boolean supportsChannel(String channelType, String channelSubType) {
+        if (channelType == null || channelType.isBlank()) {
+            return false;
+        }
+        try {
+            return paymentChannelBridge.supports(channelType, channelSubType);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /**

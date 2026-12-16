@@ -316,6 +316,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 businessOrderNo);
 
         if (payableAmount.signum() > 0) {
+            requireChannelImplemented(order.getChannelType(), order.getChannelSubType());
             com.chua.payment.spi.result.OrderCreateResult createResult = paymentChannelBridge.createOrder(channel, createRequest);
             if (!createResult.success()) {
                 throw new PaymentException("订单创建失败: " + createResult.message());
@@ -478,6 +479,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 dto != null ? dto.userAgent() : null,
                 order.getBusinessOrderNo());
 
+        requireChannelImplemented(order.getChannelType(), order.getChannelSubType());
         PaymentResult result = paymentChannelBridge.pay(channel, request);
         PaymentOrder latest = requireOrder(id);
         if (StringUtils.hasText(result.tradeNo())) {
@@ -2140,7 +2142,42 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
                 toItemVOs(order.getId(), items),
-                null);
+                null,
+                supportsChannel(order.getChannelType(), order.getChannelSubType()),
+                supportLabelOf(order.getChannelType(), order.getChannelSubType()));
+    }
+
+    /** 该订单支付方式当前版本是否已实现（按 utils 支付 SPI 目录判定）。 */
+    private boolean supportsChannel(String channelType, String channelSubType) {
+        if (!StringUtils.hasText(channelType)) {
+            return false;
+        }
+        try {
+            return paymentChannelBridge.supports(channelType, channelSubType);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** 渠道能力标签文案：已实现 / 暂未实现。 */
+    private String supportLabelOf(String channelType, String channelSubType) {
+        return supportsChannel(channelType, channelSubType)
+                ? OrderVO.SUPPORT_LABEL_IMPLEMENTED : OrderVO.SUPPORT_LABEL_UNIMPLEMENTED;
+    }
+
+    /**
+     * 未实现的支付方式直接拒绝建单/支付，给可读原因（不落到渠道层抛「暂不支持」的弱语义）。
+     *
+     * @param channelType 渠道类型
+     * @param channelSubType 渠道子类型
+     */
+    private void requireChannelImplemented(String channelType, String channelSubType) {
+        if (supportsChannel(channelType, channelSubType)) {
+            return;
+        }
+        throw new PaymentException("该支付方式当前版本暂未实现: " + channelType
+                + (StringUtils.hasText(channelSubType) ? "/" + channelSubType : "")
+                + "，请更换支付方式或等待后续版本");
     }
 
     /**
@@ -2159,7 +2196,8 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                 base.notifyUrl(), base.returnUrl(), base.expireTime(), base.payTime(),
                 base.completeTime(), base.refundTime(), base.thirdPartyOrderNo(), base.remark(),
                 base.deleted(), base.createdAt(), base.updatedAt(), base.items(),
-                buildChannelPayload(order));
+                buildChannelPayload(order),
+                base.channelImplemented(), base.channelSupportLabel());
     }
 
     /**

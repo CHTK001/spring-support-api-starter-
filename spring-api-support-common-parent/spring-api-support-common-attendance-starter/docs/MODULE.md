@@ -35,11 +35,12 @@
 - ~~考勤前端页（用户打卡 + 管理规则/排班/统计）与宿主接线~~（2026-12-14，证据：`@pages/attendance` 路由/菜单 + system 壳展开 + vite/tsconfig 别名；定向 `vue-tsc` 考勤文件无新增错误）
 - ~~P3C 逐文件深度审查修复 AttService 单语句大括号缺失~~（2026-12-14，证据：`updateSchedule` 5 处条件赋值与 `matchSlot` 1 处跳过循环共 6 处已补大括号，旧扫描命中清零；见全仓 P3C 报告五次增量）
 - ~~今日窗口明细/状态原因、统计分页与排班日期冲突校验~~（2026-12-15，证据：`AttWindowDTO`/`AttStatsPageDTO` 新增；`GET /attendance/today/2` 194 复验含 `windows/statusReason/serverTime`；`GET /attendance/stats?page&pageSize` 返回分页信封；`mvn -o package` EXIT=0，新 jar 已发布 194）
+- ~~打卡幂等迁到 `IdempotentFlow` 门户~~（2026-12-16，证据：`AttService.checkin` 改为 `IdempotentFlow.of("attendance").ttl(10m).provider("lock").execute(userId:date:slot, () -> doCheckin(...))`，重复/处理中返回 null 后回读记录；跨实例由 `att_record(user_id, checkin_date, slot_no)` 唯一键兜底（`DuplicateKeyException` 回读）；删除 `IdempotentTemplate` 依赖与 `AttendanceAutoConfiguration` 兜底 Bean；两模块 `mvn -o -q compile` EXIT=0）
 - ~~README 从无到有补齐（公共模块口径：打卡/规则/排班/统计端点、装配与鉴权边界）~~（2026-12-15，证据：新建 README.md 与本模块矩阵同步，BOM=False/FFFD=False）
 
 ## 5. 任务：进行中
 
-- 浏览器登录后真点复验（2026-12-14 开始，2026-12-15 续）：194 增强版已发布并直连复验（今日窗口/规则/统计分页均 200）；CDP 9222 无监听且规则禁止私自启动浏览器，打卡前端真点仍待 9222 可用时复验。
+- 浏览器登录后真点复验（2026-12-16 结论）：194 增强版已发布并直连复验（今日窗口/规则/统计分页均 200）；打卡前端真点被 Obscura `blob:` wasm Worker 失败挡住（vite dev 与生产产物两路径均失败），探针 `temp/signin-194-accept/browser-accept2.cjs` 与起停脚本已就绪。
 
 ## 6. 任务：未完成
 
@@ -50,5 +51,5 @@
 
 - 关键类/入口：`AttController`（`/attendance/**`）、`AttService`（规则校验、窗口命中、幂等打卡、按周排班、当日兜底、统计）；入口为 `AttendanceAutoConfiguration`。
 - 当前有效口径：次数只允许 2/4；幂等键 `att:{userId}:{date}:{slot}` 只防当前进程窗口内重复，唯一键 `(user_id, checkin_date, slot_no)` 兜底；节假日跳过开启时休息日生成 `isWorkday=0` 排班且不要求打卡。
-- 易踩坑：`IdempotentTemplate` 在 `strategy.template` 包，common 配置只扫 `support.service`，宿主未扫到时必须补 Bean；打卡时间窗按服务端 `LocalDateTime.now()` 命中，前端不得自算窗口；今日窗口状态由服务端按当前时间逐窗计算（`DONE/OPEN/UPCOMING/MISSED`），前端只展示。
+- 易踩坑：`IdempotentTemplate` 在 `strategy.template` 包，common 配置只扫 `support.service`，宿主未扫到时必须补 Bean；打卡时间窗按服务端 `LocalDateTime.now()` 命中，前端不得自算窗口；今日窗口状态由服务端按当前时间逐窗计算（`DONE/OPEN/UPCOMING/MISSED`），前端只展示。**幂等已改为 `IdempotentFlow` 门户**（`provider("lock")` 单实例串行 + `att_record` 唯一键兜底），不再需要 `IdempotentTemplate` 兜底 Bean；`execute` 返回 null 表示重复/处理中，必须回读记录。
 - 最近一次大任务结论：后端与前端源码均已落地并通过编译/定向类型检查；194 已再次发布增强版（考勤 jar `00ABF37A...F85686F`）并直连复验（今日窗口明细、规则、统计分页均通）；浏览器打卡链路因 9222 无监听仍为未实测。

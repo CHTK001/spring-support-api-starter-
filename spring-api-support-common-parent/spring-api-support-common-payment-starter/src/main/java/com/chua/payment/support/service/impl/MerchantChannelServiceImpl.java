@@ -421,7 +421,9 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
                 "完成微信支付商户号、AppID 绑定与小程序收款接入。",
                 List.of("营业执照", "法人身份证", "结算账户", "小程序 AppID", "支付回调地址"),
                 List.of("申请微信支付商户号", "在商户平台绑定小程序 AppID", "配置 APIv3 密钥和证书", "配置支付回调地址", "在系统内录入配置"),
-                List.of("小程序支付要求前端具备 openId 获取链路", "商户号和 AppID 必须绑定")));
+                List.of("小程序支付要求前端具备 openId 获取链路",
+                        "商户号和 AppID 必须绑定",
+                        "小程序端调起接口需配套小程序 SDK，后续版本提供；当前仅支持服务端下单")));
         list.add(guide(
             "WECHAT", "JSAPI", "微信 JSAPI 支付开通", "微信支付", "https://pay.wechatpay.cn/",
             "https://pay.wechatpay.cn/doc/v3/merchant/4012791877", null,
@@ -810,6 +812,8 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
                                        List<String> requiredMaterials,
                                        List<String> steps,
                                        List<String> tips) {
+        // 能力标签按 utils 支付 SPI 目录实时判定：能解析到实现即「已实现」，否则「暂未实现」。
+        boolean implemented = paymentChannelBridge.supports(channelType, channelSubType);
         PaymentMethodGuideVO vo = new PaymentMethodGuideVO(
                 channelType,
                 channelSubType,
@@ -821,7 +825,11 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
                 summary,
                 requiredMaterials,
                 steps,
-                tips);
+                tips,
+                implemented,
+                implemented ? PaymentMethodGuideVO.SUPPORT_LABEL_IMPLEMENTED
+                        : PaymentMethodGuideVO.SUPPORT_LABEL_UNIMPLEMENTED,
+                PaymentMethodGuideVO.ACCEPTANCE_LABEL_UNMEASURED);
         return vo;
     }
 

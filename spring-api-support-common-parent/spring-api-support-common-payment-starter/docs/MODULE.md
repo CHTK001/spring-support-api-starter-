@@ -48,6 +48,9 @@
 
 ## 4. 任务：已完成
 
+- ~~支付 SPI 下沉 utils 并改为桥接消费（本模块删除原契约与 10 个渠道实现）~~（2026-12-15~16，证据：旧包名 grep = 0；`mvn -o compile` EXIT=0；19127 整批 26 jar 发版 SHA 双端核对 `SHA_BAD=0`、health 200；SPI 探针 16/16 与 7/7 实现可加载）
+- ~~开通渠道目录与订单增加能力标签（按 SPI 实时判定已实现，资金状态单独标注）~~（2026-12-16，证据：`PaymentMethodGuideVO` 增 `implemented/supportLabel/acceptanceLabel`，`OrderVO` 增 `channelImplemented/channelSupportLabel`；部署 jar javap 可见新字段；前端 dist 的 `MerchantChannelsView-*` 含「暂未实现」「资金未实测」、`PaymentOrdersView-*` 含「暂未实现，不能发起支付」）
+- ~~订单侧联动能力：未实现渠道拒绝建单与发起支付~~（2026-12-16，证据：`requireChannelImplemented` 在 `createOrder` 预下单前与 `payOrder` 发起前生效，文案「该支付方式当前版本暂未实现」，不再落到渠道层弱语义）
 - ~~codec 旧名切换（PaymentCipherService 的 `AesCipher`→`AesSymmetricCipher`）~~（2026-12-14，证据：spring-api-support-common-payment-starter mvn -o compile EXIT=0；多密钥兼容解密顺序不变）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~会员套餐/用户会员/开通订单域与商品折扣试算~~（2026-12-14，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar（SHA `174EF71C…C540C`，旧 jar 备份 `payment-common-20261214-195039.jar`）并回读 `/member/plan/page` 200；浏览器验收 `prod-member-preview.json` 18/18，截图 `MB-*`。重复购买开关关闭拒绝、开启续期叠加（到期 `2027-01-13→2027-02-12`）、时间轮到期与启动扫描兜底均有代码与链路证据；验收数据已按精确单号 `MO1,MO2`/套餐名清理回零）
@@ -60,16 +63,16 @@
 
 ## 5. 任务：进行中
 
-- 会员多行折扣试算端点暴露（2026-12-15 开始）：`MemberController` 新增逐行试算（复用 `previewDiscountLines` 唯一口径），供前端会员页多行试算与第十二轮下单口径对账；完成后以增量编译 + 部署 19127 回读证据回写 §4/§6/§7
 - 暂无
 
 ## 6. 任务：未完成
 
 - 生产渠道真实资金未验收（原因：无生产凭据；前置：生产渠道凭据到位）
+- 小程序端调起接口未提供（原因：需要小程序 SDK，后续版本给；当前只做服务端下单，`WECHAT/MINI_PROGRAM` 在目录里标「已实现 + 资金未实测」，客户端调起能力未标支持）
 
 ## 7. 上下文说明（大任务后必更新）
 
 - 关键类/入口：CouponController、CouponTemplateController、MerchantChannelController、MerchantController、MerchantSettingController、OrderConfigController、MemberController（`/member/*`）
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 9 个内部模块。会员：全局 `member_repeat_purchase` 默认 false（未过期不可再购，开启后从当前到期时刻叠加）；到期由进程内 `Timer` 时间轮回调置 EXPIRED，`MemberExpiryTask` 每分钟扫描兜底并在启动时重登记；开通订单独立表 `pay_member_order`，支付收口幂等（PAID 直接回读）。普通下单会员折扣在券抵扣后叠加，唯一口径是 `MemberService.previewDiscount`；渠道比较做枚举/中文别名归一（后端枚举为主）
 - 易踩坑：字段注解后紧跟 Javadoc 的写法在本模块会触发 Lombok 解析失败（新实体须 Javadoc 在注解前）；`PaymentGlobalConfig` 为显式导入清单，新增 `FieldStrategy` 须补 import；19127 部署须整组 jar 一致、WMI 脱离 SSH 会话拉起，判活以 `/actuator/health` 200 为准；同业务单号幂等回读必须在待支付上限校验之前，否则上限为 1 时重复下单会被误拒
-- 最近一次大任务结论：2026-12-14 会员域落地并经浏览器验收 18/18 收口；2026-12-15 会员折扣接入普通下单计价并经 14/14 收口；同日多商品明细逐行命中并经 13/13 收口；同日 GraalVM AOT 适配（状态机静态转移表、删除框架残留监听）经 19127 真实流转回读收口，原生镜像全程未实测。验收数据均精确清理归零
+- 最近一次大任务结论：2026-12-16 支付 SPI 已整体下沉 `utils-support-pay-*`（微信 v2/v3、支付宝、银联、京东、PayPal、QQ），本模块只保留 `PaymentChannelBridge` 桥接与订单编排；开通目录与订单均带能力标签（`implemented`/`supportLabel`/`acceptanceLabel`、`channelImplemented`/`channelSupportLabel`），未实现渠道在建单与发起支付前即被拒绝。2026-12-14 会员域落地并经浏览器验收 18/18 收口；2026-12-15 会员折扣接入普通下单计价并经 14/14 收口；同日多商品明细逐行命中并经 13/13 收口；同日 GraalVM AOT 适配（状态机静态转移表、删除框架残留监听）经 19127 真实流转回读收口，原生镜像全程未实测。验收数据均精确清理归零

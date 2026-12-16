@@ -3,6 +3,7 @@ package com.chua.starter.attendance.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.common.support.datasearch.holiday.spi.HolidayProvider;
 import com.chua.common.support.spi.ServiceProvider;
+import com.chua.common.support.task.idempotent.IdempotentFlow;
 import com.chua.starter.attendance.dto.AttCheckinRequest;
 import com.chua.starter.attendance.dto.AttRecordDTO;
 import com.chua.starter.attendance.dto.AttRuleDTO;
@@ -19,18 +20,19 @@ import com.chua.starter.attendance.mapper.AttScheduleMapper;
 import com.chua.starter.attendance.model.AttRecord;
 import com.chua.starter.attendance.model.AttRule;
 import com.chua.starter.attendance.model.AttSchedule;
-import com.chua.starter.common.support.strategy.template.IdempotentTemplate;
 import com.chua.starter.common.support.user.UserOption;
 import com.chua.starter.common.support.user.UserQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -39,7 +41,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -47,7 +48,7 @@ import java.util.stream.Collectors;
  *
  * <p>与签到是两套独立业务：打卡按次数窗口与排班上班日执行，
  * 节假日由 datasearch 的 {@link HolidayProvider} SPI 判定（宿主未装配实现时
- * 按工作日口径降级）；打卡写入经 {@link IdempotentTemplate} 幂等去重，
+ * 按工作日口径降级）；打卡写入经 {@code IdempotentFlow} 幂等门户去重（跨实例由唯一键兜底），
  * 唯一键 {@code (user_id, checkin_date, slot_no)} 再兜底。</p>
  *
  * @since 4.0.0.42
@@ -60,10 +61,15 @@ public class AttService {
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
     private static final double EARTH_RADIUS_M = 6371000.0;
 
+    /** 幂等场景名；真正幂等键由 userId + 日期 + 窗口组成 */
+    private static final String SCENE_ATTENDANCE = "attendance";
+
+    /** 幂等记录有效期（覆盖窗口内重试；过期后由唯一键与库内记录兜底） */
+    private static final Duration ATTENDANCE_IDEMPOTENT_TTL = Duration.ofMinutes(10);
+
     private final AttRuleMapper ruleMapper;
     private final AttRecordMapper recordMapper;
     private final AttScheduleMapper scheduleMapper;
-    private final IdempotentTemplate idempotentTemplate;
 
     /** 用户查询契约（宿主装配 system 实现；未装配时统计名称降级为空，不直读用户表） */
     private final ObjectProvider<UserQuery> userQueryProvider;
@@ -156,19 +162,45 @@ public class AttService {
             }
         }
 
-        String idempotentKey = "att:" + userId + ":" + today + ":" + slot;
-        boolean acquired = idempotentTemplate.tryAcquire(idempotentKey, 10, TimeUnit.SECONDS);
-        if (!acquired) {
-            AttRecord existing = findRecord(userId, today, slot);
-            if (existing != null) {
-                return toRecordDTO(existing, true);
-            }
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "打卡处理中，请稍后重试");
+        String businessKey = userId + ":" + today + ":" + slot;
+        // lambda 捕获值：schedule / distance 在上面被条件赋值，这里取最终快照
+        final AttSchedule finalSchedule = schedule;
+        final Integer finalDistance = distance;
+        final LocalDateTime finalNow = now;
+        // 幂等门户：同一用户同一窗口只允许执行一次写入；重复 / 处理中返回 null，由下方回读库内记录。
+        // 跨实例并发由 att_record(user_id, checkin_date, slot_no) 唯一键兜底（捕获 DuplicateKeyException）。
+        AttRecordDTO result = IdempotentFlow.of(SCENE_ATTENDANCE)
+                .ttl(ATTENDANCE_IDEMPOTENT_TTL)
+                .provider("lock")
+                .execute(businessKey, () -> doCheckin(userId, rule, finalSchedule, today, slot, finalNow, finalDistance, request));
+        if (result != null) {
+            return result;
         }
+        AttRecord existing = findRecord(userId, today, slot);
+        if (existing != null) {
+            return toRecordDTO(existing, true);
+        }
+        throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "打卡处理中，请稍后重试");
+    }
+
+    /**
+     * 真实打卡写入（幂等门户内的唯一执行体）。
+     *
+     * @param userId   用户标识
+     * @param rule     命中的打卡规则
+     * @param schedule 当日排班
+     * @param today    打卡日期
+     * @param slot     窗口序号
+     * @param now      打卡时刻
+     * @param distance 距中心点距离（未开启区域时为 null）
+     * @param request  打卡入参
+     * @return 打卡结果
+     */
+    private AttRecordDTO doCheckin(Long userId, AttRule rule, AttSchedule schedule, LocalDate today, int slot,
+                                   LocalDateTime now, Integer distance, AttCheckinRequest request) {
         try {
             AttRecord existing = findRecord(userId, today, slot);
             if (existing != null) {
-                idempotentTemplate.complete(idempotentKey, false);
                 return toRecordDTO(existing, true);
             }
             AttRecord record = new AttRecord();
@@ -184,10 +216,13 @@ public class AttService {
             record.setStatus(1);
             record.setSource("USER");
             recordMapper.insert(record);
-            idempotentTemplate.complete(idempotentKey, true);
             return toRecordDTO(record, false);
-        } catch (RuntimeException e) {
-            idempotentTemplate.release(idempotentKey);
+        } catch (DuplicateKeyException e) {
+            // 跨实例并发：唯一键兜底命中，回读已存在记录作为幂等响应
+            AttRecord duplicated = findRecord(userId, today, slot);
+            if (duplicated != null) {
+                return toRecordDTO(duplicated, true);
+            }
             throw e;
         }
     }

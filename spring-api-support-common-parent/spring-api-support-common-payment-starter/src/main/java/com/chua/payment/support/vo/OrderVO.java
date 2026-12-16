@@ -40,6 +40,8 @@ import java.util.List;
  * @param updatedAt          更新时间
  * @param items              订单商品明细（无明细为空列表）
  * @param channelPayload     渠道报文（详情专用，列表场景为 null；密钥已脱敏）
+ * @param channelImplemented 该订单支付方式当前版本是否已实现（按 utils 支付 SPI 目录实时判定）
+ * @param channelSupportLabel 能力标签：已实现 / 暂未实现（给用户看支持情况）
  * @since 2026-03-18
  * @author CH
  */
@@ -75,7 +77,14 @@ public record OrderVO(
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         List<OrderItemVO> items,
-        OrderChannelPayloadVO channelPayload) implements Serializable {
+        OrderChannelPayloadVO channelPayload,
+        boolean channelImplemented,
+        String channelSupportLabel) implements Serializable {
+
+    /** 能力标签：已实现。 */
+    public static final String SUPPORT_LABEL_IMPLEMENTED = "已实现";
+    /** 能力标签：暂未实现。 */
+    public static final String SUPPORT_LABEL_UNIMPLEMENTED = "暂未实现";
 
     private static final long serialVersionUID = 1L; // 序列化版本uid
 
@@ -125,6 +134,7 @@ public record OrderVO(
         this(id, orderNo, businessOrderNo, merchantId, merchantName, channelId, channelName, userId,
                 channelType, channelSubType, orderAmount, paidAmount, refundAmount, discountAmount,
                 currency, status, statusDesc, subject, body, notifyUrl, returnUrl, expireTime, payTime,
-                completeTime, refundTime, thirdPartyOrderNo, remark, deleted, createdAt, updatedAt, items, null);
+                completeTime, refundTime, thirdPartyOrderNo, remark, deleted, createdAt, updatedAt, items, null,
+                false, SUPPORT_LABEL_UNIMPLEMENTED);
     }
 }
