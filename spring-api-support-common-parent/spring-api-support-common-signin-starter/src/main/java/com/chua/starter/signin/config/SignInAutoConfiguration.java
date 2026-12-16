@@ -1,8 +1,11 @@
 package com.chua.starter.signin.config;
 
+import com.chua.starter.common.support.idempotent.IdempotentProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
@@ -36,5 +39,19 @@ public class SignInAutoConfiguration {
      */
     public SignInAutoConfiguration() {
         log.info("签到模块自动配置已加载");
+    }
+
+    /**
+     * 幂等配置：{@code plugin.signin.idempotent.*}。
+     *
+     * <p>provider / lockType 不写死——单机可用 object，分布式改 redis（需宿主装配 Redisson）；
+     * 配了未注册的名称会在装配期报错并列出已注册名单。</p>
+     *
+     * @return 幂等配置
+     */
+    @Bean
+    @ConfigurationProperties(prefix = "plugin.signin.idempotent")
+    public IdempotentProperties signinIdempotentProperties() {
+        return new IdempotentProperties();
     }
 }

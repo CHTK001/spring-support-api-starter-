@@ -1,7 +1,6 @@
 package com.chua.payment.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.chua.payment.spi.PaymentChannel;
 import com.chua.payment.support.channel.bridge.PaymentChannelBridge;
 import com.chua.payment.spi.request.PaymentRequest;
 import com.chua.payment.support.configuration.WalletQrToken;
@@ -54,7 +53,6 @@ public class PaymentQrCodeServiceImpl implements PaymentQrCodeService {
         if (channel == null) {
             throw new PaymentException("订单支付方式不存在: " + order.getChannelId());
         }
-        PaymentChannel paymentChannel = paymentChannelBridge.getChannel(order.getChannelType(), order.getChannelSubType());
         PaymentRequest request = new PaymentRequest(
                 order.getOrderNo(), order.getUserId(), order.getOrderAmount(),
                 order.getSubject(), order.getBody(), order.getNotifyUrl(), order.getReturnUrl(),

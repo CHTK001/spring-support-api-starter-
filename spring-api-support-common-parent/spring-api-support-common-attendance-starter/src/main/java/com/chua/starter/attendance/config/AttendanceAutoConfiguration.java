@@ -1,7 +1,10 @@
 package com.chua.starter.attendance.config;
 
+import com.chua.starter.common.support.idempotent.IdempotentProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 
@@ -28,5 +31,18 @@ public class AttendanceAutoConfiguration {
 
     public AttendanceAutoConfiguration() {
         log.info("打卡考勤模块自动配置已加载");
+    }
+
+    /**
+     * 幂等配置：{@code plugin.attendance.idempotent.*}。
+     *
+     * <p>provider / lockType 不写死——单机 object、分布式 redis（需宿主装配 Redisson）。</p>
+     *
+     * @return 幂等配置
+     */
+    @Bean
+    @ConfigurationProperties(prefix = "plugin.attendance.idempotent")
+    public IdempotentProperties attendanceIdempotentProperties() {
+        return new IdempotentProperties();
     }
 }

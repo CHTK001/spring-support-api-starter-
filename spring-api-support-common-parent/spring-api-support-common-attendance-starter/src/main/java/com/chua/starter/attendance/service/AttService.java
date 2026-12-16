@@ -20,6 +20,8 @@ import com.chua.starter.attendance.mapper.AttScheduleMapper;
 import com.chua.starter.attendance.model.AttRecord;
 import com.chua.starter.attendance.model.AttRule;
 import com.chua.starter.attendance.model.AttSchedule;
+import com.chua.starter.common.support.idempotent.IdempotentFlowSupport;
+import com.chua.starter.common.support.idempotent.IdempotentProperties;
 import com.chua.starter.common.support.user.UserOption;
 import com.chua.starter.common.support.user.UserQuery;
 import lombok.RequiredArgsConstructor;
@@ -64,8 +66,8 @@ public class AttService {
     /** 幂等场景名；真正幂等键由 userId + 日期 + 窗口组成 */
     private static final String SCENE_ATTENDANCE = "attendance";
 
-    /** 幂等记录有效期（覆盖窗口内重试；过期后由唯一键与库内记录兜底） */
-    private static final Duration ATTENDANCE_IDEMPOTENT_TTL = Duration.ofMinutes(10);
+    /** 幂等流（按 plugin.attendance.idempotent 装配） */
+    private IdempotentFlow idempotentFlow;
 
     private final AttRuleMapper ruleMapper;
     private final AttRecordMapper recordMapper;
@@ -73,6 +75,18 @@ public class AttService {
 
     /** 用户查询契约（宿主装配 system 实现；未装配时统计名称降级为空，不直读用户表） */
     private final ObjectProvider<UserQuery> userQueryProvider;
+
+    /** 幂等配置（plugin.attendance.idempotent：provider / lockType / ttl） */
+    private final IdempotentProperties idempotentProperties;
+
+    /**
+     * 装配幂等流：提供者与锁类型来自配置，按名取不到锁实现时严格失败（不静默降级）。
+     */
+    @jakarta.annotation.PostConstruct
+    void initIdempotentFlow() {
+        this.idempotentFlow = IdempotentFlowSupport.of(SCENE_ATTENDANCE, idempotentProperties);
+        log.info("打卡幂等口径: {}", IdempotentFlowSupport.describe(idempotentProperties));
+    }
 
     // ------------------------------------------------------------ 规则
 
@@ -169,10 +183,7 @@ public class AttService {
         final LocalDateTime finalNow = now;
         // 幂等门户：同一用户同一窗口只允许执行一次写入；重复 / 处理中返回 null，由下方回读库内记录。
         // 跨实例并发由 att_record(user_id, checkin_date, slot_no) 唯一键兜底（捕获 DuplicateKeyException）。
-        AttRecordDTO result = IdempotentFlow.of(SCENE_ATTENDANCE)
-                .ttl(ATTENDANCE_IDEMPOTENT_TTL)
-                .provider("lock")
-                .execute(businessKey, () -> doCheckin(userId, rule, finalSchedule, today, slot, finalNow, finalDistance, request));
+        AttRecordDTO result = idempotentFlow.execute(businessKey, () -> doCheckin(userId, rule, finalSchedule, today, slot, finalNow, finalDistance, request));
         if (result != null) {
             return result;
         }

@@ -1,6 +1,8 @@
 package com.chua.starter.signin.service;
 
 import com.chua.common.support.task.idempotent.IdempotentFlow;
+import com.chua.starter.common.support.idempotent.IdempotentFlowSupport;
+import com.chua.starter.common.support.idempotent.IdempotentProperties;
 import com.chua.starter.signin.dto.SignInDayDTO;
 import com.chua.starter.signin.dto.SignInPointDTO;
 import com.chua.starter.signin.dto.SignInResultDTO;
@@ -46,8 +48,8 @@ public class SignInService {
     /** 幂等场景名（与业务解耦，真正的键由 userId + 日期组成） */
     private static final String SCENE_SIGNIN = "signin";
 
-    /** 幂等记录有效期：覆盖跨日重试窗口，过期后由数据库已签到判定兜底 */
-    private static final Duration SIGNIN_IDEMPOTENT_TTL = Duration.ofMinutes(10);
+    /** 幂等流（按 plugin.signin.idempotent 装配，初始化时算子一次） */
+    private IdempotentFlow idempotentFlow;
 
     /**
      * 签到记录 映射器
@@ -68,6 +70,18 @@ public class SignInService {
      * 经验等级服务（管理员汇总的名称/等级补齐）
      */
     private final SignInLevelService levelService;
+
+    /** 幂等配置（plugin.signin.idempotent：provider / lockType / ttl） */
+    private final IdempotentProperties idempotentProperties;
+
+    /**
+     * 装配幂等流：提供者与锁类型来自配置，按名取不到锁实现时严格失败（不静默降级）。
+     */
+    @jakarta.annotation.PostConstruct
+    void initIdempotentFlow() {
+        this.idempotentFlow = IdempotentFlowSupport.of(SCENE_SIGNIN, idempotentProperties);
+        log.info("签到幂等口径: {}", IdempotentFlowSupport.describe(idempotentProperties));
+    }
 
     /**
      * 用户签到操作。
@@ -93,10 +107,7 @@ public class SignInService {
         // 幂等门户：同一用户同一天只允许执行一次写入（含网络重试）。
         // 抢占失败（重复 / 处理中）返回 null，由下方回读库内状态作为幂等响应；
         // provider=lock 负责单实例内串行，跨实例并发由 sign_in_record(user_id, sign_date) 唯一键兜底。
-        SignInResultDTO result = IdempotentFlow.of(SCENE_SIGNIN)
-                .ttl(SIGNIN_IDEMPOTENT_TTL)
-                .provider("lock")
-                .execute(userId + ":" + today, () -> doSignIn(userId, today));
+        SignInResultDTO result = idempotentFlow.execute(userId + ":" + today, () -> doSignIn(userId, today));
         if (result != null) {
             return result;
         }
