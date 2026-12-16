@@ -48,6 +48,8 @@
 
 ## 4. 任务：已完成
 
+- ~~钱包下沉批次 2（spring 适配 + 只读切换）~~（2026-12-16，证据：新增 `wallet/WalletMybatisStore`（条件 UPDATE + `TransactionTemplate`）、`wallet/MerchantWalletGate`（读商户台账）、`wallet/PaymentWalletIdempotency`（复用 `payment:wallet:idempotent` 场景，哨兵对象区分「未执行」与「返回 null」），`PaymentAutoConfiguration` 注册 `WalletStore`/`WalletMerchantGate`/`WalletIdempotency`/`WalletLedger` 四 Bean（全部 `@ConditionalOnMissingBean` 可被宿主覆盖）；`WalletAccountServiceImpl.getAccount` 改走 `walletLedger.account`（异常翻成 `PaymentException`、空参仍报「钱包账户不存在」，VO 字段不变）；pom 增 `utils-support-pay-wallet-starter`。`mvn -o compile` BUILD SUCCESS。**19127 运行回归未执行**：该 JVM 于 16:16 被外部停止（日志最后一行是正常运行中的定时任务、无 shutdown/异常行，8787 同时不在跑，判断为他人腾内存），未擅自拉起）
+
 - ~~非微信渠道凭据自检（查单只读探测 + 错误分类）~~（2026-12-16，证据：`probeNonWechatCredential` 覆盖支付宝/易支付/QQ/银联/京东/PayPal，先用「不存在探测单号」查单，再经 `classifyProbe` **按「网络/TLS → 凭据 → 受理」顺序**归类——顺序不得调换，否则 TLS/证书失败会落进「上游已受理」被误报成凭据通过（实测支付宝沙箱 `certificate_expired` 首版即误判为 OK，已修）；钱包与运营网关标 `UNSUPPORTED` 并说明原因。`mvn -o compile` EXIT=0，19127 已部署 `SHA=61526508…35A43F` 并 health 200；复测钱包支付/退款净额 0、支付宝沙箱下单出真实 `alipay.trade.page.pay` 表单（action=`openapi.alipaydev.com`），自检如实回 `NETWORK_ERROR`）
 - ~~支付 SPI 下沉 utils 并改为桥接消费（本模块删除原契约与 10 个渠道实现）~~（2026-12-15~16，证据：旧包名 grep = 0；`mvn -o compile` EXIT=0；19127 整批 26 jar 发版 SHA 双端核对 `SHA_BAD=0`、health 200；SPI 探针 16/16 与 7/7 实现可加载）
 - ~~开通渠道目录与订单增加能力标签（按 SPI 实时判定已实现，资金状态单独标注）~~（2026-12-16，证据：`PaymentMethodGuideVO` 增 `implemented/supportLabel/acceptanceLabel`，`OrderVO` 增 `channelImplemented/channelSupportLabel`；部署 jar javap 可见新字段；前端 dist 的 `MerchantChannelsView-*` 含「暂未实现」「资金未实测」、`PaymentOrdersView-*` 含「暂未实现，不能发起支付」）
@@ -64,10 +66,12 @@
 
 ## 5. 任务：进行中
 
-- 暂无
+- 钱包下沉批次 2 的运行回归（2026-12-16 开始）：代码与编译已过（四 Bean 装配 + `getAccount` 走内核），**19127 被外部停止**（16:16，无 shutdown 日志，8787 同时不在跑），余额查询/流水查询/扫码支付三项回归待服务恢复后补跑；未擅自拉起 194 服务。
+- 渠道页能力可用性增强（2026-12-16 开始）：#1 渠道弹窗按渠道渲染凭据字段并与后端必填同源、#2 目录加载失败态、#3 新增「支付能力矩阵」弹窗、#4 新渠道补退款通知地址与银联网关高级项。代码与编码校验已完成（单文件 SFC 解析 SCRIPT_OK/TEMPLATE_OK）；按 2026-12-16 新规不做 build 门禁，浏览器点选验收待 dev 实例恢复后补跑
 
 ## 6. 任务：未完成
 
+- 钱包下沉批次 3：写路径逐条切换（充值→支付→退款→转账→提现冻结/取消/到账确认/失败退还），每切一条跑真实链路（余额前后 + 流水类型 + 订单状态三读），最后删旧动账实现与 `coupon_frozen_amount` 读取路径。前置：批次 2 运行回归通过。
 - 生产渠道真实资金未验收（原因：无生产凭据；前置：生产渠道凭据到位）
 - 小程序端调起接口未提供（原因：需要小程序 SDK，后续版本给；当前只做服务端下单，`WECHAT/MINI_PROGRAM` 在目录里标「已实现 + 资金未实测」，客户端调起能力未标支持）
 
