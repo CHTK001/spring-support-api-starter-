@@ -275,9 +275,9 @@ pom 内依赖以实际 POM 为准，Swagger 注解通过 `spring-support-swagger
 | `email` | `utils-support-email-starter` | `com.chua.email.support.EmailPush` |
 | `sms` | `utils-support-sms-starter` | `com.chua.sms.support.SmsMessagePush`（厂商由 `sms.supplier` 决定：alibaba / tencent / baidu / huawei 等） |
 | `dingding` | `utils-support-dingding-starter` | `com.chua.dingding.support.message.DingdingMessagePush` |
-| `feishu` | `utils-support-hunyuan-starter` | `com.chua.hunyuan.support.message.FeishuMessagePush` |
+| `feishu` | `utils-support-feishu-starter` | `com.chua.feishu.support.message.FeishuMessagePush` |
 | `wechat` | `utils-support-wechat-starter` | `com.chua.wechat.support.message.WechatMessagePush` |
-| `webhook` | `utils-support-webhook-starter` | `com.chua.webhook.support.message.WebhookMessagePush` |
+| `webhook` | `utils-support-common-starter` | `com.chua.webhook.support.message.WebhookMessagePush` |
 | `desktop` | `utils-support-desktop-starter` | `com.chua.desktop.support.DesktopMessagePush` |
 | `opt` | `utils-support-otp-starter` | `com.chua.otp.support.OptClient` |
 | `station` | 本模块自带 `StationMessagePush`，未带 SPI 索引，需宿主补（见第 9 节第 2 条） | `com.chua.starter.message.support.push.StationMessagePush` |

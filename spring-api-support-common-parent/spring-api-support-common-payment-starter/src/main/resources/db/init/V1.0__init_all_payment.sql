@@ -1063,10 +1063,10 @@ VALUES
   ('profit-sharing', 'sharingTotal,succeededCount,processingCount,failedCount,sharingAmount', 'TODAY', 60, 1, '分账单顶部摘要'),
   ('merchant', 'merchantTotal,activeCount,pendingCount,inactiveCount,configuredCount', 'TODAY', 60, 1, '商户顶部摘要');
 
-
 -- =====================================================================
 -- 2026-12-17 补齐：实体 ProductStock（pay_product_stock）有映射，
 -- DDL 只有 pay_product_stock_log，缺库存主表（/stock/** 无处落库）
+-- 只用可移植 SQL：CREATE TABLE IF NOT EXISTS + 标准 CONSTRAINT ... UNIQUE
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS pay_product_stock (
     pay_product_stock_id            BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -1076,6 +1076,5 @@ CREATE TABLE IF NOT EXISTS pay_product_stock (
     pay_product_stock_version       INT           NOT NULL DEFAULT 0,
     pay_product_stock_created_at    DATETIME      DEFAULT CURRENT_TIMESTAMP,
     pay_product_stock_updated_at    DATETIME      DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_pay_product_stock_product (pay_product_stock_product_id)
+    CONSTRAINT uk_pay_product_stock_product UNIQUE (pay_product_stock_product_id)
 );
-

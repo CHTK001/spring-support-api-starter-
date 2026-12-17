@@ -959,11 +959,6 @@
                 <version>5.8.48</version>
             </dependency>
             <!-- 账号渠道的免登录对话实现 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>utils-support-duckduckgo-starter</artifactId>
-                <version>${utils.version}</version>
-            </dependency>
             <!-- 服务器远控的协议客户端 -->
             <dependency>
                 <groupId>com.chua</groupId>
@@ -1004,24 +999,6 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-openai-starter</artifactId>
-                <version>${utils.version}</version>
-            </dependency>
-            <!-- MOSS 出图与语音生成 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>utils-support-mosi-starter</artifactId>
-                <version>${utils.version}</version>
-            </dependency>
-            <!-- 智谱模型渠道 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>utils-support-zhipu-starter</artifactId>
-                <version>${utils.version}</version>
-            </dependency>
-            <!-- Z.AI 模型渠道 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>utils-support-zai-starter</artifactId>
                 <version>${utils.version}</version>
             </dependency>
             <!-- Claude 协议与模型客户端 -->
@@ -1076,12 +1053,6 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-dingding-starter</artifactId>
-                <version>${utils.version}</version>
-            </dependency>
-            <!-- WhatsApp 聊天渠道 -->
-            <dependency>
-                <groupId>com.chua</groupId>
-                <artifactId>utils-support-whatsapp-starter</artifactId>
                 <version>${utils.version}</version>
             </dependency>
             <!-- ONNX 推理实现 -->

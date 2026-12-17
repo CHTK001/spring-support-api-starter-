@@ -54,21 +54,6 @@
       <groupId>com.chua</groupId>
       <artifactId>utils-support-openai-starter</artifactId>
     </dependency>
-    <!-- MOSS 开放平台（mosi.cn）：文生图 MossImageClient + 语音合成 MossTextToAudioClient -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-mosi-starter</artifactId>
-    </dependency>
-    <!-- 智谱 GLM ChatClient（zhipu/glm SPI） -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-zhipu-starter</artifactId>
-    </dependency>
-    <!-- Z.AI ChatClient（zai SPI） -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-zai-starter</artifactId>
-    </dependency>
     <!-- Anthropic Claude Messages 协议 ChatClient（anthropic/claude SPI，自包含 HTTP 实现） -->
     <dependency>
       <groupId>com.chua</groupId>
@@ -118,11 +103,6 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-dingding-starter</artifactId>
-    </dependency>
-    <!-- WhatsApp Cloud API Bot（凭据配置型：phone_number_id/access_token/app_secret/verify_token，Webhook 收发） -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-whatsapp-starter</artifactId>
     </dependency>
     <!-- ONNX 模型注册器（OCR 识别、文本向量等模型实现）。
          注意：这里只引「实现」，不引「权重」——具体模型构件（utils-support-models-onnx-*）
@@ -193,11 +173,6 @@
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-account-starter</artifactId>
-    </dependency>
-    <!-- 内置 DuckDuckGo 渠道的真实客户端实现，随 AI 渠道业务装配。 -->
-    <dependency>
-      <groupId>com.chua</groupId>
-      <artifactId>utils-support-duckduckgo-starter</artifactId>
     </dependency>
     <!-- OAuth 客户端鉴权（@Permission 管理端接口鉴权、AuthController/UserAuthController 认证） -->
     <dependency>

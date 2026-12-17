@@ -663,6 +663,7 @@ CREATE TABLE IF NOT EXISTS `host_metric_history` (
 -- 2026-12-17 补齐：实体 MsServerHighlightRule / MsServerPushConfig 有映射，
 -- DDL 缺表（主机画像高亮规则、分片推送节流配置）
 -- 注：这两个实体没有 @TableField，列名按字段名 snake_case（host_id 等）
+-- 只用可移植 SQL：CREATE TABLE IF NOT EXISTS + 独立 CREATE INDEX + 标准 UNIQUE
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS ms_server_highlight_rule (
     id          BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -678,9 +679,10 @@ CREATE TABLE IF NOT EXISTS ms_server_highlight_rule (
     bold        TINYINT      NOT NULL DEFAULT 0,
     hidden      TINYINT      NOT NULL DEFAULT 0,
     created_by  VARCHAR(64)  DEFAULT NULL,
-    update_time DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_highlight_host (host_id)
+    update_time DATETIME     DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_highlight_host ON ms_server_highlight_rule (host_id);
 
 CREATE TABLE IF NOT EXISTS ms_server_push_config (
     id          BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -689,6 +691,5 @@ CREATE TABLE IF NOT EXISTS ms_server_push_config (
     enabled     TINYINT     NOT NULL DEFAULT 1,
     interval_ms BIGINT      NOT NULL DEFAULT 0,
     update_time DATETIME    DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_push_config_host_section (host_id, section)
+    CONSTRAINT uk_push_config_host_section UNIQUE (host_id, section)
 );
-

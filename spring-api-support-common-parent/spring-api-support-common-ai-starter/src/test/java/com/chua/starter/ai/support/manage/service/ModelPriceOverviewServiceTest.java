@@ -36,7 +36,7 @@ class ModelPriceOverviewServiceTest {
      */
     @Test
     void normalizeBillingModeAcceptsRegisterUnits() throws Exception {
-        Class<?> service = Class.forName("com.chua.starter.ai.support.manage.service.ModelPriceOverviewService");
+        Class<?> service = com.chua.common.support.reflection.ReflectUtils.loadClass("com.chua.starter.ai.support.manage.service.ModelPriceOverviewService");
         Method normalize = service.getDeclaredMethod("normalizeBillingMode", String.class);
         normalize.setAccessible(true);
 
@@ -148,14 +148,14 @@ class ModelPriceOverviewServiceTest {
     }
 
     private static Object newGroup(String model) throws Exception {
-        Class<?> groupClass = Class.forName(NESTED + "ModelGroup");
+        Class<?> groupClass = com.chua.common.support.reflection.ReflectUtils.loadClass(NESTED + "ModelGroup");
         Constructor<?> ctor = groupClass.getDeclaredConstructor(String.class);
         ctor.setAccessible(true);
         return ctor.newInstance(model);
     }
 
     private static Object detail(String mode, String price) throws Exception {
-        Class<?> detailClass = Class.forName(NESTED + "PricingDetail");
+        Class<?> detailClass = com.chua.common.support.reflection.ReflectUtils.loadClass(NESTED + "PricingDetail");
         Constructor<?> ctor = detailClass.getDeclaredConstructor(String.class, BigDecimal.class, BigDecimal.class,
                 String.class, JsonNode.class, JsonNode.class, JsonNode.class, JsonNode.class);
         ctor.setAccessible(true);
@@ -166,7 +166,7 @@ class ModelPriceOverviewServiceTest {
     private static void merge(Object group, String provider, BigDecimal input, BigDecimal output,
                               BigDecimal cacheHit, BigDecimal cacheWrite, String source, Object detail)
             throws Exception {
-        Class<?> detailClass = Class.forName(NESTED + "PricingDetail");
+        Class<?> detailClass = com.chua.common.support.reflection.ReflectUtils.loadClass(NESTED + "PricingDetail");
         Method merge = group.getClass().getDeclaredMethod("merge", String.class, BigDecimal.class,
                 BigDecimal.class, BigDecimal.class, BigDecimal.class, String.class, detailClass);
         merge.setAccessible(true);

@@ -17,7 +17,6 @@ import com.chua.common.support.probability.ProbabilityCollision;
 import com.chua.common.support.probability.SimpleProbabilityCollision;
 import com.chua.common.support.spi.ServiceProvider;
 import com.chua.ilink.support.bot.ILinkBotClient;
-import com.chua.whatsapp.support.bot.WhatsAppBotClient;
 import com.chua.common.support.lang.json.Json;
 import com.chua.starter.ai.support.entity.SysAiBotBinding;
 import com.chua.starter.ai.support.entity.SysAiBotMessage;
@@ -229,15 +228,6 @@ public class AiBotChatService {
             ilink.accountId(bot.getBotId());
             ilink.contextTokenLoader((bid, user) -> loadLatestContextToken(bid, user));
             client = ilink;
-        } else if ("whatsapp".equals(platform)) {
-            // WhatsApp Cloud API：SPI 取客户端，Webhook 入站由 AiBotChatService 转发
-            BotClient auto = BotClient.auto(platform);
-            if (!(auto instanceof WhatsAppBotClient whatsapp)) {
-                throw new IllegalStateException("whatsapp SPI 未返回 WhatsAppBotClient");
-            }
-            whatsapp.configure(bot.getBotId(), bot.getBotToken(),
-                    bot.getAppSecret(), bot.getVerifyToken());
-            client = whatsapp;
         } else {
             // 凭据型：botId=appId，botToken=appSecret
             client = BotClient.auto(platform);
@@ -306,104 +296,6 @@ public class AiBotChatService {
             client.stop();
             log.info("[BotChat] Bot {} 已停止", botId);
         }
-    }
-
-    /**
-     * 校验 WhatsApp Webhook GET 握手（hub.mode / hub.verify_token / hub.challenge）。
-     *
-     * @param mode      hub.mode，须为 subscribe
-     * @param token     hub.verify_token
-     * @param challenge hub.challenge
-     * @return 校验通过返回 challenge，否则返回 null
-     */
-    public String verifyWhatsAppWebhook(String mode, String token, String challenge) {
-        if (!"subscribe".equalsIgnoreCase(mode) || token == null || token.isBlank()
-                || challenge == null || challenge.isBlank()) {
-            return null;
-        }
-        try {
-            List<SysAiBotBinding> bindings = botBindingMapper.selectList(
-                    Wrappers.<SysAiBotBinding>lambdaQuery()
-                            .eq(SysAiBotBinding::getPlatform, "whatsapp")
-                            .eq(SysAiBotBinding::getStatus, "online")
-                            .eq(SysAiBotBinding::getVerifyToken, token)
-                            .last("LIMIT 1"));
-            return CollectionUtils.isEmpty(bindings) ? null : challenge;
-        } catch (Exception e) {
-            log.warn("[BotChat] WhatsApp Webhook 校验失败: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * 处理 WhatsApp Webhook POST 回调，按 phone_number_id 转发给对应运行中的客户端。
-     *
-     * @param body    原始请求体
-     * @param headers 请求头
-     * @return 回调结果
-     */
-    public WhatsAppBotClient.WhatsAppCallbackResult handleWhatsAppWebhook(
-            String body, Map<String, String> headers) {
-        Set<String> phoneNumberIds = extractWhatsAppPhoneNumberIds(body);
-        WhatsAppBotClient.WhatsAppCallbackResult last = null;
-        for (String phoneNumberId : phoneNumberIds) {
-            BotClient client = runningBots.get(phoneNumberId);
-            if (client instanceof WhatsAppBotClient whatsapp) {
-                last = whatsapp.handleCallback(body, headers);
-            }
-        }
-        if (last == null) {
-            // 无匹配的运行中 Bot：仍需回 200，否则 Meta 会持续重试并在多次失败后停用回调
-            log.warn("[BotChat] WhatsApp 回调未匹配到运行中的 Bot，phoneNumberIds={}", phoneNumberIds);
-            return new WhatsAppBotClient.WhatsAppCallbackResult(200,
-                    "{\"status\":\"ignored\",\"msg\":\"no running whatsapp bot\"}");
-        }
-        return last;
-    }
-
-    /**
-    /**
-     * 从 Meta Webhook 回调体中提取所有 phone_number_id。
-     * @param body 字符串
-     * @return 返回值
-    */
-    private Set<String> extractWhatsAppPhoneNumberIds(String body) {
-        Set<String> ids = new LinkedHashSet<>();
-        try {
-            Map<String, Object> root = Json.fromJson(body);
-            Object entryObj = root.get("entry");
-            if (!(entryObj instanceof List<?> entries)) {
-                return ids;
-            }
-            for (Object entry : entries) {
-                if (!(entry instanceof Map<?, ?> entryMap)) {
-                    continue;
-                }
-                Object changesObj = entryMap.get("changes");
-                if (!(changesObj instanceof List<?> changes)) {
-                    continue;
-                }
-                for (Object change : changes) {
-                    if (!(change instanceof Map<?, ?> changeMap)) {
-                        continue;
-                    }
-                    Object valueObj = changeMap.get("value");
-                    if (!(valueObj instanceof Map<?, ?> value)) {
-                        continue;
-                    }
-                    Object metadataObj = value.get("metadata");
-                    if (metadataObj instanceof Map<?, ?> metadata) {
-                        Object id = metadata.get("phone_number_id");
-                        if (id != null && !String.valueOf(id).isBlank()) {
-                            ids.add(String.valueOf(id));
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[BotChat] 解析 WhatsApp 回调 phone_number_id 失败: {}", e.getMessage());
-        }
-        return ids;
     }
 
     /**

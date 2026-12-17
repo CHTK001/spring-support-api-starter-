@@ -77,15 +77,6 @@ public class ConnectorController {
         qq.put("bindType", "form");
         types.add(qq);
 
-        // WhatsApp Cloud API
-        Map<String, Object> whatsapp = new HashMap<>();
-        whatsapp.put("type", "whatsapp");
-        whatsapp.put("name", "WhatsApp");
-        whatsapp.put("description", "通过 Meta Cloud API 接入 WhatsApp 商务号（Webhook 收发）");
-        whatsapp.put("icon", "📱");
-        whatsapp.put("bindType", "form");
-        types.add(whatsapp);
-
         return ReturnResult.success(types);
     }
 
@@ -237,9 +228,6 @@ public class ConnectorController {
         String type = request.get("type") == null ? "" : String.valueOf(request.get("type")).trim();
         String appId = request.get("appId") == null ? "" : String.valueOf(request.get("appId")).trim();
         String appSecret = request.get("appSecret") == null ? "" : String.valueOf(request.get("appSecret")).trim();
-        String phoneNumberId = request.get("phoneNumberId") == null ? "" : String.valueOf(request.get("phoneNumberId")).trim();
-        String accessToken = request.get("accessToken") == null ? "" : String.valueOf(request.get("accessToken")).trim();
-        String verifyToken = request.get("verifyToken") == null ? "" : String.valueOf(request.get("verifyToken")).trim();
         String model = request.get("model") == null ? null : String.valueOf(request.get("model")).trim();
         AiBotCaller caller = AiBotCaller.fromLogin();
 
@@ -248,8 +236,6 @@ public class ConnectorController {
             case "feishu" -> id = botBindingService.bindFeishu(appId, appSecret, model, caller.ownerKey());
             case "qq" -> id = botBindingService.bindQq(appId, appSecret, model, caller.ownerKey());
             case "dingtalk" -> id = botBindingService.bindDingTalk(appId, appSecret, model, caller.ownerKey());
-            case "whatsapp" -> id = botBindingService.bindWhatsApp(phoneNumberId, accessToken,
-                    appSecret, verifyToken, model, caller.ownerKey());
             default -> {
                 return ReturnResult.error("暂不支持该连接器类型的绑定：" + type);
             }

@@ -39,7 +39,12 @@ management:
   endpoints:
     web:
       exposure:
-        exclude: mybatis-extension
+        # 只暴露 health：框架默认（DatabaseSettingEnvironmentPostProcessor）是 *，
+        # 不收敛时 /actuator/env、/beans、/configprops、/loggers（可写）匿名可读。
+        include: health
+  endpoint:
+    health:
+      show-details: never
 
 plugin:
   # ===========================================

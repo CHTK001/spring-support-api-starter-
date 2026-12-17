@@ -2623,6 +2623,7 @@ CREATE TABLE IF NOT EXISTS `sys_account_channel_health_log` (
 -- =====================================================================
 -- 2026-12-17 补齐：实体 SysAiSessionSubAgent / SysAiSessionTodo 有映射，
 -- 初始化脚本此前缺表（会话子 Agent 台账、会话待办）
+-- 只用可移植 SQL：CREATE TABLE IF NOT EXISTS + 独立 CREATE INDEX + ADD COLUMN IF NOT EXISTS
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS sys_ai_session_sub_agent (
     sys_ai_sub_session_id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -2636,9 +2637,10 @@ CREATE TABLE IF NOT EXISTS sys_ai_session_sub_agent (
     error                 TEXT         DEFAULT NULL,
     sys_user_id           VARCHAR(64)  DEFAULT NULL,
     create_time           DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    update_time           DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_ai_sub_agent_session (sys_ai_session_id)
+    update_time           DATETIME     DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_ai_sub_agent_session ON sys_ai_session_sub_agent (sys_ai_session_id);
 
 CREATE TABLE IF NOT EXISTS sys_ai_session_todo (
     sys_ai_session_todo_id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -2650,12 +2652,12 @@ CREATE TABLE IF NOT EXISTS sys_ai_session_todo (
     sort_no                INT          DEFAULT NULL,
     sys_user_id            VARCHAR(64)  DEFAULT NULL,
     create_time            DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    update_time            DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_ai_session_todo_session (sys_ai_session_id)
+    update_time            DATETIME     DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_ai_session_todo_session ON sys_ai_session_todo (sys_ai_session_id);
 
 -- 用量计价快照（实体 SysAiUsage 已含三列，DDL 缺）：单价按「每百万 token」记
 ALTER TABLE sys_ai_usage ADD COLUMN IF NOT EXISTS sys_ai_usage_input_price_per1_m DOUBLE DEFAULT NULL;
 ALTER TABLE sys_ai_usage ADD COLUMN IF NOT EXISTS sys_ai_usage_output_price_per1_m DOUBLE DEFAULT NULL;
 ALTER TABLE sys_ai_usage ADD COLUMN IF NOT EXISTS sys_ai_usage_cache_read_price_per1_m DOUBLE DEFAULT NULL;
-

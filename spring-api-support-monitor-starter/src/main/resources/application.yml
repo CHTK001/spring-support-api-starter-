@@ -80,6 +80,17 @@ plugin:
 # Actuator 健康检查
 # ===========================================
 management:
+  endpoints:
+    web:
+      exposure:
+        # 只暴露 health：框架默认（DatabaseSettingEnvironmentPostProcessor）是 *，
+        # 不收敛时 /actuator/env、/beans、/configprops、/loggers（可写）匿名可读
+        # （2026-12-17 实测 8082）。需要观测台时由宿主显式扩大范围，
+        # 并同时开启 plugin.actuator.enable-auth（过滤器支持 Basic 与平台令牌）。
+        include: health
+  endpoint:
+    health:
+      show-details: never
   health:
     livenessstate:
       enabled: true

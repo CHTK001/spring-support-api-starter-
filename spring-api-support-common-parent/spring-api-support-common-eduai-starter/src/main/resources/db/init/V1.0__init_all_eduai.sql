@@ -1241,3 +1241,37 @@ CREATE TABLE IF NOT EXISTS edu_marking_sheet_parse (
 -- ---------------------------------------------------------------------
 -- collect_flow seeds moved to V3.0__initdata_all_eduai.sql (idempotent)
 
+-- =====================================================================
+-- 2026-12-17 补齐：EduWord / EduHanziTongjia 有实体 + Mapper + Controller + Service，
+-- 初始化脚本缺表（/edu/word/** 与汉字通假查询此前无表可落）
+-- 只用可移植 SQL：CREATE TABLE IF NOT EXISTS + 独立 CREATE INDEX
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS edu_word (
+    word_id              BIGINT PRIMARY KEY AUTO_INCREMENT,
+    word_content         VARCHAR(128) NOT NULL,
+    word_pinyin          VARCHAR(255),
+    word_pinyin_plain    VARCHAR(255),
+    word_meaning         TEXT,
+    word_example         TEXT,
+    word_synonyms        VARCHAR(512),
+    word_antonyms        VARCHAR(512),
+    word_homophones      VARCHAR(512),
+    word_structure       TEXT,
+    word_kind            VARCHAR(64),
+    word_grade_level     VARCHAR(32),
+    word_status          TINYINT DEFAULT 1,
+    word_owner_user_id   VARCHAR(64)
+);
+
+CREATE INDEX IF NOT EXISTS edu_word_content ON edu_word (word_content);
+CREATE INDEX IF NOT EXISTS edu_word_owner ON edu_word (word_owner_user_id);
+
+CREATE TABLE IF NOT EXISTS edu_hanzi_tongjia (
+    tongjia_id        BIGINT PRIMARY KEY AUTO_INCREMENT,
+    tongjia_hanzi_id  BIGINT NOT NULL,
+    tongjia_char      VARCHAR(16),
+    tongjia_note      VARCHAR(500),
+    create_time       DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS edu_hanzi_tongjia_hanzi ON edu_hanzi_tongjia (tongjia_hanzi_id);
