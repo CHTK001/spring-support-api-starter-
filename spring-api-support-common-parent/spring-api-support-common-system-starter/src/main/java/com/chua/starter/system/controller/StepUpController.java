@@ -85,7 +85,11 @@ public class StepUpController {
         if (sysUserId == null || sysUserId <= 0) {
             return ReturnResult.error("未登录或登录已失效");
         }
-        boolean totpBound = Boolean.TRUE.equals(simpleSysUserService.status(sysUserId).getData());
+        ReturnResult<Boolean> totpStatus = simpleSysUserService.status(sysUserId);
+        if (totpStatus == null || !totpStatus.isOk()) {
+            return ReturnResult.error("无法查询二次验证状态，请稍后重试");
+        }
+        boolean totpBound = Boolean.TRUE.equals(totpStatus.getData());
         if (totpBound) {
             String code = request == null ? null : request.code();
             ReturnResult<Boolean> verified = simpleSysUserService.verify(code, username);
