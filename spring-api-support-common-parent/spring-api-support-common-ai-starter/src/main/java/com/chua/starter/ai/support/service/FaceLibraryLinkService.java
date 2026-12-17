@@ -63,7 +63,7 @@ public class FaceLibraryLinkService {
      *
      * @param userId   归属账号
      * @param vectorId 向量标识（与人脸 id 同值）
-     * @param name     展示名
+     * @param name     展示名（空则回落 {@code vectorId}，该列 NOT NULL 且无默认值）
      * @param metadata 档案（落 meta 列）
      * @param thumbnail 缩略图 base64（可空）
      * @param storage  向量存储；为 {@code null} 表示向量能力未就绪
@@ -76,7 +76,10 @@ public class FaceLibraryLinkService {
         SysAiFaceLibrary row = new SysAiFaceLibrary();
         row.setUserId(userId);
         row.setVectorId(vectorId);
-        row.setName(name);
+        // 展示名列是 NOT NULL 且无默认值：调用方没给姓名时**回落 id**，
+        // 否则 MyBatis 跳过 null 字段、插入直接报「Field ... doesn't have a default value」，
+        // 接口只能回一句「登记失败」而真因埋在服务端日志里。
+        row.setName(name == null || name.isBlank() ? (vectorId == null ? "" : vectorId) : name);
         row.setThumbnail(thumbnail);
         row.setMeta(writeMeta(metadata));
         // 分组**必须归一化后再写**：MyBatis 会把 null 显式写进列，覆盖掉 DDL 上的
