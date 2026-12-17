@@ -1,6 +1,8 @@
 package com.chua.starter.account.manage.support;
 
 import com.chua.common.support.utils.StringUtils;
+import com.chua.starter.common.support.auth.PrincipalContext;
+import com.chua.starter.common.support.auth.PrincipalScope;
 import com.chua.starter.account.manage.service.AkSkVerifyResult;
 import com.chua.starter.account.manage.service.SysAccountAkSkService;
 import com.chua.starter.account.manage.service.SysAccountAppKeyService;
@@ -108,6 +110,8 @@ public class AccountApiCredentialFilter extends OncePerRequestFilter {
             }
             request.setAttribute(ATTR_TYPE, "aksk");
             request.setAttribute(ATTR_OWNER, result.owner());
+            // 纯凭据接入方：写身份域 TEAM（无登录态），供 @Permission(scope = TEAM) 判定
+            PrincipalContext.set(PrincipalScope.TEAM, result.owner(), "aksk");
             filterChain.doFilter(new CachedBodyHttpServletRequest(request, body), response);
             return;
         }
@@ -120,6 +124,8 @@ public class AccountApiCredentialFilter extends OncePerRequestFilter {
             }
             request.setAttribute(ATTR_TYPE, "appkey");
             request.setAttribute(ATTR_OWNER, null);
+            // 纯凭据接入方：写身份域 TEAM（无登录态），供 @Permission(scope = TEAM) 判定
+            PrincipalContext.set(PrincipalScope.TEAM, null, "appkey");
             filterChain.doFilter(request, response);
             return;
         }

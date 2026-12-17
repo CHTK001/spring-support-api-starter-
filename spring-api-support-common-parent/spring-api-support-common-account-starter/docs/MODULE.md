@@ -80,6 +80,8 @@
 - ~~README 尾部能力矩阵与开关小节补齐（无类级总开关 + 定时任务两键无 matchIfMissing、cleaner 名义开启但白名单外不装配）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~SPI 悬空索引对账：删 account 14 份旧包名重复登记、收窄手机/校验两索引到 message 真实 FQN~~（2026-12-15，证据：ai/email/message 三处主索引逐行核对；备份 temp/account-spi-dup-backup-20261215；残留旧 FQN 行数 STALE=0）
 
+- ~~纯凭据接入方身份域（TEAM）写入~~（2026-12-17，证据：`AccountApiCredentialFilter` 在 AK/SK 验签与 AppKey 校验通过后写 `PrincipalContext(TEAM, owner, "aksk"|"appkey")`，供 `@Permission(scope = TEAM)` 判定；无登录态、不建会话/不签发令牌；`mvn -o -q compile -pl …common-account-starter` EXIT=0；194 注入 account jar（135→135 条目、SHA_BAD=0、备份 `.bak-scope-20261217-101402`））
+
 ## 5. 任务：进行中
 
 - 暂无
