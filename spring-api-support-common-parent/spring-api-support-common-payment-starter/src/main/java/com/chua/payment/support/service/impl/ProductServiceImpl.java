@@ -307,8 +307,8 @@ implements ProductService {
             }
             quantities.merge(item.productId(), quantity, Integer::sum);
         }
-        List products = this.productMapper.selectBatchIds(quantities.keySet());
-        Map productMap = products.stream().collect(Collectors.toMap(Product::getId, Function.identity(), (a, b) -> a));
+        List<Product> products = this.productMapper.selectBatchIds(quantities.keySet());
+        Map<Long, Product> productMap = products.stream().collect(Collectors.toMap(Product::getId, Function.identity(), (a, b) -> a));
         Map<Long, ProductExt> extMap = this.productExtMap(quantities.keySet());
         Map<Long, BigDecimal> activeRates = this.activeDiscountRates(quantities.keySet());
         BigDecimal originalAmount = BigDecimal.ZERO;
@@ -392,24 +392,24 @@ implements ProductService {
         }
         Page<OrderItem> source = this.orderItemMapper.selectPage(new Page<OrderItem>((long)pageNum, (long)pageSize), wrapper);
         Page<ProductPurchaseVO> result = new Page<ProductPurchaseVO>(source.getCurrent(), source.getSize(), source.getTotal());
-        List records = source.getRecords();
+        List<OrderItem> records = source.getRecords();
         Map<Long, String> merchantNames = this.merchantNames(records);
         Map<Long, String> userNames = this.userNames(records);
         Map<Long, PaymentOrder> orders = this.orderMap(records);
         result.setRecords(records.stream().map(item -> {
-            PaymentOrder order = (PaymentOrder)orders.get(item.getOrderId());
-            return new ProductPurchaseVO(item.getId(), item.getOrderNo(), order == null ? null : (String)merchantNames.get(order.getMerchantId()), order == null ? null : (String)userNames.get(order.getUserId()), item.getProductName(), item.getUnitPrice(), item.getQuantity(), item.getLineAmount(), item.getDiscountAmount(), item.getSource(), item.getCreatedAt());
+            PaymentOrder order = orders.get(item.getOrderId());
+            return new ProductPurchaseVO(item.getId(), item.getOrderNo(), order == null ? null : merchantNames.get(order.getMerchantId()), order == null ? null : userNames.get(order.getUserId()), item.getProductName(), item.getUnitPrice(), item.getQuantity(), item.getLineAmount(), item.getDiscountAmount(), item.getSource(), item.getCreatedAt());
         }).toList());
         return result;
     }
 
     private Map<Long, String> merchantNames(List<OrderItem> records) {
-        Set ids = records.stream().map(OrderItem::getOrderId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> ids = records.stream().map(OrderItem::getOrderId).filter(Objects::nonNull).collect(Collectors.toSet());
         if (ids.isEmpty()) {
             return Map.of();
         }
-        List orders = this.paymentOrderMapper.selectBatchIds(ids);
-        Set merchantIds = orders.stream().map(PaymentOrder::getMerchantId).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<PaymentOrder> orders = this.paymentOrderMapper.selectBatchIds(ids);
+        Set<Long> merchantIds = orders.stream().map(PaymentOrder::getMerchantId).filter(Objects::nonNull).collect(Collectors.toSet());
         if (merchantIds.isEmpty()) {
             return Map.of();
         }
@@ -426,7 +426,7 @@ implements ProductService {
         if (userQuery == null) {
             return Map.of();
         }
-        Set ids = records.stream().map(OrderItem::getOrderId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> ids = records.stream().map(OrderItem::getOrderId).filter(Objects::nonNull).collect(Collectors.toSet());
         if (ids.isEmpty()) {
             return Map.of();
         }

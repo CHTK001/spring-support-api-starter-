@@ -15,6 +15,7 @@
 | --- | --- | --- |
 | 打卡规则（次数 2/4、时间窗、区域开关/半径、节假日跳过） | 支持 | `AttService.saveRule/listRules` 与 `/attendance/rules`；临时栈 API 已验规则列表与改窗保存 |
 | 用户打卡（窗口命中、区域距离、幂等去重） | 支持 | `POST /attendance/checkin/{userId}`；临时改窗双打同一 `recordId` 且 `alreadyCheckedIn=true`，窗口外明确拒绝 |
+| 打卡成功通知（message-starter，默认 station 事件） | 未实测 | 新增 `AttCheckinSuccessEvent` + `AttendanceNotifyProperties(plugin.attendance.notify)`（`enabled=true` / `provider=station` / `subject=打卡成功`）；`AttService.checkin` 仅在真实写入时于**事务提交后**发布事件，`AttNotifyService` 经 `MessagePush` 发送「打卡成功：第 N 次（日期）」；幂等重放不发；宿主未装配 message-starter 只记 debug；`mvn -o compile` EXIT=0，运行态投递待部署验证 |
 | 幂等可配置（provider / 锁类型 / TTL） | 支持 | `plugin.attendance.idempotent.*` 经 `IdempotentFlowSupport` 装配（同签到口径）；跨实例由 `att_record(user_id,checkin_date,slot_no)` 唯一键兜底 |
 | 今日状态（应打/已打/窗口明细/状态原因/节假日跳过） | 支持 | `GET /attendance/today/{userId}` 返回 `windows/statusReason/holidayProviderAvailable/locationRequired/serverTime`（`AttWindowDTO`）；2026-12-15 194 复验窗口 1 已错过、窗口 2 未开始、`statusReason=REQUIRED` |
 | 按周排班生成（已有不覆盖） | 支持 | `POST /attendance/schedules/generate`；临时栈生成周一至周日 7 行（5 上班 + 2 休息）；按日期调整时校验无冲突行 |
@@ -31,6 +32,8 @@
 | `IdempotentFlow`（消费，非 SPI） | - | utils-common `IdempotentFlow` + `IdempotentFlowSupport` | utils / common-starter | 支持 | 打卡经 `IdempotentFlowSupport.of("attendance", props)` 装配（`plugin.attendance.idempotent.*`），provider/lockType 可配置、装配期校验 SPI 名；**不再使用 `IdempotentTemplate`**（2026-12-16 收敛口径） |
 
 ## 4. 任务：已完成
+
+- ~~打卡成功通知接入 message-starter（默认 station 事件通知）~~（2026-12-17，证据：`AttCheckinSuccessEvent`（事务提交后发布，仅真实写入）+ `AttendanceNotifyProperties` + `AttNotifyService` 经 `MessagePush` 发送；`AttendanceAutoConfiguration` 启用属性；两模块 `mvn -o compile` EXIT=0；运行态投递待部署验证）
 
 - ~~打卡后端闭环（规则/打卡/排班/统计）与幂等~~（2026-12-14，证据：临时栈 API 规则列表、按周生成、窗口拒绝、窗口内幂等双打、统计返回；双模块 `mvn -o clean compile` EXIT=0）
 - ~~考勤前端页（用户打卡 + 管理规则/排班/统计）与宿主接线~~（2026-12-14，证据：`@pages/attendance` 路由/菜单 + system 壳展开 + vite/tsconfig 别名；定向 `vue-tsc` 考勤文件无新增错误）

@@ -19,6 +19,7 @@
 | 经验等级换算（XP=累计积分） | 支持 | `SignInLevelService.getLevelState` 与 `/signin/level/{userId}`；含下一连续里程碑与预计天数 |
 | 等级配置与积分规则管理 | 支持 | `SignInLevelService.saveLevelConfig/updatePointsRule` 与 `/signin/level-config`、`/signin/points-rules` |
 | 积分流水分页查询 | 支持 | `SignInPointsService.pagePointsRecords` + `/signin/points-page/{userId}`，按创建时间倒序并回填累计余额 |
+| 签到成功通知（message-starter，默认 station 事件） | 未实测 | 新增 `SignInNotifyProperties(plugin.signin.notify)`（`enabled=true` / `provider=station` / `subject=签到成功`）；`SignInPushService.onSignInSuccessNotify` 监听 `SignInSuccessEvent`，经 `ServiceProvider.of(MessagePush).getExtension(provider)` 发送「签到成功：+N 积分，连续 N 天，累计 N 积分」，`alreadySigned` 不发；宿主未装配 message-starter 只记 debug、不阻断签到；`mvn -o compile` EXIT=0，运行态投递需部署含 message-starter+socket 的宿主后补验 |
 | 配置审计分页查询 | 支持 | `SignInLevelService.pageConfigAudit` + `GET /signin/config-audit/page`（`SignInConfigAuditPageDTO`），194 只读复验返回 2 条（动作过滤 `LEVEL_CONFIG` 返回 1 条） |
 | 周期排行榜本人排名补行 | 支持 | `SignInLevelService.getRank(period,limit,currentUserId)`：本人不在前 limit 名时按同一聚合 SQL 追加真实排名；2026-12-15 194 空榜返回空数组自洽 |
 | 管理员汇总（含名称/等级补齐） | 支持（名称列降级） | `SignInLevelService.enrichSummary` 依赖宿主 `UserQuery`；system 宿主未装配该实现时名称降级为「用户信息不可用」，不直读用户表。**2026-12-17 修复 500**：`GET /signin/users/page` 原用 11 参 record `UserSignInSummaryDTO` 直接接 6 列聚合 SQL，MyBatis 构造映射必然失败（`S0512C0000`）；现改用 6 参投影 `SignInUserSummaryRow` 承接 SQL，再由服务层映射到规范 DTO。194 复验 200 且汇总表出真实行 |
@@ -38,6 +39,7 @@
 - ~~签到配置审计表与同事务写入~~（2026-12-14，证据：`sign_in_config_audit` 并入 V1.1 DDL；`SignInLevelService.writeAudit` 在等级配置/积分规则保存同事务落修改人+前后快照；194 直连同值保存后回读审计行 2 条（`LEVEL_CONFIG`/`POINTS_RULE`，操作人 `admin`））
 - ~~前端签到三态、积分明细、日历翻月与管理页逐条保存~~（2026-12-14，证据：定向 `vue-tsc` 签到文件无新增错误；浏览器链路未实测）
 - ~~积分流水分页端点与下一里程碑快照~~（2026-12-14，证据：`SignInPointsService.pagePointsRecords` + `/signin/points-page/{userId}`；`SignInLevelDTO.nextStreak*`；后端编译 EXIT=0）
+- ~~签到成功通知接入 message-starter（默认 station 事件通知）~~（2026-12-17，证据：`SignInNotifyProperties` + `SignInPushService.onSignInSuccessNotify` 经 `MessagePush` 发送，默认 `provider=station`（message-starter 站内事件推送，socket `message`/`push`）；两模块 `mvn -o compile` EXIT=0；运行态投递待部署验证）
 - ~~配置审计分页、排行榜本人排名、日历/统计聚合与事件提交后发布~~（2026-12-15，证据：`GET /signin/config-audit/page` 194 只读复验 `records=2,total=2`；`getRank` 本人补行；日历 `selectByUserIdAndMonth` 一次查全月；统计 `selectTotalDaysByUserId`；`SignInSuccessEvent` 改 `afterCommit`；`mvn -o package` 两模块 EXIT=0，新 jar 已发布 194 并直连复验通过）
 - ~~修复 `/signin/users/page` 恒 500（构造映射列数不匹配）~~（2026-12-17，证据：新增 `SignInUserSummaryRow`（6 参）承接聚合 SQL，`SignInService.getUserSummaryPage` 映射到 `UserSignInSummaryDTO`；194 复验 200、汇总表出真实行）
 - ~~幂等配置 Bean 与打卡模块同类型冲突导致宿主启动失败~~（2026-12-17，证据：新增 `SignInIdempotentProperties extends IdempotentProperties`，`SignInAutoConfiguration.signinIdempotentProperties()` 返回子类、`SignInService` 按子类注入；194 启动日志无 `NoUniqueBeanDefinitionException`，签到写路径浏览器 200）
