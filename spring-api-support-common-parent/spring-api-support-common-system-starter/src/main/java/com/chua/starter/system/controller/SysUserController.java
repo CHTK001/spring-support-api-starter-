@@ -20,6 +20,7 @@ import com.chua.starter.system.pojo.user.SysUserPasswordUpdate;
 import com.chua.starter.system.pojo.user.SysUserUpdate;
 import com.chua.starter.system.pojo.user.SysUserVO;
 import com.chua.starter.system.pojo.user.UserLayout;
+import com.chua.starter.system.support.stepup.RequireStepUp;
 import com.chua.starter.system.pojo.user.SysUserImportVO;
 import com.chua.starter.system.pojo.verify.VerifyCodeSendRequest;
 import com.chua.starter.system.pojo.verify.VerifyCodeSentVO;
@@ -166,6 +167,7 @@ public class SysUserController {
      * @throws Exception 删除失败时抛出异常
      */
     @Operation(summary = "删除用户")
+    @RequireStepUp
     @DeleteMapping("/delete")
     @SysLog
     @UserLog
@@ -186,6 +188,7 @@ public class SysUserController {
      * @return Return结果 对象
      */
     @Operation(summary = "批量删除用户")
+    @RequireStepUp
     @DeleteMapping("/delete/batch")
     @SysLog
     @UserLog

@@ -79,6 +79,8 @@
 
 ## 4. 任务：已完成
 
+- ~~高危操作二次验证（step-up）~~（2026-12-17，证据：新增 `StepUpProperties`（`plugin.security.step-up`：enabled/ttlSeconds/secret/header/excludePaths）、`@RequireStepUp`、`StepUpService`（HMAC 无状态令牌，5 分钟）、`StepUpInterceptor`（403 + `X-Step-Up-Required: 1`）、`StepUpConfiguration`、`StepUpController`（`GET /v2/security/step-up/status`、`POST /v2/security/step-up`，TOTP 已绑定才校验验证码）；`SysErrorLogController.clean` 已标注 `@RequireStepUp`；`mvn -o -q compile` EXIT=0；编码 BOM=0/U+FFFD=0；运行态未实测）
+
 - ~~登录图形验证码与 TOTP 收敛到 utils 验证门户：`SysLoginServiceImpl` 改用 `codeKey + securityCode` 走 `verifyGraphical`（旧 session/ulid 保留兼容），`SimpleSysUserServiceImpl` 与 `TotpSecondFactorChannel` 改走 `verifyTotp`，`/v2/captcha` 复用 `CaptchaIssuer` + Redis 答案存储并停止回传答案~~（2026-12-17，证据：`mvn -o compile` `BUILD SUCCESS`；utils 门户测试 26/26；`CaptchaCodeStoreConfiguration` 在无 Redis 时回落内存）
 - ~~登录/发信接入第三方人机验证闸门（`ThirdPartyCaptchaGate`）：账号密码登录、短信/邮箱登录、短信/邮箱验证码发送五个匿名入口前置校验，凭证头 `X-Captcha-Token`；登录第二步（带 `otpCode`）不再重复校验~~（2026-12-17，证据：`mvn -o compile` `BUILD SUCCESS`；服务端校验实现与门户测试见 `utils-support-captcha-verify-starter` 15/15）
 - ~~统一策略中心 system 适配~~（2026-12-15，证据：宿主 `spring-support-common-starter` 单轮类级注入 21 条策略/codec 类（备份 `.bak-policy-20261214-2300`、`STAGE_MATCH_BAD=0`）并修复 `PathTraversalFilter` 协议头误拦（门户测试 10/10，提交 `45e4f85c5`）；`SystemPolicyModule.class` 单类注入 common-system jar（548→549、备份 `.bak-syspolicy-20261215-0015`）；重启后 `GET /v2/policy-center/modules` 返回 codec/cors/nonce/path/system 五模块，`/ms/server/host` 200）
