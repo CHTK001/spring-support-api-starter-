@@ -171,6 +171,10 @@ site-builder/
 pmt_proxy/
 node_modules/.tmp/
 
+# JVM -Xlog:gc 输出被误解析成文件名时产生的垃圾（形如 `dir/,uptime,level,tags`），
+# 由运行中的进程持有，删不掉也绝不能提交
+*,uptime,level,tags*
+
 # ===== 本地启动/临时脚本（2026-11-11 从仓库移除，仅在本地保留）=====
 /.github/workflows/collect-api-gate.yml
 /config/oauth.whitelist
