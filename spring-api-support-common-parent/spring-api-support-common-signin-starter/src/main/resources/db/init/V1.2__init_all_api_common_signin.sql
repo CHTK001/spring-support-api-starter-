@@ -1,10 +1,10 @@
 -- =====================================================================
 -- V1.2__init_all_api_common_signin.sql
--- 妯″潡 signin锛氫袱鏂囦欢鍒讹紙init=缁撴瀯 / initdata=绉嶅瓙锛夛紝2026-12-17 鍚堝苟
--- 鍚堝苟鏉ユ簮锛堢増鏈崌搴忥級锛?(System.Collections.Hashtable.files -join '銆?)
--- 骞傜瓑瑕佹眰锛欳REATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 瀹堝崼 / INSERT IGNORE
+-- 模块 signin｜两文件制：init=表结构 / initdata=种子数据（2026-12-17 合并）
+-- 合并来源（版本升序）：V1.0__init_all_api_common_signin.sql, V1.1__init_all_api_common_signin.sql
+-- 幂等要求：CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 守卫 / INSERT IGNORE
 -- =====================================================================
--- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V1.0__init_all_api_common_signin.sql ----
+-- ---- 以下内容来自 V1.0__init_all_api_common_signin.sql ----
 -- =====================================================================
 -- V1.0__init_all_api_common_signin.sql - spring-api-support-common-signin-starter 全量 DDL（合并自 1 个文件）
 -- 通道: INIT 同步建表；本文件只用通用 SQL，无动态 DDL。
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS `sign_in_points_record` (
 
 SET FOREIGN_KEY_CHECKS = 1;
 
--- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V1.1__init_all_api_common_signin.sql ----
+-- ---- 以下内容来自 V1.1__init_all_api_common_signin.sql ----
 -- =====================================================================
 -- V1.1__init_all_api_common_signin.sql - spring-api-support-common-signin-starter 等级增量 DDL
 -- 通道: INIT 同步建表；存量库按文件名 + 版本补跑，本文件全部幂等。

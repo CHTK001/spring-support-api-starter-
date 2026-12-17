@@ -1,10 +1,10 @@
 -- =====================================================================
 -- V2.3__init_all_message.sql
--- 妯″潡 message锛氫袱鏂囦欢鍒讹紙init=缁撴瀯 / initdata=绉嶅瓙锛夛紝2026-12-17 鍚堝苟
--- 鍚堝苟鏉ユ簮锛堢増鏈崌搴忥級锛?(System.Collections.Hashtable.files -join '銆?)
--- 骞傜瓑瑕佹眰锛欳REATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 瀹堝崼 / INSERT IGNORE
+-- 模块 message｜两文件制：init=表结构 / initdata=种子数据（2026-12-17 合并）
+-- 合并来源（版本升序）：V2.1__init_all_message.sql, V2.2__init_all_message.sql
+-- 幂等要求：CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 守卫 / INSERT IGNORE
 -- =====================================================================
--- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V2.1__init_all_message.sql ----
+-- ---- 以下内容来自 V2.1__init_all_message.sql ----
 -- =====================================================================
 -- V2.1__init_all_message.sql - spring-api-support-common-message-starter 全量表结构
 -- 2026-12-01 合并: 原 V2.0__init_all_message.sql（建表基线）与
@@ -96,7 +96,6 @@ CREATE TABLE IF NOT EXISTS `sys_message_template` (
     `sys_message_channel` varchar(64) NULL DEFAULT NULL COMMENT '消息渠道',
     `sys_message_external_code` varchar(255) NULL DEFAULT NULL COMMENT '外部渠道模板编码',
     `sys_message_param_schema` varchar(255) NULL DEFAULT NULL COMMENT '参数结构定义(JSON Schema)',
-    `sys_message_template_variables` varchar(1024) NULL DEFAULT NULL COMMENT '变量清单 - 逗号分隔，前端下拉/校验用',
     `sys_message_template_category` int NULL DEFAULT NULL COMMENT '模板分类',
     `sys_message_template_content` text NULL COMMENT '模板内容 - 模板内容，变量用${var}表示',
     `sys_message_template_callback_url` varchar(512) NULL DEFAULT NULL COMMENT '回调地址 - 邮件状态回调URL',
@@ -162,9 +161,8 @@ CREATE TABLE IF NOT EXISTS `sys_message_log` (
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_channel` varchar(64) NULL DEFAULT NULL COMMENT '消息渠道';
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_external_code` varchar(255) NULL DEFAULT NULL COMMENT '外部渠道模板编码';
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_param_schema` varchar(255) NULL DEFAULT NULL COMMENT '参数结构定义(JSON Schema)';
-ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_template_variables` varchar(1024) NULL DEFAULT NULL COMMENT '变量清单 - 逗号分隔，前端下拉/校验用';
 
--- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V2.2__init_all_message.sql ----
+-- ---- 以下内容来自 V2.2__init_all_message.sql ----
 -- =====================================================================
 -- V2.2__init_all_message.sql - spring-api-support-common-message-starter 全量表结构
 -- 2026-12-01 合并: 原 V2.0__init_all_message.sql（建表基线）与
@@ -256,7 +254,6 @@ CREATE TABLE IF NOT EXISTS `sys_message_template` (
     `sys_message_channel` varchar(64) NULL DEFAULT NULL COMMENT '消息渠道',
     `sys_message_external_code` varchar(255) NULL DEFAULT NULL COMMENT '外部渠道模板编码',
     `sys_message_param_schema` varchar(255) NULL DEFAULT NULL COMMENT '参数结构定义(JSON Schema)',
-    `sys_message_template_variables` varchar(1024) NULL DEFAULT NULL COMMENT '变量清单 - 逗号分隔，前端下拉/校验用',
     `sys_message_template_category` int NULL DEFAULT NULL COMMENT '模板分类',
     `sys_message_template_content` text NULL COMMENT '模板内容 - 模板内容，变量用${var}表示',
     `sys_message_template_callback_url` varchar(512) NULL DEFAULT NULL COMMENT '回调地址 - 邮件状态回调URL',
@@ -323,7 +320,6 @@ CREATE TABLE IF NOT EXISTS `sys_message_log` (
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_channel` varchar(64) NULL DEFAULT NULL COMMENT '消息渠道';
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_external_code` varchar(255) NULL DEFAULT NULL COMMENT '外部渠道模板编码';
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_param_schema` varchar(255) NULL DEFAULT NULL COMMENT '参数结构定义(JSON Schema)';
-ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_template_variables` varchar(1024) NULL DEFAULT NULL COMMENT '变量清单 - 逗号分隔，前端下拉/校验用';
 
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS template_info (

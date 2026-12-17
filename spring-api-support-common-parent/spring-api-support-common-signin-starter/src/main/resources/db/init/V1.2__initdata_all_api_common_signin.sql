@@ -1,10 +1,10 @@
 -- =====================================================================
 -- V1.2__initdata_all_api_common_signin.sql
--- 妯″潡 signin锛氫袱鏂囦欢鍒讹紙init=缁撴瀯 / initdata=绉嶅瓙锛夛紝2026-12-17 鍚堝苟
--- 鍚堝苟鏉ユ簮锛堢増鏈崌搴忥級锛?(System.Collections.Hashtable.files -join '銆?)
--- 骞傜瓑瑕佹眰锛欳REATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 瀹堝崼 / INSERT IGNORE
+-- 模块 signin｜两文件制：init=表结构 / initdata=种子数据（2026-12-17 合并）
+-- 合并来源（版本升序）：V1.0__initdata_all_api_common_signin.sql, V1.1__initdata_all_api_common_signin.sql
+-- 幂等要求：CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 守卫 / INSERT IGNORE
 -- =====================================================================
--- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V1.0__initdata_all_api_common_signin.sql ----
+-- ---- 以下内容来自 V1.0__initdata_all_api_common_signin.sql ----
 -- =====================================================================
 -- V1.0__initdata_all_api_common_signin.sql - spring-api-support-common-signin-starter 全量种子（合并自 initdata 文件 + init 内嵌种子）
 -- 通道: INITDATA 虚拟线程异步；全部幂等（INSERT IGNORE / WHERE NOT EXISTS）。
@@ -20,7 +20,7 @@ INSERT IGNORE INTO `sign_in_points_rule` (`type`, `points`, `description`, `stat
 ('STREAK_BONUS_7', 10, '连续签到7天额外奖励', 1),
 ('STREAK_BONUS_30', 50, '连续签到30天额外奖励', 1);
 
--- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V1.1__initdata_all_api_common_signin.sql ----
+-- ---- 以下内容来自 V1.1__initdata_all_api_common_signin.sql ----
 -- =====================================================================
 -- V1.1__initdata_all_api_common_signin.sql - 签到经验等级默认种子
 -- 通道: INITDATA 异步；INSERT IGNORE 保证存量库不覆盖管理员已修改配置。

@@ -479,13 +479,12 @@ implements ProductService {
         Map<Long, long[]> saleByProduct = productIds.isEmpty() ? Map.of() : this.aggregateSales(productIds);
         Map<Long, ProductStock> stockMap = this.productStockService.mapByProductIds(productIds);
         return products.stream().map(product -> {
-            BigDecimal stockQuantity;
             List<String> names = merchantIdsByProduct.getOrDefault(product.getId(), List.of()).stream().map(merchantNames::get).filter(StringUtils::hasText).toList();
             ProductExt ext = (ProductExt)extByProduct.get(product.getId());
             long[] sale = saleByProduct.getOrDefault(product.getId(), new long[]{0L, 0L});
             List<ProductDiscountRuleVO> rules = rulesByProduct.getOrDefault(product.getId(), List.of());
-            ProductStock stock = (ProductStock)stockMap.get(product.getId());
-            BigDecimal bigDecimal = stock == null ? BigDecimal.ZERO : (stockQuantity = stock.getQuantity() == null ? BigDecimal.ZERO : stock.getQuantity());
+            ProductStock stock = stockMap.get(product.getId());
+            BigDecimal stockQuantity = stock == null || stock.getQuantity() == null ? BigDecimal.ZERO : stock.getQuantity();
             String stockStatus = stockQuantity.signum() <= 0 ? "OUT" : (stock != null && stock.getSafetyStock() != null && stockQuantity.compareTo(stock.getSafetyStock()) <= 0 ? "LOW" : "NORMAL");
             return new ProductVO(product.getId(), product.getProductNo(), product.getName(), product.getDescription(), product.getUnitPrice(), product.getDiscountRate(), product.getStatus(), names, product.getCreatedAt(), product.getUpdatedAt(), ext == null || !StringUtils.hasText((String)ext.getUnit()) ? "\u4ef6" : ext.getUnit(), this.parseImages(ext), ext == null ? null : ext.getCreatorName(), ext == null ? null : ext.getOwnerName(), ext == null ? AUDIT_APPROVED : ext.getAuditStatus(), ext == null ? null : ext.getAuditRemark(), ext == null ? null : ext.getAuditedAt(), sale[0], BigDecimal.valueOf(sale[1], 2), rules, this.activeDiscountRate(rules), stockQuantity, stockStatus);
         }).toList();

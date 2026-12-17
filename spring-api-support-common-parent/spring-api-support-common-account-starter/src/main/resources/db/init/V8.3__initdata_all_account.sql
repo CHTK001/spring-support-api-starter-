@@ -1,10 +1,10 @@
 -- =====================================================================
 -- V8.3__initdata_all_account.sql
--- 妯″潡 account锛氫袱鏂囦欢鍒讹紙init=缁撴瀯 / initdata=绉嶅瓙锛夛紝2026-12-17 鍚堝苟
--- 鍚堝苟鏉ユ簮锛堢増鏈崌搴忥級锛?(System.Collections.Hashtable.files -join '銆?)
--- 骞傜瓑瑕佹眰锛欳REATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 瀹堝崼 / INSERT IGNORE
+-- 模块 account｜两文件制：init=表结构 / initdata=种子数据（2026-12-17 合并）
+-- 合并来源（版本升序）：V8.1__initdata_all_account.sql, V8.2__initdata_all_account.sql
+-- 幂等要求：CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 守卫 / INSERT IGNORE
 -- =====================================================================
--- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V8.1__initdata_all_account.sql ----
+-- ---- 以下内容来自 V8.1__initdata_all_account.sql ----
 -- =====================================================================
 -- V8.1__initdata_all_account.sql - spring-support-account-starter 全量种子
 -- 通道: INITDATA 虚拟线程异步；表结构就位后执行。
@@ -63,7 +63,7 @@ WHERE template_info_source = 'message'
   AND template_info_subtitle IS NOT NULL
   AND template_info_subtitle <> '';
 
--- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V8.2__initdata_all_account.sql ----
+-- ---- 以下内容来自 V8.2__initdata_all_account.sql ----
 -- V8.2__initdata_all_account.sql - 账号与凭据模块种子入口。
 -- 账号与凭据均由管理接口创建；本模块无内置种子数据。
 
