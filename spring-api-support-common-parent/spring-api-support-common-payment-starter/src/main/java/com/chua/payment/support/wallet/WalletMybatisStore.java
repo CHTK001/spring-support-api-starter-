@@ -9,7 +9,7 @@ import com.chua.payment.support.mapper.WalletAccountMapper;
 import com.chua.payment.wallet.WalletAccountSnapshot;
 import com.chua.payment.wallet.WalletLogEntry;
 import com.chua.payment.wallet.WalletStore;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -71,7 +71,7 @@ public class WalletMybatisStore implements WalletStore {
         created.setStatus(STATUS_ENABLED);
         try {
             walletAccountMapper.insert(created);
-        } catch (DuplicateKeyException duplicate) {
+        } catch (DataIntegrityViolationException duplicate) {
             // 并发开户：唯一键兜底，重新读取即可。
             WalletAccount concurrent = select(merchantId, userId);
             if (concurrent == null) {
