@@ -86,7 +86,7 @@ public class PaymentStatService {
 
     public List<PaymentStatConfigView> listConfigs() {
         try {
-            return this.statConfigMapper.selectList((Wrapper)new LambdaQueryWrapper().orderByAsc(PayStatConfig::getMenuKey)).stream().map(this::toView).toList();
+            return this.statConfigMapper.selectList(new LambdaQueryWrapper<PayStatConfig>().orderByAsc(PayStatConfig::getMenuKey)).stream().map(this::toView).toList();
         }
         catch (Exception ex) {
             log.warn("\u8bfb\u53d6\u652f\u4ed8\u7edf\u8ba1\u914d\u7f6e\u5931\u8d25", (Throwable)ex);
@@ -108,7 +108,7 @@ public class PaymentStatService {
         List<String> metricKeys = this.resolveMetricKeys(menuKey, command.metricKeys());
         Object object = this.reloadLock;
         synchronized (object) {
-            PayStatConfig entity = (PayStatConfig)this.statConfigMapper.selectOne((Wrapper)new LambdaQueryWrapper().eq(PayStatConfig::getMenuKey, (Object)menuKey));
+            PayStatConfig entity = this.statConfigMapper.selectOne(new LambdaQueryWrapper<PayStatConfig>().eq(PayStatConfig::getMenuKey, menuKey));
             if (entity == null) {
                 entity = new PayStatConfig();
                 entity.setMenuKey(menuKey);
@@ -138,9 +138,9 @@ public class PaymentStatService {
     public void reload() {
         Object object = this.reloadLock;
         synchronized (object) {
-            List entities;
+            List<PayStatConfig> entities;
             try {
-                entities = this.statConfigMapper.selectList((Wrapper)new LambdaQueryWrapper().orderByAsc(PayStatConfig::getMenuKey));
+                entities = this.statConfigMapper.selectList(new LambdaQueryWrapper<PayStatConfig>().orderByAsc(PayStatConfig::getMenuKey));
             }
             catch (Exception ex) {
                 log.warn("\u52a0\u8f7d\u652f\u4ed8\u7edf\u8ba1\u914d\u7f6e\u5931\u8d25\uff0c\u6cbf\u7528\u73b0\u6709\u8ba1\u5212", (Throwable)ex);

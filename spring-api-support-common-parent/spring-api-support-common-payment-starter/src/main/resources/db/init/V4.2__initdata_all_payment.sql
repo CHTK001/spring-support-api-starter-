@@ -1,4 +1,11 @@
 -- =====================================================================
+-- V4.2__initdata_all_payment.sql
+-- 妯″潡 payment锛氫袱鏂囦欢鍒讹紙init=缁撴瀯 / initdata=绉嶅瓙锛夛紝2026-12-17 鍚堝苟
+-- 鍚堝苟鏉ユ簮锛堢増鏈崌搴忥級锛?(System.Collections.Hashtable.files -join '銆?)
+-- 骞傜瓑瑕佹眰锛欳REATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 瀹堝崼 / INSERT IGNORE
+-- =====================================================================
+-- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V2.0__initdata_payment.sql ----
+-- =====================================================================
 -- V2.0__initdata_payment.sql - spring-api-support-common-payment-starter 全量种子（占位）
 -- 通道: INITDATA 虚拟线程异步；表结构就位后执行。
 -- 说明: 本模块暂无初始化数据，保留空脚本占位。
@@ -8,3 +15,4 @@
 -- V2.0__initdata_payment.sql - 支付模块初始化数据
 -- 本模块暂无初始化数据，保留中文注释空脚本。
 -- =====================================================================
+

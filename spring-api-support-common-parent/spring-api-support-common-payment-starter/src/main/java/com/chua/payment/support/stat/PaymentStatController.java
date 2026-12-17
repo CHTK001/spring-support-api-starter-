@@ -41,7 +41,7 @@ public class PaymentStatController {
     @Permission(value={"payment:stat:view"}, role={"ADMIN", "SUPER_ADMIN", "OPS"})
     public ReturnResult<PaymentStatSummaryVO> summary(@RequestParam(value="menu") String menu) {
         try {
-            return ReturnResult.ok((Object)PaymentStatSummaryVO.of(this.paymentStatService.summary(menu)));
+            return ReturnResult.ok(PaymentStatSummaryVO.of(this.paymentStatService.summary(menu)));
         }
         catch (IllegalArgumentException ex) {
             return ReturnResult.error((String)"400", (String)ex.getMessage());
@@ -60,7 +60,7 @@ public class PaymentStatController {
     @Permission(value={"payment:stat:config"}, role={"ADMIN", "SUPER_ADMIN"})
     public ReturnResult<PaymentStatConfigView> saveConfig(@RequestBody PaymentStatConfigCommand command) {
         try {
-            return ReturnResult.ok((Object)this.paymentStatService.saveConfig(command));
+            return ReturnResult.ok(this.paymentStatService.saveConfig(command));
         }
         catch (IllegalArgumentException ex) {
             return ReturnResult.error((String)"400", (String)ex.getMessage());

@@ -1,4 +1,25 @@
 -- =====================================================================
+-- V2.3__initdata_all_message.sql
+-- 妯″潡 message锛氫袱鏂囦欢鍒讹紙init=缁撴瀯 / initdata=绉嶅瓙锛夛紝2026-12-17 鍚堝苟
+-- 鍚堝苟鏉ユ簮锛堢増鏈崌搴忥級锛?(System.Collections.Hashtable.files -join '銆?)
+-- 骞傜瓑瑕佹眰锛欳REATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 瀹堝崼 / INSERT IGNORE
+-- =====================================================================
+-- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V2.0__initdata_all_message.sql ----
+-- =====================================================================
+-- V2.0__initdata_all_message.sql - spring-api-support-common-message-starter
+--
+-- 本模块无初始化种子数据。
+--
+-- 职责边界：sys_message_provider / sys_message_template / sys_message_log 三张表
+--   分别承载消息渠道、消息模板与发送记录。渠道与模板由用户在「消息管理」页面
+--   自行配置，发送记录是运行时写入的流水，都不存在需要预置的默认行。
+--
+-- 保留本文件是为了与全仓其它模块保持一致的「一个 init + 一个 initdata」结构。
+--   后续若要补内置模板（如系统通知模板），写在本文件里。
+-- =====================================================================
+
+-- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V2.2__initdata_all_message.sql ----
+-- =====================================================================
 -- V2.2__initdata_all_message.sql - spring-api-support-common-message-starter
 --
 -- 内置短信 / 邮件消息模板（统一落 sys_message_template）。
@@ -34,3 +55,4 @@ SET template_info_source_code = template_info_subtitle,
 WHERE template_info_source = 'message'
   AND template_info_subtitle IS NOT NULL
   AND template_info_subtitle <> '';
+

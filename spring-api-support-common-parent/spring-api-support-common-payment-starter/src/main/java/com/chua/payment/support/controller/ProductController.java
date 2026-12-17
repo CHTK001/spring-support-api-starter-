@@ -47,42 +47,42 @@ public class ProductController {
     @GetMapping(value={"/{id}"})
     @Permission(value={"payment:product:view"}, role={"ADMIN", "SUPER_ADMIN", "OPS"})
     public ReturnResult<ProductVO> get(@PathVariable Long id) {
-        return ReturnResult.ok((Object)this.productService.get(id));
+        return ReturnResult.ok(this.productService.get(id));
     }
 
     @Operation(summary="\u521b\u5efa\u5546\u54c1")
     @PostMapping
     @Permission(value={"payment:product:operate"}, role={"ADMIN", "SUPER_ADMIN"})
     public ReturnResult<ProductVO> create(@RequestBody ProductDTO dto) {
-        return ReturnResult.ok((Object)this.productService.create(dto));
+        return ReturnResult.ok(this.productService.create(dto));
     }
 
     @Operation(summary="\u66f4\u65b0\u5546\u54c1")
     @PutMapping(value={"/{id}"})
     @Permission(value={"payment:product:operate"}, role={"ADMIN", "SUPER_ADMIN"})
     public ReturnResult<ProductVO> update(@PathVariable Long id, @RequestBody ProductDTO dto) {
-        return ReturnResult.ok((Object)this.productService.update(id, dto));
+        return ReturnResult.ok(this.productService.update(id, dto));
     }
 
     @Operation(summary="\u5ba1\u6838\u5546\u54c1")
     @PutMapping(value={"/{id}/audit"})
     @Permission(value={"payment:product:operate"}, role={"ADMIN", "SUPER_ADMIN"})
     public ReturnResult<ProductVO> audit(@PathVariable Long id, @RequestBody ProductAuditCommand command) {
-        return ReturnResult.ok((Object)this.productService.audit(id, command));
+        return ReturnResult.ok(this.productService.audit(id, command));
     }
 
     @Operation(summary="\u542f\u7528\u6216\u505c\u7528\u5546\u54c1")
     @PutMapping(value={"/{id}/status"})
     @Permission(value={"payment:product:operate"}, role={"ADMIN", "SUPER_ADMIN"})
     public ReturnResult<Boolean> updateStatus(@PathVariable Long id, @RequestParam String status) {
-        return ReturnResult.ok((Object)this.productService.updateStatus(id, status));
+        return ReturnResult.ok(this.productService.updateStatus(id, status));
     }
 
     @Operation(summary="\u5220\u9664\u5546\u54c1")
     @DeleteMapping(value={"/{id}"})
     @Permission(value={"payment:product:operate"}, role={"ADMIN", "SUPER_ADMIN"})
     public ReturnResult<Boolean> delete(@PathVariable Long id) {
-        return ReturnResult.ok((Object)this.productService.delete(id));
+        return ReturnResult.ok(this.productService.delete(id));
     }
 
     @Operation(summary="\u8d2d\u4e70\u660e\u7ec6\u5206\u9875")
@@ -97,7 +97,7 @@ public class ProductController {
     @GetMapping(value={"/stats"})
     @Permission(value={"payment:product:view"}, role={"ADMIN", "SUPER_ADMIN", "OPS"})
     public ReturnResult<ProductStatsVO> stats() {
-        return ReturnResult.ok((Object)this.productService.stats());
+        return ReturnResult.ok(this.productService.stats());
     }
 
     @Operation(summary="\u6211\u7684\u5546\u54c1\u5206\u9875\uff08\u7528\u6237\u7aef\uff09")
@@ -118,7 +118,7 @@ public class ProductController {
         if (userId == null) {
             return ReturnResult.error((String)"401", (String)"\u672a\u83b7\u53d6\u5230\u5f53\u524d\u8d26\u6237");
         }
-        return ReturnResult.ok((Object)this.productService.createByUser(dto));
+        return ReturnResult.ok(this.productService.createByUser(dto));
     }
 
     @Operation(summary="\u7528\u6237\u4fee\u6539\u81ea\u5df1\u63d0\u4ea4\u7684\u5546\u54c1")
@@ -128,7 +128,7 @@ public class ProductController {
         if (userId == null) {
             return ReturnResult.error((String)"401", (String)"\u672a\u83b7\u53d6\u5230\u5f53\u524d\u8d26\u6237");
         }
-        return ReturnResult.ok((Object)this.productService.updateByUser(id, dto));
+        return ReturnResult.ok(this.productService.updateByUser(id, dto));
     }
 
     @Operation(summary="\u7528\u6237\u5220\u9664\u81ea\u5df1\u63d0\u4ea4\u7684\u5546\u54c1")
@@ -138,7 +138,7 @@ public class ProductController {
         if (userId == null) {
             return ReturnResult.error((String)"401", (String)"\u672a\u83b7\u53d6\u5230\u5f53\u524d\u8d26\u6237");
         }
-        return ReturnResult.ok((Object)this.productService.deleteByUser(id));
+        return ReturnResult.ok(this.productService.deleteByUser(id));
     }
 
     @Generated
