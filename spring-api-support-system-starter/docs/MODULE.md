@@ -25,6 +25,7 @@
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~README 尾部能力矩阵与开关小节补齐（`plugin.system.server.enable` 总开关与 job 治理开关）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
+- ~~Actuator 暴露收敛：把「排除 mybatis-extension、其余全暴露」改为只暴露 health~~（2026-12-17，证据：`management.endpoints.web.exposure.include: health` + `show-details: never`（`mybatis-extension` 端点本身是 Mapper 元数据/SQL 泄漏面，只排除它等于 env/beans/configprops/loggers 全匿名可读）；194 部署配置 `D:/apps/system/config/application.yml` 同步改动（备份 `application.yml.bak-actuator-20261217-184933`，155→160 行，SHA256 `8FD544B4…ACDF4`→`4FFB4746…C58A`）；该宿主随后自行启动加载新配置，LAN 实测 `/actuator/env|beans|configprops|loggers` 全 404、`/actuator/health` 200 仅回 `{status,groups}`、`/v2/setting/default` 200，见 `07-平台能力/Actuator端点暴露收敛` §4.1）
 
 ## 5. 任务：进行中
 

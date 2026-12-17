@@ -83,6 +83,7 @@
 - ~~SPI 悬空索引对账：删 account 14 份旧包名重复登记、收窄手机/校验两索引到 message 真实 FQN~~（2026-12-15，证据：ai/email/message 三处主索引逐行核对；备份 temp/account-spi-dup-backup-20261215；残留旧 FQN 行数 STALE=0）
 
 - ~~纯凭据接入方身份域（TEAM）写入~~（2026-12-17，证据：`AccountApiCredentialFilter` 在 AK/SK 验签与 AppKey 校验通过后写 `PrincipalContext(TEAM, owner, "aksk"|"appkey")`，供 `@Permission(scope = TEAM)` 判定；无登录态、不建会话/不签发令牌；`mvn -o -q compile -pl …common-account-starter` EXIT=0；194 注入 account jar（135→135 条目、SHA_BAD=0、备份 `.bak-scope-20261217-101402`））
+- ~~补齐丢失的登录账号源码~~（2026-12-17，证据：`spring-support-api-starter` 全仓 `clean install` 28 模块 BUILD SUCCESS。补回 `SysLoginAccount` / `SysLoginAccountThirdParty` / 两个 Mapper / `SysLoginAccountService(Impl)`，列名对齐 `V1.0__init_all_account.sql`；`matches()` 用 `DigestUtils.md5Hex(口令 + 盐)`，因 `com.chua.starter.common.support.security.PasswordUtils` 已迁出为 system 的 `com.chua.starter.system.util.PasswordUtils`，account 不得反向依赖 system）
 
 - ~~AppKey JWT 鉴权（签名密钥存 KvEngine，不建表）~~（2026-12-17，证据：`AppKeyJwtCodec`（HS256、拒绝 alg=none、exp/nbf/iss/aud）+ `AppKeyJwtService`（密钥键 `account:appkey:jwt:secret:<appKey>`；`POST /api/accounts/app-keys/{id}/jwt` 签发；`AccountApiCredentialFilter` 支持 `Authorization: Bearer <jwt>` 并按 AppKey 追停用/过期/IP/调用上限）；`AppKeyJwtCodecTest` 5/5，`mvn -o test -pl …common-account-starter` BUILD SUCCESS；无新增表/列）
 

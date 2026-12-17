@@ -27,6 +27,7 @@
 - ~~服务管理协议目录增强：monitor 宿主装配 Modbus 与 SPI 默认端口~~（2026-12-14，证据：monitor `compile` EXIT=0）
 - ~~README 尾部能力矩阵与开关小节补齐（`system.metric.enable` 与 `monitor.acme.enabled` 双缺省开启口径）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
+- ~~Actuator 暴露收敛：宿主 `application.yml` 只暴露 health 且不显示详情~~（2026-12-17，证据：`management.endpoints.web.exposure.include: health` + `management.endpoint.health.show-details: never`；194 部署配置同名改动（备份 `application.yml.bak-actuator-20261217-183008`），实测 `/actuator/env|beans|configprops|loggers|threaddump|mappings|info` 全 404、`/actuator/health` 200 仅回 `{status,groups}`、业务 `/ms/server/host` 200，见 `07-平台能力/Actuator端点暴露收敛`）
 
 ## 5. 任务：进行中
 
