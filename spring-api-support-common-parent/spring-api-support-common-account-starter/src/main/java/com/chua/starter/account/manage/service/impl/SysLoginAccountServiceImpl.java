@@ -1,13 +1,13 @@
 package com.chua.starter.account.manage.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chua.common.support.utils.DigestUtils;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.account.manage.login.SysLoginAccount;
 import com.chua.starter.account.manage.login.SysLoginAccountThirdParty;
 import com.chua.starter.account.manage.mapper.SysLoginAccountMapper;
 import com.chua.starter.account.manage.mapper.SysLoginAccountThirdPartyMapper;
 import com.chua.starter.account.manage.service.SysLoginAccountService;
-import com.chua.starter.common.support.security.PasswordUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +20,7 @@ import java.util.UUID;
 /**
  * 登录账号读写实现。
  *
- * <p>账号规则：口令摘要统一走 {@link PasswordUtils}（{@code md5Hex(口令 + 盐)}），
+ * <p>账号规则：口令摘要统一走 {@link DigestUtils#md5Hex(String)}（{@code md5Hex(口令 + 盐)}），
  * 不在本类另拼一套；同一「类型 + 标识」只允许一行，缺失时懒建。</p>
  *
  * <p>第三方绑定按 {@code provider + openId} 唯一：已存在则刷新绑定字段并复位解绑时间，
@@ -106,7 +106,12 @@ public class SysLoginAccountServiceImpl implements SysLoginAccountService {
 
     @Override
     public boolean matches(SysLoginAccount account, String credential) {
-        return account != null && PasswordUtils.matches(credential, account.getSalt(), account.getSecret());
+        if (account == null || StringUtils.isBlank(credential)
+                || StringUtils.isBlank(account.getSecret())) {
+            return false;
+        }
+        return StringUtils.safeEquals(
+                DigestUtils.md5Hex(credential + account.getSalt()), account.getSecret());
     }
 
     @Override
