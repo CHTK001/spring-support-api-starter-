@@ -1,4 +1,4 @@
-模块：spring-api-support-common-ai-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-common-ai-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter｜构建：pom.xml｜最后更新：2026-12-17
 
 ## 1. 模块说明
 
@@ -75,7 +75,7 @@
 | 控制器 ApiChatController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/manage/api/ApiChatController.java；端点 /{conversationId}、/{conversationId}/approvals/check、/{conversationId}/artifacts 等 27 项 |
 | 控制器 ApiCompanionController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/java/com/chua/starter/ai/support/manage/api/ApiCompanionController.java；端点 /api/companion、/companions、/companions/{companionId} 等 31 项 |
 | 其余控制器（共 141 个，超出展示上限） | 支持 | 扫描计数控制器 141 个，清单见关键类列表 |
-| 人脸多标签属性端点 `POST /v2/face/attributes/detail` | 支持 | `FaceController#attributeDetail` → `AiFaceServiceImpl#analyzeAttributeDetail` → `FaceClientManager#currentAttributeAnalyzer`；`attribute_model` 按模型能力分流（多标签/单标签），不支持时明确报错；ONNX 侧 cface 属性模型真推理 16/16，报告 `D:\ch\验收报告\01-AI控制台\cface三件套接入\` |
+| 人脸属性端点 `POST /v2/face/attributes`（单端点双形态） | 支持 | `FaceController#attributes` → `AiFaceServiceImpl#analyzeAttributes` 返回 `Object`：先走 `ImageClassifier#classifyAttributes`（多标签模型回 `Map`），捕 `UnsupportedOperationException` 回落 `classify`（回 `String`）。`attribute_model` 未配置时 fail-closed；ONNX 侧 cface 属性模型真推理 8 头，194 真机 `200 + code 00000`，`/attributes/detail` 已删除（404），报告 `D:\ch\验收报告\01-AI控制台\cface三件套接入\` |
 
 ## 3. SPI 支持矩阵
 
@@ -215,6 +215,8 @@
 
 ## 4. 任务：已完成
 
+- ~~全仓 `Class.forName` 收口到 `ReflectUtils`~~（2026-12-17，证据：`ModelPriceOverviewServiceTest` 4 处改为 `ReflectUtils.loadClass(...)`（服务类 + 两个嵌套类型，含 2 处同形态），保留 `ClassNotFoundException` 语义；`mvn -o -q test-compile -Dmaven.test.skip=false` EXIT=0；BOM=0/严格 UTF-8/U+FFFD=0）
+
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~README 尾部能力矩阵与开关小节补齐（actuator/cache/usage/generate 四缺省开启 + protocol 双开关 + chat 双条件）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~P3C 逐文件深度审查修复 UsageLiveStreamHub 常量命名~~（2026-12-14，证据：`flushIntervalMs`→`FLUSH_INTERVAL_MS`、`emitterTimeoutMs`→`EMITTER_TIMEOUT_MS` 本类全部引用同步，旧名 rg 残留 0，编码 BOM=0/UTF8=OK/FFFD=0；待模块编译输出回填）
@@ -224,10 +226,11 @@
 - ~~输入预测续写清洗修复~~（2026-12-15，证据：续写专用 `sanitizeContinuation` 整段压行、剥草稿回声、再取首个非空段，不再被整句 `sanitize` 第一行误杀；`[InputSuggest] 续写清洗分步` INFO 日志可区分 rawLen/afterEchoLen/cleaned，聚焦终验续写两例均非空）
 - ~~统一策略中心 AI 审查适配~~（2026-12-15，证据：`AiModerationPolicyModule` 已注册且 `moderations` 端点已接开关/模型读取（关闭时直回未命中、仍走原鉴权与模型范围）；与 common 策略中心经 `PolicyModule` 台账对接）
 - ~~联想下一步任务直连上游与输出预算修复~~（2026-12-16，证据：`SessionNextTaskService.refresh` 补 `request.setUsageSource("service")` 与 `setMaxTokens(1024)`——此前被 `maybeWrapAgent` 包成 Agent 调用，194 日志 `AgentChatClient 同步调用 Agent 失败: 输入为空`，任何模型都返回「模型没有给出可执行的下一步任务」；修复后 deepseek-free 三组种子均返回 3 条可执行建议，194 单类补丁部署（条目 1780 不变、类 SHA256 `730F25B8…7310`，备份 `.bak-nexttasktoken-20261215-220653`）；浏览器真实链路 19/23，面板可见/折叠/展开/重新联想/点选发送/关闭消失全部通过，报告 `D:\ch\验收报告\01-AI控制台\会话输入后续任务联想与草稿续写\`）
-- ~~人脸多标签属性端点接入（cface 三件套之一）~~（2026-12-16 落码，2026-12-17 194 真机跑通，证据：`POST /v2/face/attributes/detail` 带真实人脸图回 `code 00000` + 8 头齐全、1.41 s 往返，`temp/cface-accept/api-attr4.json`；未配置时回 `S0503C0000 …配置 face.attribute_model` 的 fail-closed 文案；报告 `D:\ch\验收报告\01-AI控制台\cface三件套接入\`）
+- ~~人脸属性端点接入（cface 三件套之一）~~（2026-12-16 落码，2026-12-17 194 真机跑通；**同日按用户口径合并端点**：删除 `/v2/face/attributes/detail` 与 `analyzeAttributeDetail`，改由 `POST /v2/face/attributes` 按模型能力回 `Map`（8 头）或 `String`（单标签）；真机复验 `/attributes/detail`=404、`/attributes`=200 + 8 头 1.41 s，证据 `temp/cface-accept/attr-merged.json`；未配置时回 `S0503C0000 …配置 face.attribute_model` 的 fail-closed 文案；报告 `D:\ch\验收报告\01-AI控制台\cface三件套接入\`）
 - **人脸属性模型的文件落点与 8787 拉起（2026-12-17 实证）**：多标签属性模型必须放在 **`<模型根>\face\<模型名>.onnx`**（扁平命名，如 `D:\monitor\models\face\cface-face-attribute.onnx`），不是 `ModelRegistry` 里登记的 `face/attribute/cface/attr.onnx` 相对路径；放错时端点回「模型文件不存在: …\face\<id>.onnx（已注册目录 …\models\face）」，把真实目录直接告诉你了。`WebAccBackend` 计划任务是 Disabled，`schtasks /run` 只回「已尝试运行」不起进程，必须在本机 `Invoke-CimMethod Win32_Process Create` 跑 `start-webacc-ai.cmd`；鉴权要 cookie jar + `accessToken` 同时带，登录 body 用 `--data-binary @file`。
-- **人脸图「写得进、读不出」（2026-12-17 实证，未修）**：`POST /v2/face/enroll` 会把图落到 **`<cwd>/<account>/<group>/face/img/<id>.png|.orig`**（实测 `D:\monitor\tmp\webacc-1120\2\default\face\img\attr-ui2-*.png`），但 `GET /v2/face/{id}/image?group=default` 回 **404**；`webacc.args` 没设 `face.store.dir`，而 `D:\monitor\face` 存在却是空目录 → 写入侧与读取侧的人脸图根/分段不一致。后果：抽屉取不到图时「分析并写入档案」会直接报「取不到该条的人脸图」（前端有意 fail-closed，不拿空图硬跑），缩略图同样 404。修之前先定「图片根 + account/group 分段」这一口径，别只改一侧。
+- **人脸图「写得进、读不出」的真正原因是前端取图凭据，不是服务端目录不一致（2026-12-17 复核修正）**：先前的判断（写入落 `<cwd>/<account>/<group>/face/img/`、读取另找 `D:\monitor\face`）站不住——`GET /v2/face/{id}/image` 靠会话里的 `AiUserContext` 定位账号目录，前端 `fetch` 用 `credentials:'omit'` 时不带会话 cookie，被「请先登录」吞成 404。改 `credentials:'same-origin'`（`pages/ai/src/utils/authImage.ts`）后缩略图与属性分析取图全部正常（浏览器 7/7）。**排查顺序**：先看浏览器请求是否带 cookie，再怀疑服务端路径。
 - ~~人脸向量库维度守卫（换特征模型不再静默毁索引）~~（2026-12-16，证据：`FaceClientManager.guardIndexDimension/writeIndexDimension`，建库后落 `<索引>.dim`（如 `512 jvector`），换维度抛可读异常（含前后维度与要清理的文件），存量索引缺标记只告警不拦；运行期探针 `IndexDimensionGuardProbe` **10/10**（全新放行/写标记/同维度放行/512→128 被拦且消息含两维度与路径/存量兼容/临时目录清理）；编译 EXIT=0）
+- ~~删除 WhatsApp 渠道（模块源码损坏，用户要求下线）~~（2026-12-17，证据：删 `utils-support-whatsapp-starter` 模块目录与 `utils-support-cloud-parent/pom.xml` 的 `<module>`；清 `spring-support-api-starter/pom.xml`、`spring-support-parent-starter/pom.xml` 的 DM 条目与本模块 pom 依赖；`AiBotChatService` 去 import/构造分支/3 个 webhook 方法，`AiBotBindingService` 去 `bindWhatsApp`，`ConnectorController` 去 whatsapp 渠道卡，整文件删 `WhatsAppWebhookController`；`rg 'utils-support-whatsapp-starter|com\.chua\.whatsapp|WhatsAppBotClient|WhatsAppWebhookController|verifyWhatsAppWebhook|handleWhatsAppWebhook|bindWhatsApp'` 三仓源码/pom 命中 0（仅文档残留已同步清理）；utils/spring-parent/api 三仓根 `mvn -o -q validate` 均 EXIT=0，本模块 `mvn -o -q compile` EXIT=0；编码 BOM=0/NOT_UTF8=0/FFFD=0）
 
 ## 5. 任务：进行中
 
