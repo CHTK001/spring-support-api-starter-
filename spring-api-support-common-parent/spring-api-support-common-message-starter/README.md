@@ -52,7 +52,7 @@ flowchart TB
     SVC -->|"按角色解析接收人（不穿透用户表）"| USR
     STA -->|"setPusher 接 SocketSessionTemplate"| SOCK
     CFG -->|"跨 Bean 异步写日志"| MB
-    DS -->|"V2.2__init_all_message.sql"| TBL
+    DS -->|"V2.3__init_all_message.sql"| TBL
 ```
 
 依赖方向：本模块依赖 common / mybatis / common-account / socket / dispatcher 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 account 的邮件编排传递带入）。`spring-support-dispatcher-starter` 提供 `MessageTemplate`/`DispatcherTemplate` 与死信门户，`dispatcher` 渠道据此异步投递；`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant`、`UserQuery` 等基础契约。用户与角色数据只经 `UserQuery` 契约读取，system 模块提供实现。
@@ -146,7 +146,7 @@ sequenceDiagram
 
 ### 3.2 数据表与渠道解析
 
-- 建表脚本：`src/main/resources/db/init/V2.2__init_all_message.sql`（结构）与 `V2.2__initdata_all_message.sql`（种子）。两文件制，`CREATE TABLE IF NOT EXISTS` 幂等；同表 DDL 只由本模块持有。
+- 建表脚本：`src/main/resources/db/init/V2.3__init_all_message.sql`（结构，2026-12-17 由 V2.1 + V2.2 合并）与 `V2.3__initdata_all_message.sql`（种子，由 V2.0 + V2.2 合并）。两文件制，`CREATE TABLE IF NOT EXISTS` 幂等；同表 DDL 只由本模块持有。
 - 表：`sys_message_provider`（code 唯一、type、vender、凭据、interval、status、sort）、`sys_message_template`（provider_id、channel、code、name、title、type、content、external_code、param_schema、variables、default、status、sort、remark）、`sys_message_log`（target、template_id、provider_id、channel、content、param、cost、code、subject、message_id、batch_id、track_token、read_status/read_time）、`sys_message` / `sys_message_recipient`（站内消息与逐接收人送达/已读）、`sys_account_send_log`（账号侧发送轨迹）。
 - 模板发送渠道：`EMAIL`/`SMS` 由 `MailboxService.mailPush/smsPush(null)` 从账号模块取默认账号凭据；其它渠道按模板 `provider_id` 找提供商行，再 `resolveChannel`（`vender` 优先、否则 `type`）交给 `MessagePush.create`。按内容直发始终走提供商行解析。
 - 模板渲染唯一实现是 `MessageTemplateService#render`，同时支持 `${var}` 与 `{{var}}`，并注入 `date`/`time`/`timestamp` 内置变量；`MessageTemplateService#save` 负责同种类编码唯一、默认模板唯一与删除后补位。消息模块不再有第二份模板规则。

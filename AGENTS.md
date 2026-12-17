@@ -55,7 +55,7 @@
 
 - utils 的 `Dispatcher` / `DispatcherProvider` 是后端消息分发契约，经 `ServiceProvider` 取实现；Bean 适配由 parent 的对应中间件 starter 提供（如 redis 的 `redis-bean` 复用容器 `RedissonClient`）。
 - `spring-api-support-common-message-starter` 承载通知渠道、模板、站内消息与发送编排，消费 `MessagePush` 等契约；parent 的 `spring-support-socket-starter` 只提供前后端连接与订阅发布。通知业务可以调用 Socket 推送，不把两者或底层分发器混成同一模块。
-- **邮件与短信只走模板发送（2026-12-17 定版）**：`sendContent`（按提供商自由内容）对 `SMS` / `EMAIL` 直接返回可读原因——运营商要求审核模板，且该入口没有这两类通道的凭据注入；模板发送经 `MailboxService` 取账号侧通道。**短信模板没有可枚举来源**（sms4j 只下发），`POST /v2/message/template/sync` 对 SMS 恒为 0，模板与运营商模板码（`sysMessageExternalCode`）在运营商控制台登记后手工录入。
+- **短信两种发送方式，邮件只走模板（2026-12-17 定版）**：短信支持「自有内容」与「模板 ID」，两者都做 `${var}` / `{{var}}` 占位符渲染；`sendContent` 的 SMS 走 `MailboxService.smsPush(...)`（凭据在账号侧），EMAIL 直接返回可读原因。`MailboxSendRequest.mode` 为 `template|content`，留空按「有模板用模板、否则用内容」。**短信模板没有可枚举来源**（sms4j 只下发），`POST /v2/message/template/sync` 对 SMS 恒为 0，模板与运营商模板码（`sysMessageExternalCode`）在运营商控制台登记后手工录入。
 
 ## 发现服务优先、oauth 优先（2026-11-28 定版）
 

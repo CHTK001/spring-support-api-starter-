@@ -89,7 +89,7 @@ sequenceDiagram
 | 定时任务 | `SmsDirectoryPoller`、`MailNewMessagePoller`、`ChannelHealthLogCleaner`（新邮件 Socket 通知由本模块内置） | `@Scheduled`，全部有开关门控（见第 5 节） |
 | 自动装配 | `AccountAutoConfiguration`、`AccountCredentialCacheConfiguration` | `META-INF/spring/...AutoConfiguration.imports` |
 
-建表脚本集中在 `src/main/resources/db/init/V8.1__init_all_account.sql`（17 张表，`CREATE TABLE IF NOT EXISTS` 幂等）与 `V8.1__initdata_all_account.sql`（种子数据），由宿主的 FlywayLike 机制按版本执行；`ChannelConnectionSchemaMigrator` 启动后为 `sys_account_channel_connection` 幂等补列与联合索引。
+建表脚本集中在 `src/main/resources/db/init/V8.3__init_all_account.sql`（25 张表，`CREATE TABLE IF NOT EXISTS` 幂等；2026-12-17 由 V8.1 + V8.2 合并而来）与 `V8.3__initdata_all_account.sql`（种子数据），由宿主的 FlywayLike 机制按版本执行；`ChannelConnectionSchemaMigrator` 启动后为 `sys_account_channel_connection` 幂等补列与联合索引。
 
 ### 3.1 凭据管理：AppKey（直接比对）、AK/SK（签名）与密钥库
 
