@@ -41,7 +41,7 @@
 - ~~软件层批量检查~~（2026-12-15，证据：新增 POST /ms/software/softwares/check-batch + SoftwareBatchCheckRequest，去重保序只查所选集合；194 整批替换 jar 212104（SHA FBBE3F76…031D76，旧 209689 备份 lib-backup-20261215-122016-batchcheck）；直连任务 161 DONE（found=68）；浏览器勾选 360软件宝库+7zip 显示批量检查（2）并真实发出 check-batch，任务 162 DONE（found=19，asyncTaskId=sw-job-162），SEG_PASS；主报告 §20.9）
 - ~~扫描任务进度溢出修复（doneSteps > totalSteps）~~（2026-12-17，证据：`JobContext#step` 在 `total>0` 时 `Math.min(total, done+1)` 夹紧；`mvn -o -q compile/package` EXIT=0；194 部署 jar 214435（SHA 27E32997…ED6ABB，旧 212104 备份 `lib-backup-20261217-*`）后作业 172 `DONE` 且 `doneSteps=4/totalSteps=4`、overflow=false；主报告 §20.12）
 - ~~软件名 URL 编码脏数据修复（%E8%B0%B7… 直接上屏）~~（2026-12-17，证据：新增 `support/SoftwareNames`（只还原 `%HH` 三元组、不把 `+` 当空格）+ `FileNameParser.parse` 预解码 + `SoftwareDirectoryService.repairEncodedNames()` 存量修复；194 同轮扫描后 `id=63` 由编码串还原为「谷哥地球-天地图(360专版)」、60 条抽样脏名 1→0；主报告 §20.12）
-- ~~软件模块生产级逐控件浏览器验收（四页 54 条断言全过）~~（2026-12-17，证据：软件管理 21/21、提供商管理 12/12、配置管理 11/11、软件任务 10/10；检查/下载/扫描/批量/编辑/删除取消等均由真实 `POST /ms/software/**` 200 + 任务台账回读证实；证据 57 张截图与 `results-<page>.json`、`summary.json` 在 `D:\ch\验收报告\04-系统\软件资源维护模块部署与验收\生产级全控件\`；主报告 §20.12）
+- ~~软件模块生产级逐控件浏览器验收（四页 62 条断言全过）~~（2026-12-17，证据：软件管理 21/21、提供商管理 12/12、配置管理 11/11、软件任务 10/10；检查/下载/扫描/批量/编辑/删除取消等均由真实 `POST /ms/software/**` 200 + 任务台账回读证实；证据 57 张截图与 `results-<page>.json`、`summary.json` 在 `D:\ch\验收报告\04-系统\软件资源维护模块部署与验收\生产级全控件\`；主报告 §20.12）
 
 ## 5. 任务：进行中
 
