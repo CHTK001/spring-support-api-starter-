@@ -325,7 +325,7 @@ public interface AiFaceService {
      * 由调用方改用单标签接口，**不把 8 个头压成 1 个标签冒充结果**。</p>
      *
      * @param imageData 人脸图像字节
-     * @return 属性键值对（键见 {@code FaceAttributeInfo#toMap()}）
+     * @return 属性键值对（键见 ONNX 侧翻译器输出的 gender/emotion/mask… 口径）
      */
     java.util.Map<String, Object> analyzeAttributeDetail(byte[] imageData);
 

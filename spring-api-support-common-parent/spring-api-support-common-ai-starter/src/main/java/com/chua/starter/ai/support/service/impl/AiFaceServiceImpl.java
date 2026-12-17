@@ -2,7 +2,6 @@ package com.chua.starter.ai.support.service.impl;
 
 import com.chua.common.support.utils.StringUtils;
 import com.chua.deeplearning.support.face.FaceAlignResult;
-import com.chua.deeplearning.support.face.FaceAttributeAnalyzer;
 import com.chua.deeplearning.support.face.FaceCompareResult;
 import com.chua.deeplearning.support.face.FaceDetectionHit;
 import com.chua.deeplearning.support.face.FaceDetector;
@@ -523,24 +522,27 @@ public class AiFaceServiceImpl implements AiFaceService {
     /**
      * 人脸属性分析（多标签，一次输出 8 个头）。
      *
-     * <p>配置分流见 {@code FaceClientManager#attributeCapability()}：配置的是多标签模型才走这里；
-     * 单标签模型明确报"不支持多标签"，由调用方改用 {@link #analyzeAttributes(byte[])}，
-     * 不把 8 个头压成 1 个标签冒充结果。</p>
+     * <p>走的是**分类器门户的多标签分支** {@code ImageClassifier#classifyAttributes}：
+     * 门户本身就声明了「单标签或多标签」，配一个支持多标签的属性模型即可，
+     * 不需要另一套并行接口。配成普通单标签模型时门户会抛
+     * {@link UnsupportedOperationException}，这里译成可读的业务错误并指路，
+     * 绝不把 8 个头压成 1 个标签冒充结果。</p>
      *
      * @param imageData 人脸图像字节
      * @return 属性键值对
      */
     @Override
     public java.util.Map<String, Object> analyzeAttributeDetail(byte[] imageData) {
-        if (faceClientManager.attributeCapability() == null) {
+        ImageClassifier classifier = faceClientManager.currentAttributeClassifier();
+        if (classifier == null) {
             throw capabilityDisabled("人脸属性分析", "attribute_model");
         }
-        FaceAttributeAnalyzer analyzer = faceClientManager.currentAttributeAnalyzer();
-        if (analyzer == null) {
-            throw new IllegalStateException("当前属性模型不支持多标签输出，请把 face 分组 attribute_model 改为"
-                    + "多标签模型（可用: " + FaceAttributeAnalyzer.listModels() + "）");
+        try {
+            return classifier.classifyAttributes(imageData);
+        } catch (UnsupportedOperationException e) {
+            throw new IllegalStateException("当前 attribute_model 不支持多标签属性输出，"
+                    + "请改选支持多标签的属性模型（如 cface-face-attribute）");
         }
-        return analyzer.analyze(imageData).toMap();
     }
 
     /**
