@@ -382,7 +382,7 @@ INSERT IGNORE INTO `sys_avatar_frame` (`sys_avatar_frame_id`, `sys_avatar_frame_
 --   豁免是身份声明不是安全凭证 —— 两个头的取值都能伪造，凑齐即可整体绕过。
 --   不接受任何后门的部署把 plugin.system.header-policy.first-party-enabled 关掉。
 --   另：策略关闭（没有任何 HEADER 规则）时，豁免判断根本不执行。
-INSERT INTO `sys_firewall_config`
+INSERT IGNORE INTO `sys_firewall_config`
   (`type`, `dimension`, `list_type`, `biz_key`, `status`, `sort`, `config`, `remark`, `create_name`, `create_time`)
 VALUES
   ('HEADER', '', 0, 'User-Agent', 1, 0,
@@ -409,7 +409,7 @@ ON DUPLICATE KEY UPDATE
 --
 -- 与配置文件里的 plugin.system.header-policy.first-party-enabled 是「与」关系：
 -- 配置文件是硬闸（关了谁都开不了），这里是运行期操作杆。两层都默认 true。
-INSERT INTO `sys_setting`
+INSERT IGNORE INTO `sys_setting`
   (`sys_setting_name`, `sys_setting_code`, `sys_setting_value`, `sys_setting_value_type`,
    `sys_setting_group`, `sys_setting_status`, `sys_setting_sort`, `sys_setting_default_value`,
    `sys_setting_in_system`, `sys_setting_remark`, `create_name`, `create_time`)

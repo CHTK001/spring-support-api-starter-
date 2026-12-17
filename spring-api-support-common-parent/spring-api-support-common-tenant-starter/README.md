@@ -190,7 +190,7 @@ Maven 坐标（随 `spring-api-support-common-parent` 版本管理，当前 `4.0
 
 依赖的数据库与中间件：
 
-- **MySQL 主库**：存放 `sys_tenant`、`sys_service`、`sys_service_module`、`sys_service_module_item`、`sys_tenant_service`、`sys_service_plan`、`sys_service_menu`；建表脚本在 `src/main/resources/db/init/`（`V1.4__init_all_api_common_tenant.sql`，已并入原 V1.3 的 plan 建表），种子数据 `V1.4__initdata_all_api_common_tenant.sql`。
+- **MySQL 主库**：存放 `sys_tenant`、`sys_service`、`sys_service_module`、`sys_service_module_item`、`sys_tenant_service`、`sys_service_plan`、`sys_service_menu`；建表脚本在 `src/main/resources/db/init/`（`V1.0__init_all_api_common_tenant.sql`，已并入原 V1.3 的 plan 建表），种子数据 `V1.0__initdata_all_api_common_tenant.sql`。
 - **租户独立库（可选）**：每个租户可登记一套独立 MySQL 库，脚本由 `TenantDatabaseInitializer` 以 Flyway 方式执行，版本记录写在租户库自己的 `sys_database_version`。
 - **同步通道（可选）**：RSocket/WebSocket，由 `spring-support-sync-starter` 提供，仅同步功能需要。
 

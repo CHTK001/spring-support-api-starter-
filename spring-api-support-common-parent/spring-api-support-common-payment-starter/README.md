@@ -285,8 +285,8 @@ plugin:
 
 **第二步：执行建表与种子数据脚本**（`spring-boot-sql` 初始化或手动执行）：
 
-- `src/main/resources/db/init/V2.1__init_all_payment.sql`（全部表结构，如 `pay_merchant`、`pay_merchant_channel`、`pay_order`、`pay_transaction_record`、`pay_wallet_account`、`pay_global_config` 等；`pay_user_identity` 由外部账号系统写入、支付模块只读）
-- `src/main/resources/db/init/V2.0__initdata_payment.sql`（种子数据）
+- `src/main/resources/db/init/V4.2__init_all_payment.sql`（全部表结构，如 `pay_merchant`、`pay_merchant_channel`、`pay_order`、`pay_transaction_record`、`pay_wallet_account`、`pay_global_config` 等；2026-12-17 由 V2.0/V3.2~V3.5/V4.0/V4.1 合并；`pay_user_identity` 由外部账号系统写入、支付模块只读）
+- `src/main/resources/db/init/V1.0__initdata_all_payment.sql`（种子数据）
 
 **第三步：配置 yaml**
 

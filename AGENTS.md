@@ -85,10 +85,10 @@
 
 - **通用助手默认 build 提示词唯一来源是 classpath `characters-builtin/general-assistant/CHARACTER.md` 正文**（SCNet 系统提示词：把客户端 22 个分片里的**静态常驻**部分合并成一份）。`BuiltinRolePromptSeeder` 在 `ApplicationReadyEvent` 上把「仍是库存默认值」的通用助手升级成它；用户改过的不覆盖。
 - **合并口径（逐字搬运，三类分片处理方式必须区分）**：① 常驻 system 分片（`model.base` / `platform.core` / `product.identity` / `product.model-identity` / `product.autonomy` / `product.progress-experience` / `tool.surface-control`）与常驻 developer 分片（`turn.execution-scope` / `turn.completion` / `turn.output.mermaid` / `turn.output.delivery` / `turn.output.document-review`）逐字保留；② 两处运行时占位消掉——`tool.surface-control` 的 `${u}` 取「无 tool_search」版，`product.model-identity` 去掉 `<configured_model_name>` 标签行；③ **运行时动态与按轮次条件注入的分片不得写进静态提示词**：`tool.catalog`（工具清单）、`tool.guidelines`、`model.append`、`runtime.execution-permissions`、`runtime.mcp-status`、`runtime.environment` 带 `${selectedTools}`/`${cwd}` 等变量；`turn.input.image-only`（断言本轮只有图片）、`turn.output.official-source`（断言本轮要官方来源）、`turn.output.file-artifact`（断言本轮要交付文件）写死会变成每轮都成立的错误断言。品牌名与 `scnet_` 工具名按用户口径原样保留。
-- **第二个默认 build 形态 `buildx` 承载原 Codex CLI 系统提示词**：正文来自 `characters-builtin/general-assistant/buildx-prompt.md`，由 `BuiltinRolePromptSeeder` 写入 `sys_ai_role_prompt`（`prompt_mode = buildx`）。形态行与提示词正文都遵循「已存在即不覆盖」：`seedBuildxForm()` 用 `selectIncludingDeleted` 查到行（含逻辑删除）就跳过，`upsert` 只在缺失时插入。形态行播种进既有 `V7.0__initdata_all_ai.sql`（`INSERT IGNORE`，builtin=1、sort=3，唯一键 `(user_id, form_key)`），**不新增第二个 initdata 文件**（`db/init` 两文件制）；存量库靠 `seedBuildxForm()` 幂等补建。
+- **第二个默认 build 形态 `buildx` 承载原 Codex CLI 系统提示词**：正文来自 `characters-builtin/general-assistant/buildx-prompt.md`，由 `BuiltinRolePromptSeeder` 写入 `sys_ai_role_prompt`（`prompt_mode = buildx`）。形态行与提示词正文都遵循「已存在即不覆盖」：`seedBuildxForm()` 用 `selectIncludingDeleted` 查到行（含逻辑删除）就跳过，`upsert` 只在缺失时插入。形态行播种进既有 `V1.0__initdata_all_ai.sql`（`INSERT IGNORE`，builtin=1、sort=3，唯一键 `(user_id, form_key)`），**不新增第二个 initdata 文件**（`db/init` 两文件制）；存量库靠 `seedBuildxForm()` 幂等补建。
 - **形态 key 与 agent 能力是两件事**：`buildx` 通过 `SysAiPromptFormService.KEY_PATTERN`（`^[a-z0-9][a-z0-9-]{0,31}$`）校验，`SysAiRolePromptResolver.normalize` 对自定义形态原样透传；`request.mode`（agent 能力）仍只有 `plan` 走规划，其余形态（含 `buildx`）一律按 build。
 - **升级判定是双条件**：`sys_ai_role.system_prompt` 与 `settings.systemPrompt` 两处 `isStockPrompt` 都为真才升级（用户改任一处即视为自定义，整体跳过）。
-- **库存默认值认两种形态**：V7.0 initdata 播种正文（`LEGACY_GENERAL_ASSISTANT_PROMPT`，143 字符）与「添加内置模板」写入的 CHARACTER 正文（多一行 `# 通用助手`，`LEGACY_GENERAL_ASSISTANT_TEMPLATE_PROMPT`）。改 `V7.0__initdata_all_ai.sql` 里那段 `CONCAT` 播种正文时必须同步 `LEGACY_*` 常量，否则老环境将永远不被升级。
+- **库存默认值认两种形态**：V7.0 initdata 播种正文（`LEGACY_GENERAL_ASSISTANT_PROMPT`，143 字符）与「添加内置模板」写入的 CHARACTER 正文（多一行 `# 通用助手`，`LEGACY_GENERAL_ASSISTANT_TEMPLATE_PROMPT`）。改 `V1.0__initdata_all_ai.sql` 里那段 `CONCAT` 播种正文时必须同步 `LEGACY_*` 常量，否则老环境将永远不被升级。
 - **坑：`sys_ai_role_prompt` 的 `build` 行优先级高于 `sys_ai_role.system_prompt`**（`SysAiRolePromptResolver` 第 1 步命中即返回）。只升级历史列对「已有 build 分形态行」的环境无效——`upgradeStockBuildRow` 同轮升级该行正文；已逻辑删除的行不复活（用户主动放弃过该形态），`status` 也不碰（不重新打开用户停用过的配置）。
 - **本脚本与前端口径**：build 形态不走分形态表保存接口（`flushFormPrompt` 跳过 `FORM_KEY_BUILD`），正文随角色主体写 `sys_ai_role.system_prompt`，因此升级只改列+settings 副本即可被编辑器回显；`buildx` 是普通形态，走 `PUT /v2/roles/{id}/prompts/buildx`。
 - **前端兜底**：`CharacterSettingPanel.vue` 的 `FALLBACK_FORMS` 与 `ChatInput.vue` 的形态降级列表都含 build + buildx + plan，形态接口不可用时会话里仍能选到 buildx。
@@ -218,7 +218,7 @@
 
 ## 服务实例网关：端点级开关与价格端点（2026-12-10）
 
-- **开关粒度 = 一个接口一个开关**（`chat/responses/claude/systemone/gemini/models/pricing` 七个），不再是「协议族」整块开关；关掉的端点回 **404 `endpoint_disabled`**（不是 403——客户端把 403 当鉴权失败会死磕重试）。旧 `openai_enabled`/`cc_enabled` 已迁移删列（`V7.7__init_all_ai.sql`，幂等 `information_schema` 守卫；openai → chat+responses+models，cc → claude+models）。
+- **开关粒度 = 一个接口一个开关**（`chat/responses/claude/systemone/gemini/models/pricing` 七个），不再是「协议族」整块开关；关掉的端点回 **404 `endpoint_disabled`**（不是 403——客户端把 403 当鉴权失败会死磕重试）。旧 `openai_enabled`/`cc_enabled` 已迁移删列（`V1.0__init_all_ai.sql`，幂等 `information_schema` 守卫；openai → chat+responses+models，cc → claude+models）。
 - **开关必须在请求时读最新配置**（`AbstractServiceInstanceFilter#liveInstance()` 每请求查库）：过滤器构造时的 `instance` 是启动快照，用它判开关会让「保存后立即生效」变「必须重启实例」——这是真实踩过的缺陷。查不到时回落快照防 NPE。
 - **`PUT /v2/service/instances/{id}` 只改传了的键**：请求体没出现的开关保持原值；不要改成整对象覆盖（会把别处刚改的开关打回默认）。
 - **`/v1/pricing` 数据源是 `sys_ai_pricing`**（人工价/同步价），与用量页同一份，不二次估算；**缺价字段不写 0**（不把「未配置」说成「免费」）；读表失败返空清单不 500。
