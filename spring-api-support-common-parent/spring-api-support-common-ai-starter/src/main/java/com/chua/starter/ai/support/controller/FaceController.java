@@ -758,37 +758,15 @@ public class FaceController {
             return ReturnResult.error("上传文件不能为空");
         }
         try {
-            String result = faceService.analyzeAttributes(file.getBytes());
+            // 一个端点两种形态：多标签模型回 Map（8 头），单标签模型回 String。
+            // 调用方按 attributes 的实际类型判断，不需要区分 /attributes 与 /detail。
+            Object result = faceService.analyzeAttributes(file.getBytes());
             return ReturnResult.ok(Map.of("attributes", result));
         } catch (ApiException e) {
             log.warn("[Face] 人脸属性分析未配置: {}", e.getMessage());
             return ReturnResult.error(e.getMessage());
         } catch (Exception e) {
             log.error("[Face] 人脸属性分析失败", e);
-            return ReturnResult.error("人脸属性分析失败: " + e.getMessage());
-        }
-    }
-
-    /**
-     * 人脸属性分析（多标签）。
-     *
-     * @param file 图片文件
-     * @return 性别/年龄/表情/口罩/眼镜/帽子/胡子/肤色
-     */
-    @Operation(summary = "人脸属性分析（多标签）",
-            description = "一次输出性别/年龄/表情/口罩/眼镜/帽子/胡子/肤色；需配置多标签属性模型")
-    @PostMapping("/attributes/detail")
-    public ReturnResult<?> attributeDetail(@RequestParam("file") MultipartFile file) {
-        if (file.isEmpty()) {
-            return ReturnResult.error("上传文件不能为空");
-        }
-        try {
-            return ReturnResult.ok(faceService.analyzeAttributeDetail(file.getBytes()));
-        } catch (ApiException e) {
-            log.warn("[Face] 人脸多标签属性分析未配置: {}", e.getMessage());
-            return ReturnResult.error(e.getMessage());
-        } catch (Exception e) {
-            log.error("[Face] 人脸多标签属性分析失败", e);
             return ReturnResult.error("人脸属性分析失败: " + e.getMessage());
         }
     }

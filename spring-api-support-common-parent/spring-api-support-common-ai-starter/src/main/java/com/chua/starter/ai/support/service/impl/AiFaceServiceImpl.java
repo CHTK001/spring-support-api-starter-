@@ -505,43 +505,27 @@ public class AiFaceServiceImpl implements AiFaceService {
     }
 
     /**
-     * 人脸属性分析（辅助能力，年龄/性别/种族）。
+     * 人脸属性分析：**一个入口，按模型能力决定返回形态**。
+     *
+     * <p>先走分类器门户的多标签分支 {@code ImageClassifier#classifyAttributes}
+     * （cface attr 这类模型一次出 8 个头）；配的是老的单标签模型时门户抛
+     * {@link UnsupportedOperationException}，此时回落到 {@code classify} 返回一个标签。
+     * 两个形态共用一个端点，调用方看返回类型即可，不需要区分调哪个接口。</p>
      *
      * @param imageData 图片字节
-     * @return 分类结果标签
+     * @return 多标签模型返回 {@code Map<String,Object>}，单标签模型返回 {@code String}
      */
     @Override
-    public String analyzeAttributes(byte[] imageData) {
+    public Object analyzeAttributes(byte[] imageData) {
         ImageClassifier current = faceClientManager.currentAttributeClassifier();
         if (current == null) {
             throw capabilityDisabled("人脸属性分析", "attribute_model");
         }
-        return current.classify(imageData);
-    }
-
-    /**
-     * 人脸属性分析（多标签，一次输出 8 个头）。
-     *
-     * <p>走的是**分类器门户的多标签分支** {@code ImageClassifier#classifyAttributes}：
-     * 门户本身就声明了「单标签或多标签」，配一个支持多标签的属性模型即可，
-     * 不需要另一套并行接口。配成普通单标签模型时门户会抛
-     * {@link UnsupportedOperationException}，这里译成可读的业务错误并指路，
-     * 绝不把 8 个头压成 1 个标签冒充结果。</p>
-     *
-     * @param imageData 人脸图像字节
-     * @return 属性键值对
-     */
-    @Override
-    public java.util.Map<String, Object> analyzeAttributeDetail(byte[] imageData) {
-        ImageClassifier classifier = faceClientManager.currentAttributeClassifier();
-        if (classifier == null) {
-            throw capabilityDisabled("人脸属性分析", "attribute_model");
-        }
         try {
-            return classifier.classifyAttributes(imageData);
+            return current.classifyAttributes(imageData);
         } catch (UnsupportedOperationException e) {
-            throw new IllegalStateException("当前 attribute_model 不支持多标签属性输出，"
-                    + "请改选支持多标签的属性模型（如 cface-face-attribute）");
+            // 普通分类模型没有多标签能力：回落到单标签，不把 8 个头压成 1 个（本来也没有）
+            return current.classify(imageData);
         }
     }
 
