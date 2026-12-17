@@ -22,7 +22,7 @@
 | 配置审计分页查询 | 支持 | `SignInLevelService.pageConfigAudit` + `GET /signin/config-audit/page`（`SignInConfigAuditPageDTO`），194 只读复验返回 2 条（动作过滤 `LEVEL_CONFIG` 返回 1 条） |
 | 周期排行榜本人排名补行 | 支持 | `SignInLevelService.getRank(period,limit,currentUserId)`：本人不在前 limit 名时按同一聚合 SQL 追加真实排名；2026-12-15 194 空榜返回空数组自洽 |
 | 管理员汇总（含名称/等级补齐） | 支持（名称列降级） | `SignInLevelService.enrichSummary` 依赖宿主 `UserQuery`；system 宿主未装配该实现时名称降级为「用户信息不可用」，不直读用户表。**2026-12-17 修复 500**：`GET /signin/users/page` 原用 11 参 record `UserSignInSummaryDTO` 直接接 6 列聚合 SQL，MyBatis 构造映射必然失败（`S0512C0000`）；现改用 6 参投影 `SignInUserSummaryRow` 承接 SQL，再由服务层映射到规范 DTO。194 复验 200 且汇总表出真实行 |
-| 生产级浏览器验收（签到成功链路） | 支持 | **2026-12-17 生产级浏览器逐控件验收**（194 system 宿主 18170 + system 壳构建产物 8096）：段1 签到页 24/24、段2 签到管理 20/20、段5 写路径 10/10，详见 `D:\ch\验收报告\04-系统\签到与打卡\签到与打卡.md` 与 `results-seg1/2/5.json` |
+| 生产级浏览器验收（签到成功链路） | 支持 | **2026-12-17 生产级浏览器逐控件验收**（194 system 宿主 18170 + system 壳构建产物 8096）：段1 签到页 24/24、段2 签到管理 20/20、段5 写路径 9/10（唯一未过项是「动效帧采样方式写错」，非产品缺陷；写库/幂等/终态/减少动态偏好均通过），详见 `D:\ch\验收报告\04-系统\签到与打卡\签到与打卡.md` 与 `results-seg1/2/5.json` |
 
 ## 3. SPI 支持矩阵
 
@@ -60,4 +60,4 @@
 - 关键类/入口：`SignInController`（`/signin/**`）、`SignInService`（签到主链路）、`SignInLevelService`（等级换算与配置）、`SignInPointsService`（积分计算与流水分页）；入口为 `SignInAutoConfiguration`。
 - 当前有效口径：XP=累计签到积分，不另建经验流水；等级规则与 XP 开关归签到模块；连续奖励仅在连续天数恰好等于 3/7/30 时发放。
 - 易踩坑：`UserSignInSummaryDTO` 只能用规范构造器（记录映射禁止重载），汇总名称不得直查用户表；**聚合 SQL 绝不能用规范视图直接接**——11 参 record 对 6 列结果会抛 `Constructor auto-mapping`（2026-12-17 线上 500 的真实原因），必须先落到等列数的投影 record（`SignInUserSummaryRow`）再映射；等级配置保存为全量替换，先删后插须在同一事务；事件必须提交后发布（回滚时推送会与库内状态不一致）；日历逐日单查会被放大为 N+1，必须一次查全月再映射。**幂等只有一套**：`IdempotentFlow` 门户（`provider`/`lockType` 由 `plugin.signin.idempotent.*` 配置）+ 数据库唯一键兜底，不要再引入 `IdempotentTemplate` 或第二套 Redis 锁；`execute` 返回 null 表示重复/处理中，必须回读库内记录而不是直接报错。**配置 Bean 必须用本模块子类**：签到与打卡都在容器里注册 `IdempotentProperties` 时按类型注入会 `NoUniqueBeanDefinitionException`（2026-12-17 启动失败实证），各自持有 `SignInIdempotentProperties` / `AttendanceIdempotentProperties` 后互不干扰。**删库不等于重置签到**：删掉 `sign_in_record` 行后 600 秒内再签到，后端按幂等 DONE 标记返回 `alreadySigned=true`，要复测写入必须等 TTL（`ttlSeconds` 默认 600）或重启宿主。
-- 最近一次大任务结论：**2026-12-17 生产级浏览器逐控件验收**（194 system 宿主 18170 + system 壳构建产物 8096，Playwright 自带 Chromium）：签到页 24/24、签到管理 20/20、签到写路径 10/10（`results-seg1/2/5.json`，截图 `P01`~`P20` 在 `D:\ch\验收报告\04-系统\签到与打卡\`）。同轮修掉两处线上真缺陷（`users/page` 构造映射 500、两模块同类型幂等配置 Bean 冲突），并确认删行后 600s 幂等窗口口径。
+- 最近一次大任务结论：**2026-12-17 生产级浏览器逐控件验收**（194 system 宿主 18170 + system 壳构建产物 8096，Playwright 自带 Chromium）：签到页 24/24、签到管理 20/20、签到写路径 9/10（`results-seg1/2/5.json`，截图 `P01`~`P20` 在 `D:\ch\验收报告\04-系统\签到与打卡\`）。写路径唯一未过项是把 Web Animations 动效按 CSS `animation-name` 采样（恒 `none`），改用 `document.getAnimations()` 的复跑被「另一会话替换 lib jar 后缺 `PolicyModule.class` 导致宿主起不来」挡住，如实保留为未观测。同轮修掉两处线上真缺陷（`users/page` 构造映射 500、两模块同类型幂等配置 Bean 冲突），并确认删行后 600s 幂等窗口口径。
