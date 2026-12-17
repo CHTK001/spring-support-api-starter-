@@ -3,6 +3,8 @@ package com.chua.starter.account.manage.support;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.common.support.auth.PrincipalContext;
 import com.chua.starter.common.support.auth.PrincipalScope;
+import com.chua.starter.account.manage.security.AppKeyJwtException;
+import com.chua.starter.account.manage.security.AppKeyJwtService;
 import com.chua.starter.account.manage.service.AkSkVerifyResult;
 import com.chua.starter.account.manage.service.SysAccountAkSkService;
 import com.chua.starter.account.manage.service.SysAccountAppKeyService;
@@ -22,10 +24,11 @@ import java.nio.charset.StandardCharsets;
 /**
  * 外部 API 凭据过滤器。
  *
- * <p>按配置的前缀（默认 {@code /api/open/**}）保护接口，支持两种凭据：</p>
+ * <p>按配置的前缀（默认 {@code /api/open/**}）保护接口，支持三种凭据：</p>
  * <ul>
  *   <li><b>AK/SK</b>：{@code X-Ak / X-Time / X-Random / X-Sign}，走 HMAC 验签；</li>
- *   <li><b>AppKey</b>：{@code X-App-Key / X-App-Secret}，直接比对。</li>
+ *   <li><b>AppKey</b>：{@code X-App-Key / X-App-Secret}，直接比对；</li>
+ *   <li><b>AppKey JWT</b>：{@code Authorization: Bearer <jwt>}，按 AppKey 的签名密钥校验（密钥存 KvEngine）。</li>
  * </ul>
  *
  * <p>默认关闭；启用需 {@code plugin.account.api-credential.enabled=true}。保护路径需要
@@ -54,9 +57,12 @@ public class AccountApiCredentialFilter extends OncePerRequestFilter {
     private static final String HEADER_SIGN = "X-Sign";
     private static final String HEADER_APP_KEY = "X-App-Key";
     private static final String HEADER_APP_SECRET = "X-App-Secret";
+    private static final String HEADER_AUTHORIZATION = "Authorization";
+    private static final String BEARER_PREFIX = "Bearer ";
 
     private final SysAccountAppKeyService appKeyService;
     private final SysAccountAkSkService akSkService;
+    private final AppKeyJwtService appKeyJwtService;
     private final boolean enabled;
     private final String[] prefixes;
     private final AntPathMatcher matcher = new AntPathMatcher();
@@ -64,17 +70,20 @@ public class AccountApiCredentialFilter extends OncePerRequestFilter {
     /**
      * 构造过滤器。
      *
-     * @param appKeyService AppKey 服务
-     * @param akSkService   AK/SK 服务
-     * @param enabled       是否启用
-     * @param prefixes      保护前缀（逗号分隔）
+     * @param appKeyService   AppKey 服务
+     * @param akSkService     AK/SK 服务
+     * @param appKeyJwtService AppKey JWT 服务
+     * @param enabled         是否启用
+     * @param prefixes        保护前缀（逗号分隔）
      */
     public AccountApiCredentialFilter(SysAccountAppKeyService appKeyService,
                                       SysAccountAkSkService akSkService,
+                                      AppKeyJwtService appKeyJwtService,
                                       @Value("${plugin.account.api-credential.enabled:false}") boolean enabled,
                                       @Value("${plugin.account.api-credential.prefixes:/api/open/**}") String prefixes) {
         this.appKeyService = appKeyService;
         this.akSkService = akSkService;
+        this.appKeyJwtService = appKeyJwtService;
         this.enabled = enabled;
         this.prefixes = prefixes == null ? new String[0] : prefixes.split(",");
     }
@@ -97,6 +106,31 @@ public class AccountApiCredentialFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        String authorization = request.getHeader(HEADER_AUTHORIZATION);
+        if (authorization != null && authorization.regionMatches(true, 0, BEARER_PREFIX, 0,
+                BEARER_PREFIX.length())) {
+            String token = authorization.substring(BEARER_PREFIX.length()).trim();
+            if (token.chars().filter(c -> c == '.').count() == 2) {
+                try {
+                    AppKeyJwtService.AppKeyJwtPrincipal principal =
+                            appKeyJwtService.verify(token, remoteIp(request));
+                    request.setAttribute(ATTR_TYPE, "jwt");
+                    request.setAttribute(ATTR_OWNER, principal.owner());
+                    // 纯凭据接入方：写身份域 TEAM（无登录态），供 @Permission(scope = TEAM) 判定
+                    PrincipalContext.set(PrincipalScope.TEAM, principal.owner(), "jwt");
+                    filterChain.doFilter(request, response);
+                    return;
+                } catch (AppKeyJwtException e) {
+                    int status = "APP_KEY_UNUSABLE".equals(e.getCode())
+                            ? HttpServletResponse.SC_FORBIDDEN : HttpServletResponse.SC_UNAUTHORIZED;
+                    if ("JWT_UNAVAILABLE".equals(e.getCode())) {
+                        status = HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+                    }
+                    reject(response, status, e.getCode(), e.getMessage());
+                    return;
+                }
+            }
+        }
         String ak = request.getHeader(HEADER_AK);
         if (StringUtils.isNotBlank(ak)) {
             byte[] body = request.getInputStream().readAllBytes();

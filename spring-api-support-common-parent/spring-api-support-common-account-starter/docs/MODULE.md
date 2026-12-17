@@ -84,6 +84,8 @@
 
 - ~~纯凭据接入方身份域（TEAM）写入~~（2026-12-17，证据：`AccountApiCredentialFilter` 在 AK/SK 验签与 AppKey 校验通过后写 `PrincipalContext(TEAM, owner, "aksk"|"appkey")`，供 `@Permission(scope = TEAM)` 判定；无登录态、不建会话/不签发令牌；`mvn -o -q compile -pl …common-account-starter` EXIT=0；194 注入 account jar（135→135 条目、SHA_BAD=0、备份 `.bak-scope-20261217-101402`））
 
+- ~~AppKey JWT 鉴权（签名密钥存 KvEngine，不建表）~~（2026-12-17，证据：`AppKeyJwtCodec`（HS256、拒绝 alg=none、exp/nbf/iss/aud）+ `AppKeyJwtService`（密钥键 `account:appkey:jwt:secret:<appKey>`；`POST /api/accounts/app-keys/{id}/jwt` 签发；`AccountApiCredentialFilter` 支持 `Authorization: Bearer <jwt>` 并按 AppKey 追停用/过期/IP/调用上限）；`AppKeyJwtCodecTest` 5/5，`mvn -o test -pl …common-account-starter` BUILD SUCCESS；无新增表/列）
+
 ## 5. 任务：进行中
 
 - 暂无

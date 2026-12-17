@@ -1,6 +1,8 @@
 package com.chua.starter.account.manage.controller;
 
 import com.chua.starter.account.common.ApiResult;
+import com.chua.starter.account.manage.security.AppKeyJwtException;
+import com.chua.starter.account.manage.security.AppKeyJwtService;
 import com.chua.starter.account.manage.service.SysAccountAppKeyService;
 import com.chua.starter.account.manage.store.SysAccountAppKey;
 import com.chua.starter.common.support.api.annotations.ApiReturnFormatIgnore;
@@ -42,6 +44,11 @@ public class AccountAppKeyController {
      * 访问密钥服务
      */
     private final SysAccountAppKeyService appKeyService;
+
+    /**
+     * AppKey JWT 签发/校验服务
+     */
+    private final AppKeyJwtService jwtService;
 
     /**
      * 密钥列表。
@@ -100,6 +107,26 @@ public class AccountAppKeyController {
     @PostMapping("/{appKeyId}/reset-call-count")
     public ApiResult<SysAccountAppKey> resetCallCount(@PathVariable("appKeyId") String appKeyId) {
         return ApiResult.ok(appKeyService.resetCallCount(appKeyId));
+    }
+
+    /**
+     * 为访问密钥签发短期 JWT（之后可用 {@code Authorization: Bearer <jwt>} 调用 {@code /api/open/**}）。
+     *
+     * <p>签名密钥按 AppKey 生成并存于 {@code KvEngine}，不新增数据库表；停用/过期/超限由校验路径实时检查。</p>
+     *
+     * @param appKeyId   密钥标识
+     * @param ttlSeconds 有效期（秒，可空；60 ~ 604800）
+     * @return 令牌；失败时返回业务错误码
+     */
+    @PostMapping("/{appKeyId}/jwt")
+    public ApiResult<?> issueJwt(
+            @PathVariable("appKeyId") String appKeyId,
+            @RequestParam(value = "ttlSeconds", required = false) Long ttlSeconds) {
+        try {
+            return ApiResult.ok(jwtService.issue(appKeyId, ttlSeconds));
+        } catch (AppKeyJwtException e) {
+            return ApiResult.error(e.getCode(), e.getMessage());
+        }
     }
 
     /**

@@ -16,6 +16,7 @@ import com.chua.starter.account.manage.controller.AccountMockDraftController;
 import com.chua.starter.account.manage.mapper.SysAccountAppKeyMapper;
 import com.chua.starter.account.manage.migration.LegacyAppKeyMigrator;
 import com.chua.starter.account.manage.security.AccountSecretCodec;
+import com.chua.starter.account.manage.security.AppKeyJwtService;
 import com.chua.starter.account.manage.service.impl.SysAccountAppKeyServiceImpl;
 import com.chua.starter.account.manage.service.impl.SysAccountAkSkServiceImpl;
 import com.chua.starter.account.manage.service.impl.SysAccountCookieServiceImpl;
@@ -84,6 +85,8 @@ import javax.sql.DataSource;
                         // 统一登录账号（system 的 LoginAccountThirdPartyBridge 按类型依赖）
                         SysLoginAccountServiceImpl.class,
                         AccountSecretCodec.class,
+                        // AppKey JWT：签名密钥存 KvEngine（不建表），供 /api/open/** 的 Bearer 校验
+                        AppKeyJwtService.class,
                         AccountApiExceptionAdvice.class,
                         // 账号页统一 SSE 事件推送（manage.event 归 manage 包扫描覆盖）
                         AccountEventController.class,
