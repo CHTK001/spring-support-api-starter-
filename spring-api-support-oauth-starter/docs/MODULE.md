@@ -1,4 +1,4 @@
-模块：spring-api-support-oauth-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-oauth-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-oauth-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-oauth-starter｜构建：pom.xml｜最后更新：2026-12-17
 
 ## 1. 模块说明
 
@@ -54,7 +54,8 @@
 
 ## 5. 任务：进行中
 
-- GraalVM Native AOT 适配：占位符在 AOT 阶段需注入 dummy 环境变量验证（仓库口径保持无默认值，2026-12-15 开始，下一步：带 dummy env 复跑 process-aot）
+- GraalVM Native 宿主构建（2026-12-17 开始，当前判定为**本机环境阻塞**）：`mvn -o package -Pnative` 与直接 `native-image @target\tmp\native-image-*.args AuthApplication` 均在 `[1/8] Initializing` 之后、`[2/8] Performing analysis` 之前**静默退出**。机制已定位两层：① builder 子进程（`java.exe @driverRoot-*/vminvocation.args`，主类 `com.oracle.svm.hosted.NativeImageGeneratorRunner`）被终结时无 hs_err、无 hprof、无 Java 级错误；② 启动器把"子进程非零退出且 stderr 无输出"包成 message 为空的 `com.oracle.svm.driver.NativeImage$NativeImageError`（`showError:2520 ← build:2095`），所以历史上只看到退出码。已排除：看门狗（三个 OpenChamber 定时任务全 `enabled=false`，`java-reaper.log`/`port-watchdog.log` 停在 12-03）、AV（Defender 实时防护 False）、工具链（hello world 162s 出 exe 且可运行）、系统事件（近 6h `Application` 1000/1001/2004 全 0）、外部杀 java（对照实验：普通 `java.exe -Xmx14g` 实占 3GB 连跑 931s、`CODE=0`）。线程数与存活时长强相关（12 线程 384s / 8 线程 253s / 4 线程 643s），最后一轮子进程私有内存涨到 8.55GB（上限 10GB）时消失，故判定为 **analysis 期内存/提交不足**。重试口径：≥32GB 可用提交 + `-H:NumberOfThreads=4 -J-Xmx16g -J-XX:-ExitOnOutOfMemoryError -J-XX:+HeapDumpOnOutOfMemoryError`。脚本：`temp\graalvm-accept\oauth-native-sp*.ps1`、`oauth-drive7.ps1`、`oauth-verbose2.ps1`、`sleeper\`。
+- AOT 阶段占位符需注入 dummy 环境变量验证（仓库口径保持无默认值）
 
 ## 6. 任务：未完成
 
