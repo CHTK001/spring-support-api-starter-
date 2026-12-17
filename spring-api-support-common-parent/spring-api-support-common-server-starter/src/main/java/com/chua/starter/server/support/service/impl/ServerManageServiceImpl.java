@@ -970,6 +970,11 @@ public class ServerManageServiceImpl implements ServerManageService {
             if (name == null || name.isBlank()) {
                 return;
             }
+            if (!instantiableByName(definition)) {
+                // 有参构造的过滤器（如 ShellUrlServerFilter(ObjectContext)）按名取不到实例，
+                // 列进「可添加插件」只会在保存时报「类型不可用」，故不暴露（2026-12-17 实测）。
+                return;
+            }
             result.add(new ServerFilterTypeMetaVO(name, describe, ServerNodeRules.paramsOf(definition), null,
                     groupOf(definition, name), detailPageOf(name), detailKindOf(name), detailLabelOf(name), true));
         });
@@ -978,6 +983,30 @@ public class ServerManageServiceImpl implements ServerManageService {
                 "任意 ServerFilter 实现(优先无参构造, 其次 (ServerSetting) 构造); params 经 init(ServerFilterConfig) 注入",
                 List.of(), null, "custom", null, null, null, false));
         return ReturnResult.ok(result);
+    }
+
+    /**
+     * 该 SPI 定义能否按名称实例化。
+     *
+     * <p>{@code ServiceProvider#getExtension(name)} 只认无参构造；需要构造参数的过滤器
+     * （如 {@code ShellUrlServerFilter(ObjectContext)}）按名取不到实例，列进「可添加插件」
+     * 后保存时必然报「类型不可用」（2026-12-17 实测：目录里有、保存 200 但 hotApplied=false）。
+     * 目录只暴露真正能按名创建的实现。</p>
+     *
+     * @param definition SPI 定义
+     * @return true 表示实现类有无参构造（实现类未知时按旧行为放行）
+     */
+    static boolean instantiableByName(ServiceDefinition definition) {
+        Class<?> impl = definition.getImplClass();
+        if (impl == null) {
+            return true;
+        }
+        try {
+            impl.getDeclaredConstructor();
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
     }
 
     /**

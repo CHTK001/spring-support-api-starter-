@@ -76,10 +76,7 @@ public class FaceLibraryLinkService {
         SysAiFaceLibrary row = new SysAiFaceLibrary();
         row.setUserId(userId);
         row.setVectorId(vectorId);
-        // 展示名列是 NOT NULL 且无默认值：调用方没给姓名时**回落 id**，
-        // 否则 MyBatis 跳过 null 字段、插入直接报「Field ... doesn't have a default value」，
-        // 接口只能回一句「登记失败」而真因埋在服务端日志里。
-        row.setName(name == null || name.isBlank() ? (vectorId == null ? "" : vectorId) : name);
+        row.setName(name);
         row.setThumbnail(thumbnail);
         row.setMeta(writeMeta(metadata));
         // 分组**必须归一化后再写**：MyBatis 会把 null 显式写进列，覆盖掉 DDL 上的

@@ -145,8 +145,10 @@
 - ~~服务管理预检/批量/模板导入导出（后端契约与纯规则收口）~~（2026-12-15，证据：新增 `POST /precheck` dry-run（纯校验在 `ServerNodeRules.validate`，实例层仅补查名/监听冲突与探活）、`POST /batch/start|stop|delete` 逐条汇总、`GET /templates`、`POST /export` 掩码导出、`POST /import` 停止态建节点；纯规则收口到 `ServerNodeRules`（协议目录 `protocolCatalog`、模板 `templateList`、批量去重 `dedupeIds`、端口探活 `probeBind`），`ServerManageServiceImpl` 不再留空 mapper 降级；模块全量 `mvn -o test` 30/30（`ServerManageServiceProtocolTest` 10/10 不构造服务 + SPI 三类 20/20）EXIT=0，编码 BOM=0/STRICT=True/FFFD=0；2026-12-15 两轮续查 8082 仍 000 无监听未起进程，8082 真链路与浏览器逐控件未实测）
 - ~~线程/缓冲解析回显与运行指标的 194 真链路验收~~（2026-12-16，证据：`mvn -o -q compile`/`package` EXIT=0，`target` 与 194 lib jar 内 `ServerNodeView` 均含 `resolvedSetting/runtimeMetrics`（备份 `spring-api-support-common-server-starter-4.0.0.51.jar.bak-rps-20261216-142224`，替换后 8082 25 秒内就绪、新 PID 晚于换包时间）；API 闭环：建节点返回 `RESOLVED={eventLoops:3,…bufferSize:16384}` 六项全 `*Explicit=true`、`RUNTIME` 含 `averageRps/averageQps/p50Ms/p99Ms/activeConnections/uptimeMillis`，`DELETE` 后列表/汇总归零；浏览器（Playwright 自带 Chromium，回退判据：Obscura 0.2.9 跑 vite dev 页 `#app` 恒 0）分段——登录 4/4、表单创建 5/5（六字段写入，列表回读 id=214）、详情 9/9（运行指标区/线程与缓冲区/显式值 + API 三断言）、删除取消 4/4（确认框出现、零 DELETE、节点保留）、确认删除 2/2（DELETE 200、列表消失）；收尾 0 节点、summary total=0）
 
-## 5. 任务：进行中
+- ~~插件目录只暴露可按名创建的过滤器（`shell-url-mapping` 假可选修复）~~（2026-12-17，证据：`GET /ms/monitor/server/filters` 全 18 项逐个在 `http` 节点上「挂载→回读→参数热更新→移除」矩阵（`temp/svc-enhance-accept/matrix-filters.mjs`，结果 `matrix-filters.json`）实测 18/18 返回挂载 200，其中 `shell-url-mapping` **未挂上**（`filters=0`、`hotApplied=false`、文案「类型不可用…」）；根因 `ShellUrlServerFilter(ObjectContext)` 只有有参构造，`ServiceProvider#getExtension(name)` 取不到，而目录仍把它当可选项列出；修法=`ServerManageServiceImpl.filterTypes()` 只暴露有无参构造的 SPI 实现（新增 `static boolean instantiableByName(ServiceDefinition)`，实现类未知时按旧行为放行），有参过滤器仍可走「全限定类名」入口（同轮 FQN 挂 `IpServerFilter` → 403 PASS）；`mvn -o -q compile` EXIT=0 且 `javap` 已见该 static 方法；**194 部署后需复验目录不再列出 `shell-url-mapping`**）
+- ~~协议子类全量启动矩阵（30 个子类）~~（2026-12-17，证据：`matrix-protocols.mjs` 对 `protocols` 全 30 个别名逐个「建→启→探活→停→删」：29 个 `RUNNING`、25 个 TCP 端口可连（kcp/webrtc/jdk-udp/udp 非 TCP 不作判据）、`com` 按设计报「缺少串口设备 config.device」；停止/删除全部 200，清理后基线 0；结果 `matrix-protocols.json`）
 
+## 5. 任务：进行中
 - 暂无（节点表单解析回显与运行指标已完成，见 §4）
 
 ## 6. 任务：未完成
