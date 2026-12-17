@@ -30,7 +30,11 @@ public interface TokenBlacklistService {
         /**
          * 用户被全局禁用
         */
-        USER_DISABLED
+        USER_DISABLED,
+        /**
+         * 会话空闲超时（策略中心 idleTimeoutMinutes 命中）
+        */
+        IDLE_TIMEOUT
     }
 
     /**

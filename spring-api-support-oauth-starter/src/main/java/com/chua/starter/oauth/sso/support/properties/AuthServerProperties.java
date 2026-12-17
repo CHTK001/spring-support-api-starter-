@@ -413,6 +413,28 @@ public class AuthServerProperties {
     private int maxOnlineCount = 3;
 
     /**
+     * 会话空闲超时（分钟）
+     * <p>
+     * 超过该时长没有任何请求的令牌会被视为空闲超时：每次解析令牌刷新活跃基线，
+     * 基线过期后按 {@link #idleTimeoutEnforce} 决定「只告警」还是「吊销会话」。
+     * 与 {@link #expire}（绝对过期）互补：{@code <= 0} 表示不启用空闲判定。
+     * </p>
+     * <p>
+     * 默认值：0（关闭）
+     * </p>
+     */
+    private long idleTimeoutMinutes = 0;
+
+    /**
+     * 空闲超时是否强制执行
+     * <p>
+     * {@code false}（默认）只记 {@code idle-would-expire} 日志，不踢会话，用于灰度观察；
+     * {@code true} 时命中空闲阈值即吊销令牌并写黑名单。
+     * </p>
+     */
+    private boolean idleTimeoutEnforce = false;
+
+    /**
      * 用户信息校验模式集合
      * <p>
      * 定义需要进行用户信息校验的场景

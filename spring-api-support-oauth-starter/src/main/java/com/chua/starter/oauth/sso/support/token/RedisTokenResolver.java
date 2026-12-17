@@ -71,6 +71,18 @@ public class RedisTokenResolver implements TokenResolver {
     private static final long DEFAULT_EXPIRE_SECONDS = 86400L;
 
     /**
+     * 会话活跃基线键前缀（{@code oauth:idle:{token} -> 最近活跃毫秒}）。
+     * <p>与令牌对象分开存放：令牌的 TTL 是绝对过期，活跃基线只用于判空闲超时；
+     * 每 {@link #IDLE_TOUCH_INTERVAL_MS} 最多回写一次，避免每个请求都重写整个用户对象。</p>
+     */
+    private static final String IDLE_PREFIX = "oauth:idle:";
+
+    /**
+     * 活跃基线回写最小间隔（毫秒）：15 秒内的重复请求不再写 Redis。
+     */
+    private static final long IDLE_TOUCH_INTERVAL_MS = 15_000L;
+
+    /**
      * 在线用户列表单次最多读取的令牌数
      *
      * <p>在线列表目前是「SCAN 全量令牌 + 逐个 GET」实现的，成本随在线会话数线性增长。
@@ -200,6 +212,9 @@ public class RedisTokenResolver implements TokenResolver {
             stringRedisTemplate.opsForValue().set(redisKey, userResult);
             stringRedisTemplate.opsForValue().set(redisRefreshKey, userResult);
         }
+
+        // 空闲超时基线：签发即落一条，避免「功能上线前签发/无基线」在首次解析时被误判为超时
+        seedIdleBaseline(token, expire);
 
         LoginResult loginResult = new LoginResult();
         loginResult.setToken(token);
@@ -1041,6 +1056,10 @@ public class RedisTokenResolver implements TokenResolver {
             return ReturnResult.error("用户已被禁用");
         }
 
+        if (!checkIdleTimeout(cv, userResult)) {
+            return ReturnResult.error("登录已超时，请重新登录");
+        }
+
         if (authServerProperties.isRenew()) {
             // 必须传 cv：cookie 认证时 token 参数为 null，传 token 会让续期静默失效
             resetExpire(userResult, cv);
@@ -1051,6 +1070,120 @@ public class RedisTokenResolver implements TokenResolver {
             TOKEN_RESOLVE_CACHE.put(cv, result);
         }
         return result;
+    }
+
+    /**
+     * 空闲超时判定并维护活跃基线。
+     *
+     * <p>基线缺失时只补写、不判定：功能上线前签发或缺少基线的令牌首次触达会被视为活跃，
+     * 避免一次上线把全部存量会话踢掉；之后基线按 {@link #IDLE_TOUCH_INTERVAL_MS} 节流刷新。
+     * 命中阈值时按 {@code idleTimeoutEnforce} 决定只告警还是吊销（写黑名单 + 删令牌）。</p>
+     *
+     * @param token      当前令牌
+     * @param userResult 令牌对应的用户信息
+     * @return true 表示会话仍可用；false 表示已按空闲超时吊销
+     */
+    private boolean checkIdleTimeout(String token, UserResult userResult) {
+        long idleMinutes = authServerProperties.getIdleTimeoutMinutes();
+        if (idleMinutes <= 0) {
+            return true;
+        }
+        long now = System.currentTimeMillis();
+        long idleMillis = Duration.ofMinutes(idleMinutes).toMillis();
+        String key = IDLE_PREFIX + token;
+        Object stored = stringRedisTemplate.opsForValue().get(key);
+        if (stored == null) {
+            writeIdleBaseline(token, expireSecondsOf(userResult), now);
+            return true;
+        }
+        long lastActive = parseIdleMillis(stored);
+        long idleFor = now - lastActive;
+        if (idleFor <= idleMillis) {
+            if (idleFor > IDLE_TOUCH_INTERVAL_MS) {
+                writeIdleBaseline(token, expireSecondsOf(userResult), now);
+            }
+            return true;
+        }
+        if (!authServerProperties.isIdleTimeoutEnforce()) {
+            log.warn("[policy:oauth] idle-would-expire userId={}, idle={}s, limit={}s, token={}",
+                    userResult.getUserId(), idleFor / 1000, idleMillis / 1000, shortToken(token));
+            writeIdleBaseline(token, expireSecondsOf(userResult), now);
+            return true;
+        }
+        tokenBlacklistService.addToBlacklist(token,
+                TokenBlacklistService.BlacklistReason.IDLE_TIMEOUT,
+                expireSecondsOf(userResult), userResult.getUserId(), userResult.getUsername());
+        stringRedisTemplate.delete(TOKEN_PRE + token);
+        stringRedisTemplate.delete(key);
+        synchronized (TOKEN_RESOLVE_CACHE) {
+            TOKEN_RESOLVE_CACHE.invalidate(token);
+        }
+        log.info("[policy:oauth] idle-timeout 会话已失效: userId={}, idle={}s, limit={}s, token={}",
+                userResult.getUserId(), idleFor / 1000, idleMillis / 1000, shortToken(token));
+        return false;
+    }
+
+    /**
+     * 签发时写入空闲超时基线（空闲判定关闭时不写）。
+     *
+     * @param token         访问令牌
+     * @param expireSeconds 令牌过期秒数（基线 TTL 与之对齐，令牌过期后自动清理）
+     */
+    private void seedIdleBaseline(String token, long expireSeconds) {
+        if (authServerProperties.getIdleTimeoutMinutes() <= 0) {
+            return;
+        }
+        writeIdleBaseline(token, expireSeconds, System.currentTimeMillis());
+    }
+
+    /**
+     * 写入活跃基线（值=当前毫秒，TTL 对齐令牌过期）。
+     *
+     * @param token         访问令牌
+     * @param expireSeconds 令牌过期秒数
+     * @param now           当前毫秒
+     */
+    private void writeIdleBaseline(String token, long expireSeconds, long now) {
+        long ttl = expireSeconds > 0 ? expireSeconds : DEFAULT_EXPIRE_SECONDS;
+        stringRedisTemplate.opsForValue().set(IDLE_PREFIX + token, String.valueOf(now), Duration.ofSeconds(ttl));
+    }
+
+    /**
+     * 取令牌过期秒数，缺失时回落到全局配置。
+     *
+     * @param userResult 用户信息
+     * @return 过期秒数
+     */
+    private long expireSecondsOf(UserResult userResult) {
+        Long expire = userResult.getExpireTime();
+        return expire != null && expire > 0 ? expire : authServerProperties.getExpire();
+    }
+
+    /**
+     * 解析活跃基线的毫秒值，脏数据按 0 处理（会触发一次补写）。
+     *
+     * @param stored Redis 中的基线值
+     * @return 毫秒时间戳
+     */
+    private long parseIdleMillis(Object stored) {
+        if (stored instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return Long.parseLong(String.valueOf(stored).trim());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    /**
+     * 日志用短令牌：只保留前 8 位。
+     *
+     * @param token 令牌
+     * @return 脱敏后的令牌
+     */
+    private String shortToken(String token) {
+        return token == null || token.length() <= 8 ? token : token.substring(0, 8);
     }
 
     @Override
@@ -1279,6 +1412,8 @@ public class RedisTokenResolver implements TokenResolver {
         if (expire > 0) {
             stringRedisTemplate.expire(newRedisKey, Duration.ofSeconds(expire));
         }
+        // 刷新签发的新令牌同样要有活跃基线，否则空闲判定要等首次请求才建立
+        seedIdleBaseline(newToken, expire);
 
         return ReturnResult.ok(oldUserResult, oldUserResult.getLoginType());
     }
