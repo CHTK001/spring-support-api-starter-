@@ -242,6 +242,7 @@ public class SysUserController {
      * @return 重置结果提示
      */
     @Operation(summary = "重置用户密码")
+    @RequireStepUp
     @PostMapping("/reset")
     @SysLog
     @Permission(value = "sys:login:reset", role = {ADMIN, AuthConstant.SUPER_ADMIN})

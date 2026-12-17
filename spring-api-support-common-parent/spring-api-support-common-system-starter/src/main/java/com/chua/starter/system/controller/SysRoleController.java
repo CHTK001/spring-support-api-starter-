@@ -16,6 +16,7 @@ import com.chua.starter.system.constant.SystemConstant;
 import com.chua.starter.entity.system.SysRole;
 import com.chua.starter.system.pojo.role.RoleMenuUpdate;
 import com.chua.starter.system.service.SysRoleService;
+import com.chua.starter.system.support.stepup.RequireStepUp;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -179,6 +180,7 @@ public class SysRoleController {
      * @return 更新结果
      */
     @Operation(summary = "更新角色数据权限")
+    @RequireStepUp
     @PutMapping("/update_data_scope")
     @SysLog
     @CacheEvict(cacheManager = SystemConstant.CACHE_WITH_REDIS, cacheNames = SystemConstant.CACHE_WITH_REDIS,
