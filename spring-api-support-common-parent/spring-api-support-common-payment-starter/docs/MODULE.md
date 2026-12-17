@@ -48,7 +48,7 @@
 
 ## 4. 任务：已完成
 
-- ~~钱包下沉批次 2（spring 适配 + 只读切换）~~（2026-12-16，证据：新增 `wallet/WalletMybatisStore`（条件 UPDATE + `TransactionTemplate`）、`wallet/MerchantWalletGate`（读商户台账）、`wallet/PaymentWalletIdempotency`（复用 `payment:wallet:idempotent` 场景，哨兵对象区分「未执行」与「返回 null」），`PaymentAutoConfiguration` 注册 `WalletStore`/`WalletMerchantGate`/`WalletIdempotency`/`WalletLedger` 四 Bean（全部 `@ConditionalOnMissingBean` 可被宿主覆盖）；`WalletAccountServiceImpl.getAccount` 改走 `walletLedger.account`（异常翻成 `PaymentException`、空参仍报「钱包账户不存在」，VO 字段不变）；pom 增 `utils-support-pay-wallet-starter`。`mvn -o compile` BUILD SUCCESS。**19127 运行回归未执行**：该 JVM 于 16:16 被外部停止（日志最后一行是正常运行中的定时任务、无 shutdown/异常行，8787 同时不在跑，判断为他人腾内存），未擅自拉起）
+- ~~钱包下沉批次 2（spring 适配 + 只读切换）~~（2026-12-16~17，证据：新增 `wallet/WalletMybatisStore`（条件 UPDATE + `TransactionTemplate` + 唯一键并发开户兜底）、`wallet/MerchantWalletGate`（读商户台账）、`wallet/PaymentWalletIdempotency`（复用 `payment:wallet:idempotent`，哨兵对象区分「未执行」与「返回 null」），`PaymentAutoConfiguration` 注册 `WalletStore`/`WalletMerchantGate`/`WalletIdempotency`/`WalletLedger` 四 Bean（`@ConditionalOnMissingBean` 可覆盖）；`WalletAccountServiceImpl.getAccount` 改走 `walletLedger.account`（异常翻 `PaymentException`、空参仍报「钱包账户不存在」、VO 字段不变），写路径未动；pom 增 `utils-support-pay-wallet-starter` 与 test-scope `junit-jupiter`/`h2`。`mvn -o compile` BUILD SUCCESS；新增门户测试 `WalletMybatisStoreTest`（真实 MyBatis-Plus + 真实 H2 MySQL 模式、真实 DDL 同列同类型）**10/10**：开户幂等/可用加减/扣到负数返回空/冻结与解冻往返/冻结不足返回空/扣冻结不足/流水命中/事务提交双落库/事务回滚双撤销/并发开户只留一行。**19127 运行态未回归**：194 已按用户决定收敛为只跑 monitor（payment/8787/system/datalake 全停、system+datalake 任务禁用），不再有该宿主）
 
 - ~~非微信渠道凭据自检（查单只读探测 + 错误分类）~~（2026-12-16，证据：`probeNonWechatCredential` 覆盖支付宝/易支付/QQ/银联/京东/PayPal，先用「不存在探测单号」查单，再经 `classifyProbe` **按「网络/TLS → 凭据 → 受理」顺序**归类——顺序不得调换，否则 TLS/证书失败会落进「上游已受理」被误报成凭据通过（实测支付宝沙箱 `certificate_expired` 首版即误判为 OK，已修）；钱包与运营网关标 `UNSUPPORTED` 并说明原因。`mvn -o compile` EXIT=0，19127 已部署 `SHA=61526508…35A43F` 并 health 200；复测钱包支付/退款净额 0、支付宝沙箱下单出真实 `alipay.trade.page.pay` 表单（action=`openapi.alipaydev.com`），自检如实回 `NETWORK_ERROR`）
 - ~~支付 SPI 下沉 utils 并改为桥接消费（本模块删除原契约与 10 个渠道实现）~~（2026-12-15~16，证据：旧包名 grep = 0；`mvn -o compile` EXIT=0；19127 整批 26 jar 发版 SHA 双端核对 `SHA_BAD=0`、health 200；SPI 探针 16/16 与 7/7 实现可加载）
@@ -66,12 +66,12 @@
 
 ## 5. 任务：进行中
 
-- 钱包下沉批次 2 的运行回归（2026-12-16 开始）：代码与编译已过（四 Bean 装配 + `getAccount` 走内核），**19127 被外部停止**（16:16，无 shutdown 日志，8787 同时不在跑），余额查询/流水查询/扫码支付三项回归待服务恢复后补跑；未擅自拉起 194 服务。
-- 渠道页能力可用性增强（2026-12-16 开始）：#1 渠道弹窗按渠道渲染凭据字段并与后端必填同源、#2 目录加载失败态、#3 新增「支付能力矩阵」弹窗、#4 新渠道补退款通知地址与银联网关高级项。代码与编码校验已完成（单文件 SFC 解析 SCRIPT_OK/TEMPLATE_OK）；按 2026-12-16 新规不做 build 门禁，浏览器点选验收待 dev 实例恢复后补跑
+- 渠道页能力可用性增强（2026-12-16 开始）：#1 渠道弹窗按渠道渲染凭据字段并与后端必填同源、#2 目录加载失败态、#3 新增「支付能力矩阵」弹窗、#4 新渠道补退款通知地址与银联网关高级项。代码与编码校验已完成（单文件 SFC 解析 SCRIPT_OK/TEMPLATE_OK）；按 2026-12-16 新规不做 build 门禁，浏览器点选验收待有 payment 宿主可用时补跑
 
 ## 6. 任务：未完成
 
-- 钱包下沉批次 3：写路径逐条切换（充值→支付→退款→转账→提现冻结/取消/到账确认/失败退还），每切一条跑真实链路（余额前后 + 流水类型 + 订单状态三读），最后删旧动账实现与 `coupon_frozen_amount` 读取路径。前置：批次 2 运行回归通过。
+- 钱包下沉批次 3：写路径逐条切换（充值→支付→退款→转账→提现冻结/取消/到账确认/失败退还），每切一条跑真实链路（余额前后 + 流水类型 + 订单状态三读），最后删旧动账实现与 `coupon_frozen_amount` 读取路径。前置：需要有可运行的 payment 宿主（当前 194 只跑 monitor），否则只能用 H2 门户测试兜底、真实 MySQL 路径无法验证。
+- 钱包批次 2 的真实 MySQL 回归（2026-12-17 起挂起）：H2 已覆盖条件更新/事务/并发开户语义，但 `WalletMybatisStore` 在 MySQL 上的行为（DECIMAL 精度、`setSql` 拼接、唯一键错误码翻译）与 `getAccount` 的线上返回仍未实测。前置：payment 宿主恢复运行（无计划任务，需 WMI 拉起）。
 - 生产渠道真实资金未验收（原因：无生产凭据；前置：生产渠道凭据到位）
 - 小程序端调起接口未提供（原因：需要小程序 SDK，后续版本给；当前只做服务端下单，`WECHAT/MINI_PROGRAM` 在目录里标「已实现 + 资金未实测」，客户端调起能力未标支持）
 
@@ -79,5 +79,5 @@
 
 - 关键类/入口：CouponController、CouponTemplateController、MerchantChannelController、MerchantController、MerchantSettingController、OrderConfigController、MemberController（`/member/*`）
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 9 个内部模块。会员：全局 `member_repeat_purchase` 默认 false（未过期不可再购，开启后从当前到期时刻叠加）；到期由进程内 `Timer` 时间轮回调置 EXPIRED，`MemberExpiryTask` 每分钟扫描兜底并在启动时重登记；开通订单独立表 `pay_member_order`，支付收口幂等（PAID 直接回读）。普通下单会员折扣在券抵扣后叠加，唯一口径是 `MemberService.previewDiscount`；渠道比较做枚举/中文别名归一（后端枚举为主）
-- 易踩坑：字段注解后紧跟 Javadoc 的写法在本模块会触发 Lombok 解析失败（新实体须 Javadoc 在注解前）；`PaymentGlobalConfig` 为显式导入清单，新增 `FieldStrategy` 须补 import；19127 部署须整组 jar 一致、WMI 脱离 SSH 会话拉起，判活以 `/actuator/health` 200 为准；同业务单号幂等回读必须在待支付上限校验之前，否则上限为 1 时重复下单会被误拒；**IJPay 的 `AliPayApiConfig` 必须在 `build()` 之前设全部字段**——`build()` 内部用当前字段构造 `DefaultAlipayClient`，build 之后再 `setServiceUrl` 不重建客户端，报「serviceUrl 未被赋值」（首个下单请求即暴露）；**凭据自检的错误分类必须网络优先**，支付宝沙箱网关 `openapi.alipaydev.com` 的证书已于 2026-06-05 过期（实测本机 curl `SEC_E_CERT_EXPIRED`、`NotAfter=2026-06-05`），任何联网的沙箱查单/退款/回调都会抛 `PKIX path validation failed`，先判凭据会把环境故障误报成「凭据通过」
+- 易踩坑：字段注解后紧跟 Javadoc 的写法在本模块会触发 Lombok 解析失败（新实体须 Javadoc 在注解前）；`PaymentGlobalConfig` 为显式导入清单，新增 `FieldStrategy` 须补 import；19127 部署须整组 jar 一致、WMI 脱离 SSH 会话拉起，判活以 `/actuator/health` 200 为准；同业务单号幂等回读必须在待支付上限校验之前，否则上限为 1 时重复下单会被误拒；**IJPay 的 `AliPayApiConfig` 必须在 `build()` 之前设全部字段**——`build()` 内部用当前字段构造 `DefaultAlipayClient`，build 之后再 `setServiceUrl` 不重建客户端，报「serviceUrl 未被赋值」（首个下单请求即暴露）；**凭据自检的错误分类必须网络优先**，支付宝沙箱网关 `openapi.alipaydev.com` 的证书已于 2026-06-05 过期（实测本机 curl `SEC_E_CERT_EXPIRED`、`NotAfter=2026-06-05`），任何联网的沙箱查单/退款/回调都会抛 `PKIX path validation failed`，先判凭据会把环境故障误报成「凭据通过」；**给 `WalletStore` 写单测时 Environment 必须用 `SpringManagedTransactionFactory`**——用 `JdbcTransactionFactory` 时 `SqlSessionTemplate` 抛 `SqlSessionFactory must be using a SpringManagedTransactionFactory in order to use Spring transaction synchronization`，事务同步失效（也就测不出回滚）；测试里还要 `setLocalCacheScope(STATEMENT)`，否则同一会话 `selectById` 会读到一级缓存旧值。`MybatisSqlSessionFactoryBean` 在 `mybatis-plus-spring`（本模块未依赖），测试改用 core 的 `MybatisSqlSessionFactoryBuilder` + `SqlSessionTemplate` 即可，不要为测试新增 mybatis-plus-spring 依赖
 - 最近一次大任务结论：2026-12-16 支付 SPI 已整体下沉 `utils-support-pay-*`（微信 v2/v3、支付宝、银联、京东、PayPal、QQ，共 17 个源文件、0 个 Spring 引用），本模块只保留 `PaymentChannelBridge` 桥接与订单编排；**钱包余额/流水业务（39 个 Wallet 源文件）仍在 spring-api，尚未按 `docs/WALLET-DOWN-MIGRATION.md` 下沉**，utils 侧只有形状适配器 `WalletPaymentChannel`。开通目录与订单均带能力标签（`implemented`/`supportLabel`/`acceptanceLabel`、`channelImplemented`/`channelSupportLabel`），未实现渠道在建单与发起支付前即被拒绝。真链路复测（19127）：钱包 1.00 下单→PAID→退款→REFUNDED、余额净变化 0；支付宝沙箱 0.01 下单并出真实 `alipay.trade.page.pay` 表单（action=沙箱网关）；非微信渠道凭据自检可用且如实区分网络/凭据失败。2026-12-14 会员域落地并经浏览器验收 18/18 收口；2026-12-15 会员折扣接入普通下单计价并经 14/14 收口；同日多商品明细逐行命中并经 13/13 收口；同日 GraalVM AOT 适配（状态机静态转移表、删除框架残留监听）经 19127 真实流转回读收口，原生镜像全程未实测。验收数据均精确清理归零

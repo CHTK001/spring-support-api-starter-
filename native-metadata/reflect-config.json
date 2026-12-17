@@ -8079,5 +8079,40 @@
         "name": "org.apache.ibatis.type.TypeHandler",
         "allDeclaredMethods": true,
         "allPublicMethods": true
+    },
+    {
+        "name": "com.p6spy.engine.spy.P6SpyFactory",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true
+    },
+    {
+        "name": "com.p6spy.engine.spy.appender.SingleLineFormat",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true
+    },
+    {
+        "name": "com.p6spy.engine.spy.appender.MultiLineFormat",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true
+    },
+    {
+        "name": "com.p6spy.engine.spy.appender.CustomLineFormat",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true
+    },
+    {
+        "name": "com.p6spy.engine.spy.appender.FileLogger",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true
+    },
+    {
+        "name": "com.p6spy.engine.spy.appender.StdoutLogger",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true
+    },
+    {
+        "name": "com.p6spy.engine.spy.appender.Slf4JLogger",
+        "allDeclaredConstructors": true,
+        "allPublicConstructors": true
     }
 ]

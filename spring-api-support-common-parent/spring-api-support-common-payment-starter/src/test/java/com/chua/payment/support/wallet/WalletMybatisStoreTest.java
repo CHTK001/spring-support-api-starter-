@@ -1,23 +1,27 @@
 package com.chua.payment.support.wallet;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
 import com.chua.payment.support.mapper.WalletAccountLogMapper;
 import com.chua.payment.support.mapper.WalletAccountMapper;
 import com.chua.payment.wallet.WalletAccountSnapshot;
 import com.chua.payment.wallet.WalletBizTypes;
 import com.chua.payment.wallet.WalletLogEntry;
 import com.chua.payment.wallet.WalletStore;
+import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.LocalCacheScope;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.mybatis.spring.annotation.MapperScan;
+import org.mybatis.spring.transaction.SpringManagedTransactionFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -288,7 +292,10 @@ class WalletMybatisStoreTest {
     /**
      * 最小 MyBatis-Plus 上下文：真实 H2 数据源 + Mapper 扫描 + 事务管理器。
      *
-     * <p>一级缓存设为 STATEMENT，避免同一会话读到旧余额（生产由 Spring 每事务一个会话，口径一致）。</p>
+     * <p>用 core 的 {@link MybatisSqlSessionFactoryBuilder} 而不是 Spring 版工厂，
+     * 避免为一个测试引入 `mybatis-plus-spring`；Mapper 经 {@link SqlSessionTemplate} 绑定，
+     * 因此会和 `TransactionTemplate` 用同一个连接，事务语义与生产一致。
+     * 一级缓存设为 STATEMENT，避免同一会话读到旧余额。</p>
      */
     @Configuration
     @MapperScan("com.chua.payment.support.mapper")
@@ -300,18 +307,23 @@ class WalletMybatisStoreTest {
         }
 
         @Bean
-        SqlSessionFactory sqlSessionFactory(DataSource dataSource) throws Exception {
-            MybatisSqlSessionFactoryBean factoryBean = new MybatisSqlSessionFactoryBean();
-            factoryBean.setDataSource(dataSource);
+        SqlSessionFactory sqlSessionFactory(DataSource dataSource) {
             MybatisConfiguration configuration = new MybatisConfiguration();
             configuration.setLocalCacheScope(LocalCacheScope.STATEMENT);
-            factoryBean.setConfiguration(configuration);
-            return factoryBean.getObject();
+            configuration.setEnvironment(new Environment("test", new SpringManagedTransactionFactory(), dataSource));
+            configuration.addMapper(WalletAccountMapper.class);
+            configuration.addMapper(WalletAccountLogMapper.class);
+            return new MybatisSqlSessionFactoryBuilder().build(configuration);
+        }
+
+        @Bean
+        SqlSessionTemplate sqlSessionTemplate(SqlSessionFactory sqlSessionFactory) {
+            return new SqlSessionTemplate(sqlSessionFactory);
         }
 
         @Bean
         PlatformTransactionManager transactionManager(DataSource dataSource) {
-            return new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource);
+            return new DataSourceTransactionManager(dataSource);
         }
     }
 }

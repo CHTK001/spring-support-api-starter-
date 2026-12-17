@@ -355,6 +355,15 @@ public class SysMessageServiceImpl implements SysMessageService {
             return ReturnResult.error("消息提供商已停用");
         }
         String channel = resolveChannel(provider);
+        // 邮件与短信只能走模板：运营商都需要审核通过的模板，自由内容必然被上游拒绝，
+        // 且 message 侧没有这两类通道的凭据注入（凭据在账号侧），这里直接给出可读原因。
+        boolean templateOnly = CHANNEL_EMAIL.equalsIgnoreCase(channel)
+                || CHANNEL_SMS.equalsIgnoreCase(channel)
+                || CHANNEL_EMAIL.equalsIgnoreCase(provider.getSysMessageProviderType())
+                || CHANNEL_SMS.equalsIgnoreCase(provider.getSysMessageProviderType());
+        if (templateOnly) {
+            return ReturnResult.error("邮件和短信必须通过模板发送，不支持自由内容");
+        }
         MessagePush messagePush = MessagePush.create(channel);
         if (messagePush == null) {
             return ReturnResult.error("暂不支持的消息渠道: " + channel);
@@ -401,6 +410,9 @@ public class SysMessageServiceImpl implements SysMessageService {
             return ReturnResult.error("消息提供商不存在");
         }
         String channel = resolveChannel(provider);
+        if (CHANNEL_SMS.equalsIgnoreCase(channel) || CHANNEL_SMS.equalsIgnoreCase(provider.getSysMessageProviderType())) {
+            return ReturnResult.error("短信模板由运营商控制台维护：sms4j 不提供模板枚举，请在运营商控制台登记后手工新增模板");
+        }
         MessagePush messagePush = MessagePush.create(channel);
         if (messagePush == null) {
             return ReturnResult.error("暂不支持的消息渠道: " + channel);

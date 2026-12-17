@@ -1,7 +1,6 @@
 package com.chua.payment.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.payment.support.dto.WalletCancelWithdrawRequest;
 import com.chua.payment.support.dto.WalletLogQueryRequest;
@@ -20,7 +19,6 @@ import com.chua.payment.support.entity.WalletAccountLog;
 import com.chua.payment.support.enums.MerchantStatus;
 import com.chua.payment.support.enums.OrderState;
 import com.chua.payment.support.exception.PaymentException;
-import com.chua.payment.support.lock.PaymentIdempotentSupport;
 import com.chua.payment.support.lock.PaymentLockSupport;
 import com.chua.payment.support.mapper.MerchantMapper;
 import com.chua.payment.support.mapper.PaymentGlobalConfigMapper;
@@ -32,11 +30,10 @@ import com.chua.payment.support.service.WalletLimitService;
 import com.chua.payment.support.vo.WalletAccountPageVO;
 import com.chua.payment.support.vo.WalletAccountVO;
 import com.chua.payment.wallet.WalletAccountSnapshot;
+import com.chua.payment.wallet.WalletBizTypes;
 import com.chua.payment.wallet.WalletException;
 import com.chua.payment.wallet.WalletLedger;
-import com.chua.starter.common.support.strategy.template.IdempotentTemplate;
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.BeanUtils;
+import lombok.RequiredArgsConstructor;import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -52,7 +49,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -86,14 +82,6 @@ public class WalletAccountServiceImpl implements WalletAccountService {
       * 钱包限额服务
       */
     private final WalletLimitService walletLimitService;
-     /**
-      * 幂等模板（提现冻结等独立键仍在使用）
-      */
-    private final IdempotentTemplate idempotentTemplate;
-    /**
-     * 幂等门户：复用 utils-common 的 IdempotentFlow，替代旧的 Redis 抢占
-     */
-    private final PaymentIdempotentSupport paymentIdempotentSupport;
     /**
      * 账户级业务锁：同一账户的资金变动串行，避免余额 CAS 高并发互相打架
      */
@@ -153,9 +141,9 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                 current != null ? scale(current.getAvailableBalance()) : zeroAmount(),
                 scale(dto.amount()));
         String bizNo = StringUtils.hasText(dto.rechargeNo()) ? dto.rechargeNo() : generateBizNo("RCH");
-        WalletAccount account = applyChange("RECHARGE", bizNo, dto.merchantId(), dto.userId(), dto.amount(), true, true, dto.operator()
-            , dto.remark());
-        return toVO(account);
+        return toVO(executeGuarded(accountKey(dto.merchantId(), dto.userId()),
+                () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.userId(),
+                        WalletBizTypes.RECHARGE, bizNo, dto.amount(), true, true, dto.operator(), dto.remark()))));
     }
 
     @Override
@@ -169,9 +157,10 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         if (request == null) {
             throw new PaymentException("支付参数不能为空");
         }
-        WalletAccount account = applyChange("PAY", request.orderNo(), request.merchantId(), request.userId(), request.amount(), false
-            , false, request.operator(), request.remark());
-        return toVO(account);
+        return toVO(executeGuarded(accountKey(request.merchantId(), request.userId()),
+                () -> walletLedger.change(new WalletLedger.Change(request.merchantId(), request.userId(),
+                        WalletBizTypes.PAY, request.orderNo(), request.amount(), false, false,
+                        request.operator(), request.remark()))));
     }
 
     @Override
@@ -191,9 +180,10 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                 request.userId(),
                 current != null ? scale(current.getAvailableBalance()) : zeroAmount(),
                 scale(request.amount()));
-        WalletAccount account = applyChange("REFUND", request.refundNo(), request.merchantId(), request.userId(), request.amount(), true
-            , true, request.operator(), request.remark());
-        return toVO(account);
+        return toVO(executeGuarded(accountKey(request.merchantId(), request.userId()),
+                () -> walletLedger.change(new WalletLedger.Change(request.merchantId(), request.userId(),
+                        WalletBizTypes.REFUND, request.refundNo(), request.amount(), true, true,
+                        request.operator(), request.remark()))));
     }
 
     @Override
@@ -237,12 +227,18 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           * 转出扣减可用余额
           * @param dto.transferNo() 转账单号
           */
-        applyChange("TRANSFER_OUT", dto.transferNo(), dto.merchantId(), dto.fromUserId(), dto.amount(), false, false, dto.operator(), dto.remark());
+        executeGuarded(accountKey(dto.merchantId(), dto.fromUserId()),
+                () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.fromUserId(),
+                        WalletBizTypes.TRANSFER_OUT, dto.transferNo(), dto.amount(), false, false,
+                        dto.operator(), dto.remark())));
          /**
           * 转入增加可用余额
           * @param dto.transferNo() 转账单号
           */
-        applyChange("TRANSFER_IN", dto.transferNo(), dto.merchantId(), dto.toUserId(), dto.amount(), true, true, dto.operator(), dto.remark());
+        executeGuarded(accountKey(dto.merchantId(), dto.toUserId()),
+                () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.toUserId(),
+                        WalletBizTypes.TRANSFER_IN, dto.transferNo(), dto.amount(), true, true,
+                        dto.operator(), dto.remark())));
     }
 
     @Override
@@ -260,8 +256,10 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           * 扣减可用余额
           * @param request.withdrawNo() 提现单号
           */
-        applyChange("WITHDRAW", request.withdrawNo(), request.merchantId(), request.userId(), request.amount(), false, false, request
-            .operator(), request.remark());
+        executeGuarded(accountKey(request.merchantId(), request.userId()),
+                () -> walletLedger.change(new WalletLedger.Change(request.merchantId(), request.userId(),
+                        WalletBizTypes.WITHDRAW, request.withdrawNo(), request.amount(), false, false,
+                        request.operator(), request.remark())));
     }
 
     @Override
@@ -300,51 +298,9 @@ public class WalletAccountServiceImpl implements WalletAccountService {
            */
         walletLimitService.validateWithdrawLimit(dto.merchantId(), dto.userId(), dto.amount());
 
-        String idempotentKey = "payment:idempotent:wallet:WITHDRAW_FREEZE:" + dto.merchantId() + ":" + dto.userId() + ":" + bizNo;
-        if (!idempotentTemplate.tryAcquire(idempotentKey, 10, TimeUnit.MINUTES)) {
-            throw new PaymentException("请求正在处理中，请勿重复提交");
-        }
-
-        try {
-            {
-                WalletAccount account = requireAccount(dto.merchantId(), dto.userId(), false);
-                 /**
-                  * 校验账户已启用
-                  * @param account 账户
-                  */
-                ensureAccountEnabled(account);
-
-                BigDecimal delta = scale(dto.amount());
-                // 冻结：可用余额→冻结余额的原子转移，条件保证不透支，不依赖读到的快照。
-                int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
-                        .eq(WalletAccount::getId, account.getId())
-                        .ge(WalletAccount::getAvailableBalance, delta)
-                        .setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance - " + delta.toPlainString())
-                        .setSql("pay_wallet_account_frozen_balance = pay_wallet_account_frozen_balance + " + delta.toPlainString()));
-                if (updated <= 0) {
-                    throw new PaymentException("钱包余额不足");
-                }
-                WalletAccount latest = walletAccountMapper.selectById(account.getId());
-                BigDecimal availAfter = scale(latest.getAvailableBalance());
-                BigDecimal availBefore = availAfter.add(delta);
-
-                WalletAccountLog log = new WalletAccountLog();
-                log.setMerchantId(dto.merchantId());
-                log.setUserId(dto.userId());
-                log.setBizType("WITHDRAW");
-                log.setBizNo(bizNo);
-                log.setChangeType("OUT");
-                log.setChangeAmount(delta);
-                log.setBalanceBefore(availBefore);
-                log.setBalanceAfter(availAfter);
-                log.setOperator(StringUtils.hasText(dto.operator()) ? dto.operator() : "system");
-                log.setRemark(remark);
-                walletAccountLogMapper.insert(log);
-                return toVO(latest);
-            }
-        } finally {
-            idempotentTemplate.release(idempotentKey);
-        }
+        return toVO(executeGuarded(accountKey(dto.merchantId(), dto.userId()),
+                () -> walletLedger.freeze(new WalletLedger.Freeze(dto.merchantId(), dto.userId(), bizNo,
+                        dto.amount(), dto.operator(), remark))));
     }
 
     @Override
@@ -361,43 +317,8 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         if (merchantId == null || userId == null || !StringUtils.hasText(bizNo) || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new PaymentException("参数不完整");
         }
-
-         // 幂等性检查：已确认的提现不再重复处理
-        Long existingLog = walletAccountLogMapper.selectCount(new LambdaQueryWrapper<WalletAccountLog>()
-                .eq(WalletAccountLog::getMerchantId, merchantId)
-                .eq(WalletAccountLog::getUserId, userId)
-                .eq(WalletAccountLog::getBizType, "WITHDRAW_CONFIRM")
-                .eq(WalletAccountLog::getBizNo, bizNo));
-        if (existingLog != null && existingLog > 0) {
-            throw new PaymentException("提现已确认到账，请勿重复操作");
-        }
-
-        WalletAccount account = requireAccount(merchantId, userId, false);
-        BigDecimal delta = scale(amount);
-        // 确认提现：扣减冻结余额的原子更新，条件保证冻结余额足够，不依赖读到的快照。
-        int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
-                .eq(WalletAccount::getId, account.getId())
-                .ge(WalletAccount::getFrozenBalance, delta)
-                .setSql("pay_wallet_account_frozen_balance = pay_wallet_account_frozen_balance - " + delta.toPlainString()));
-        if (updated <= 0) {
-            throw new PaymentException("冻结余额不足");
-        }
-        WalletAccount latest = walletAccountMapper.selectById(account.getId());
-        BigDecimal frozenAfter = scale(latest.getFrozenBalance());
-        BigDecimal frozenBefore = frozenAfter.add(delta);
-
-        WalletAccountLog log = new WalletAccountLog();
-        log.setMerchantId(merchantId);
-        log.setUserId(userId);
-        log.setBizType("WITHDRAW_CONFIRM");
-        log.setBizNo(bizNo);
-        log.setChangeType("OUT");
-        log.setChangeAmount(delta);
-        log.setBalanceBefore(frozenBefore);
-        log.setBalanceAfter(frozenAfter);
-        log.setOperator("system");
-        log.setRemark("提现到账确认");
-        walletAccountLogMapper.insert(log);
+        executeGuarded(accountKey(merchantId, userId),
+                () -> walletLedger.confirmFrozen(new WalletLedger.Confirm(merchantId, userId, bizNo, amount)));
     }
 
     @Override
@@ -420,46 +341,9 @@ public class WalletAccountServiceImpl implements WalletAccountService {
             throw new PaymentException("参数不完整");
         }
 
-         // 幂等性检查：已取消的提现不再重复处理
-        Long existingLog = walletAccountLogMapper.selectCount(new LambdaQueryWrapper<WalletAccountLog>()
-                .eq(WalletAccountLog::getMerchantId, merchantId)
-                .eq(WalletAccountLog::getUserId, userId)
-                .eq(WalletAccountLog::getBizType, "WITHDRAW_CANCEL")
-                .eq(WalletAccountLog::getBizNo, bizNo));
-        if (existingLog != null && existingLog > 0) {
-            throw new PaymentException("提现已取消，请勿重复操作");
-        }
-
-        {
-            WalletAccount account = requireAccount(merchantId, userId, false);
-            BigDecimal delta = scale(amount);
-            // 取消提现：冻结余额→可用余额的原子转移，条件保证冻结余额足够，不依赖读到的快照。
-            int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
-                    .eq(WalletAccount::getId, account.getId())
-                    .ge(WalletAccount::getFrozenBalance, delta)
-                    .setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance + " + delta.toPlainString())
-                    .setSql("pay_wallet_account_frozen_balance = pay_wallet_account_frozen_balance - " + delta.toPlainString()));
-            if (updated <= 0) {
-                throw new PaymentException("冻结余额不足");
-            }
-            WalletAccount latest = walletAccountMapper.selectById(account.getId());
-            BigDecimal availAfter = scale(latest.getAvailableBalance());
-            BigDecimal availBefore = availAfter.subtract(delta);
-
-            WalletAccountLog log = new WalletAccountLog();
-            log.setMerchantId(merchantId);
-            log.setUserId(userId);
-            log.setBizType("WITHDRAW_CANCEL");
-            log.setBizNo(bizNo);
-            log.setChangeType("IN");
-            log.setChangeAmount(delta);
-            log.setBalanceBefore(availBefore);
-            log.setBalanceAfter(availAfter);
-            log.setOperator("system");
-            log.setRemark(StringUtils.hasText(remark) ? remark : "取消提现解冻");
-            walletAccountLogMapper.insert(log);
-            return;
-        }
+        executeGuarded(accountKey(merchantId, userId),
+                () -> walletLedger.unfreeze(new WalletLedger.Unfreeze(merchantId, userId, bizNo, amount,
+                        "system", remark)));
     }
 
     @Override
@@ -478,40 +362,9 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         if (merchantId == null || userId == null || bizNo == null || bizNo.isEmpty() || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new PaymentException("参数不完整");
         }
-        BigDecimal delta = scale(amount);
-        Long existingLog = walletAccountLogMapper.selectCount(new LambdaQueryWrapper<WalletAccountLog>()
-                .eq(WalletAccountLog::getMerchantId, merchantId)
-                .eq(WalletAccountLog::getUserId, userId)
-                .eq(WalletAccountLog::getBizType, "WITHDRAW_REFUND")
-                .eq(WalletAccountLog::getBizNo, bizNo));
-        if (existingLog != null && existingLog > 0) {
-            return;
-        }
-
-        WalletAccount account = requireAccount(merchantId, userId, false);
-        BigDecimal deltaValue = delta;
-        int updated = walletAccountMapper.update(null, new LambdaUpdateWrapper<WalletAccount>()
-                .eq(WalletAccount::getId, account.getId())
-                .setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance + " + deltaValue.toPlainString()));
-        if (updated <= 0) {
-            throw new PaymentException("钱包账户更新失败");
-        }
-        WalletAccount latest = walletAccountMapper.selectById(account.getId());
-        BigDecimal availAfter = scale(latest.getAvailableBalance());
-        BigDecimal availBefore = availAfter.subtract(deltaValue);
-
-        WalletAccountLog log = new WalletAccountLog();
-        log.setMerchantId(merchantId);
-        log.setUserId(userId);
-        log.setBizType("WITHDRAW_REFUND");
-        log.setBizNo(bizNo);
-        log.setChangeType("IN");
-        log.setChangeAmount(deltaValue);
-        log.setBalanceBefore(availBefore);
-        log.setBalanceAfter(availAfter);
-        log.setOperator("system");
-        log.setRemark("提现到账失败退还");
-        walletAccountLogMapper.insert(log);
+        executeGuarded(accountKey(merchantId, userId),
+                () -> walletLedger.refundAfterWithdrawFailed(new WalletLedger.RefundAfterFailed(merchantId,
+                        userId, bizNo, amount)));
     }
 
     @Override
@@ -554,10 +407,16 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           * @param bizNo 业务单号
           * @param dto.merchantId() 商户标识
           */
-        applyChange("TRANSFER_OUT", bizNo, dto.merchantId(), dto.fromUserId(), dto.amount(), false, false, dto.operator(), "转账给用户" + dto
-            .toUserId() + (StringUtils.hasText(dto.remark()) ? ": " + dto.remark() : ""));
-        WalletAccount toAccount = applyChange("TRANSFER_IN", bizNo, dto.merchantId(), dto.toUserId(), dto.amount(), true, true, dto
-            .operator(), "来自用户" + dto.fromUserId() + "的转账" + (StringUtils.hasText(dto.remark()) ? ": " + dto.remark() : ""));
+        executeGuarded(accountKey(dto.merchantId(), dto.fromUserId()),
+                () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.fromUserId(),
+                        WalletBizTypes.TRANSFER_OUT, bizNo, dto.amount(), false, false, dto.operator(),
+                        "转账给用户" + dto.toUserId()
+                                + (StringUtils.hasText(dto.remark()) ? ": " + dto.remark() : ""))));
+        WalletAccountSnapshot toAccount = executeGuarded(accountKey(dto.merchantId(), dto.toUserId()),
+                () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.toUserId(),
+                        WalletBizTypes.TRANSFER_IN, bizNo, dto.amount(), true, true, dto.operator(),
+                        "来自用户" + dto.fromUserId() + "的转账"
+                                + (StringUtils.hasText(dto.remark()) ? ": " + dto.remark() : ""))));
 
         return toVO(toAccount);
     }
@@ -583,7 +442,9 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                 dto.bankAccount(),
                 StringUtils.hasText(dto.remark()) ? ": " + dto.remark() : "");
 
-        WalletAccount account = applyChange("WITHDRAW", bizNo, dto.merchantId(), dto.userId(), dto.amount(), false, false, dto.operator(), remark);
+        WalletAccountSnapshot account = executeGuarded(accountKey(dto.merchantId(), dto.userId()),
+                () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.userId(),
+                        WalletBizTypes.WITHDRAW, bizNo, dto.amount(), false, false, dto.operator(), remark)));
         return toVO(account);
     }
 
@@ -833,124 +694,6 @@ public class WalletAccountServiceImpl implements WalletAccountService {
     }
 
      /**
-      * 应用资金变更：乐观锁扣减或增加可用余额并落库流水
-      * @param bizType 业务类型
-      * @param bizNo 业务单号
-      * @param merchantId 商户标识
-      * @param userId 用户标识
-      * @param amount 金额
-      * @param increase 是否增加余额
-      * @param createIfAbsent 账户不存在时是否创建
-      * @param operator 操作人
-      * @param remark 备注
-      * @return 变更后的钱包账户
-      */
-    private WalletAccount applyChange(String bizType,
-                                      String bizNo,
-                                      Long merchantId,
-                                      Long userId,
-                                      BigDecimal amount,
-                                      boolean increase,
-                                      boolean createIfAbsent,
-                                      String operator,
-                                      String remark) {
-         /**
-          * 校验参数
-          * @param merchantId 商户标识
-          * @param userId 用户标识
-          * @param bizType 业务类型
-          * @param bizNo 业务单号
-          * @param amount 金额
-          */
-        validateArgs(merchantId, userId, bizType, bizNo, amount);
-         /**
-          * 校验商户已启用钱包
-          * @param merchantId 商户标识
-          */
-        requireWalletEnabledMerchant(merchantId);
-
-        // 幂等 + 账户级串行：同一业务单号只生效一次；不同业务单号在同一账户上顺序执行，
-        // 避免余额 CAS 在高并发下互相抢占，把合法请求误判成失败。
-        String idempotentKey = bizType + ":" + merchantId + ":" + userId + ":" + bizNo;
-        WalletAccount applied = paymentIdempotentSupport.execute(
-                "payment:wallet:idempotent",
-                idempotentKey,
-                () -> paymentLockSupport.execute(
-                        "payment:wallet:account:" + merchantId + ":" + userId,
-                        () -> doApplyChange(bizType, bizNo, merchantId, userId, amount, increase, createIfAbsent, operator, remark)));
-        if (applied != null) {
-            return applied;
-        }
-        // 同一业务单号已处理：返回当前余额，不重复记账
-        return requireAccount(merchantId, userId, createIfAbsent);
-    }
-
-    /**
-     * 真正执行余额变更；DB 日志作为跨实例幂等兜底，余额仍保留 CAS 防止跨实例并发。
-     */
-    private WalletAccount doApplyChange(String bizType,
-                                        String bizNo,
-                                        Long merchantId,
-                                        Long userId,
-                                        BigDecimal amount,
-                                        boolean increase,
-                                        boolean createIfAbsent,
-                                        String operator,
-                                        String remark) {
-        WalletAccountLog existing = getLog(bizType, merchantId, userId, bizNo);
-        if (existing != null) {
-            return requireAccount(merchantId, userId, createIfAbsent);
-        }
-        WalletAccount account = requireAccount(merchantId, userId, createIfAbsent);
-        ensureAccountEnabled(account);
-        BigDecimal delta = scale(amount);
-
-        // 原子更新余额：以库内当前值为准（available_balance = available_balance ± delta），
-        // 不依赖读到的快照做 CAS；扣减时用 WHERE available_balance >= delta 保证不透支。
-        // 这样避免同一事务内 MyBatis 一级缓存返回旧余额、导致并发下合法请求被误判失败，
-        // 也不靠加大重试次数掩盖并发冲突。
-        LambdaUpdateWrapper<WalletAccount> update = new LambdaUpdateWrapper<WalletAccount>()
-                .eq(WalletAccount::getId, account.getId());
-        if (increase) {
-            update.setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance + " + delta.toPlainString());
-        } else {
-            update.setSql("pay_wallet_account_available_balance = pay_wallet_account_available_balance - " + delta.toPlainString())
-                    .ge(WalletAccount::getAvailableBalance, delta);
-        }
-        int updated = walletAccountMapper.update(null, update);
-        if (updated <= 0) {
-            WalletAccount current = walletAccountMapper.selectById(account.getId());
-            if (current == null) {
-                throw new PaymentException("钱包账户不存在");
-            }
-            if (!increase && scale(current.getAvailableBalance()).compareTo(delta) < 0) {
-                throw new PaymentException("钱包余额不足");
-            }
-            throw new PaymentException("钱包余额更新失败，请稍后重试");
-        }
-
-        // update 会刷新一级缓存，selectById 取到更新后的真实余额用于写流水。
-        WalletAccount latest = walletAccountMapper.selectById(account.getId());
-        BigDecimal after = scale(latest.getAvailableBalance());
-        BigDecimal before = increase ? after.subtract(delta) : after.add(delta);
-
-        WalletAccountLog log = new WalletAccountLog();
-        log.setMerchantId(merchantId);
-        log.setUserId(userId);
-        log.setBizType(bizType);
-        log.setBizNo(bizNo);
-        log.setChangeType(increase ? "IN" : "OUT");
-        log.setChangeAmount(delta);
-        log.setBalanceBefore(before);
-        log.setBalanceAfter(after);
-        log.setOperator(StringUtils.hasText(operator) ? operator : "system");
-        log.setRemark(remark);
-        walletAccountLogMapper.insert(log);
-
-        return latest;
-    }
-
-     /**
       * 获取或创建钱包账户
       *
       * @param merchantId 商户标识
@@ -1024,18 +767,6 @@ public class WalletAccountServiceImpl implements WalletAccountService {
     }
 
      /**
-      * 校验钱包账户已启用
-      *
-      * @param account 账户
-      */
-    private void ensureAccountEnabled(WalletAccount account) {
-        if (account == null || !Integer.valueOf(STATUS_ENABLED).equals(account.getStatus())) {
-             // 规避 Converter 缺陷：状态为 int 类型常量，直接比较无需经过 Converter
-            throw new PaymentException("钱包账户未启用");
-        }
-    }
-
-     /**
       * 校验商户已启用钱包能力
       *
       * @param merchantId 商户标识
@@ -1079,6 +810,23 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         return IdUtils.createOrderNo(prefix);
     }
 
+    /**
+     * 账户级串行 + 异常翻译：动账规则在 utils，异常类型必须翻回本模块的 {@link PaymentException}，
+     * 否则会以 500 抛给前端（业务错误语义丢失）。
+     *
+     * @param key    锁名称（账户键）
+     * @param action 动账动作
+     * @param <T>    返回类型
+     * @return 动作结果
+     */
+    private <T> T executeGuarded(String key, java.util.function.Supplier<T> action) {
+        try {
+            return paymentLockSupport.execute(key, action);
+        } catch (WalletException e) {
+            throw new PaymentException(e.getMessage());
+        }
+    }
+
      /**
       * 转换为视图对象
       *
@@ -1095,5 +843,23 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                 account.getStatus(),
                 account.getCreatedAt(),
                 account.getUpdatedAt());
+    }
+
+     /**
+       * 转换动账内核返回的快照为视图对象（字段与 {@link WalletAccount} 版本一致）
+       *
+       * @param snapshot 账户快照
+       * @return 转换后的账户视图对象
+       */
+    private WalletAccountVO toVO(WalletAccountSnapshot snapshot) {
+        return new WalletAccountVO(
+                snapshot.id(),
+                snapshot.merchantId(),
+                snapshot.userId(),
+                snapshot.availableBalance(),
+                snapshot.frozenBalance(),
+                snapshot.status(),
+                snapshot.createdAt(),
+                snapshot.updatedAt());
     }
 }
