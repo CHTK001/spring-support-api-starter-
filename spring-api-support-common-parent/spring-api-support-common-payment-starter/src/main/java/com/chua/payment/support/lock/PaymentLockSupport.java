@@ -4,6 +4,7 @@ import com.chua.common.support.concurrent.lock.LockFlow;
 import com.chua.common.support.concurrent.lock.LockProvider;
 import com.chua.payment.support.configuration.PaymentStockProperties;
 import com.chua.payment.support.exception.PaymentException;
+import com.chua.payment.wallet.WalletException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -75,8 +76,22 @@ public class PaymentLockSupport {
             return result;
         } catch (RuntimeException ex) {
             releaseAfterTransaction(provider);
-            throw ex;
+            throw translate(ex);
         }
+    }
+
+    /**
+     * 动账规则在 utils 层抛 {@code WalletException}，必须在进入本模块边界时翻成
+     * {@link PaymentException}，否则会以 500 抛给前端（业务错误语义丢失）。
+     *
+     * @param ex 业务体抛出的异常
+     * @return 调用方应看到的异常
+     */
+    private RuntimeException translate(RuntimeException ex) {
+        if (ex instanceof WalletException wallet) {
+            return new PaymentException(wallet.getMessage());
+        }
+        return ex;
     }
 
     /**

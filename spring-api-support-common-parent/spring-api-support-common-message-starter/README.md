@@ -117,7 +117,7 @@ sequenceDiagram
 | PUT | `/v2/message/template/update` | `MessageTemplateVO` → `Boolean` | 更新（ID 非法不回退新增） |
 | DELETE | `/v2/message/template/delete?sysMessageTemplateId=` | 支持逗号批量 → `Boolean` | 删除并自动补位默认模板 |
 | POST | `/v2/message/template/preview` | `TemplatePreviewRequest{target?, sysMessageTemplateId, params}` → `TemplatePreviewResponse{sysMessageTemplateId,title,content,unresolvedParams,complete,builtInVars}` | 渲染预览（不落库） |
-| POST | `/v2/message/template/sync?channel=` | `channel=EMAIL/SMS`，空默认 SMS → `Integer` | 同步运营商模板 |
+| POST | `/v2/message/template/sync?channel=` | `channel=EMAIL/SMS`，空默认 SMS → `Integer` | 同步运营商模板（短信受厂商限制：sms4j 无模板枚举，SMS 恒返回 0，模板需在运营商控制台登记后手工新增） |
 | POST | `/v2/message/send` | `MessageSendRequest{target:string[], sysMessageTemplateId:string, subject?, params?}` → `List<MessageResponse>` | 按模板 ID 发送（也兼容模板编码） |
 | POST | `/v2/message/send/by-code` | `SendByCodeRequest{templateCode, target?, roleKeys?, targets?, params?}` → `List<MessageResponse>` | 按模板编码 + 角色接收人发送 |
 | POST | `/v2/message/send/content` | `MessageContentSendRequest{sysMessageProviderId?, channel?, target?, subject?, content?, params?}` → `List<MessageResponse>` | 按内容直发（providerId 路径） |

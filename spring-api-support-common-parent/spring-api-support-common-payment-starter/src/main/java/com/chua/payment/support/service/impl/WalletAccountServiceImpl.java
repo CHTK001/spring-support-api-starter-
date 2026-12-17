@@ -141,7 +141,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                 current != null ? scale(current.getAvailableBalance()) : zeroAmount(),
                 scale(dto.amount()));
         String bizNo = StringUtils.hasText(dto.rechargeNo()) ? dto.rechargeNo() : generateBizNo("RCH");
-        return toVO(executeGuarded(accountKey(dto.merchantId(), dto.userId()),
+        return toVO(paymentLockSupport.execute(accountKey(dto.merchantId(), dto.userId()),
                 () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.userId(),
                         WalletBizTypes.RECHARGE, bizNo, dto.amount(), true, true, dto.operator(), dto.remark()))));
     }
@@ -157,7 +157,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         if (request == null) {
             throw new PaymentException("支付参数不能为空");
         }
-        return toVO(executeGuarded(accountKey(request.merchantId(), request.userId()),
+        return toVO(paymentLockSupport.execute(accountKey(request.merchantId(), request.userId()),
                 () -> walletLedger.change(new WalletLedger.Change(request.merchantId(), request.userId(),
                         WalletBizTypes.PAY, request.orderNo(), request.amount(), false, false,
                         request.operator(), request.remark()))));
@@ -180,7 +180,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                 request.userId(),
                 current != null ? scale(current.getAvailableBalance()) : zeroAmount(),
                 scale(request.amount()));
-        return toVO(executeGuarded(accountKey(request.merchantId(), request.userId()),
+        return toVO(paymentLockSupport.execute(accountKey(request.merchantId(), request.userId()),
                 () -> walletLedger.change(new WalletLedger.Change(request.merchantId(), request.userId(),
                         WalletBizTypes.REFUND, request.refundNo(), request.amount(), true, true,
                         request.operator(), request.remark()))));
@@ -227,7 +227,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           * 转出扣减可用余额
           * @param dto.transferNo() 转账单号
           */
-        executeGuarded(accountKey(dto.merchantId(), dto.fromUserId()),
+        paymentLockSupport.execute(accountKey(dto.merchantId(), dto.fromUserId()),
                 () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.fromUserId(),
                         WalletBizTypes.TRANSFER_OUT, dto.transferNo(), dto.amount(), false, false,
                         dto.operator(), dto.remark())));
@@ -235,7 +235,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           * 转入增加可用余额
           * @param dto.transferNo() 转账单号
           */
-        executeGuarded(accountKey(dto.merchantId(), dto.toUserId()),
+        paymentLockSupport.execute(accountKey(dto.merchantId(), dto.toUserId()),
                 () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.toUserId(),
                         WalletBizTypes.TRANSFER_IN, dto.transferNo(), dto.amount(), true, true,
                         dto.operator(), dto.remark())));
@@ -256,7 +256,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           * 扣减可用余额
           * @param request.withdrawNo() 提现单号
           */
-        executeGuarded(accountKey(request.merchantId(), request.userId()),
+        paymentLockSupport.execute(accountKey(request.merchantId(), request.userId()),
                 () -> walletLedger.change(new WalletLedger.Change(request.merchantId(), request.userId(),
                         WalletBizTypes.WITHDRAW, request.withdrawNo(), request.amount(), false, false,
                         request.operator(), request.remark())));
@@ -298,7 +298,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
            */
         walletLimitService.validateWithdrawLimit(dto.merchantId(), dto.userId(), dto.amount());
 
-        return toVO(executeGuarded(accountKey(dto.merchantId(), dto.userId()),
+        return toVO(paymentLockSupport.execute(accountKey(dto.merchantId(), dto.userId()),
                 () -> walletLedger.freeze(new WalletLedger.Freeze(dto.merchantId(), dto.userId(), bizNo,
                         dto.amount(), dto.operator(), remark))));
     }
@@ -317,7 +317,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         if (merchantId == null || userId == null || !StringUtils.hasText(bizNo) || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new PaymentException("参数不完整");
         }
-        executeGuarded(accountKey(merchantId, userId),
+        paymentLockSupport.execute(accountKey(merchantId, userId),
                 () -> walletLedger.confirmFrozen(new WalletLedger.Confirm(merchantId, userId, bizNo, amount)));
     }
 
@@ -341,7 +341,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
             throw new PaymentException("参数不完整");
         }
 
-        executeGuarded(accountKey(merchantId, userId),
+        paymentLockSupport.execute(accountKey(merchantId, userId),
                 () -> walletLedger.unfreeze(new WalletLedger.Unfreeze(merchantId, userId, bizNo, amount,
                         "system", remark)));
     }
@@ -362,7 +362,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
         if (merchantId == null || userId == null || bizNo == null || bizNo.isEmpty() || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new PaymentException("参数不完整");
         }
-        executeGuarded(accountKey(merchantId, userId),
+        paymentLockSupport.execute(accountKey(merchantId, userId),
                 () -> walletLedger.refundAfterWithdrawFailed(new WalletLedger.RefundAfterFailed(merchantId,
                         userId, bizNo, amount)));
     }
@@ -407,12 +407,12 @@ public class WalletAccountServiceImpl implements WalletAccountService {
           * @param bizNo 业务单号
           * @param dto.merchantId() 商户标识
           */
-        executeGuarded(accountKey(dto.merchantId(), dto.fromUserId()),
+        paymentLockSupport.execute(accountKey(dto.merchantId(), dto.fromUserId()),
                 () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.fromUserId(),
                         WalletBizTypes.TRANSFER_OUT, bizNo, dto.amount(), false, false, dto.operator(),
                         "转账给用户" + dto.toUserId()
                                 + (StringUtils.hasText(dto.remark()) ? ": " + dto.remark() : ""))));
-        WalletAccountSnapshot toAccount = executeGuarded(accountKey(dto.merchantId(), dto.toUserId()),
+        WalletAccountSnapshot toAccount = paymentLockSupport.execute(accountKey(dto.merchantId(), dto.toUserId()),
                 () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.toUserId(),
                         WalletBizTypes.TRANSFER_IN, bizNo, dto.amount(), true, true, dto.operator(),
                         "来自用户" + dto.fromUserId() + "的转账"
@@ -442,7 +442,7 @@ public class WalletAccountServiceImpl implements WalletAccountService {
                 dto.bankAccount(),
                 StringUtils.hasText(dto.remark()) ? ": " + dto.remark() : "");
 
-        WalletAccountSnapshot account = executeGuarded(accountKey(dto.merchantId(), dto.userId()),
+        WalletAccountSnapshot account = paymentLockSupport.execute(accountKey(dto.merchantId(), dto.userId()),
                 () -> walletLedger.change(new WalletLedger.Change(dto.merchantId(), dto.userId(),
                         WalletBizTypes.WITHDRAW, bizNo, dto.amount(), false, false, dto.operator(), remark)));
         return toVO(account);
@@ -808,23 +808,6 @@ public class WalletAccountServiceImpl implements WalletAccountService {
      */
     private String generateBizNo(String prefix) {
         return IdUtils.createOrderNo(prefix);
-    }
-
-    /**
-     * 账户级串行 + 异常翻译：动账规则在 utils，异常类型必须翻回本模块的 {@link PaymentException}，
-     * 否则会以 500 抛给前端（业务错误语义丢失）。
-     *
-     * @param key    锁名称（账户键）
-     * @param action 动账动作
-     * @param <T>    返回类型
-     * @return 动作结果
-     */
-    private <T> T executeGuarded(String key, java.util.function.Supplier<T> action) {
-        try {
-            return paymentLockSupport.execute(key, action);
-        } catch (WalletException e) {
-            throw new PaymentException(e.getMessage());
-        }
     }
 
      /**

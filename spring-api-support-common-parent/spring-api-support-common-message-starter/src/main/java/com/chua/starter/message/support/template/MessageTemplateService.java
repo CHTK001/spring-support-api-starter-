@@ -7,6 +7,7 @@ import com.chua.starter.account.common.ApiErrorCode;
 import com.chua.starter.account.common.ApiException;
 import com.chua.starter.message.support.entity.SysMessageTemplate;
 import com.chua.starter.message.support.mapper.SysMessageTemplateMapper;
+import com.chua.common.support.task.message.MessageTemplateRenderer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -591,7 +592,9 @@ public class MessageTemplateService {
     }
 
     /**
-     * 替换 {@code {{变量}}} 占位，未提供的变量保留占位并记录到 missing。
+     * 替换占位符（{@code ${变量}}} 与 {@code {{变量}}} 等价），未提供的变量保留占位并记录到 missing。
+     *
+     * <p>语法与替换口径统一由 {@link MessageTemplateRenderer} 提供，短信等通道共用同一实现。</p>
      *
      * @param template 模板文本
      * @param values   变量值
@@ -599,23 +602,7 @@ public class MessageTemplateService {
      * @return 渲染结果
      */
     private static String substitute(String template, Map<String, Object> values, Set<String> missing) {
-        if (StringUtils.isEmpty(template)) {
-            return template;
-        }
-        Matcher matcher = VARIABLE_PATTERN.matcher(template);
-        StringBuilder builder = new StringBuilder(template.length());
-        while (matcher.find()) {
-            String name = variableName(matcher);
-            Object value = values.get(name);
-            if (value == null || value.toString().isBlank()) {
-                missing.add(name);
-                matcher.appendReplacement(builder, Matcher.quoteReplacement(matcher.group()));
-            } else {
-                matcher.appendReplacement(builder, Matcher.quoteReplacement(value.toString()));
-            }
-        }
-        matcher.appendTail(builder);
-        return builder.toString();
+        return MessageTemplateRenderer.render(template, values, missing);
     }
 
     private static String variableName(Matcher matcher) {

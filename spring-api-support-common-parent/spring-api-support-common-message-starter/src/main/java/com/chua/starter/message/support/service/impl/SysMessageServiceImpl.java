@@ -334,10 +334,6 @@ public class SysMessageServiceImpl implements SysMessageService {
         if (request == null) {
             return ReturnResult.illegal("发送请求不能为空");
         }
-        // 老版按渠道直发入口：邮件/短信必须走模板，其余渠道已停用自由内容。
-        if (request.sysMessageProviderId() == null && StringUtils.isNotBlank(request.channel())) {
-            return ReturnResult.error("邮件和短信必须通过模板发送，不支持自由内容");
-        }
         if (request.sysMessageProviderId() == null) {
             return ReturnResult.illegal("提供商ID不能为空");
         }
@@ -355,21 +351,33 @@ public class SysMessageServiceImpl implements SysMessageService {
             return ReturnResult.error("消息提供商已停用");
         }
         String channel = resolveChannel(provider);
-        // 邮件与短信只能走模板：运营商都需要审核通过的模板，自由内容必然被上游拒绝，
-        // 且 message 侧没有这两类通道的凭据注入（凭据在账号侧），这里直接给出可读原因。
-        boolean templateOnly = CHANNEL_EMAIL.equalsIgnoreCase(channel)
-                || CHANNEL_SMS.equalsIgnoreCase(channel)
-                || CHANNEL_EMAIL.equalsIgnoreCase(provider.getSysMessageProviderType())
+        boolean sms = CHANNEL_SMS.equalsIgnoreCase(channel)
                 || CHANNEL_SMS.equalsIgnoreCase(provider.getSysMessageProviderType());
-        if (templateOnly) {
-            return ReturnResult.error("邮件和短信必须通过模板发送，不支持自由内容");
+        // 邮件仍只允许模板（本入口没有邮件凭据注入）；短信支持「自有内容」与「模板 ID」两种
+        if (!sms && (CHANNEL_EMAIL.equalsIgnoreCase(channel)
+                || CHANNEL_EMAIL.equalsIgnoreCase(provider.getSysMessageProviderType()))) {
+            return ReturnResult.error("邮件必须通过模板发送，不支持自由内容");
         }
-        MessagePush messagePush = MessagePush.create(channel);
+        MessagePush messagePush;
+        if (sms) {
+            try {
+                // 短信凭据归账号侧（邮箱工作台），与模板发送共用同一通道
+                messagePush = mailboxService.smsPush(null);
+            } catch (RuntimeException e) {
+                return ReturnResult.error("短信发送未配置：请先在账号管理里添加短信账号并设为默认（" + e.getMessage() + "）");
+            }
+        } else {
+            messagePush = MessagePush.create(channel);
+        }
         if (messagePush == null) {
             return ReturnResult.error("暂不支持的消息渠道: " + channel);
         }
         boolean trackable = isTrackable(channel, provider.getSysMessageProviderType());
         String batchId = UUID.randomUUID().toString().replace("-", "");
+        // 自有内容同样支持占位符（${var} / {{var}}），由平台模板引擎统一渲染并补内置 date/time
+        Map<String, Object> renderParams = withBuiltInVars(request.params());
+        Object rendered = templateService.render(channel, "", request.content(), renderParams).get("content");
+        String renderedContent = rendered == null ? request.content() : String.valueOf(rendered);
         List<MessageResponse> result = new ArrayList<>(request.target().size());
         for (String target : request.target()) {
             if (StringUtils.isBlank(target)) {
@@ -380,9 +388,9 @@ public class SysMessageServiceImpl implements SysMessageService {
             try {
                 MessageResponse response = messagePush.send(MessageRequest.builder()
                         .to(to).subject(request.subject())
-                        .content(buildContentWithTrack(trackToken, request.content()))
+                        .content(buildContentWithTrack(trackToken, renderedContent))
                         .contentType(provider.getSysMessageProviderType())
-                        .templateParams(toParamMap(request.params()))
+                        .templateParams(toParamMap(renderParams))
                         .extra(channelExtra(provider, channel))
                         .build());
                 if (response == null) {

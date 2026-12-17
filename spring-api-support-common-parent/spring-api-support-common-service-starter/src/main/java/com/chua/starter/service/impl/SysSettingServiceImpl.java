@@ -340,6 +340,13 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         if (null == sysSetting1) {
             return ReturnResult.error("配置不存在, 请刷新后重试!");
         }
+        // 枚举型配置必须在写库前校验：非法值先落库会让运行态注册失败、后续回改被拒
+        String updateEnumError = validateEnumSetting(
+                null != sysSetting.getSysSettingName() ? sysSetting.getSysSettingName() : sysSetting1.getSysSettingName(),
+                null != sysSetting.getSysSettingValue() ? sysSetting.getSysSettingValue() : sysSetting1.getSysSettingValue());
+        if (null != updateEnumError) {
+            return ReturnResult.error(updateEnumError);
+        }
         Integer sysRoleInSystem = sysSetting1.getSysSettingInSystem();
         if(!AuthConstant.isSuperAdmin(roles)) {
             if(null != sysRoleInSystem && sysRoleInSystem == 1) {
@@ -798,6 +805,19 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
                 ? Collections.emptyMap()
                 : baseMapper.selectBatchIds(updateIds).stream()
                         .collect(Collectors.toMap(SysSetting::getSysSettingId, it -> it, (a, b) -> a));
+
+        // 枚举型配置必须在写库前校验（部分提交只带 id+value，名称回落到库内旧值）
+        for (SysSetting setting : sysSettings) {
+            SysSetting oldSetting = null == setting.getSysSettingId() ? null : oldValueMap.get(setting.getSysSettingId());
+            String enumError = validateEnumSetting(
+                    null != setting.getSysSettingName() ? setting.getSysSettingName()
+                            : (null == oldSetting ? null : oldSetting.getSysSettingName()),
+                    null != setting.getSysSettingValue() ? setting.getSysSettingValue()
+                            : (null == oldSetting ? null : oldSetting.getSysSettingValue()));
+            if (null != enumError) {
+                return ReturnResult.error(enumError);
+            }
+        }
 
         // 敏感行提交掩码值表示「未改动」：恢复库内真实值，避免把真实密钥覆盖成掩码。
         for (SysSetting setting : sysSettings) {
@@ -1654,6 +1674,31 @@ public class SysSettingServiceImpl extends ServiceImpl<SysSettingMapper, SysSett
         } catch (Exception e) {
             // 正则本身非法不阻断业务，仅记录
             log.warn("配置值校验规则非法，跳过校验: rule={}, error={}", rule, e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * 保存前校验枚举型配置，避免非法值先落库、之后再改回时被运行态校验卡住。
+     *
+     * <p>当前只覆盖 {@code CodecType}：传输加解密类型仅允许 {@code keylog} 与 {@code aes}。
+     * 该校验必须在写库之前执行，否则非法值会先落库、注册运行态时才失败，
+     * 导致「保存成功提示 + 同步未完成」且后续回改被 400 拒绝。</p>
+     *
+     * @param settingName  配置编码（可为空，空则不校验）
+     * @param settingValue 配置值
+     * @return 校验失败返回错误信息，通过返回 null
+     */
+    private String validateEnumSetting(String settingName, String settingValue) {
+        if (StringUtils.isBlank(settingName) || StringUtils.isBlank(settingValue)
+                || SENSITIVE_MASK.equals(settingValue)) {
+            return null;
+        }
+        if ("CodecType".equals(settingName.trim())) {
+            String normalized = settingValue.trim().toLowerCase();
+            if (!"keylog".equals(normalized) && !"aes".equals(normalized)) {
+                return "加解密算法类型：只支持 keylog 或 aes";
+            }
         }
         return null;
     }

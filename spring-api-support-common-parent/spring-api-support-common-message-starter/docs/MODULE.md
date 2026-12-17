@@ -1,4 +1,4 @@
-模块：spring-api-support-common-message-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter｜构建：pom.xml｜最后更新：2026-12-14
+模块：spring-api-support-common-message-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter｜构建：pom.xml｜最后更新：2026-12-17
 
 ## 1. 模块说明
 
@@ -41,6 +41,7 @@
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~README 尾部能力矩阵与开关小节补齐（短信目录/邮件轮询两键无 matchIfMissing 且后者需 socket）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
+- ~~短信通道收敛后的发送口径对齐~~（2026-12-17，证据：`sendContent` 与 `syncTemplate` 对 SMS/EMAIL 直接返回可读原因（邮件/短信只允许模板发送、短信模板由运营商控制台维护）；`mvn -o -q compile -pl spring-api-support-common-message-starter` EXIT=0；渠道目录经 sms-starter 去重后只返回 `SMS`）
 
 ## 5. 任务：进行中
 
@@ -54,5 +55,6 @@
 
 - 关键类/入口：DispatcherMessagePush、EmailKindProvider、MessageTemplateController、SendLogController、SmsKindProvider、SmsTemplateSyncController、StationMessagePush、SysMessageController、TemplateController 等 12 项（socket 渠道实现已迁出至 socket-starter 的 SocketBeanMessagePush）
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 8 个内部模块
+- **短信/邮件一律模板发送**：`sendContent` 对 `SMS` / `EMAIL` 直接拒绝（运营商要求审核模板，且该入口没有凭据注入）；模板发送经 `MailboxService` 取账号侧通道。短信模板没有可枚举来源，`/v2/message/template/sync` 对 SMS 恒为 0，模板与运营商模板码由控制台维护后手工录入（`sysMessageExternalCode`，前端模板表单/列表已支持）。
 - 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
 - 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
