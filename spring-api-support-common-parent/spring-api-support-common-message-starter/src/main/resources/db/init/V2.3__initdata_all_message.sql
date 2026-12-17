@@ -56,3 +56,43 @@ WHERE template_info_source = 'message'
   AND template_info_subtitle IS NOT NULL
   AND template_info_subtitle <> '';
 
+-- =====================================================================
+-- 2026-12-17 签到 / 打卡成功通知模板（站内事件渠道 station）
+--   渠道：message-starter 的 station MessagePush（socket message/push），
+--   由 sys_message_provider 的 vender=station 解析；模板渠道列写 STATION。
+--   用法 POST /v2/message/send/by-code：
+--     { templateCode:"SIGNIN_SUCCESS", target:"<userId>", params:{points,streak,totalPoints} }
+--     { templateCode:"ATTENDANCE_CHECKIN_SUCCESS", target:"<userId>", params:{slotNo,date} }
+--   幂等：provider 有 uk_provider_code、模板有 uk_template_channel_code，均 INSERT IGNORE。
+-- =====================================================================
+INSERT IGNORE INTO `sys_message_provider`
+(`sys_message_provider_code`, `sys_message_provider_name`, `sys_message_provider_type`,
+ `sys_message_provider_vender`, `sys_message_provider_delete`, `sys_message_provider_status`,
+ `sys_message_provider_sort`, `sys_message_provider_remark`, `create_time`, `update_time`)
+VALUES ('station', '站内事件通知', 'STATION', 'station', 0, 1, 0,
+        '内置渠道：message-starter 的 station MessagePush（socket message/push 事件推送）', NOW(), NOW());
+
+INSERT IGNORE INTO `sys_message_template`
+(`sys_message_provider_id`, `sys_message_template_code`, `sys_message_template_name`, `sys_message_template_title`,
+ `sys_message_template_type`, `sys_message_channel`, `sys_message_param_schema`, `sys_message_template_content`,
+ `sys_message_template_delete`, `sys_message_template_status`, `sys_message_template_sort`,
+ `sys_message_template_default`, `sys_message_template_remark`)
+SELECT p.`sys_message_provider_id`, 'SIGNIN_SUCCESS', '签到成功通知', '签到成功',
+       'STATION', 'STATION', 'points,streak,totalPoints',
+       '签到成功：+{{points}} 积分，连续 {{streak}} 天，累计 {{totalPoints}} 积分',
+       0, 1, 10, 0, '签到成功通知（@pages/signin）'
+FROM `sys_message_provider` p
+WHERE p.`sys_message_provider_code` = 'station';
+
+INSERT IGNORE INTO `sys_message_template`
+(`sys_message_provider_id`, `sys_message_template_code`, `sys_message_template_name`, `sys_message_template_title`,
+ `sys_message_template_type`, `sys_message_channel`, `sys_message_param_schema`, `sys_message_template_content`,
+ `sys_message_template_delete`, `sys_message_template_status`, `sys_message_template_sort`,
+ `sys_message_template_default`, `sys_message_template_remark`)
+SELECT p.`sys_message_provider_id`, 'ATTENDANCE_CHECKIN_SUCCESS', '打卡成功通知', '打卡成功',
+       'STATION', 'STATION', 'slotNo,date',
+       '打卡成功：第 {{slotNo}} 次（{{date}}）',
+       0, 1, 10, 0, '打卡成功通知（@pages/attendance）'
+FROM `sys_message_provider` p
+WHERE p.`sys_message_provider_code` = 'station';
+
