@@ -12,6 +12,7 @@ import com.chua.starter.system.pojo.error.ErrorLogStatisticDTO;
 import com.chua.starter.system.pojo.error.ErrorLogTypeStatDTO;
 import com.chua.starter.system.pojo.error.ErrorReportV1Request;
 import com.chua.starter.system.service.SysErrorLogService;
+import com.chua.starter.system.support.stepup.RequireStepUp;
 import com.chua.starter.entity.system.SysErrorLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -119,6 +120,7 @@ public class SysErrorLogController {
      * @return Return结果 对象
      */
     @Operation(summary = "清理错误日志")
+    @RequireStepUp
     @DeleteMapping("/error/clean")
     @SysLog(module = "清理")
     @Permission(value = "sys:log:clean", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
