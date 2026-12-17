@@ -541,6 +541,10 @@ public class SoftwareJobService {
             if (this.totalItems > 0) {
                 this.doneItems = Math.min(this.totalItems, this.doneItems + 1);
                 this.done = this.doneItems;
+            } else if (this.total > 0L) {
+                // 总量已知时不得越过总量：扫描里「入库一步 + 识别一步」会把 done 推过 total，
+                // 详情就会出现「100% · 5 / 4 步」这种自相矛盾的读数
+                this.done = Math.min(this.total, this.done + 1);
             } else {
                 ++this.done;
             }

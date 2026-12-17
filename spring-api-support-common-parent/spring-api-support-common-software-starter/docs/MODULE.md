@@ -39,6 +39,8 @@
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~下载摘要校验闭环~~（2026-12-15，证据：mvn 增量 compile EXIT=0（clean 为既有 Lombok 基线失败，不在本轮文件）；194 整批替换 software jar 209689（旧 212233 备份 lib-backup-20261215-075655-sha256，远端 SHA 与本地一致）；真链路任务 159/160 DONE、摘要回填 e22634c9…且二次下载不变；浏览器版本弹窗显示完整 SEG_PASS；主报告 §20.8）
 - ~~软件层批量检查~~（2026-12-15，证据：新增 POST /ms/software/softwares/check-batch + SoftwareBatchCheckRequest，去重保序只查所选集合；194 整批替换 jar 212104（SHA FBBE3F76…031D76，旧 209689 备份 lib-backup-20261215-122016-batchcheck）；直连任务 161 DONE（found=68）；浏览器勾选 360软件宝库+7zip 显示批量检查（2）并真实发出 check-batch，任务 162 DONE（found=19，asyncTaskId=sw-job-162），SEG_PASS；主报告 §20.9）
+- ~~扫描任务进度溢出修复（doneSteps > totalSteps）~~（2026-12-17，证据：`JobContext#step` 在 `total>0` 时 `Math.min(total, done+1)` 夹紧；`mvn -o -q compile/package` EXIT=0；194 部署 jar 214435（SHA 27E32997…ED6ABB，旧 212104 备份 `lib-backup-20261217-*`）后作业 172 `DONE` 且 `doneSteps=4/totalSteps=4`、overflow=false；主报告 §20.12）
+- ~~软件名 URL 编码脏数据修复（%E8%B0%B7… 直接上屏）~~（2026-12-17，证据：新增 `support/SoftwareNames`（只还原 `%HH` 三元组、不把 `+` 当空格）+ `FileNameParser.parse` 预解码 + `SoftwareDirectoryService.repairEncodedNames()` 存量修复；194 同轮扫描后 `id=63` 由编码串还原为「谷哥地球-天地图(360专版)」、60 条抽样脏名 1→0；主报告 §20.12）
 
 ## 5. 任务：进行中
 

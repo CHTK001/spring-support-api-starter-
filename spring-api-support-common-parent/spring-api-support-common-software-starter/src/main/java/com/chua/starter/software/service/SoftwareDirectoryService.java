@@ -15,6 +15,7 @@ import com.chua.starter.software.service.SoftwareJobService;
 import com.chua.starter.software.support.FileNameParser;
 import com.chua.starter.software.support.PackageScanner;
 import com.chua.starter.software.support.ParsedPackage;
+import com.chua.starter.software.support.SoftwareNames;
 import com.chua.starter.software.support.VersionComparator;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -216,6 +217,7 @@ public class SoftwareDirectoryService {
     public ScanSummary scanOne(SoftwareJobService.JobContext ctx, SwDirectory dir) throws IOException, InterruptedException {
         Path root = Path.of(dir.getPath(), new String[0]);
         List<Path> files = PackageScanner.scan(root, Boolean.TRUE.equals(dir.getRecursive()));
+        this.repairEncodedNames();
         ctx.setTotal(files.size());
         HashMap<String, SwSoftware> softwareCache = new HashMap<String, SwSoftware>();
         HashMap<String, SwVersion> versionCache = new HashMap<String, SwVersion>();
@@ -341,14 +343,66 @@ public class SoftwareDirectoryService {
         this.softwareMapper.updateById(software);
     }
 
-    private SwSoftware findOrCreateSoftware(ParsedPackage parsed, SwDirectory dir) {
-        SwSoftware exist = (SwSoftware)this.softwareMapper.selectOne((((Wrappers.<SwSoftware>lambdaQuery().eq(SwSoftware::getName, (Object)parsed.name())).eq(SwSoftware::getPlatform, (Object)parsed.platform())).eq(SwSoftware::getArchitecture, (Object)parsed.architecture())).last("limit 1"));
+    /**
+     * 修复存量脏名：历史扫描可能把百分号编码的文件名当成软件名落库（如
+     * {@code %E8%B0%B7...}）。这里一次性把 name/displayName 还原成可读文本；
+     * 若还原后的名字已被另一行占用，只修 displayName 避免主键语义冲突。
+     */
+    private void repairEncodedNames() {
+        List<SwSoftware> all;
+        try {
+            all = this.softwareMapper.selectList(null);
+        } catch (Exception e) {
+            log.warn("[software-scan] 读取软件清单失败，跳过脏名修复: {}", e.getMessage());
+            return;
+        }
+        if (all == null || all.isEmpty()) {
+            return;
+        }
+        HashSet<String> taken = new HashSet<String>();
+        for (SwSoftware row : all) {
+            if (row.getName() != null) {
+                taken.add(row.getName());
+            }
+        }
+        for (SwSoftware row : all) {
+            String name = row.getName();
+            String display = row.getDisplayName();
+            String decodedName = SoftwareNames.decode(name);
+            String decodedDisplay = SoftwareNames.decode(display);
+            boolean nameDirty = name != null && !name.equals(decodedName);
+            boolean displayDirty = display != null && !display.equals(decodedDisplay);
+            if (!nameDirty && !displayDirty) {
+                continue;
+            }
+            SwSoftware patch = new SwSoftware();
+            patch.setId(row.getId());
+            if (displayDirty) {
+                patch.setDisplayName(decodedDisplay);
+                row.setDisplayName(decodedDisplay);
+            }
+            if (nameDirty && !taken.contains(decodedName)) {
+                patch.setName(decodedName);
+                taken.remove(name);
+                taken.add(decodedName);
+                row.setName(decodedName);
+            }
+            try {
+                this.softwareMapper.updateById(patch);
+                log.info("[software-scan] 修复编码软件名: id={} {} -> {}", row.getId(), name, row.getName());
+            } catch (Exception e) {
+                log.warn("[software-scan] 修复编码软件名失败: id={} error={}", row.getId(), e.getMessage());
+            }
+        }
+    }
+
+    private SwSoftware findOrCreateSoftware(ParsedPackage parsed, SwDirectory dir) {        SwSoftware exist = (SwSoftware)this.softwareMapper.selectOne((((Wrappers.<SwSoftware>lambdaQuery().eq(SwSoftware::getName, (Object)parsed.name())).eq(SwSoftware::getPlatform, (Object)parsed.platform())).eq(SwSoftware::getArchitecture, (Object)parsed.architecture())).last("limit 1"));
         if (exist != null) {
             return exist;
         }
         SwSoftware software = new SwSoftware();
-        software.setName(parsed.name());
-        software.setDisplayName(parsed.name());
+        software.setName(SoftwareNames.decode(parsed.name()));
+        software.setDisplayName(SoftwareNames.decode(parsed.name()));
         software.setPlatform(parsed.platform());
         software.setArchitecture(parsed.architecture());
         software.setTags("[]");

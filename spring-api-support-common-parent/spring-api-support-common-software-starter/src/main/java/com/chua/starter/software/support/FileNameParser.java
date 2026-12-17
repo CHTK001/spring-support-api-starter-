@@ -19,7 +19,8 @@ public final class FileNameParser {
         if (fileName == null || fileName.isBlank()) {
             return new ParsedPackage("", null, "windows", "any", "");
         }
-        String base = FileNameParser.stripExtension(fileName.trim());
+        // 上游可能给百分号编码的文件名（%E8%B0%B7...），先还原再解析，否则软件名会以编码串落库
+        String base = FileNameParser.stripExtension(SoftwareNames.decode(fileName.trim()));
         String lower = base.toLowerCase();
         String platform = null;
         for (String[] entry : PLATFORMS) {
