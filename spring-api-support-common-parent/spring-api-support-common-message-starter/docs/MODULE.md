@@ -39,7 +39,7 @@
 
 ## 4. 任务：已完成
 
-- ~~新增签到/打卡成功通知模板与 station 渠道~~（2026-12-17，证据：`db/init/V2.3__initdata_all_message.sql` 追加 `sys_message_provider('station','站内事件通知','STATION','station')` 与两条模板 `SIGNIN_SUCCESS`（`{{points}}/{{streak}}/{{totalPoints}}`）、`ATTENDANCE_CHECKIN_SUCCESS`（`{{slotNo}}/{{date}}`），均 `INSERT IGNORE`（`uk_provider_code` / `uk_template_channel_code` 去重），可用 `POST /v2/message/send/by-code` 按 `target=userId` 发送；SQL 仅入库未在库执行；BOM=0/UTF8/U+FFFD=0）
+- ~~新增签到/打卡成功通知模板与 station 渠道~~（2026-12-17，证据：`db/init/V2.4__initdata_all_message.sql`（V2.4 版本：把签到/打卡模板与 station 渠道并入 initdata，存量库才会重跑） 追加 `sys_message_provider('station','站内事件通知','STATION','station')` 与两条模板 `SIGNIN_SUCCESS`（`{{points}}/{{streak}}/{{totalPoints}}`）、`ATTENDANCE_CHECKIN_SUCCESS`（`{{slotNo}}/{{date}}`），均 `INSERT IGNORE`（`uk_provider_code` / `uk_template_channel_code` 去重），可用 `POST /v2/message/send/by-code` 按 `target=userId` 发送；SQL 仅入库未在库执行；BOM=0/UTF8/U+FFFD=0）
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~README 尾部能力矩阵与开关小节补齐（短信目录/邮件轮询两键无 matchIfMissing 且后者需 socket）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）

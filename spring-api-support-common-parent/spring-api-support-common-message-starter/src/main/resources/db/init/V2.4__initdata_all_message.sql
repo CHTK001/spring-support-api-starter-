@@ -1,5 +1,5 @@
 -- =====================================================================
--- V2.3__initdata_all_message.sql
+-- V2.4__initdata_all_message.sql
 -- 模块 message｜两文件制：init=表结构 / initdata=种子数据（2026-12-17 合并）
 -- 合并来源（版本升序）：V2.0__initdata_all_message.sql, V2.2__initdata_all_message.sql
 -- 幂等要求：CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / information_schema 守卫 / INSERT IGNORE
