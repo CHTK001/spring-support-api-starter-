@@ -97,6 +97,12 @@ public class FaceLibraryLinkService {
         try {
             SysAiFaceLibrary exist = find(userId, vectorId);
             if (exist == null) {
+                // 展示名列是 NOT NULL 且无默认值：**只在新建行**时回落 id。
+                // 不能提前到 row 上——更新分支若带非 null 的 name，会把用户原本填的
+                // 姓名覆盖成 id（重复登记且没带姓名时尤其容易发生）。
+                if (row.getName() == null || row.getName().isBlank()) {
+                    row.setName(vectorId == null ? "" : vectorId);
+                }
                 mapper.insert(row);
             } else {
                 row.setId(exist.getId());
