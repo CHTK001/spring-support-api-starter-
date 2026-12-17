@@ -47,6 +47,8 @@
 
 ## 4. 任务：已完成
 
+- ~~全仓 `Class.forName` 收口到 `ReflectUtils`~~（2026-12-17，证据：本模块 1 处改为 `ReflectUtils.loadClass(...)`（`MonitorClientAutoConfiguration` 的 OSHI 采集器可选加载），保留 `ClassNotFoundException` 语义；`mvn -o -q compile -Dmaven.test.skip=true` EXIT=0；BOM=0/严格 UTF-8/U+FFFD=0）
+
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~README 尾部能力矩阵与开关小节补齐（monitor.mode/socket.enable/oauth.require-auth 三门控与 agent tcp-port 字段项）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 

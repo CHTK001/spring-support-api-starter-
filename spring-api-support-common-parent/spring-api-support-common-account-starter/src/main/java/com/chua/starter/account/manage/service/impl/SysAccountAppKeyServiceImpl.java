@@ -283,6 +283,49 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
      * {@inheritDoc}
      */
     @Override
+    public SysAccountAppKey getById(String appKeyId) {
+        if (StringUtils.isBlank(appKeyId)) {
+            return null;
+        }
+        return appKeyMapper.selectById(appKeyId.trim());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean consume(String appKey, String remoteIp) {
+        if (StringUtils.isBlank(appKey)) {
+            return false;
+        }
+        SysAccountAppKey key = getByAppKey(appKey);
+        if (!isUsable(key, remoteIp)) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        SysAccountAppKey fresh = appKeyMapper.selectById(key.getAppKeyId());
+        long used = fresh == null || fresh.getCallCount() == null ? 0L : fresh.getCallCount();
+        long limit = (fresh != null && fresh.getCallLimit() != null)
+                ? fresh.getCallLimit()
+                : (key.getCallLimit() == null ? 0L : key.getCallLimit());
+        if (limit > 0L && used >= limit) {
+            log.warn("[account] 访问密钥已达调用上限: appKey={}, used={}, limit={}",
+                    key.getAppKey(), used, limit);
+            return false;
+        }
+        long after = bumpCallCount(key.getAppKeyId(), now);
+        if (limit > 0L && after > limit) {
+            log.warn("[account] 访问密钥超出调用上限: appKey={}, used={}, limit={}",
+                    key.getAppKey(), after, limit);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public boolean isUsable(SysAccountAppKey key, String remoteIp) {
         if (key == null || !Integer.valueOf(1).equals(key.getStatus())) {
             return false;

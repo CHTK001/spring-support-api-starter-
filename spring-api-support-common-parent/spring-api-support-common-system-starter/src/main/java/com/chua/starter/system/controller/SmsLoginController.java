@@ -42,6 +42,11 @@ public class SmsLoginController {
     private final SmsCodeService smsCodeService;
 
     /**
+     * 第三方人机验证闸门（未接入时恒放行）
+     */
+    private final com.chua.starter.system.support.ThirdPartyCaptchaGate thirdPartyCaptchaGate;
+
+    /**
      * 发送短信验证码
      *
      * @param request 发送请求
@@ -51,8 +56,13 @@ public class SmsLoginController {
     @PostMapping("/send")
     @ApiOperation("发送短信验证码")
     @Operation(summary = "发送短信验证码")
-    public ReturnResult<VerifyCodeSentVO> sendCode(@Valid @RequestBody SmsCodeRequest request) {
+    public ReturnResult<VerifyCodeSentVO> sendCode(@Valid @RequestBody SmsCodeRequest request,
+                                                   HttpServletRequest httpRequest) {
         log.debug("发送短信验证码请求: phone={}, bizType={}", request.phone(), request.bizType());
+        String captchaError = thirdPartyCaptchaGate.checkCodeSend(httpRequest);
+        if (captchaError != null) {
+            return ReturnResult.error(captchaError);
+        }
         return smsCodeService.sendCode(request);
     }
 
@@ -72,6 +82,10 @@ public class SmsLoginController {
                                            HttpServletRequest httpRequest,
                                            HttpServletResponse response) {
         log.debug("短信验证码登录请求: phone={}", request.phone());
+        String captchaError = thirdPartyCaptchaGate.checkLogin(httpRequest);
+        if (captchaError != null) {
+            return ReturnResult.error(captchaError);
+        }
         return smsCodeService.login(request, httpRequest, response);
     }
 }

@@ -9,6 +9,7 @@ import com.chua.payment.support.stat.PaymentStatService;
 import com.chua.payment.support.stat.PaymentStatSnapshot;
 import com.chua.payment.support.stat.PaymentStatSummaryVO;
 import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name="\u652f\u4ed8\u7edf\u8ba1", description="\u6309\u83dc\u5355\u914d\u7f6e\u7684\u9876\u90e8\u6458\u8981\u6307\u6807\u4e0e\u65f6\u95f4\u8f6e\u91cd\u7b97")
 @RestController
 @RequestMapping(value={"/stat"})
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class PaymentStatController {
     private final PaymentStatService paymentStatService;
     private final PaymentStatMetricCatalog paymentStatMetricCatalog;

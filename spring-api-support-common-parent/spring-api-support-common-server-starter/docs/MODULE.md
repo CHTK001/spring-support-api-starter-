@@ -127,6 +127,8 @@
 
 ## 4. 任务：已完成
 
+- ~~全仓 `Class.forName` 收口到 `ReflectUtils`~~（2026-12-17，证据：本模块 1 处改为 `ReflectUtils.loadClass(...)`（`ServerFilterFactory` 按 setting 实例运行时类定位嵌套枚举），保留 `ClassNotFoundException` 语义；`mvn -o -q compile -Dmaven.test.skip=true` EXIT=0；BOM=0/严格 UTF-8/U+FFFD=0）
+
 - ~~主机认证 SSH_AGENT：`AuthType.SSH_AGENT`、`SshCredential` 扩展 authType/agentSocket（保留三参兼容构造）、`resolveCredential/resolveCredentials/autoCreateIdentity` 接线、`SshClients` 透传到 utils SPI；`ServerIdentityServiceImpl` 校验用户名必填；旁路收口：地址账号合并保留类型、连接回退显式 NONE、两处 SftpClient 构建与 ACME 直连透传 agent~~（2026-12-14，证据：utils `install` EXIT=0、`compile` EXIT=0、SPI 探针 12/12、真实 OpenSSH sshd 产品探针密码/公钥 PASS；编码 BOM=0/NOT_UTF8=0/FFFD=0；浏览器逐控件与产品 ssh-agent 真登录未实测（Windows 命名管道无客户端））
 - ~~README 尾部能力矩阵与开关小节补齐（本模块无类级总开关 + local-asset/acme/mcp 三门控）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~MCP 资产工具开关与 parent 口径对齐~~（2026-12-16，证据：`ServerMcpAutoConfiguration` 的 `plugin.mcp.enabled` 补 `matchIfMissing=true`，与 parent `McpAutoConfiguration` 一致；此前父端点默认开、资产工具却默认关，属口径分裂）

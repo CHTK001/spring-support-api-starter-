@@ -43,7 +43,9 @@ public enum PaymentStatWindow {
         }
         String normalized = value.trim();
         for (PaymentStatWindow window : PaymentStatWindow.values()) {
-            if (!window.name().equalsIgnoreCase(normalized)) continue;
+            if (!window.name().equalsIgnoreCase(normalized)) {
+                continue;
+            }
             return window;
         }
         return null;

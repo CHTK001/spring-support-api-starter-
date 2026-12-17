@@ -50,6 +50,11 @@ public class SysEmailController {
     private final EmailCodeService emailCodeService;
 
     /**
+     * 第三方人机验证闸门（未接入时恒放行）
+     */
+    private final com.chua.starter.system.support.ThirdPartyCaptchaGate thirdPartyCaptchaGate;
+
+    /**
      * 探测服务器邮箱配置（SMTP 与 IMAP 各握手一次）
      *
      * @return 两条通道的探测结果
@@ -71,7 +76,12 @@ public class SysEmailController {
     @Ignore
     @PostMapping("/send")
     @Operation(summary = "发送邮箱验证码")
-    public ReturnResult<Boolean> sendCode(@Valid @RequestBody EmailCodeRequest request) {
+    public ReturnResult<Boolean> sendCode(@Valid @RequestBody EmailCodeRequest request,
+                                          HttpServletRequest httpRequest) {
+        String captchaError = thirdPartyCaptchaGate.checkCodeSend(httpRequest);
+        if (captchaError != null) {
+            return ReturnResult.error(captchaError);
+        }
         return emailCodeService.sendCode(request);
     }
 
@@ -89,6 +99,10 @@ public class SysEmailController {
     public ReturnResult<LoginResult> login(@Valid @RequestBody EmailLoginRequest request,
                                            HttpServletRequest httpRequest,
                                            HttpServletResponse response) {
+        String captchaError = thirdPartyCaptchaGate.checkLogin(httpRequest);
+        if (captchaError != null) {
+            return ReturnResult.error(captchaError);
+        }
         return emailCodeService.login(request, httpRequest, response);
     }
 }

@@ -128,8 +128,8 @@ public final class AccountUserContext {
      */
     private static Object sessionRoles() {
         try {
-            Class<?> resumeType = Class.forName(USER_RESUME);
-            Class<?> utilsType = Class.forName(AUTH_SESSION_UTILS);
+            Class<?> resumeType = com.chua.common.support.reflection.ReflectUtils.loadClass(USER_RESUME);
+            Class<?> utilsType = com.chua.common.support.reflection.ReflectUtils.loadClass(AUTH_SESSION_UTILS);
             Method getUserInfo = utilsType.getMethod("getUserInfo", Class.class);
             Object resume = getUserInfo.invoke(null, resumeType);
             return resume == null ? null : resumeType.getMethod("getRoles").invoke(resume);
@@ -161,8 +161,8 @@ public final class AccountUserContext {
      */
     private static String sessionUserId() {
         try {
-            Class<?> resumeType = Class.forName(USER_RESUME);
-            Class<?> utilsType = Class.forName(AUTH_SESSION_UTILS);
+            Class<?> resumeType = com.chua.common.support.reflection.ReflectUtils.loadClass(USER_RESUME);
+            Class<?> utilsType = com.chua.common.support.reflection.ReflectUtils.loadClass(AUTH_SESSION_UTILS);
             Method getUserInfo = utilsType.getMethod("getUserInfo", Class.class);
             Object resume = getUserInfo.invoke(null, resumeType);
             if (resume == null) {

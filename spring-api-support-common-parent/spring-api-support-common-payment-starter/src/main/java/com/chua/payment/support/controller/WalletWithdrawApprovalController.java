@@ -10,6 +10,8 @@ import com.chua.payment.support.service.WalletAccountService;
 import com.chua.payment.support.service.WalletOrderService;
 import com.chua.payment.support.service.WalletWithdrawApprovalService;
 import com.chua.payment.support.support.PaymentAccountPrincipalResolver;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import com.chua.starter.common.support.oauth.CurrentUser;
@@ -31,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/wallet/withdraw-approval")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class WalletWithdrawApprovalController {
 
     /**

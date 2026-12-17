@@ -415,7 +415,9 @@ implements ProductService {
         }
         HashMap<Long, String> names = new HashMap<Long, String>();
         for (Merchant merchant : this.merchantMapper.selectBatchIds(merchantIds)) {
-            if (!StringUtils.hasText((String)merchant.getMerchantName())) continue;
+            if (!StringUtils.hasText((String)merchant.getMerchantName())) {
+                continue;
+            }
             names.put(merchant.getId(), merchant.getMerchantName());
         }
         return names;
@@ -437,7 +439,9 @@ implements ProductService {
         HashMap<Long, String> names = new HashMap<Long, String>();
         for (UserOption user : userQuery.findByUserIds(userIds)) {
             String label;
-            if (user == null || user.userId() == null || !StringUtils.hasText((String)(label = StringUtils.hasText((String)user.nickname()) ? user.nickname() : user.username()))) continue;
+            if (user == null || user.userId() == null || !StringUtils.hasText((String)(label = StringUtils.hasText((String)user.nickname()) ? user.nickname() : user.username()))) {
+                continue;
+            }
             names.put(user.userId(), label);
         }
         return names;
@@ -457,7 +461,9 @@ implements ProductService {
             return;
         }
         for (Long merchantId : merchantIds.stream().distinct().toList()) {
-            if (merchantId == null) continue;
+            if (merchantId == null) {
+                continue;
+            }
             ProductMerchant relation = new ProductMerchant();
             relation.setProductId(productId);
             relation.setMerchantId(merchantId);
@@ -497,7 +503,9 @@ implements ProductService {
         for (Map<String, Object> row : rows) {
             BigDecimal bd;
             Object pid = row.get("pid");
-            if (pid == null) continue;
+            if (pid == null) {
+                continue;
+            }
             long qty = this.toLong(row.get("qty"));
             Object v = row.get("amount");
             BigDecimal amount = v instanceof BigDecimal ? (bd = (BigDecimal)v) : BigDecimal.ZERO;
@@ -640,12 +648,16 @@ implements ProductService {
             if (!RULE_ENABLED.equals(status) && !"DISABLED".equals(status)) {
                 throw new PaymentException("\u6298\u6263\u89c4\u5219\u72b6\u6001\u53ea\u80fd\u662f ENABLED \u6216 DISABLED");
             }
-            if (!RULE_ENABLED.equals(status)) continue;
+            if (!RULE_ENABLED.equals(status)) {
+                continue;
+            }
             enabled.add(rule);
         }
         enabled.sort(Comparator.comparing(ProductDTO.ProductDiscountRuleDTO::startTime));
         for (int i = 1; i < enabled.size(); ++i) {
-            if (!((ProductDTO.ProductDiscountRuleDTO)enabled.get(i)).startTime().isBefore(((ProductDTO.ProductDiscountRuleDTO)enabled.get(i - 1)).endTime())) continue;
+            if (!((ProductDTO.ProductDiscountRuleDTO)enabled.get(i)).startTime().isBefore(((ProductDTO.ProductDiscountRuleDTO)enabled.get(i - 1)).endTime())) {
+                continue;
+            }
             throw new PaymentException("\u6298\u6263\u65f6\u95f4\u6bb5\u4e0d\u80fd\u91cd\u53e0");
         }
     }
@@ -660,7 +672,9 @@ implements ProductService {
         for (ProductDiscountRule rule : rules) {
             BigDecimal rate = this.normalizeDiscountRate(rule.getDiscountRate());
             BigDecimal current = (BigDecimal)result.get(rule.getProductId());
-            if (current != null && rate.compareTo(current) >= 0) continue;
+            if (current != null && rate.compareTo(current) >= 0) {
+                continue;
+            }
             result.put(rule.getProductId(), rate);
         }
         return result;
@@ -673,9 +687,13 @@ implements ProductService {
         LocalDateTime now = LocalDateTime.now();
         BigDecimal rate = null;
         for (ProductDiscountRuleVO rule : rules) {
-            if (!RULE_ENABLED.equals(rule.status()) || rule.startTime() == null || rule.endTime() == null || rule.startTime().isAfter(now) || rule.endTime().isBefore(now)) continue;
+            if (!RULE_ENABLED.equals(rule.status()) || rule.startTime() == null || rule.endTime() == null || rule.startTime().isAfter(now) || rule.endTime().isBefore(now)) {
+                continue;
+            }
             BigDecimal candidate = this.normalizeDiscountRate(rule.discountRate());
-            if (rate != null && candidate.compareTo(rate) >= 0) continue;
+            if (rate != null && candidate.compareTo(rate) >= 0) {
+                continue;
+            }
             rate = candidate;
         }
         return rate == null ? NO_DISCOUNT : rate;
@@ -732,7 +750,9 @@ implements ProductService {
         if (StringUtils.hasText((String)login) && (userQuery = (UserQuery)this.userQueryProvider.getIfAvailable()) != null) {
             String key = login.trim();
             for (UserOption option : userQuery.search(key, 10)) {
-                if (option == null || option.userId() == null || !key.equalsIgnoreCase(option.username())) continue;
+                if (option == null || option.userId() == null || !key.equalsIgnoreCase(option.username())) {
+                    continue;
+                }
                 return option.userId();
             }
         }
@@ -777,7 +797,9 @@ implements ProductService {
             return null;
         }
         for (UserOption option : userQuery.findByUserIds(List.of(userId))) {
-            if (option == null || !userId.equals(option.userId())) continue;
+            if (option == null || !userId.equals(option.userId())) {
+                continue;
+            }
             return StringUtils.hasText((String)option.nickname()) ? option.nickname() : option.username();
         }
         return null;

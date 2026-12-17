@@ -97,7 +97,7 @@ sequenceDiagram
 | 组卷模板同步 | `EduPaperTemplateSyncer`（实现 `SourceSyncer`，source=`paper`） | 注册进 account-starter 统一模板库，按其调度周期全量修复 |
 | 学生 / 教师登录 | `EduCredentialConfiguration` + `Student/TeacherCredentialProvider`；响应由 system 的 `CredentialLoginHandler` 处理 | `POST /v2/user/login`（accountType=`student`/`teacher`） |
 | 服务信息登记 | `EduAiAutoConfiguration#eduAiServiceInfoContributor` | 向控制台登记 `/v2/edu/**` 端点与 `eduai` 能力旗标 |
-| 数据初始化 | `src/main/resources/db/init` 下 `V3.1__init_all_eduai.sql` + `V3.0__initdata_all_eduai.sql` | `plugin.datasource.script.*` 触发，全幂等 |
+| 数据初始化 | `src/main/resources/db/init` 下 `V1.0__init_all_eduai.sql` + `V1.0__initdata_all_eduai.sql` | `plugin.datasource.script.*` 触发，全幂等 |
 
 ## 4. Bean 能力矩阵
 

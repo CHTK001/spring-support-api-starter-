@@ -389,7 +389,9 @@ public class PaymentStatMetricCatalog {
             return buckets;
         }
         for (Map<String, Object> row : rows) {
-            if (row == null) continue;
+            if (row == null) {
+                continue;
+            }
             Object nameValue = row.get("name");
             String name = nameValue == null ? "" : String.valueOf(nameValue).toUpperCase(Locale.ROOT);
             Aggregate bucket = buckets.computeIfAbsent(name, key -> new Aggregate());
@@ -414,7 +416,9 @@ public class PaymentStatMetricCatalog {
         Aggregate merged = new Aggregate();
         for (String name : names) {
             Aggregate bucket = buckets.get(name.toUpperCase(Locale.ROOT));
-            if (bucket == null) continue;
+            if (bucket == null) {
+                continue;
+            }
             merged.count += bucket.count;
             merged.amount = merged.amount.add(bucket.amount);
             merged.extra = merged.extra.add(bucket.extra);
@@ -426,7 +430,9 @@ public class PaymentStatMetricCatalog {
         Aggregate merged = new Aggregate();
         for (String name : names) {
             Aggregate bucket = buckets.get(name.toUpperCase(Locale.ROOT));
-            if (bucket == null) continue;
+            if (bucket == null) {
+                continue;
+            }
             merged.count += bucket.count;
             merged.amount = merged.amount.add(bucket.amount);
             merged.extra = merged.extra.add(bucket.extra);
@@ -448,7 +454,9 @@ public class PaymentStatMetricCatalog {
         }
         LinkedHashSet<String> resolved = new LinkedHashSet<String>();
         for (String key : index.keySet()) {
-            if (!wanted.contains(key)) continue;
+            if (!wanted.contains(key)) {
+                continue;
+            }
             resolved.add(key);
         }
         return resolved;

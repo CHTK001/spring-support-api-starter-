@@ -2619,3 +2619,43 @@ CREATE TABLE IF NOT EXISTS `sys_account_channel_health_log` (
     KEY `idx_chlog_conn_time` (`connection_id`, `created_at`),
     KEY `idx_chlog_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='渠道管理-渠道健康探针历史（保留7天）';
+
+-- =====================================================================
+-- 2026-12-17 补齐：实体 SysAiSessionSubAgent / SysAiSessionTodo 有映射，
+-- 初始化脚本此前缺表（会话子 Agent 台账、会话待办）
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS sys_ai_session_sub_agent (
+    sys_ai_sub_session_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    sys_ai_session_id     BIGINT       NOT NULL,
+    agent_id              VARCHAR(64)  DEFAULT NULL,
+    agent_name            VARCHAR(128) DEFAULT NULL,
+    master_agent_id       VARCHAR(64)  DEFAULT NULL,
+    status                VARCHAR(32)  DEFAULT NULL,
+    input                 TEXT         DEFAULT NULL,
+    output                TEXT         DEFAULT NULL,
+    error                 TEXT         DEFAULT NULL,
+    sys_user_id           VARCHAR(64)  DEFAULT NULL,
+    create_time           DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    update_time           DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ai_sub_agent_session (sys_ai_session_id)
+);
+
+CREATE TABLE IF NOT EXISTS sys_ai_session_todo (
+    sys_ai_session_todo_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    sys_ai_session_id      BIGINT       NOT NULL,
+    todo_id                VARCHAR(128) DEFAULT NULL,
+    content                TEXT         DEFAULT NULL,
+    status                 VARCHAR(32)  DEFAULT NULL,
+    priority               VARCHAR(16)  DEFAULT NULL,
+    sort_no                INT          DEFAULT NULL,
+    sys_user_id            VARCHAR(64)  DEFAULT NULL,
+    create_time            DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    update_time            DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ai_session_todo_session (sys_ai_session_id)
+);
+
+-- 用量计价快照（实体 SysAiUsage 已含三列，DDL 缺）：单价按「每百万 token」记
+ALTER TABLE sys_ai_usage ADD COLUMN IF NOT EXISTS sys_ai_usage_input_price_per1_m DOUBLE DEFAULT NULL;
+ALTER TABLE sys_ai_usage ADD COLUMN IF NOT EXISTS sys_ai_usage_output_price_per1_m DOUBLE DEFAULT NULL;
+ALTER TABLE sys_ai_usage ADD COLUMN IF NOT EXISTS sys_ai_usage_cache_read_price_per1_m DOUBLE DEFAULT NULL;
+

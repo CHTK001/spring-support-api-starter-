@@ -180,7 +180,10 @@ public class SimpleSysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser
     }
 
     /**
-     * 带时间窗口容差的 TOTP 验证
+     * 带时间窗口容差的 TOTP 验证。
+     *
+     * <p>算法与容差窗口统一在 utils 验证门户（{@code Verifications} 的 totp），
+     * 这里只透传密钥与用户输入，避免系统内多处各写一份 TOTP 比对。</p>
      *
      * @param secret 基础32 编码的密钥
      * @param code   用户输入的验证码
@@ -188,32 +191,13 @@ public class SimpleSysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser
      */
     private boolean verifyWithTolerance(String secret, String code) {
         try {
-            byte[] secretBytes = Base32.decode(secret);
-            TotpGenerator totp = new DefaultTotpGenerator(secretBytes);
-
-            // 验证当前时间窗口
-            if (totp.verify(code)) {
-                return true;
-            }
-
-            // 验证前后时间窗口（容差）
-            long currentTime = System.currentTimeMillis();
-            // 每个时间窗口 30 秒
-            long interval = 30 * 1000L;
-
-            for (int i = 1; i <= TIME_WINDOW_TOLERANCE; i++) {
-                // 检查之前的时间窗口
-                String pastCode = totp.at(currentTime - i * interval);
-                if (pastCode.equals(code)) {
-                    return true;
-                }
-                // 检查之后的时间窗口
-                String futureCode = totp.at(currentTime + i * interval);
-                if (futureCode.equals(code)) {
-                    return true;
-                }
-            }
-            return false;
+            return com.chua.captcha.verify.Verifications.verify(
+                    "totp",
+                    com.chua.captcha.verify.VerificationRequest.totp(secret, code),
+                    new com.chua.captcha.verify.VerificationConfig(
+                            java.util.Map.of(com.chua.captcha.verify.VerificationConfig.KEY_TOTP_WINDOW,
+                                    String.valueOf(TIME_WINDOW_TOLERANCE)), null))
+                    .success();
         } catch (Exception e) {
             log.error("[SimpleSysUserService] TOTP验证异常", e);
             return false;

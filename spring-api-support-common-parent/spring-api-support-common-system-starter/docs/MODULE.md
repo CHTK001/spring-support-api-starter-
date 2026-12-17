@@ -1,4 +1,4 @@
-模块：spring-api-support-common-system-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-system-starter｜构建：pom.xml｜最后更新：2026-12-15
+模块：spring-api-support-common-system-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-system-starter｜构建：pom.xml｜最后更新：2026-12-17
 
 ## 1. 模块说明
 
@@ -79,6 +79,8 @@
 
 ## 4. 任务：已完成
 
+- ~~登录图形验证码与 TOTP 收敛到 utils 验证门户：`SysLoginServiceImpl` 改用 `codeKey + securityCode` 走 `verifyGraphical`（旧 session/ulid 保留兼容），`SimpleSysUserServiceImpl` 与 `TotpSecondFactorChannel` 改走 `verifyTotp`，`/v2/captcha` 复用 `CaptchaIssuer` + Redis 答案存储并停止回传答案~~（2026-12-17，证据：`mvn -o compile` `BUILD SUCCESS`；utils 门户测试 26/26；`CaptchaCodeStoreConfiguration` 在无 Redis 时回落内存）
+- ~~登录/发信接入第三方人机验证闸门（`ThirdPartyCaptchaGate`）：账号密码登录、短信/邮箱登录、短信/邮箱验证码发送五个匿名入口前置校验，凭证头 `X-Captcha-Token`；登录第二步（带 `otpCode`）不再重复校验~~（2026-12-17，证据：`mvn -o compile` `BUILD SUCCESS`；服务端校验实现与门户测试见 `utils-support-captcha-verify-starter` 15/15）
 - ~~统一策略中心 system 适配~~（2026-12-15，证据：宿主 `spring-support-common-starter` 单轮类级注入 21 条策略/codec 类（备份 `.bak-policy-20261214-2300`、`STAGE_MATCH_BAD=0`）并修复 `PathTraversalFilter` 协议头误拦（门户测试 10/10，提交 `45e4f85c5`）；`SystemPolicyModule.class` 单类注入 common-system jar（548→549、备份 `.bak-syspolicy-20261215-0015`）；重启后 `GET /v2/policy-center/modules` 返回 codec/cors/nonce/path/system 五模块，`/ms/server/host` 200）
 - ~~README 尾部能力矩阵与开关小节补齐（用户协议/反馈菜单种子与学生库键存在门控）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~登录邮箱二次验证 + 验证码永久模式生产级人眼验收~~（2026-12-14，证据：单命令原子窗口备份 `monitor.args.bak-sfwindow-20261214-195004`、开 `second-factor.enabled=true` 后 WMI 重启、探针 `test/oauth/human-login2-accept.mjs` 续段 8/8（发码成功、Redis 字母 OTP、错码被拒、填对完成进 `#/home`，截图 `21`~`24`），探针后以备份还原 `false` 并重启确认；报告 §登录二次认证填码完成）
@@ -103,6 +105,8 @@
 
 ## 7. 上下文说明（大任务后必更新）
 
+- **登录验证收敛（2026-12-17）**：图形验证码与 TOTP 的比对都改走 utils 门户（经 `LoginVerificationService` / 直接 `Verifications`），本模块不再自写比对逻辑：`SysLoginServiceImpl.checkVerifyCode` 用 `codeKey + securityCode` 走 `verifyGraphical`（旧 session/ulid 路径保留兼容），`SimpleSysUserServiceImpl.verifyWithTolerance` 与 `TotpSecondFactorChannel.verify` 走 `totp`（按原容差传 `totpWindow=1`）。`/v2/captcha` 与 `/v1/captcha` 共用 `CaptchaIssuer` 出题，答案存 `CaptchaCodeStore`（本宿主用 Redis，键 `captcha:code:`，无 Redis 回落内存），`verifyCodeKey` 现在只是标识、不再返回答案。**验证码通过后答案即删除**，所以登录失败必须换一张图（前端 `handleCaptcha(true)` 已在失败路径调用）。
+- **第三方人机验证闸门（2026-12-17）**：`ThirdPartyCaptchaGate` 由 `LoginController`、`SmsLoginController`、`SysEmailController` 在五个匿名入口调用（`/v2/user/login`、`/v2/sms/send|login`、`/v2/email/send|login`）；校验服务来自 `spring-support-common-starter` 的 `ThirdPartyCaptchaService`（凭据不全即恒放行）。凭证走请求头 `X-Captcha-Token`（后端可配 `plugin.captcha.third-party.header-name`），前端 `@repo/core` 的 `login/smsLogin/emailLogin/sendSmsCode/sendEmailCode` 已支持透传。返回用户的文案只有「请先完成人机验证 / 人机验证未通过，请重试」，服务商码与报文只进日志；带 `otpCode` 的第二次 `/v2/user/login` 跳过校验（首次已消费一次性凭证）。
 - 关键类/入口：CacheController、CaptchaController、DingtalkLoginService、EmailVerifiedLoginService、JobConsoleController、LoginController、SecondFactorController、SmsLoginController、SmsVerifiedLoginService、TenantUserLoginService 等 12 项；`SysUserController`（`/v2/user`，含 `POST /verify-code/unbind`）、`SysUserServiceImpl`（邮箱归一化查重与解绑）
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 13 个内部模块；邮箱一人一号：归一化 trim+小写、空→NULL 未绑，查重只看未删除行，解绑用 wrapper 显式落 NULL 并清验证结论（`updateById` 跳 null）
 - 易踩坑：8848 属主频繁易主、`vite preview` 旧产物会让新页面控件看起来不存在，验收前先核对监听属主命令行并等 `.vite-cache/deps` 落盘；自助保存时手机号空值与库内非空值差异会先触发手机号守卫，邮箱占用提示在该守卫之后（本轮走管理员路径取证，未改该语义）；**部署期不要与其它会话并发替换 `lib` 里的大 jar**：启动中途被换 jar 会让正在加载的工厂类变 `ClassNotFoundException`（本轮 `ScriptProviderResolver`），且新构建删除旧类会让已部署的其它 jar 大面积 `NoClassDefFoundError`（本轮 `Sm4Cipher` 等 12 个 cipher 类）；判据与修法是拿替换前备份做条目差集、把缺失 `.class` 单批补回现 jar（只增不改）

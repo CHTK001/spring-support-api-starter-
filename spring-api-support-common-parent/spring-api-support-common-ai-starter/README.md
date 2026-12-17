@@ -411,7 +411,7 @@ AiChatResult result = chatFacade.callForResult(req);
 |---|---|
 | `spring-boot-starter-actuator`（随核心带入） | 四组 `ai-*` 只读端点由核心提供，仍遵守原有启用与暴露开关 |
 | 站内消息适配器（由 `spring-api-support-common-system-starter` 提供） | 宿主未装配适配器时，余额低量消息告警跳过；不影响余额查询主链路 |
-| MySQL（`sys_ai_*` 表） | **硬前提**：`AiConfiguration` 无条件 Mapper 扫描，缺库启动失败；表由 `db/init/V7.7__init_all_ai.sql` 初始化 |
+| MySQL（`sys_ai_*` 表） | **硬前提**：`AiConfiguration` 无条件 Mapper 扫描，缺库启动失败；表由 `db/init/V1.0__init_all_ai.sql` 初始化 |
 | Redis | **可降级**：`CacheResilienceConfiguration` 把缓存读写异常降为 WARN，读回源 DB |
 | ONNX 模型权重（`utils-support-models-onnx-*`） | 刻意不引入，由应用按需声明；缺模型时对应能力报「未配置」 |
 
@@ -465,7 +465,7 @@ AiChatResult result = chatFacade.callForResult(req);
 
 ## 10. 生产注意事项
 
-- **MySQL 是硬前提**：`AiConfiguration` 无条件扫描 `sys_ai_*` Mapper，缺库启动失败；表结构由 `db/init/V7.7__init_all_ai.sql` 幂等初始化，不要手工导库。
+- **MySQL 是硬前提**：`AiConfiguration` 无条件扫描 `sys_ai_*` Mapper，缺库启动失败；表结构由 `db/init/V1.0__init_all_ai.sql` 幂等初始化，不要手工导库。
 - **Redis 可降级、多实例必配**：缓存读写异常会降级 WARN 并回源 DB（单实例可带病运行）；多实例必须共享 Redis，否则配置热更新的缓存失效不下发，会读到旧值。
 - **密钥一律占位注入**：`app-key` / `api-key` 用 `${ENV_VAR:}` 形式从环境变量注入，仓库里只留 `change-me` 类占位符；密钥写进配置文件等于写进 git 历史。
 - **`plugin.ai.chat` 是双条件装配**：`enabled=true` 且 `app-key` 非空才创建 `yamlChatClient`；只开开关不给密钥不会起客户端（避免「显示可用、调用必 401」）。

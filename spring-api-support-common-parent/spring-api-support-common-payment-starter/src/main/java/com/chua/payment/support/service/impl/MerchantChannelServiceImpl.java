@@ -96,7 +96,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
         Merchant merchant = requireMerchant(dto.merchantId());
         MerchantChannel channel = new MerchantChannel();
         BeanUtils.copyProperties(dto, channel);
-        channel.setExtConfig(normalizeExtConfig(dto.extConfig()));
+        channel.setExtConfig(prepareExtConfig(dto.extConfig(), null));
         channel.setChannelName(
             StringUtils.hasText(dto.channelName()) ? dto.channelName()
                 : buildDefaultChannelName(dto.channelType(), dto.channelSubType()));
@@ -127,8 +127,9 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     public MerchantChannelVO updateChannel(Long id, ChannelConfigDTO dto) {
         MerchantChannel channel = requireChannel(id);
         Merchant merchant = requireMerchant(channel.getMerchantId());
+        String previousExtConfig = channel.getExtConfig();
         BeanUtils.copyProperties(dto, channel, "apiKey", "privateKey");
-        channel.setExtConfig(normalizeExtConfig(channel.getExtConfig()));
+        channel.setExtConfig(prepareExtConfig(channel.getExtConfig(), previousExtConfig));
         channel.setChannelName(
             StringUtils.hasText(channel.getChannelName()) ? channel.getChannelName()
                 : buildDefaultChannelName(channel.getChannelType(), channel.getChannelSubType()));
@@ -356,10 +357,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     }
 
     /**
-     * 把探针返回归类成自检结论。
-     *
-     * <p>顺序必须是「网络/TLS → 凭据 → 受理」：先判网络类，否则 TLS 证书失败这类
-     * 环境错误会落进「上游已受理」被误报成凭据通过（实测沙箱证书过期时曾如此）。</p>
+     * 把探针返回归类成自检结论；分类规则集中在 {@link ChannelProbeClassifier}（有单元测试）。
      *
      * @param channel        渠道台账
      * @param channelType    渠道类型（大写）
@@ -370,20 +368,20 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
      */
     private ChannelCredentialCheckVO classifyProbe(MerchantChannel channel, String channelType, String channelSubType,
                                                    String text, boolean fromResult) {
-        if (matchesNetworkError(text)) {
-            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType,
-                    "NETWORK_ERROR", "无法连接上游（不是凭据问题）：" + abbreviate(text, 160), LocalDateTime.now());
-        }
-        if (matchesCredentialError(text)) {
-            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType,
-                    "CREDENTIAL_INVALID", "上游拒绝签名或凭据：" + abbreviate(text, 160), LocalDateTime.now());
-        }
-        if (!fromResult) {
-            return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType,
-                    "PARAM_INVALID", "上游返回不可判定错误：" + abbreviate(text, 160), LocalDateTime.now());
-        }
-        return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, "OK",
-                "凭据校验通过（探测单已被上游受理，返回：" + abbreviate(text, 80) + "）", LocalDateTime.now());
+        String category = ChannelProbeClassifier.classify(text, fromResult);
+        String message = switch (category) {
+            case ChannelProbeClassifier.NETWORK_ERROR ->
+                    "无法连接上游（不是凭据问题）：" + abbreviate(text, 160);
+            case ChannelProbeClassifier.CREDENTIAL_INVALID ->
+                    "上游拒绝签名或凭据：" + abbreviate(text, 160);
+            case ChannelProbeClassifier.UNAVAILABLE ->
+                    "上游系统异常（非凭据问题，无法判定凭据是否可用）：" + abbreviate(text, 160);
+            case ChannelProbeClassifier.OK ->
+                    "凭据校验通过（探测单已被上游受理，返回：" + abbreviate(text, 80) + "）";
+            default -> "上游返回不可判定错误：" + abbreviate(text, 160);
+        };
+        return new ChannelCredentialCheckVO(channel.getId(), channelType, channelSubType, category, message,
+                LocalDateTime.now());
     }
 
     /**
@@ -396,9 +394,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     private String firstMissingThirdPartyField(MerchantChannel channel, String channelType) {
         Map<String, Object> ext = parseExtConfig(channel.getExtConfig());
         return switch (channelType) {
-            case "ALIPAY" -> !StringUtils.hasText(channel.getAppId()) ? "支付宝应用 ID"
-                    : !StringUtils.hasText(channel.getPrivateKey()) ? "应用私钥"
-                    : !StringUtils.hasText(channel.getPublicKey()) ? "支付宝公钥" : null;
+            case "ALIPAY" -> alipayMissingField(channel, ext);
             case "EPAY" -> !StringUtils.hasText(channel.getMerchantNo()) ? "易支付商户号"
                     : !StringUtils.hasText(channel.getApiKey()) ? "易支付 API 密钥" : null;
             case "QQ" -> !StringUtils.hasText(channel.getAppId()) ? "QQ 钱包 AppId"
@@ -420,33 +416,26 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
     }
 
     /**
-     * 上游错误是否属于「签名/凭据被拒」（判定凭据不可用的关键特征词）。
+     * 支付宝必填检查：沙箱位且填了沙箱账号时只校验沙箱字段，否则回落生产凭据。
      *
-     * @param text 上游错误文本
-     * @return 命中返回 true
+     * @param channel 渠道
+     * @param ext     扩展配置
+     * @return 首个缺失字段；齐全返回 null
      */
-    private boolean matchesCredentialError(String text) {
-        if (!StringUtils.hasText(text)) {
-            return false;
+    private String alipayMissingField(MerchantChannel channel, Map<String, Object> ext) {
+        if (Integer.valueOf(1).equals(channel.getSandboxMode())) {
+            boolean sandboxInUse = StringUtils.hasText(extText(ext, "sandboxAppId"))
+                    || StringUtils.hasText(extText(ext, "sandboxPrivateKey"))
+                    || StringUtils.hasText(extText(ext, "sandboxPublicKey"));
+            if (sandboxInUse) {
+                return !StringUtils.hasText(extText(ext, "sandboxAppId")) ? "支付宝沙箱应用 ID"
+                        : !StringUtils.hasText(extText(ext, "sandboxPrivateKey")) ? "支付宝沙箱应用私钥"
+                        : !StringUtils.hasText(extText(ext, "sandboxPublicKey")) ? "支付宝沙箱公钥" : null;
+            }
         }
-        return java.util.regex.Pattern.compile(
-                        "(?i)(sign|签名|invalid app|appid|应用id|应用 id|密钥|私钥|证书|credential|unauthorized|401|403)")
-                .matcher(text).find();
-    }
-
-    /**
-     * 上游错误是否属于网络不可达（区别于凭据错误，不能判成凭据无效）。
-     *
-     * @param text 错误文本
-     * @return 命中返回 true
-     */
-    private boolean matchesNetworkError(String text) {
-        if (!StringUtils.hasText(text)) {
-            return false;
-        }
-        return java.util.regex.Pattern.compile(
-                        "(?i)(timeout|timed out|超时|connect|连接|unknown host|unreachable|ssl|tls|pkix|certificate|handshake|证书过期|refused|no route)")
-                .matcher(text).find();
+        return !StringUtils.hasText(channel.getAppId()) ? "支付宝应用 ID"
+                : !StringUtils.hasText(channel.getPrivateKey()) ? "应用私钥"
+                : !StringUtils.hasText(channel.getPublicKey()) ? "支付宝公钥" : null;
     }
 
     /**
@@ -779,6 +768,17 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
             return;
         }
         if ("ALIPAY".equals(channelType)) {
+            Map<String, Object> ext = parseExtConfig(channel.getExtConfig());
+            boolean sandboxConfigured = Integer.valueOf(1).equals(channel.getSandboxMode())
+                    && StringUtils.hasText(extText(ext, "sandboxAppId"))
+                    && StringUtils.hasText(extText(ext, "sandboxPrivateKey"))
+                    && StringUtils.hasText(extText(ext, "sandboxPublicKey"));
+            if (sandboxConfigured) {
+                // 沙箱卖家账号独立配置：只在沙箱位生效，允许生产凭据留空。
+                requireText(extText(ext, "sandboxAppId"), "支付宝沙箱应用 ID 不能为空");
+                requireText(extText(ext, "sandboxPrivateKey"), "支付宝沙箱应用私钥不能为空");
+                return;
+            }
             AlipayPlatformSettings.PlatformDefaults defaults = alipayPlatformSettings.defaultsSnapshot();
             /**
              * 必填文本校验
@@ -866,6 +866,75 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
      */
     private String normalizeExtConfig(String extConfigText) {
         return writeExtConfig(parseExtConfig(extConfigText));
+    }
+
+    /**
+     * 沙箱密钥字段：与生产凭据分开存，落库前加密，读回时打码。
+     */
+    private static final java.util.List<String> SANDBOX_SECRET_KEYS =
+            java.util.List.of("sandboxPrivateKey", "sandboxApiKey");
+
+    /** 已配置凭据的占位文本（前端提交该值时表示保持不变）。 */
+    private static final String MASKED_SECRET = "******";
+
+    /**
+     * 准备扩展配置：沙箱密钥留空/占位时保留原值，新值加密后再落库。
+     *
+     * @param incomingText 本次提交的扩展配置
+     * @param previousText 库里原有的扩展配置（新增时为 null）
+     * @return 可落库的扩展配置
+     */
+    private String prepareExtConfig(String incomingText, String previousText) {
+        Map<String, Object> incoming = parseExtConfig(incomingText);
+        Map<String, Object> previous = parseExtConfig(previousText);
+        for (String key : SANDBOX_SECRET_KEYS) {
+            if (!incoming.containsKey(key)) {
+                // 未提交该字段：保持库里原值
+                Object previousValue = previous.get(key);
+                if (previousValue != null) {
+                    incoming.put(key, previousValue);
+                }
+                continue;
+            }
+            Object raw = incoming.get(key);
+            String text = raw == null ? "" : String.valueOf(raw).trim();
+            if (MASKED_SECRET.equals(text)) {
+                // 占位回传：保持原值
+                Object previousValue = previous.get(key);
+                if (previousValue != null) {
+                    incoming.put(key, previousValue);
+                } else {
+                    incoming.remove(key);
+                }
+                continue;
+            }
+            if (text.isEmpty()) {
+                // 显式留空：清除该沙箱密钥
+                incoming.remove(key);
+                continue;
+            }
+            incoming.put(key, encryptApiKey(text));
+        }
+        return writeExtConfig(incoming);
+    }
+
+    /**
+     * 读取视图前隐藏沙箱密钥，避免密文回传给前端被再次加密。
+     *
+     * @param extConfigText 库里的扩展配置
+     * @return 打码后的扩展配置
+     */
+    private String maskSandboxSecrets(String extConfigText) {
+        Map<String, Object> ext = parseExtConfig(extConfigText);
+        boolean changed = false;
+        for (String key : SANDBOX_SECRET_KEYS) {
+            Object value = ext.get(key);
+            if (value != null && StringUtils.hasText(String.valueOf(value))) {
+                ext.put(key, MASKED_SECRET);
+                changed = true;
+            }
+        }
+        return changed ? writeExtConfig(ext) : extConfigText;
     }
 
     /**
@@ -991,7 +1060,7 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
                 channel.getReturnUrl(),
                 channel.getStatus(),
                 ChannelStatus.descriptionOf(channel.getStatus()),
-                channel.getExtConfig(),
+                channel.getExtConfig() == null ? null : maskSandboxSecrets(channel.getExtConfig()),
                 guide != null ? guide.title() : null,
                 guide != null ? defaultGuideUrl(guide) : null,
                 PaymentChannelType.descriptionOf(channel.getChannelType()),
@@ -1036,7 +1105,8 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
      */
     private String writeExtConfig(Map<String, Object> config) {
         if (CollectionUtils.isEmpty(config)) {
-            return null;
+            // 必须写 "{}" 而不是 null：updateById 会跳过 null 字段，导致「清除后仍保留旧值」
+            return "{}";
         }
         try {
             return objectMapper.writeValueAsString(config);

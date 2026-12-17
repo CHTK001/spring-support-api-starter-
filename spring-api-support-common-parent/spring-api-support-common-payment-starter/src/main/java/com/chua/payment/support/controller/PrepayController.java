@@ -11,6 +11,8 @@ import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.service.PaymentOrderService;
 import com.chua.payment.support.service.PaymentPrepayService;
 import com.chua.payment.support.vo.PrepayResult;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/prepay")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class PrepayController {
 
     /**

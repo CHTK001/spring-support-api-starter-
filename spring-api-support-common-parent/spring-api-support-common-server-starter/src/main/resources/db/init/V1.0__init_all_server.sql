@@ -658,3 +658,37 @@ CREATE TABLE IF NOT EXISTS `host_metric_history` (
   UNIQUE KEY `uk_host_time` (`host_id`, `collect_time`),
   KEY `idx_host_metric_history_collect_time` (`collect_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='主机画像指标历史';
+
+-- =====================================================================
+-- 2026-12-17 补齐：实体 MsServerHighlightRule / MsServerPushConfig 有映射，
+-- DDL 缺表（主机画像高亮规则、分片推送节流配置）
+-- 注：这两个实体没有 @TableField，列名按字段名 snake_case（host_id 等）
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS ms_server_highlight_rule (
+    id          BIGINT PRIMARY KEY AUTO_INCREMENT,
+    host_id     BIGINT       DEFAULT NULL,
+    name        VARCHAR(128) DEFAULT NULL,
+    enabled     TINYINT      NOT NULL DEFAULT 1,
+    priority    INT          NOT NULL DEFAULT 0,
+    match_field VARCHAR(64)  DEFAULT NULL,
+    match_op    VARCHAR(16)  DEFAULT NULL,
+    pattern     VARCHAR(512) DEFAULT NULL,
+    fg_color    VARCHAR(32)  DEFAULT NULL,
+    bg_color    VARCHAR(32)  DEFAULT NULL,
+    bold        TINYINT      NOT NULL DEFAULT 0,
+    hidden      TINYINT      NOT NULL DEFAULT 0,
+    created_by  VARCHAR(64)  DEFAULT NULL,
+    update_time DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_highlight_host (host_id)
+);
+
+CREATE TABLE IF NOT EXISTS ms_server_push_config (
+    id          BIGINT PRIMARY KEY AUTO_INCREMENT,
+    host_id     BIGINT      NOT NULL,
+    section     VARCHAR(64) DEFAULT NULL,
+    enabled     TINYINT     NOT NULL DEFAULT 1,
+    interval_ms BIGINT      NOT NULL DEFAULT 0,
+    update_time DATETIME    DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_push_config_host_section (host_id, section)
+);
+

@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
  * AI 会话待办表结构迁移器。
  *
  * <p>为「会话待办」建持久化镜像表 {@code sys_ai_session_todo}
- * （与 {@code db/init/V7.7__init_all_ai.sql} 同代口径：{@code CREATE TABLE IF NOT EXISTS}
+ * （与 {@code db/init/V1.0__init_all_ai.sql} 同代口径：{@code CREATE TABLE IF NOT EXISTS}
  * 幂等建表）。应用启动后通过 JDBC 执行；数据库暂不可达时后台每 30 秒重试，
  * 成功后自动停止，避免因瞬时连接问题导致表缺失。</p>
  *

@@ -30,6 +30,21 @@ server:
       charset: UTF-8
       force: true
 
+# ===========================================
+# Actuator：只暴露 health
+# 框架默认（spring-support-datasource-starter 的 DatabaseSettingEnvironmentPostProcessor）
+# 把 exposure.include 设为 *、health.show-details 设为 always；不显式收敛时
+# /actuator/env、/actuator/beans、/actuator/loggers（可写）等匿名可访问（2026-12-17 实测）。
+# ===========================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
 plugin:
   oauth:
     # OAuth 客户端鉴权开关

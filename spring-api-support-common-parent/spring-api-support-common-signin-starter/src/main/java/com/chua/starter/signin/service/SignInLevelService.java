@@ -350,7 +350,9 @@ public class SignInLevelService {
         // 本人不在前 limit 名时，追加一行本人真实排名（避免用户找不到自己）
         if (currentUserId != null && result.stream().noneMatch(r -> currentUserId.equals(r.userId()))) {
             SignInRankDTO mine = rankOfUser(currentUserId, start, end);
-            if (mine != null) result.add(mine);
+            if (mine != null) {
+                result.add(mine);
+            }
         }
         return List.copyOf(result);
     }

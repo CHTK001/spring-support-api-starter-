@@ -251,7 +251,9 @@ public class PaymentStatService {
         ArrayList<String> keys = new ArrayList<String>();
         for (String key : metricKeys.split(METRIC_SEPARATOR)) {
             String trimmed = key.trim();
-            if (trimmed.isEmpty() || keys.contains(trimmed)) continue;
+            if (trimmed.isEmpty() || keys.contains(trimmed)) {
+                continue;
+            }
             keys.add(trimmed);
         }
         return List.copyOf(keys);

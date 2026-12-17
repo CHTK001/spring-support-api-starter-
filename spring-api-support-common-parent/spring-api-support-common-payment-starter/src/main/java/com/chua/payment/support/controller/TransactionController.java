@@ -5,6 +5,8 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.payment.support.dto.TransactionRecordQueryRequest;
 import com.chua.payment.support.entity.TransactionRecord;
 import com.chua.payment.support.service.TransactionRecordService;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/transaction")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class TransactionController {
 
       /**

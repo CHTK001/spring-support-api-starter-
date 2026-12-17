@@ -76,6 +76,25 @@ public interface SysAccountAppKeyService {
     SysAccountAppKey getByAppKey(String appKey);
 
     /**
+     * 按主键查询凭据行（Secret 仍为密文）。
+     *
+     * @param appKeyId 密钥标识
+     * @return 凭据行；不存在返回 null
+     */
+    SysAccountAppKey getById(String appKeyId);
+
+    /**
+     * 纯凭据已通过校验后的一次「消费」：检查启用/过期/IP/调用上限，并累加调用次数与最近使用时间。
+     *
+     * <p>供 JWT 等「凭据本身已验签」的认证路径复用同一套 AppKey 规则；Secret 不参与。</p>
+     *
+     * @param appKey   访问 Key
+     * @param remoteIp 调用方 IP（可空；配置白名单时参与校验）
+     * @return true 表示本次可用（调用次数已累加）
+     */
+    boolean consume(String appKey, String remoteIp);
+
+    /**
      * 判断凭据行是否可用于认证（启用、未过期、IP 白名单）。
      *
      * @param key      凭据行

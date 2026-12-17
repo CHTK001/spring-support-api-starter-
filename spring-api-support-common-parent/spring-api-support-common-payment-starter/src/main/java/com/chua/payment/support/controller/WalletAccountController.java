@@ -8,6 +8,8 @@ import com.chua.payment.support.entity.WalletAccountLog;
 import com.chua.payment.support.service.WalletAccountService;
 import com.chua.payment.support.vo.WalletAccountPageVO;
 import com.chua.payment.support.vo.WalletAccountVO;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/wallet")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class WalletAccountController {
 
     /**

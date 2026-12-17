@@ -35,6 +35,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/refund")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class RefundOrderController {
 
       /**

@@ -14,6 +14,8 @@ import com.chua.payment.support.vo.PaymentCallbackAuditVO;
 import com.chua.payment.support.vo.PaymentDashboardSummaryVO;
 import com.chua.payment.support.vo.PaymentOpsOverviewVO;
 import com.chua.payment.support.vo.PaymentOrderNumberStrategyVO;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -40,6 +42,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/ops")
 @ConditionalOnProperty(prefix = "plugin.payment.ops", name = "enabled", havingValue = "true", matchIfMissing = true)
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class PaymentOpsController {
 
       /**

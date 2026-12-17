@@ -41,7 +41,7 @@ public final class RedisTimeSeriesEngineFactory {
      */
     public static DeviceTimeSeriesEngine create(DeviceTimeSeriesProperties properties, ApplicationContext context) {
         try {
-            Class<?> templateType = Class.forName(TEMPLATE_CLASS);
+            Class<?> templateType = com.chua.common.support.reflection.ReflectUtils.loadClass(TEMPLATE_CLASS);
             ObjectProvider<?> provider = context.getBeanProvider(templateType);
             Object template = provider.getIfAvailable();
             if (template == null) {

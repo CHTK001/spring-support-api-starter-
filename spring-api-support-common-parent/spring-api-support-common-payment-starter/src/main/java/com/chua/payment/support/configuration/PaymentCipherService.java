@@ -45,6 +45,23 @@ public class PaymentCipherService {
      */
     public PaymentCipherService(Environment environment) {
         this.environment = environment;
+        if (usesBuiltInKey()) {
+            org.slf4j.LoggerFactory.getLogger(PaymentCipherService.class).warn(
+                    "[payment] 未配置 plugin.payment.security.key，敏感字段仍用内置默认密钥加解密；"
+                            + "该密钥写在源码里等同公开，生产必须显式配置，钱包扫码支付会拒绝服务");
+        }
+    }
+
+    /**
+     * 是否正在使用内置兜底密钥（即未配置 {@code plugin.payment.security.key}）。
+     *
+     * <p>内置密钥写在源码里、等同于公开，任何依赖它做完整性保护的场景（扫码令牌 HMAC）
+     * 都必须拒绝服务；加解密为兼容历史数据仍允许回落。</p>
+     *
+     * @return 未配置业务密钥返回 true
+     */
+    public boolean usesBuiltInKey() {
+        return !StringUtils.hasText(configuredEncryptionKey());
     }
 
     /**

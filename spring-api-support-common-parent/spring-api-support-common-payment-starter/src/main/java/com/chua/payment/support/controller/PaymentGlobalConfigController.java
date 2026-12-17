@@ -5,6 +5,8 @@ import com.chua.payment.support.dto.PaymentGlobalConfigDTO;
 import com.chua.payment.support.service.PaymentGlobalConfigService;
 import com.chua.payment.support.support.PaymentAccountPrincipalResolver;
 import com.chua.payment.support.vo.PaymentGlobalConfigVO;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/payment-global-config")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class PaymentGlobalConfigController {
 
     /**

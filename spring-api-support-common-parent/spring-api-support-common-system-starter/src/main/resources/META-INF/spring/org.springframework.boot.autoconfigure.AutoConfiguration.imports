@@ -1,1 +1,2 @@
 com.chua.starter.system.configuration.SystemAutoConfiguration
+com.chua.starter.system.configuration.CaptchaCodeStoreConfiguration

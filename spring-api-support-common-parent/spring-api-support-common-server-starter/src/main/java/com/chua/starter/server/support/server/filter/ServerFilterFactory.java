@@ -394,8 +394,8 @@ public class ServerFilterFactory {
         }
         Class<?> enumClass;
         try {
-              // 需按 setting 实例的运行时类定位其嵌套枚举，ReflectUtils 无对应入口
-            enumClass = Class.forName(storageSetting.getClass().getName() + "$" + enumSimpleName);
+              // 需按 setting 实例的运行时类定位其嵌套枚举，ReflectUtils 无按实例类取嵌套类型的入口
+            enumClass = ReflectUtils.loadClass(storageSetting.getClass().getName() + "$" + enumSimpleName);
         } catch (ClassNotFoundException e) {
             log.debug("[ServerFilterFactory] 未找到枚举类，跳过校验: {}${}", storageSetting.getClass().getName(), enumSimpleName);
             return;

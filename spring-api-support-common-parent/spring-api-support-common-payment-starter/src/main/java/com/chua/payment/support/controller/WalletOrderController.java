@@ -13,6 +13,8 @@ import com.chua.payment.support.entity.WalletOrder;
 import com.chua.payment.support.service.PaymentCallbackUrlResolver;
 import com.chua.payment.support.service.WalletOrderService;
 import com.chua.payment.support.vo.WalletOrderVO;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/wallet/order")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class WalletOrderController {
 
     /**

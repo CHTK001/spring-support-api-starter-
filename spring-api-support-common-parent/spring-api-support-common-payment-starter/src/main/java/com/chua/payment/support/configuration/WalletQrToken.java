@@ -42,6 +42,7 @@ public class WalletQrToken {
      * @return 令牌字符串
      */
     public String create(String orderNo, long ttlMillis) {
+        requireConfiguredKey();
         String nonce = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         String payload = orderNo + "|" + (System.currentTimeMillis() + ttlMillis) + "|" + nonce;
         String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(payload.getBytes(StandardCharsets.UTF_8));
@@ -55,6 +56,7 @@ public class WalletQrToken {
      * @return 令牌载荷
      */
     public Payload verify(String token) {
+        requireConfiguredKey();
         if (token == null || !token.contains(".")) {
             throw new PaymentException("扫码令牌格式错误");
         }
@@ -82,5 +84,18 @@ public class WalletQrToken {
             throw new PaymentException("扫码令牌已过期");
         }
         return new Payload(fields[0], expireAt, fields[2]);
+    }
+
+    /**
+     * 拒绝在内置兜底密钥下签发/校验令牌。
+     *
+     * <p>内置密钥写在源码里等同公开：未配置 {@code plugin.payment.security.key} 时，
+     * 任何人都能按同样算法伪造令牌 → 匿名调用 {@code /qrcode/wallet/confirm}
+     * 用订单所有者的余额把任意待支付订单置为已支付（2026-12-17 审计发现）。</p>
+     */
+    private void requireConfiguredKey() {
+        if (paymentCipherService.usesBuiltInKey()) {
+            throw new PaymentException("未配置支付安全密钥 plugin.payment.security.key，钱包扫码支付已停用");
+        }
     }
 }

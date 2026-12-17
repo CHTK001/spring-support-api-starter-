@@ -5,6 +5,8 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.payment.support.dto.MerchantDTO;
 import com.chua.payment.support.service.MerchantService;
 import com.chua.payment.support.vo.MerchantVO;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/merchant")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class MerchantController {
 
     /**

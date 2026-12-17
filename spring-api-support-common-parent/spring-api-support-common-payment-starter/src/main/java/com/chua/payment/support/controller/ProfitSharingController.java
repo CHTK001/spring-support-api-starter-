@@ -7,6 +7,8 @@ import com.chua.payment.support.service.ProfitSharingService;
 import com.chua.payment.support.support.PaymentAccountPrincipalResolver;
 import com.chua.payment.support.vo.ProfitSharingOrderVO;
 import com.chua.payment.support.vo.ProfitSharingReturnVO;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.common.support.lang.ReturnPageResult;
 import com.chua.starter.mybatis.utils.PageResultUtils;
 import com.chua.starter.common.support.oauth.CurrentUser;
@@ -34,6 +36,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/profit-sharing")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class ProfitSharingController {
 
     /**

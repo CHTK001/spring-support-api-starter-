@@ -52,7 +52,7 @@ flowchart TB
     SVC -->|"按角色解析接收人（不穿透用户表）"| USR
     STA -->|"setPusher 接 SocketSessionTemplate"| SOCK
     CFG -->|"跨 Bean 异步写日志"| MB
-    DS -->|"V2.4__init_all_message.sql"| TBL
+    DS -->|"V1.0__init_all_message.sql"| TBL
 ```
 
 依赖方向：本模块依赖 common / mybatis / common-account / socket / dispatcher 等 spring 侧能力；渠道 `utils-support-*` 是可选实现，由 SPI 容器运行期发现，本模块不直接依赖任何渠道包（`email` 例外，经 account 的邮件编排传递带入）。`spring-support-dispatcher-starter` 提供 `MessageTemplate`/`DispatcherTemplate` 与死信门户，`dispatcher` 渠道据此异步投递；`spring-support-common-starter` 提供 `ReturnResult`、`@Permission`、`ServiceInfoContributor`、`Constant`、`UserQuery` 等基础契约。用户与角色数据只经 `UserQuery` 契约读取，system 模块提供实现。
@@ -146,7 +146,7 @@ sequenceDiagram
 
 ### 3.2 数据表与渠道解析
 
-- 建表脚本：`src/main/resources/db/init/V2.4__init_all_message.sql`（结构，2026-12-17 由 V2.1 + V2.2 合并）与 `V2.4__initdata_all_message.sql`（种子，由 V2.0 + V2.2 合并）。两文件制，`CREATE TABLE IF NOT EXISTS` 幂等；同表 DDL 只由本模块持有。
+- 建表脚本：`src/main/resources/db/init/V1.0__init_all_message.sql`（结构，2026-12-17 由 V2.1 + V2.2 合并）与 `V1.0__initdata_all_message.sql`（种子，由 V2.0 + V2.2 合并）。两文件制，`CREATE TABLE IF NOT EXISTS` 幂等；同表 DDL 只由本模块持有。
 - 表：`sys_message_provider`（code 唯一、type、vender、凭据、interval、status、sort）、`sys_message_template`（provider_id、channel、code、name、title、type、content、external_code、param_schema、variables、default、status、sort、remark）、`sys_message_log`（target、template_id、provider_id、channel、content、param、cost、code、subject、message_id、batch_id、track_token、read_status/read_time）、`sys_message` / `sys_message_recipient`（站内消息与逐接收人送达/已读）、`sys_account_send_log`（账号侧发送轨迹）。
 - 模板发送渠道：`EMAIL`/`SMS` 由 `MailboxService.mailPush/smsPush(null)` 从账号模块取默认账号凭据；其它渠道按模板 `provider_id` 找提供商行，再 `resolveChannel`（`vender` 优先、否则 `type`）交给 `MessagePush.create`。按内容直发：`SMS` 走 `MailboxService.smsPush(null)`（凭据在账号侧，渲染占位符），`EMAIL` 只允许模板，其它渠道按提供商行解析。
 - 模板渲染唯一实现是 `MessageTemplateService#render`，同时支持 `${var}` 与 `{{var}}`，并注入 `date`/`time`/`timestamp` 内置变量；`MessageTemplateService#save` 负责同种类编码唯一、默认模板唯一与删除后补位。消息模块不再有第二份模板规则。
@@ -266,7 +266,7 @@ plugin:
 </dependency>
 ```
 
-pom 内依赖以实际 POM 为准，Swagger 注解通过 `spring-support-swagger-starter` 的 `provided` 契约提供；**渠道实现包未在本模块 pom 声明**，由宿主按需引入。注意 `spring-api-support-common-account-starter` 自身依赖 `utils-support-email-starter`（账号侧邮件收发复用同一个 `MessagePush`），因此 `email` 渠道会随账号模块传递进 classpath、开箱即用；除它之外一个渠道包都不引时，`/v2/message/channel/list` 只有 `email`、其它渠道发送返回「暂不支持的消息渠道」，但管理接口与模板同步仍可用。数据库初始化能力以宿主装配为准，必要时执行 `V2.4__init_all_message.sql` 建表。socket-starter 虽是必选依赖，但只有容器里存在 `SocketSessionTemplate` Bean 时站内推送执行器才装配。
+pom 内依赖以实际 POM 为准，Swagger 注解通过 `spring-support-swagger-starter` 的 `provided` 契约提供；**渠道实现包未在本模块 pom 声明**，由宿主按需引入。注意 `spring-api-support-common-account-starter` 自身依赖 `utils-support-email-starter`（账号侧邮件收发复用同一个 `MessagePush`），因此 `email` 渠道会随账号模块传递进 classpath、开箱即用；除它之外一个渠道包都不引时，`/v2/message/channel/list` 只有 `email`、其它渠道发送返回「暂不支持的消息渠道」，但管理接口与模板同步仍可用。数据库初始化能力以宿主装配为准，必要时执行 `V1.0__init_all_message.sql` 建表。socket-starter 虽是必选依赖，但只有容器里存在 `SocketSessionTemplate` Bean 时站内推送执行器才装配。
 
 ### 6.2 渠道包（按需引入，SPI 扩展名已逐包核对；`email` 由 account-starter 传递带入，无需重复声明）
 

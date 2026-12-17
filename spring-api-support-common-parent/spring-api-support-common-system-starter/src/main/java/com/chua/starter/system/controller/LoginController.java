@@ -64,6 +64,7 @@ public class LoginController {
     final SysLoginService sysLoginService; // syslogin服务
     final SysUserService sysUserService; // sys用户服务
     final com.chua.starter.system.support.OnlineStatusManager onlineStatusManager; // 在线状态管理
+    final com.chua.starter.system.support.ThirdPartyCaptchaGate thirdPartyCaptchaGate; // 第三方人机验证闸门
 
     //    @Debounce(key = "#loginData.username #loginData.loginType")
     /**
@@ -91,6 +92,12 @@ public class LoginController {
                                            BindingResult bindingResult) {
         if (bindingResult.hasErrors()) {
             return ReturnResult.error(bindingResult.getAllErrors().getFirst().getDefaultMessage());
+        }
+
+        String captchaError = StringUtils.isNotBlank(loginData.getOtpCode())
+                ? null : thirdPartyCaptchaGate.checkLogin(request);
+        if (captchaError != null) {
+            return ReturnResult.error(captchaError);
         }
 
         return sysLoginService.login(loginData, request, response, fingerprint);

@@ -218,6 +218,8 @@ public class SysLoginServiceImpl implements SysLoginService {
     private final SecondFactorService secondFactorService;
     /** 远程签发的可信一次性凭证。 */
     private final VerifiedLoginGrantStore verifiedLoginGrantStore;
+    /** 登录验证统一服务（图形验证码 / 动态口令 / 第三方人机验证）。 */
+    private final com.chua.starter.common.support.captcha.LoginVerificationService loginVerificationService;
 
     /**
      * 本次登录已切入的租户标识。
@@ -488,20 +490,33 @@ public class SysLoginServiceImpl implements SysLoginService {
      */
     @SuppressWarnings("ALL")
     public ReturnResult<LoginResult> checkVerifyCode(LoginData loginData, HttpServletRequest request) {
+        // 新链路：服务端签发 key（不回传答案），客户端回传 key + 用户输入
+        var codeKey = loginData.getCodeKey();
+        var typedCode = loginData.getSecurityCode();
+        if (StringUtils.isNotBlank(codeKey) && StringUtils.isNotBlank(typedCode)) {
+            var verified = loginVerificationService.verifyGraphical(codeKey, typedCode);
+            if (!verified.success()) {
+                return ReturnResult.error(RESOURCE_CAPTCHA_ERROR.getCode(), verified.message());
+            }
+            return null;
+        }
+
+        // 兼容旧链路①：会话里存的答案 + 客户端回传的答案文本
         var code = loginData.getVerifyCodeKey();
         var sessionKey = Optional.ofNullable(request.getSession().getAttribute(CAPTCHA_SESSION_KEY)).orElse("").toString();
         if (StringUtils.isNotBlank(sessionKey)) {
-            if (!code.equalsIgnoreCase(sessionKey)) {
+            if (!sessionKey.equalsIgnoreCase(code)) {
                 return ReturnResult.error(RESOURCE_CAPTCHA_ERROR.getCode(), "校验码不正确");
             }
             return null;
         }
 
+        // 兼容旧链路②：Redis 里按 ulid 存的答案
         var verifyCodeUlid = loginData.getVerifyCodeUlid();
         if (StringUtils.isNotBlank(verifyCodeUlid)) {
             var valueOperations = redisTemplate.opsForValue();
             var object = valueOperations.get(verifyCodeUlid);
-            if (null == object || !code.equalsIgnoreCase(object.toString())) {
+            if (null == object || !object.toString().equalsIgnoreCase(code)) {
                 return ReturnResult.error(RESOURCE_CAPTCHA_ERROR.getCode(), "校验码不正确");
             }
 
@@ -520,8 +535,11 @@ public class SysLoginServiceImpl implements SysLoginService {
      */
     public ReturnResult<LoginResult> checkEnvironment(LoginData loginData, HttpServletRequest request) {
         // 这里仅处理图形验证码；TOTP 已移到口令校验通过之后、仅对已绑定用户生效（见 verifyBoundTotp）
-        var code = loginData.getVerifyCodeKey();
-        if (StringUtils.isBlank(code)) {
+        boolean hasInput = StringUtils.isNotBlank(loginData.getCodeKey())
+                || StringUtils.isNotBlank(loginData.getSecurityCode())
+                || StringUtils.isNotBlank(loginData.getVerifyCodeKey())
+                || StringUtils.isNotBlank(loginData.getVerifyCodeUlid());
+        if (!hasInput) {
             return null;
         }
         if (hasCaptchaContext(loginData, request)) {
@@ -720,7 +738,9 @@ public class SysLoginServiceImpl implements SysLoginService {
      */
     private boolean hasCaptchaContext(LoginData loginData, HttpServletRequest request) {
         var sessionKey = Optional.ofNullable(request.getSession().getAttribute(CAPTCHA_SESSION_KEY)).orElse("").toString();
-        return StringUtils.isNotBlank(sessionKey) || StringUtils.isNotBlank(loginData.getVerifyCodeUlid());
+        return StringUtils.isNotBlank(sessionKey)
+                || StringUtils.isNotBlank(loginData.getVerifyCodeUlid())
+                || StringUtils.isNotBlank(loginData.getCodeKey());
     }
 
 

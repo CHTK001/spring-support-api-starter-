@@ -37,6 +37,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/stock")
 @RequiredArgsConstructor
+@Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
 public class StockController {
 
     private final ProductStockService productStockService;

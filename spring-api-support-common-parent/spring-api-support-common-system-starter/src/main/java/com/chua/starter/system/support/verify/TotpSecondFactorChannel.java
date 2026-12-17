@@ -1,7 +1,5 @@
 package com.chua.starter.system.support.verify;
 
-import com.chua.common.support.lang.algorithm.otp.DefaultTotpGenerator;
-import com.chua.common.support.lang.algorithm.otp.TotpGenerator;
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.entity.system.SysUser;
@@ -52,21 +50,13 @@ public class TotpSecondFactorChannel implements SecondFactorChannel {
             return false;
         }
         try {
-            TotpGenerator totp = new DefaultTotpGenerator(
-                    com.chua.common.support.lang.algorithm.crypto.Base32.decode(user.getSysUserTotpCode()));
-            String submitted = code.trim();
-            if (totp.verify(submitted)) {
-                return true;
-            }
-            long now = System.currentTimeMillis();
-            long interval = 30 * 1000L;
-            for (int i = 1; i <= TIME_WINDOW_TOLERANCE; i++) {
-                if (totp.at(now - i * interval).equals(submitted)
-                        || totp.at(now + i * interval).equals(submitted)) {
-                    return true;
-                }
-            }
-            return false;
+            return com.chua.captcha.verify.Verifications.verify(
+                    "totp",
+                    com.chua.captcha.verify.VerificationRequest.totp(user.getSysUserTotpCode(), code),
+                    new com.chua.captcha.verify.VerificationConfig(
+                            java.util.Map.of(com.chua.captcha.verify.VerificationConfig.KEY_TOTP_WINDOW,
+                                    String.valueOf(TIME_WINDOW_TOLERANCE)), null))
+                    .success();
         } catch (RuntimeException e) {
             log.warn("[second-factor] TOTP 校验异常: {}", e.getClass().getSimpleName());
             return false;

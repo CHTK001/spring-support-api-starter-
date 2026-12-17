@@ -136,21 +136,51 @@ public class PaymentChannelBridge {
             return null;
         }
         Map<String, Object> ext = parseExt(channel.getExtConfig());
+        String appId = channel.getAppId();
+        String merchantNo = channel.getMerchantNo();
+        String apiKey = decrypt(channel.getApiKey());
+        String privateKey = decrypt(channel.getPrivateKey());
+        String publicKey = channel.getPublicKey();
+        if (Integer.valueOf(1).equals(channel.getSandboxMode())) {
+            // 沙箱卖家账号可单独配置（extConfig.sandbox*）：只在沙箱位生效，不覆盖生产凭据。
+            appId = sandboxOverride(ext, "sandboxAppId", appId, false);
+            merchantNo = sandboxOverride(ext, "sandboxMerchantNo", merchantNo, false);
+            apiKey = sandboxOverride(ext, "sandboxApiKey", apiKey, true);
+            privateKey = sandboxOverride(ext, "sandboxPrivateKey", privateKey, true);
+            publicKey = sandboxOverride(ext, "sandboxPublicKey", publicKey, false);
+        }
         return new PaymentChannelConfig(
                 channel.getId(),
                 channel.getMerchantId(),
                 channel.getChannelType(),
                 channel.getChannelSubType(),
-                channel.getAppId(),
-                channel.getMerchantNo(),
-                decrypt(channel.getApiKey()),
-                decrypt(channel.getPrivateKey()),
-                channel.getPublicKey(),
+                appId,
+                merchantNo,
+                apiKey,
+                privateKey,
+                publicKey,
                 channel.getCertPath(),
                 channel.getSandboxMode(),
                 channel.getNotifyUrl(),
                 channel.getReturnUrl(),
                 ext);
+    }
+
+    /**
+     * 沙箱凭据覆盖：ext 里有值就用它（密钥字段尝试解密，失败按原文），否则保留台账值。
+     *
+     * @param ext       扩展配置
+     * @param key       沙箱字段名
+     * @param fallback  台账值
+     * @param secret    是否密钥字段
+     * @return 生效值
+     */
+    private String sandboxOverride(Map<String, Object> ext, String key, String fallback, boolean secret) {
+        String value = textOf(ext.get(key));
+        if (value == null) {
+            return fallback;
+        }
+        return secret ? decrypt(value) : value;
     }
 
     /** 预下单委托。钱包无第三方预下单，直接成功。 */

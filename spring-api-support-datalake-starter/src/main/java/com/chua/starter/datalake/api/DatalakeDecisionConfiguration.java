@@ -91,7 +91,7 @@ public class DatalakeDecisionConfiguration {
      */
     private static Object registryBean(ApplicationContext context) {
         try {
-            Class<?> type = Class.forName(REGISTRY_CLASS);
+            Class<?> type = ReflectUtils.loadClass(REGISTRY_CLASS);
             return context.getBean(type);
         } catch (BeansException | ClassNotFoundException e) {
             return null;

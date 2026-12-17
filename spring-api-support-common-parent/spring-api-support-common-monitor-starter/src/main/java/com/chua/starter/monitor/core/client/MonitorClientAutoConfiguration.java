@@ -61,9 +61,9 @@ public class MonitorClientAutoConfiguration {
             return Collections::emptyList;
         }
         try {
-            Class<? extends MonitorMetricCollector> collectorType = Class.forName(
+            Class<? extends MonitorMetricCollector> collectorType = ReflectUtils.loadClass(
                             "com.chua.starter.monitor.core.client.OshiMetricCollector",
-                            true, MonitorClientAutoConfiguration.class.getClassLoader())
+                            MonitorClientAutoConfiguration.class.getClassLoader())
                     .asSubclass(MonitorMetricCollector.class);
             return ReflectUtils.newInstance(collectorType.getDeclaredConstructor());
         } catch (Throwable e) {

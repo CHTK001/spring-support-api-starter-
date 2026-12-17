@@ -97,7 +97,7 @@ sequenceDiagram
 | 签到成功事件 | `SignInSuccessEvent`（`SignInService` 发布） | Spring 事件，消费方自行 `@EventListener` 订阅 |
 | 管理员签到汇总分页 | `SignInService#getUserSummaryPage` | `GET /signin/users/page?page=&pageSize=` |
 | 自动装配入口 | `SignInAutoConfiguration` | `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` |
-| 表结构与种子数据 | `V1.0__init_all_api_common_signin.sql`、`V1.0__initdata_all_api_common_signin.sql` | `src/main/resources/db/init/` |
+| 表结构与种子数据 | `V1.0__init_all_api_common_signin.sql`、`V1.0__initdata_all_api_common_signin.sql`（2026-12-17 由 V1.0 + V1.1 合并） | `src/main/resources/db/init/` |
 
 ## 4. Bean 能力矩阵
 
