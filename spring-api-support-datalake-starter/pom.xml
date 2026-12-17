@@ -56,7 +56,7 @@
         <!-- Modbus 主动采集器（协议实现矩阵，随数据湖部署壳分发） -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>utils-support-modbus-starter</artifactId>
+            <artifactId>utils-support-datalake-sink-modbus-starter</artifactId>
         </dependency>
 
         <!-- MQTT 被动采集器（协议实现矩阵，随数据湖部署壳分发） -->

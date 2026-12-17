@@ -3,6 +3,7 @@ package com.chua.starter.server.support.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.annotations.SysLog;
+import com.chua.starter.server.support.log.NodeLogBuffer;
 import com.chua.starter.server.support.server.ServerEventStreamRegistry;
 import com.chua.starter.server.support.server.model.FrpRuleManageVO;
 import com.chua.starter.server.support.server.model.ServerFilterTypeMetaVO;
@@ -140,6 +141,44 @@ public class ServerManageController {
     @GetMapping("/{id}")
     public ReturnResult<ServerNodeView> detail(@PathVariable Long id) {
         return serverManageService.detail(id);
+    }
+
+    /**
+     * 读取节点实时日志（增量拉取）。
+     *
+     * <p>日志由节点运行时链首的 {@code NodeLogTapFilter} 写入进程内环形缓冲
+     * （单节点 800 行）。前端首帧传 {@code since=0} 取最近窗口，之后用上一帧的
+     * {@code lastSeq} 继续增量拉，不重复取全量。</p>
+     *
+     * @param id    节点 标识
+     * @param since 只返回序号大于该值的行（首帧 0）
+     * @param limit 本次最多返回行数（默认 200，上限即缓冲上限）
+     * @return 日志行 + 最新序号
+     */
+    @Operation(summary = "读取节点实时日志", description = "增量：since 传上一帧 lastSeq；单节点保留最近 800 行")
+    @GetMapping("/{id}/logs")
+    public ReturnResult<Map<String, Object>> nodeLogs(@PathVariable Long id,
+                                                      @RequestParam(defaultValue = "0") long since,
+                                                      @RequestParam(defaultValue = "200") int limit) {
+        return ReturnResult.ok(Map.of(
+                "nodeId", id,
+                "lines", NodeLogBuffer.read(id, since, limit),
+                "lastSeq", NodeLogBuffer.lastSeq(id)));
+    }
+
+    /**
+     * 清空节点实时日志。
+     *
+     * <p>只清缓冲，序号继续递增（前端游标不回退）；节点仍在运行时新日志照常追加。</p>
+     *
+     * @param id 节点 标识
+     * @return 清空结果与当前序号
+     */
+    @Operation(summary = "清空节点实时日志")
+    @DeleteMapping("/{id}/logs")
+    public ReturnResult<Map<String, Object>> clearNodeLogs(@PathVariable Long id) {
+        NodeLogBuffer.clear(id);
+        return ReturnResult.ok(Map.of("cleared", true, "nodeId", id, "lastSeq", NodeLogBuffer.lastSeq(id)));
     }
 
     /**

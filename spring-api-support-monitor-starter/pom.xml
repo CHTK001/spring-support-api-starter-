@@ -142,7 +142,7 @@
              实现归 utils 网络层，本宿主只做部署装配（与 datalake 壳同口径，不进公共业务模块） -->
         <dependency>
             <groupId>com.chua</groupId>
-            <artifactId>utils-support-modbus-starter</artifactId>
+            <artifactId>utils-support-datalake-sink-modbus-starter</artifactId>
         </dependency>
     </dependencies>
     <build>

@@ -87,6 +87,7 @@ public class SysRoleController {
      * @param roleId 角色id
      */
     @Operation(summary = "删除角色")
+    @RequireStepUp
     @DeleteMapping("/delete")
     @SysLog
     @CacheEvict(cacheManager = SystemConstant.CACHE_WITH_REDIS, cacheNames = SystemConstant.CACHE_WITH_REDIS,

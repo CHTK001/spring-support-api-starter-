@@ -20,10 +20,11 @@ import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.spi.definition.ServiceDefinition;
 import com.chua.common.support.utils.ClassUtils;
 import com.chua.starter.filesystem.support.properties.FileStorageServerProperties;
-import com.chua.starter.server.support.entity.MsServerNode;
-import com.chua.starter.socket.websocket.room.RoomProperties;
+import com.chua.starter.server.support.entity.MsServerNode;import com.chua.starter.socket.websocket.room.RoomProperties;
 import com.chua.starter.socket.websocket.room.RoomServer;
 import com.chua.starter.server.support.enums.ServerNodeProtocol;
+import com.chua.starter.server.support.log.NodeLogBuffer;
+import com.chua.starter.server.support.log.NodeLogTapFilter;
 import com.chua.starter.server.support.mapper.MsServerNodeMapper;
 import com.chua.starter.server.support.server.filter.DelegatingServerFilter;
 import com.chua.starter.server.support.server.filter.ServerFilterFactory;
@@ -208,14 +209,18 @@ public class ServerNodeRegistry {
         List<ServerFilter> managed = new ArrayList<>();
         try {
             Server server = buildServer(node, protocol, managed);
+            // 实时日志采集：挂在链首（order 最小），业务过滤器拦截时也能看到该请求与最终状态
+            server.addFilter(new NodeLogTapFilter(node.getId()));
             server.start();
             runtime.setServer(server);
             runtime.setManagedFilters(managed);
             runtime.setServerUrl(protocol == null ? server.getServerUrl() : buildServerUrl(node, protocol));
+            NodeLogBuffer.append(node.getId(), "INFO", "节点启动成功 · " + node.getProtocol() + " · " + runtime.getServerUrl());
             runtimes.put(node.getId(), runtime);
             return runtime;
         } catch (Exception e) {
             runtime.setError(describeFailure(e));
+            NodeLogBuffer.append(node.getId(), "ERROR", "节点启动失败 · " + describeFailure(e));
             runtimes.put(node.getId(), runtime);
             throw e;
         }
@@ -387,6 +392,7 @@ public class ServerNodeRegistry {
             }
         }
         runtime.setServer(null);
+        NodeLogBuffer.append(nodeId, "INFO", "节点已停止");
         log.info("[ServerNodeRegistry] 节点已停止: {}", runtime.getName());
     }
 
@@ -396,11 +402,9 @@ public class ServerNodeRegistry {
      * @param nodeId 节点 标识
      */
     public void remove(Long nodeId) {
-        /**
-         * 停止。
-         * @param nodeId 节点标识
-         */
         stop(nodeId);
+        // 节点删除后回收实时日志缓冲，避免按已删节点持续占用内存
+        NodeLogBuffer.drop(nodeId);
     }
 
     /**

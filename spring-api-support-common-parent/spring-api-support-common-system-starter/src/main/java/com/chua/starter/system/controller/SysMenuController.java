@@ -13,6 +13,7 @@ import com.chua.starter.oauth.client.support.annotation.UserValue;
 import com.chua.starter.entity.system.SysMenu;
 import com.chua.starter.system.pojo.menu.SysMenuSettingVO;
 import com.chua.starter.system.service.SysMenuService;
+import com.chua.starter.system.support.stepup.RequireStepUp;
 import com.chua.starter.system.support.MenuVisibilityEvaluator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -122,6 +123,7 @@ public class SysMenuController {
      * @param sysMenuId sysMenuId
      */
     @Operation(summary = "删除菜单")
+    @RequireStepUp
     @DeleteMapping("/delete")
     @SysLog
     @ApiPlatform("system")
