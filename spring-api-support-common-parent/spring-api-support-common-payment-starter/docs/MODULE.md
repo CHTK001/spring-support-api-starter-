@@ -48,7 +48,7 @@
 
 ## 4. 任务：已完成
 
-- ~~支付宝沙箱网关换域（旧域证书过期导致沙箱不可用）~~（2026-12-17，证据：旧 `openapi.alipaydev.com` 证书 `NotAfter=2026-06-05` 仍过期（本机 curl `SEC_E_CERT_EXPIRED`），官方沙箱已迁 `openapi-sandbox.dl.alipaydev.com`（证书有效到 2027-05-23，`GET gateway.do` 返回真实报文 `isv.invalid-app-id`）；`AlipayPaymentChannel` 沙箱默认网关已改新域并抽常量，`mvn -o clean install` BUILD SUCCESS；本模块的凭据自检因此不再必然报 `NETWORK_ERROR`。**沙箱端到端（查单/退款/回调）仍未实测**：194 无 payment 宿主；且渠道私钥在库内加密存储，裸库导出无法直接调上游（实测 SDK 报 `InvalidKeyException: Unable to decode key content`））
+- ~~支付宝沙箱网关换域（旧域证书过期导致沙箱不可用）~~（2026-12-17，证据：旧 `openapi.alipaydev.com` 证书 `NotAfter=2026-06-05` 仍过期，官方沙箱已迁 `openapi-sandbox.dl.alipaydev.com`（证书有效到 2027-05-23）；`AlipayPaymentChannel` 沙箱默认网关改新域并抽常量；**19127 已重启验证**：`POST /channel/1/credential-check` → `OK`「凭据校验通过（探测单已被上游受理，返回：交易不存在）」，说明签名被沙箱接受、查单接口真实可达；0.01 元订单预下单返回 1242 字符表单且 `action` 指向 `openapi-sandbox.dl.alipaydev.com`（无 `PKIX`/`SSLHandshake`），订单验后取消+删除并按单号回读 0 行。部署记录：lib 替换 `SHA=DEAB0857…17EB`，旧包备份 `utils-support-pay-alipay-starter-4.0.0.51.jar.bak-sandbox-20261217-105943`。**退款/回调仍未实测**：沙箱无可支付订单（无真实买家），退款与异步通知需生产或沙箱买家账号）
 - ~~钱包下沉批次 2（spring 适配 + 只读切换）~~（2026-12-16~17，证据：新增 `wallet/WalletMybatisStore`（条件 UPDATE + `TransactionTemplate` + 唯一键并发开户兜底）、`wallet/MerchantWalletGate`、`wallet/PaymentWalletIdempotency`，`PaymentAutoConfiguration` 注册 `WalletStore`/`WalletMerchantGate`/`WalletIdempotency`/`WalletLedger` 四 Bean（`@ConditionalOnMissingBean`）；`getAccount` 改走内核；pom 增 wallet starter 与 test-scope junit/h2。存储层门户测试 `WalletMybatisStoreTest` **10/10**：开户幂等、可用加减、扣负数返回空、冻结/解冻往返、冻结不足、扣冻结不足、流水命中、事务提交双落库、事务回滚双撤销、并发开户只留一行）
 - ~~钱包下沉批次 3（写路径切换 + 删旧动账实现）~~（2026-12-17，证据：`recharge/pay/refund/transfer(OpDTO|DTO)/withdraw(request|DTO)/freezeForWithdraw/confirmWithdraw/cancelWithdraw/refundWithdraw` 共 12 个写入口全部改走 `WalletLedger`（`change/freeze/unfreeze/confirmFrozen/refundAfterWithdrawFailed`），统一经 `PaymentLockSupport` 做账户级锁与 `WalletException→PaymentException` 翻译（`PaymentLockSupport.translate`，业务方法里不再逐个 try-catch）；删除 `applyChange`/`doApplyChange`/`ensureAccountEnabled` 与 `IdempotentTemplate`/`PaymentIdempotentSupport` 字段（提现冻结不再用独立幂等键，改为内核幂等 + 流水判重）。`mvn -o compile` BUILD SUCCESS；服务层门户测试 `WalletAccountServiceLedgerTest` **10/10**（真实 MyBatis-Plus + H2）：充值写 IN 流水与前后余额、支付扣减、余额不足抛「钱包余额不足」且不留流水、退款入账、转账两账户各一条流水且禁止自转、冻结→到账确认（流水按冻结余额记 60→0）、冻结→取消且重复取消被拒、提现失败退还重复调用只加一次、直接提现扣款、商户未启用钱包被拒、`getAccount` 读路径与写路径同源。模块测试合计 **20/20**。**真实 MySQL 与 19127 运行态仍未回归**：194 已收敛为只跑 monitor，无 payment 宿主）
 
@@ -68,11 +68,12 @@
 
 ## 5. 任务：进行中
 
+- 钱包批次 2/3 的**部署**（2026-12-17 开始）：代码与 20/20 测试已完成，但 payment 模块当前被同名会话在途的 `ProductServiceImpl` 改动挡住全量编译（`Product::getId` 被解析成 `Object`，`mvn package` 失败），`target/classes` 已被 `clean` 清空，无法用类级打包绕过。等对方落定后 `mvn -o package` → 发 `spring-api-support-common-payment-starter` 与 `utils-support-pay-wallet-starter`（lib 里目前**缺** wallet jar，旧 payment jar 也不含动账内核，所以现在不影响运行）。
 - 渠道页能力可用性增强（2026-12-16 开始）：#1 渠道弹窗按渠道渲染凭据字段并与后端必填同源、#2 目录加载失败态、#3 新增「支付能力矩阵」弹窗、#4 新渠道补退款通知地址与银联网关高级项。代码与编码校验已完成（单文件 SFC 解析 SCRIPT_OK/TEMPLATE_OK）；按 2026-12-16 新规不做 build 门禁，浏览器点选验收待有 payment 宿主可用时补跑
 
 ## 6. 任务：未完成
 
-- 钱包下沉后的真实 MySQL 与宿主回归（2026-12-17 起挂起）：H2 已覆盖条件更新/事务/并发开户与 12 个写入口的业务结论，但真实 MySQL 下的 `DECIMAL` 往返、`setSql` 拼接执行、唯一键错误码翻译（H2 23505 / MySQL 1062）以及 19127 上的余额查询/流水查询/扫码支付仍未实测。前置：payment 宿主恢复运行（194 现只跑 monitor，payment 无计划任务，需 WMI 拉起）。
+- 钱包下沉后的真实 MySQL 与宿主回归（2026-12-17 起挂起）：H2 已覆盖条件更新/事务/并发开户与 12 个写入口的业务结论，但真实 MySQL 下的 `DECIMAL` 往返、`setSql` 拼接执行、唯一键错误码翻译（H2 23505 / MySQL 1062）以及余额查询/流水查询/扫码支付仍未实测。**19127 现在在跑，但跑的是不含动账内核的旧 payment jar**；回归要等新 jar + wallet jar 部署后补。
 - 生产渠道真实资金未验收（原因：无生产凭据；前置：生产渠道凭据到位）
 - 小程序端调起接口未提供（原因：需要小程序 SDK，后续版本给；当前只做服务端下单，`WECHAT/MINI_PROGRAM` 在目录里标「已实现 + 资金未实测」，客户端调起能力未标支持）
 

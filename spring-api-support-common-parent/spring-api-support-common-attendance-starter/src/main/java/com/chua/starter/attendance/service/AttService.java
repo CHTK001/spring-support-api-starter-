@@ -22,15 +22,19 @@ import com.chua.starter.attendance.model.AttRule;
 import com.chua.starter.attendance.model.AttSchedule;
 import com.chua.starter.common.support.idempotent.IdempotentFlowSupport;
 import com.chua.starter.attendance.config.AttendanceIdempotentProperties;
+import com.chua.starter.attendance.event.AttCheckinSuccessEvent;
 import com.chua.starter.common.support.user.UserOption;
 import com.chua.starter.common.support.user.UserQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -79,6 +83,8 @@ public class AttService {
     /** 幂等配置（plugin.attendance.idempotent：provider / lockType / ttl） */
     private final AttendanceIdempotentProperties idempotentProperties;
 
+    /** 事件发布器：打卡成功后在事务提交时发布通知事件 */
+    private final ApplicationEventPublisher eventPublisher;
     /**
      * 装配幂等流：提供者与锁类型来自配置，按名取不到锁实现时严格失败（不静默降级）。
      */
@@ -185,6 +191,7 @@ public class AttService {
         // 跨实例并发由 att_record(user_id, checkin_date, slot_no) 唯一键兜底（捕获 DuplicateKeyException）。
         AttRecordDTO result = idempotentFlow.execute(businessKey, () -> doCheckin(userId, rule, finalSchedule, today, slot, finalNow, finalDistance, request));
         if (result != null) {
+            publishCheckinSuccess(userId, result);
             return result;
         }
         AttRecord existing = findRecord(userId, today, slot);
@@ -654,6 +661,33 @@ public class AttService {
                 r.getWindow3Start(), r.getWindow3End(), r.getWindow4Start(), r.getWindow4End(),
                 r.getLocationEnabled(), r.getCenterLat(), r.getCenterLng(), r.getRadiusMeters(),
                 r.getSkipHoliday(), r.getAutoSchedule(), r.getStatus());
+    }
+
+    /**
+     * 发布打卡成功事件（有事务时延到提交后，避免通知先于数据可见）。
+     *
+     * <p>只对真实写入的新记录调用；幂等重放路径不发布。</p>
+     *
+     * @param userId 用户标识
+     * @param record 打卡记录
+     */
+    private void publishCheckinSuccess(Long userId, AttRecordDTO record) {
+        AttCheckinSuccessEvent event = new AttCheckinSuccessEvent(
+                userId, record.recordId(), record.slotNo(), record.checkinDate());
+        try {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        eventPublisher.publishEvent(event);
+                    }
+                });
+            } else {
+                eventPublisher.publishEvent(event);
+            }
+        } catch (Exception e) {
+            log.warn("发布打卡成功事件失败，不影响打卡结果: {}", e.getMessage());
+        }
     }
 
     private AttRecordDTO toRecordDTO(AttRecord r, boolean already) {

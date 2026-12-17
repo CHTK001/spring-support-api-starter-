@@ -31,7 +31,7 @@ import org.springframework.context.annotation.Configuration;
         "com.chua.starter.signin"
 })
 @MapperScan(basePackages = "com.chua.starter.signin.mapper")
-@EnableConfigurationProperties(SignInPushProperties.class)
+@EnableConfigurationProperties({SignInPushProperties.class, SignInNotifyProperties.class})
 public class SignInAutoConfiguration {
 
     /**

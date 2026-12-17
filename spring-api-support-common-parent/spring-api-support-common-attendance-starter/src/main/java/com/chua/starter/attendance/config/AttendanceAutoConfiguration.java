@@ -4,6 +4,7 @@ import com.chua.starter.common.support.idempotent.IdempotentProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -27,6 +28,7 @@ import org.springframework.context.annotation.Configuration;
         "com.chua.starter.attendance"
 })
 @MapperScan(basePackages = "com.chua.starter.attendance.mapper")
+@EnableConfigurationProperties(AttendanceNotifyProperties.class)
 public class AttendanceAutoConfiguration {
 
     public AttendanceAutoConfiguration() {

@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS `sys_message_template` (
     `sys_message_channel` varchar(64) NULL DEFAULT NULL COMMENT '消息渠道',
     `sys_message_external_code` varchar(255) NULL DEFAULT NULL COMMENT '外部渠道模板编码',
     `sys_message_param_schema` varchar(255) NULL DEFAULT NULL COMMENT '参数结构定义(JSON Schema)',
+    `sys_message_template_variables` varchar(1024) NULL DEFAULT NULL COMMENT '变量清单 - 逗号分隔，前端下拉/校验用',
     `sys_message_template_category` int NULL DEFAULT NULL COMMENT '模板分类',
     `sys_message_template_content` text NULL COMMENT '模板内容 - 模板内容，变量用${var}表示',
     `sys_message_template_callback_url` varchar(512) NULL DEFAULT NULL COMMENT '回调地址 - 邮件状态回调URL',
@@ -161,6 +162,7 @@ CREATE TABLE IF NOT EXISTS `sys_message_log` (
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_channel` varchar(64) NULL DEFAULT NULL COMMENT '消息渠道';
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_external_code` varchar(255) NULL DEFAULT NULL COMMENT '外部渠道模板编码';
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_param_schema` varchar(255) NULL DEFAULT NULL COMMENT '参数结构定义(JSON Schema)';
+ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_template_variables` varchar(1024) NULL DEFAULT NULL COMMENT '变量清单 - 逗号分隔，前端下拉/校验用';
 
 -- ---- 浠ヤ笅鍐呭鏉ヨ嚜 V2.2__init_all_message.sql ----
 -- =====================================================================
@@ -254,6 +256,7 @@ CREATE TABLE IF NOT EXISTS `sys_message_template` (
     `sys_message_channel` varchar(64) NULL DEFAULT NULL COMMENT '消息渠道',
     `sys_message_external_code` varchar(255) NULL DEFAULT NULL COMMENT '外部渠道模板编码',
     `sys_message_param_schema` varchar(255) NULL DEFAULT NULL COMMENT '参数结构定义(JSON Schema)',
+    `sys_message_template_variables` varchar(1024) NULL DEFAULT NULL COMMENT '变量清单 - 逗号分隔，前端下拉/校验用',
     `sys_message_template_category` int NULL DEFAULT NULL COMMENT '模板分类',
     `sys_message_template_content` text NULL COMMENT '模板内容 - 模板内容，变量用${var}表示',
     `sys_message_template_callback_url` varchar(512) NULL DEFAULT NULL COMMENT '回调地址 - 邮件状态回调URL',
@@ -320,6 +323,7 @@ CREATE TABLE IF NOT EXISTS `sys_message_log` (
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_channel` varchar(64) NULL DEFAULT NULL COMMENT '消息渠道';
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_external_code` varchar(255) NULL DEFAULT NULL COMMENT '外部渠道模板编码';
 ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_param_schema` varchar(255) NULL DEFAULT NULL COMMENT '参数结构定义(JSON Schema)';
+ALTER TABLE `sys_message_template` ADD COLUMN IF NOT EXISTS `sys_message_template_variables` varchar(1024) NULL DEFAULT NULL COMMENT '变量清单 - 逗号分隔，前端下拉/校验用';
 
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS template_info (

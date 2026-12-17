@@ -375,20 +375,20 @@ public class PaymentStatMetricCatalog {
     private <T> void applyWindow(QueryWrapper<T> wrapper, String column, PaymentStatWindow window) {
         PaymentStatTimeRange range = (window == null ? PaymentStatWindow.TODAY : window).range();
         if (range.start() != null) {
-            wrapper.ge((Object)column, (Object)range.start());
+            wrapper.ge(column, range.start());
         }
         if (range.end() != null) {
-            wrapper.lt((Object)column, (Object)range.end());
+            wrapper.lt(column, range.end());
         }
     }
 
     private <T> Map<String, Aggregate> aggregate(BaseMapper<T> mapper, QueryWrapper<T> wrapper) {
         LinkedHashMap<String, Aggregate> buckets = new LinkedHashMap<String, Aggregate>();
-        List rows = mapper.selectMaps(wrapper);
+        List<Map<String, Object>> rows = mapper.selectMaps(wrapper);
         if (rows == null) {
             return buckets;
         }
-        for (Map row : rows) {
+        for (Map<String, Object> row : rows) {
             if (row == null) continue;
             Object nameValue = row.get("name");
             String name = nameValue == null ? "" : String.valueOf(nameValue).toUpperCase(Locale.ROOT);

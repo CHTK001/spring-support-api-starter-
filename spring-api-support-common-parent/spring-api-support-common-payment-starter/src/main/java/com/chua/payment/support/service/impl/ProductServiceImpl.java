@@ -85,28 +85,28 @@ implements ProductService {
     @Override
     public Page<ProductVO> page(ProductQueryDTO query) {
         ProductQueryDTO condition = query == null ? new ProductQueryDTO(null, null, null, null, null, null) : query;
-        LambdaQueryWrapper wrapper = (LambdaQueryWrapper)((LambdaQueryWrapper)new LambdaQueryWrapper().eq(Product::getDeleted, (Object)0)).orderByDesc(Product::getId);
-        if (StringUtils.hasText((String)condition.keyword())) {
-            wrapper.and(w -> ((LambdaQueryWrapper)((LambdaQueryWrapper)w.like(Product::getName, (Object)condition.keyword())).or()).like(Product::getProductNo, (Object)condition.keyword()));
+        LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<Product>().eq(Product::getDeleted, 0).orderByDesc(Product::getId);
+        if (StringUtils.hasText(condition.keyword())) {
+            wrapper.and(w -> w.like(Product::getName, condition.keyword()).or().like(Product::getProductNo, condition.keyword()));
         }
-        if (StringUtils.hasText((String)condition.status())) {
-            wrapper.eq(Product::getStatus, (Object)condition.status());
+        if (StringUtils.hasText(condition.status())) {
+            wrapper.eq(Product::getStatus, condition.status());
         }
         if (Boolean.TRUE.equals(condition.discounted())) {
-            wrapper.lt(Product::getDiscountRate, (Object)BigDecimal.ONE);
+            wrapper.lt(Product::getDiscountRate, BigDecimal.ONE);
         }
-        if (this.applyExtFilters((LambdaQueryWrapper<Product>)wrapper, condition)) {
-            return new Page((long)condition.pageNum(), (long)condition.pageSize());
+        if (this.applyExtFilters(wrapper, condition)) {
+            return new Page<ProductVO>((long)condition.pageNum(), (long)condition.pageSize());
         }
         if (condition.merchantId() != null) {
-            List<Long> productIds = this.productMerchantMapper.selectList((Wrapper)new LambdaQueryWrapper().eq(ProductMerchant::getMerchantId, (Object)condition.merchantId())).stream().map(ProductMerchant::getProductId).distinct().toList();
+            List<Long> productIds = this.productMerchantMapper.selectList(new LambdaQueryWrapper<ProductMerchant>().eq(ProductMerchant::getMerchantId, condition.merchantId())).stream().map(ProductMerchant::getProductId).distinct().toList();
             if (productIds.isEmpty()) {
-                return new Page((long)condition.pageNum(), (long)condition.pageSize());
+                return new Page<ProductVO>((long)condition.pageNum(), (long)condition.pageSize());
             }
             wrapper.in(Product::getId, productIds);
         }
-        Page source = (Page)this.productMapper.selectPage((IPage)new Page((long)condition.pageNum(), (long)condition.pageSize()), (Wrapper)wrapper);
-        Page result = new Page(source.getCurrent(), source.getSize(), source.getTotal());
+        Page<Product> source = this.productMapper.selectPage(new Page<Product>((long)condition.pageNum(), (long)condition.pageSize()), wrapper);
+        Page<ProductVO> result = new Page<ProductVO>(source.getCurrent(), source.getSize(), source.getTotal());
         result.setRecords(this.toVOList(source.getRecords()));
         return result;
     }
@@ -207,8 +207,14 @@ implements ProductService {
     }
 
     private void resetAuditToPending(Long productId) {
-        LambdaUpdateWrapper wrapper = (LambdaUpdateWrapper)((LambdaUpdateWrapper)((LambdaUpdateWrapper)((LambdaUpdateWrapper)((LambdaUpdateWrapper)((LambdaUpdateWrapper)new LambdaUpdateWrapper().eq(ProductExt::getProductId, (Object)productId)).set(ProductExt::getAuditStatus, (Object)AUDIT_PENDING)).set(ProductExt::getAuditor, null)).set(ProductExt::getAuditRemark, null)).set(ProductExt::getAuditedAt, null)).set(ProductExt::getUpdatedAt, (Object)LocalDateTime.now());
-        this.productExtMapper.update(null, (Wrapper)wrapper);
+        LambdaUpdateWrapper<ProductExt> wrapper = new LambdaUpdateWrapper<ProductExt>()
+            .eq(ProductExt::getProductId, productId)
+            .set(ProductExt::getAuditStatus, AUDIT_PENDING)
+            .set(ProductExt::getAuditor, null)
+            .set(ProductExt::getAuditRemark, null)
+            .set(ProductExt::getAuditedAt, null)
+            .set(ProductExt::getUpdatedAt, LocalDateTime.now());
+        this.productExtMapper.update(null, wrapper);
     }
 
     private CurrentUser requireCurrentUser() {
@@ -276,7 +282,7 @@ implements ProductService {
         product.setId(id);
         product.setDeleted(1);
         this.productMapper.updateById(product);
-        this.productMerchantMapper.delete((Wrapper)new LambdaQueryWrapper().eq(ProductMerchant::getProductId, (Object)id));
+        this.productMerchantMapper.delete(new LambdaQueryWrapper<ProductMerchant>().eq(ProductMerchant::getProductId, id));
         this.productStockService.removeForProduct(id);
         return true;
     }
@@ -317,7 +323,7 @@ implements ProductService {
             if (ext != null && StringUtils.hasText((String)ext.getAuditStatus()) && !AUDIT_APPROVED.equals(ext.getAuditStatus())) {
                 throw new PaymentException("\u5546\u54c1\u5f85\u5ba1\u6838: " + product.getName());
             }
-            Long relationCount = this.productMerchantMapper.selectCount((Wrapper)((LambdaQueryWrapper)new LambdaQueryWrapper().eq(ProductMerchant::getProductId, (Object)product.getId())).eq(ProductMerchant::getMerchantId, (Object)merchantId));
+            Long relationCount = this.productMerchantMapper.selectCount(new LambdaQueryWrapper<ProductMerchant>().eq(ProductMerchant::getProductId, product.getId()).eq(ProductMerchant::getMerchantId, merchantId));
             if (relationCount == null || relationCount == 0L) {
                 throw new PaymentException("\u5546\u54c1\u4e0d\u5c5e\u4e8e\u5f53\u524d\u5546\u6237: " + product.getName());
             }
@@ -344,12 +350,12 @@ implements ProductService {
 
     @Override
     public ProductStatsVO stats() {
-        long total = this.productMapper.selectCount((Wrapper)new LambdaQueryWrapper().eq(Product::getDeleted, (Object)0));
-        long enabled = this.productMapper.selectCount((Wrapper)((LambdaQueryWrapper)new LambdaQueryWrapper().eq(Product::getDeleted, (Object)0)).eq(Product::getStatus, (Object)RULE_ENABLED));
-        long pending = this.productExtMapper.selectCount((Wrapper)new LambdaQueryWrapper().eq(ProductExt::getAuditStatus, (Object)AUDIT_PENDING));
-        QueryWrapper avgWrapper = (QueryWrapper)((QueryWrapper)((QueryWrapper)new QueryWrapper().select((Object[])new String[]{"AVG(pay_product_discount_rate) AS avg_rate"})).eq((Object)"pay_product_deleted", (Object)0)).lt((Object)"pay_product_discount_rate", (Object)BigDecimal.ONE);
+        long total = this.productMapper.selectCount(new LambdaQueryWrapper<Product>().eq(Product::getDeleted, 0));
+        long enabled = this.productMapper.selectCount(new LambdaQueryWrapper<Product>().eq(Product::getDeleted, 0).eq(Product::getStatus, RULE_ENABLED));
+        long pending = this.productExtMapper.selectCount(new LambdaQueryWrapper<ProductExt>().eq(ProductExt::getAuditStatus, AUDIT_PENDING));
+        QueryWrapper<Product> avgWrapper = new QueryWrapper<Product>().select("AVG(pay_product_discount_rate) AS avg_rate").eq("pay_product_deleted", 0).lt("pay_product_discount_rate", BigDecimal.ONE);
         BigDecimal average = NO_DISCOUNT;
-        List avgRows = this.productMapper.selectMaps((Wrapper)avgWrapper);
+        List avgRows = this.productMapper.selectMaps(avgWrapper);
         if (!avgRows.isEmpty() && ((Map)avgRows.get(0)).get("avg_rate") != null) {
             BigDecimal bd;
             Object raw = ((Map)avgRows.get(0)).get("avg_rate");
@@ -358,8 +364,8 @@ implements ProductService {
         }
         long saleCount = 0L;
         BigDecimal saleAmount = BigDecimal.ZERO;
-        QueryWrapper saleWrapper = (QueryWrapper)((QueryWrapper)new QueryWrapper().select((Object[])new String[]{"COALESCE(SUM(pay_order_item_quantity),0) AS qty", "COALESCE(SUM(pay_order_item_line_amount),0) AS amount"})).inSql((Object)"pay_order_item_product_id", "SELECT pay_product_id FROM pay_product WHERE pay_product_deleted = 0");
-        List saleRows = this.orderItemMapper.selectMaps((Wrapper)saleWrapper);
+        QueryWrapper<OrderItem> saleWrapper = new QueryWrapper<OrderItem>().select("COALESCE(SUM(pay_order_item_quantity),0) AS qty", "COALESCE(SUM(pay_order_item_line_amount),0) AS amount").inSql("pay_order_item_product_id", "SELECT pay_product_id FROM pay_product WHERE pay_product_deleted = 0");
+        List saleRows = this.orderItemMapper.selectMaps(saleWrapper);
         if (!saleRows.isEmpty()) {
             BigDecimal bd;
             saleCount = this.toLong(((Map)saleRows.get(0)).get("qty"));
@@ -373,19 +379,19 @@ implements ProductService {
     public Page<ProductPurchaseVO> purchases(Long productId, Long merchantId, Integer page, Integer size) {
         int pageNum = page == null || page < 1 ? 1 : page;
         int pageSize = size == null || size < 1 ? 10 : Math.min(size, 200);
-        LambdaQueryWrapper wrapper = (LambdaQueryWrapper)new LambdaQueryWrapper().orderByDesc(OrderItem::getCreatedAt);
+        LambdaQueryWrapper<OrderItem> wrapper = new LambdaQueryWrapper<OrderItem>().orderByDesc(OrderItem::getCreatedAt);
         if (productId != null) {
-            wrapper.eq(OrderItem::getProductId, (Object)productId);
+            wrapper.eq(OrderItem::getProductId, productId);
         }
         if (merchantId != null) {
-            List<Long> orderIds = this.paymentOrderMapper.selectList((Wrapper)new LambdaQueryWrapper().select(new SFunction[]{PaymentOrder::getId}).eq(PaymentOrder::getMerchantId, (Object)merchantId)).stream().map(PaymentOrder::getId).toList();
+            List<Long> orderIds = this.paymentOrderMapper.selectList(new LambdaQueryWrapper<PaymentOrder>().select(PaymentOrder::getId).eq(PaymentOrder::getMerchantId, merchantId)).stream().map(PaymentOrder::getId).toList();
             if (orderIds.isEmpty()) {
-                return new Page((long)pageNum, (long)pageSize);
+                return new Page<ProductPurchaseVO>((long)pageNum, (long)pageSize);
             }
             wrapper.in(OrderItem::getOrderId, orderIds);
         }
-        Page source = (Page)this.orderItemMapper.selectPage((IPage)new Page((long)pageNum, (long)pageSize), (Wrapper)wrapper);
-        Page result = new Page(source.getCurrent(), source.getSize(), source.getTotal());
+        Page<OrderItem> source = this.orderItemMapper.selectPage(new Page<OrderItem>((long)pageNum, (long)pageSize), wrapper);
+        Page<ProductPurchaseVO> result = new Page<ProductPurchaseVO>(source.getCurrent(), source.getSize(), source.getTotal());
         List records = source.getRecords();
         Map<Long, String> merchantNames = this.merchantNames(records);
         Map<Long, String> userNames = this.userNames(records);
@@ -438,7 +444,7 @@ implements ProductService {
     }
 
     private Map<Long, PaymentOrder> orderMap(List<OrderItem> records) {
-        Set ids = records.stream().map(OrderItem::getOrderId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> ids = records.stream().map(OrderItem::getOrderId).filter(Objects::nonNull).collect(Collectors.toSet());
         if (ids.isEmpty()) {
             return Map.of();
         }
@@ -446,7 +452,7 @@ implements ProductService {
     }
 
     private void replaceMerchants(Long productId, List<Long> merchantIds) {
-        this.productMerchantMapper.delete((Wrapper)new LambdaQueryWrapper().eq(ProductMerchant::getProductId, (Object)productId));
+        this.productMerchantMapper.delete(new LambdaQueryWrapper<ProductMerchant>().eq(ProductMerchant::getProductId, productId));
         if (merchantIds == null || merchantIds.isEmpty()) {
             return;
         }
@@ -464,13 +470,13 @@ implements ProductService {
             return Collections.emptyList();
         }
         Set<Long> productIds = products.stream().map(Product::getId).collect(Collectors.toSet());
-        List relations = this.productMerchantMapper.selectList((Wrapper)new LambdaQueryWrapper().in(ProductMerchant::getProductId, productIds));
-        Map merchantIdsByProduct = relations.stream().collect(Collectors.groupingBy(ProductMerchant::getProductId, Collectors.mapping(ProductMerchant::getMerchantId, Collectors.toList())));
-        Set allMerchantIds = merchantIdsByProduct.values().stream().flatMap(Collection::stream).collect(Collectors.toSet());
-        Map merchantNames = allMerchantIds.isEmpty() ? Map.of() : this.merchantMapper.selectBatchIds(allMerchantIds).stream().filter(m -> StringUtils.hasText((String)m.getMerchantName())).collect(Collectors.toMap(Merchant::getId, Merchant::getMerchantName, (a, b) -> a));
+        List<ProductMerchant> relations = this.productMerchantMapper.selectList(new LambdaQueryWrapper<ProductMerchant>().in(ProductMerchant::getProductId, productIds));
+        Map<Long, List<Long>> merchantIdsByProduct = relations.stream().collect(Collectors.groupingBy(ProductMerchant::getProductId, Collectors.mapping(ProductMerchant::getMerchantId, Collectors.toList())));
+        Set<Long> allMerchantIds = merchantIdsByProduct.values().stream().flatMap(Collection::stream).collect(Collectors.toSet());
+        Map<Long, String> merchantNames = allMerchantIds.isEmpty() ? Map.of() : this.merchantMapper.selectBatchIds(allMerchantIds).stream().filter(m -> StringUtils.hasText(m.getMerchantName())).collect(Collectors.toMap(Merchant::getId, Merchant::getMerchantName, (a, b) -> a));
         Map<Long, ProductExt> extByProduct = this.productExtMap(productIds);
-        Map rulesByProduct = productIds.isEmpty() ? Map.of() : this.groupDiscountRules(productIds);
-        Map saleByProduct = productIds.isEmpty() ? Map.of() : this.aggregateSales(productIds);
+        Map<Long, List<ProductDiscountRuleVO>> rulesByProduct = productIds.isEmpty() ? Map.of() : this.groupDiscountRules(productIds);
+        Map<Long, long[]> saleByProduct = productIds.isEmpty() ? Map.of() : this.aggregateSales(productIds);
         Map<Long, ProductStock> stockMap = this.productStockService.mapByProductIds(productIds);
         return products.stream().map(product -> {
             BigDecimal stockQuantity;
@@ -486,10 +492,10 @@ implements ProductService {
     }
 
     private Map<Long, long[]> aggregateSales(Set<Long> productIds) {
-        QueryWrapper wrapper = (QueryWrapper)((QueryWrapper)((QueryWrapper)new QueryWrapper().select((Object[])new String[]{"pay_order_item_product_id AS pid", "COALESCE(SUM(pay_order_item_quantity),0) AS qty", "COALESCE(SUM(pay_order_item_line_amount),0) AS amount"})).in((Object)"pay_order_item_product_id", productIds)).groupBy((Object)"pay_order_item_product_id");
-        List rows = this.orderItemMapper.selectMaps((Wrapper)wrapper);
+        QueryWrapper<OrderItem> wrapper = new QueryWrapper<OrderItem>().select("pay_order_item_product_id AS pid", "COALESCE(SUM(pay_order_item_quantity),0) AS qty", "COALESCE(SUM(pay_order_item_line_amount),0) AS amount").in("pay_order_item_product_id", productIds).groupBy("pay_order_item_product_id");
+        List<Map<String, Object>> rows = this.orderItemMapper.selectMaps(wrapper);
         HashMap<Long, long[]> result = new HashMap<Long, long[]>();
-        for (Map row : rows) {
+        for (Map<String, Object> row : rows) {
             BigDecimal bd;
             Object pid = row.get("pid");
             if (pid == null) continue;
@@ -516,24 +522,24 @@ implements ProductService {
     }
 
     private Map<Long, List<ProductDiscountRuleVO>> groupDiscountRules(Set<Long> productIds) {
-        List rules = this.productDiscountRuleMapper.selectList((Wrapper)((LambdaQueryWrapper)new LambdaQueryWrapper().in(ProductDiscountRule::getProductId, productIds)).orderByAsc(ProductDiscountRule::getStartTime));
+        List<ProductDiscountRule> rules = this.productDiscountRuleMapper.selectList(new LambdaQueryWrapper<ProductDiscountRule>().in(ProductDiscountRule::getProductId, productIds).orderByAsc(ProductDiscountRule::getStartTime));
         return rules.stream().collect(Collectors.groupingBy(ProductDiscountRule::getProductId, Collectors.mapping(rule -> new ProductDiscountRuleVO(rule.getId(), rule.getProductId(), rule.getName(), rule.getStartTime(), rule.getEndTime(), rule.getDiscountRate(), rule.getStatus()), Collectors.toList())));
     }
 
     private boolean applyExtFilters(LambdaQueryWrapper<Product> wrapper, ProductQueryDTO condition) {
         boolean includeLegacy;
-        boolean hasAudit = StringUtils.hasText((String)condition.auditStatus());
+        boolean hasAudit = StringUtils.hasText(condition.auditStatus());
         if (condition.creatorId() == null && !hasAudit) {
             return false;
         }
-        LambdaQueryWrapper extWrapper = new LambdaQueryWrapper();
+        LambdaQueryWrapper<ProductExt> extWrapper = new LambdaQueryWrapper<ProductExt>();
         if (condition.creatorId() != null) {
-            extWrapper.eq(ProductExt::getCreatorId, (Object)condition.creatorId());
+            extWrapper.eq(ProductExt::getCreatorId, condition.creatorId());
         }
         if (hasAudit) {
-            extWrapper.eq(ProductExt::getAuditStatus, (Object)condition.auditStatus());
+            extWrapper.eq(ProductExt::getAuditStatus, condition.auditStatus());
         }
-        List<Long> matched = this.productExtMapper.selectList((Wrapper)extWrapper).stream().map(ProductExt::getProductId).filter(Objects::nonNull).distinct().toList();
+        List<Long> matched = this.productExtMapper.selectList(extWrapper).stream().map(ProductExt::getProductId).filter(Objects::nonNull).distinct().toList();
         boolean bl = includeLegacy = AUDIT_APPROVED.equals(condition.auditStatus()) && condition.creatorId() == null;
         if (!includeLegacy) {
             if (matched.isEmpty()) {
@@ -542,14 +548,14 @@ implements ProductService {
             wrapper.in(Product::getId, matched);
             return false;
         }
-        List<Long> withExt = this.productExtMapper.selectList((Wrapper)new LambdaQueryWrapper().select(new SFunction[]{ProductExt::getProductId})).stream().map(ProductExt::getProductId).filter(Objects::nonNull).distinct().toList();
+        List<Long> withExt = this.productExtMapper.selectList(new LambdaQueryWrapper<ProductExt>().select(ProductExt::getProductId)).stream().map(ProductExt::getProductId).filter(Objects::nonNull).distinct().toList();
         if (withExt.isEmpty()) {
             return false;
         }
         if (matched.isEmpty()) {
             wrapper.notIn(Product::getId, withExt);
         } else {
-            wrapper.and(w -> ((LambdaQueryWrapper)((LambdaQueryWrapper)w.in(Product::getId, (Collection)matched)).or()).notIn(Product::getId, (Collection)withExt));
+            wrapper.and(w -> w.in(Product::getId, matched).or().notIn(Product::getId, withExt));
         }
         return false;
     }
@@ -595,7 +601,7 @@ implements ProductService {
         if (rules == null) {
             return;
         }
-        this.productDiscountRuleMapper.delete((Wrapper)new LambdaQueryWrapper().eq(ProductDiscountRule::getProductId, (Object)productId));
+        this.productDiscountRuleMapper.delete(new LambdaQueryWrapper<ProductDiscountRule>().eq(ProductDiscountRule::getProductId, productId));
         if (rules.isEmpty()) {
             return;
         }
@@ -650,7 +656,7 @@ implements ProductService {
             return Map.of();
         }
         LocalDateTime now = LocalDateTime.now();
-        List rules = this.productDiscountRuleMapper.selectList((Wrapper)((LambdaQueryWrapper)((LambdaQueryWrapper)((LambdaQueryWrapper)new LambdaQueryWrapper().in(ProductDiscountRule::getProductId, productIds)).eq(ProductDiscountRule::getStatus, (Object)RULE_ENABLED)).le(ProductDiscountRule::getStartTime, (Object)now)).ge(ProductDiscountRule::getEndTime, (Object)now));
+        List<ProductDiscountRule> rules = this.productDiscountRuleMapper.selectList(new LambdaQueryWrapper<ProductDiscountRule>().in(ProductDiscountRule::getProductId, productIds).eq(ProductDiscountRule::getStatus, RULE_ENABLED).le(ProductDiscountRule::getStartTime, now).ge(ProductDiscountRule::getEndTime, now));
         HashMap<Long, BigDecimal> result = new HashMap<Long, BigDecimal>();
         for (ProductDiscountRule rule : rules) {
             BigDecimal rate = this.normalizeDiscountRate(rule.getDiscountRate());
