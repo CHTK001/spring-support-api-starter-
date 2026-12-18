@@ -1,9 +1,9 @@
 package com.chua.starter.ai.support.registry;
 
 import com.chua.common.support.ai.chat.ChatClient;
+import com.chua.common.support.ai.chat.ChatClientCatalog;
 import com.chua.common.support.ai.chat.ModelDefinition;
 import com.chua.common.support.ai.chat.aggregate.AggregateChatClient;
-import com.chua.starter.common.support.ai.ChatClientCatalog;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Arrays;

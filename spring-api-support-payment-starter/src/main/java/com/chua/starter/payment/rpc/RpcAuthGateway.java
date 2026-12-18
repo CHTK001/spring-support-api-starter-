@@ -109,9 +109,9 @@ public class RpcAuthGateway {
      * @param appKeyJwtService AppKey JWT 服务（账号模块装配）
      * @param userQuery        用户查询契约（system 等装配）
      */
-    public RpcAuthGateway(ObjectProvider<AppKeyJwtService> appKeyJwtService,
+    public RpcAuthGateway(ApplicationContext applicationContext,
                           ObjectProvider<UserQuery> userQuery) {
-        this.appKeyJwtService = appKeyJwtService;
+        this.applicationContext = applicationContext;
         this.userQuery = userQuery;
     }
 
@@ -210,21 +210,25 @@ public class RpcAuthGateway {
      * @return 调用身份
      */
     private RpcPrincipal viaAppKeyJwt(String token, String remoteIp) {
-        AppKeyJwtService service = appKeyJwtService.getIfAvailable();
+        Class<?> serviceType = ReflectUtils.forName(APP_KEY_JWT_SERVICE);
+        Object service = serviceType == null ? null
+                : applicationContext.getBeanProvider(serviceType).getIfAvailable();
         if (service == null) {
-            throw new RpcAuthException("当前宿主未装配 AppKey 校验能力，不接受 AppKey 令牌");
+            throw new RpcAuthException("当前宿主未装配 AppKey 校验能力（账号模块），不接受 AppKey 令牌");
         }
-        AppKeyJwtService.AppKeyJwtPrincipal principal;
+        Object principal;
         try {
-            principal = service.verify(token, remoteIp);
+            principal = ReflectUtils.invoke(service, "verify",
+                    new Class<?>[]{String.class, String.class}, token, remoteIp);
         } catch (RuntimeException error) {
             throw new RpcAuthException("AppKey 令牌无效或已过期：" + error.getMessage());
         }
         if (principal == null) {
             throw new RpcAuthException("AppKey 令牌无效");
         }
-        Long userId = resolveUserId(principal.owner());
-        return new RpcPrincipal(userId, principal.owner(), "appkey-jwt");
+        String owner = String.valueOf(ReflectUtils.invoke(principal, "owner"));
+        Long userId = resolveUserId(owner);
+        return new RpcPrincipal(userId, owner, "appkey-jwt");
     }
 
     /**
