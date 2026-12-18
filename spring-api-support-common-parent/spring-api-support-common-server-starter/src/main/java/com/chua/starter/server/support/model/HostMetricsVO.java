@@ -76,6 +76,12 @@ public class HostMetricsVO {
      */
     private long handleCount = -1L;
 
+    /** 系统缓存字节数（{@code Win32_PerfFormattedData_PerfOS_Memory.CacheBytes}），取不到为 null */
+    private Long cachedBytes;
+
+    /** 页面文件总量（MB，{@code Win32_PageFileUsage.AllocatedBaseSize}），取不到为 null */
+    private Long pagefileTotalMb;
+
     /**
      * 开机时长，单位秒
      */

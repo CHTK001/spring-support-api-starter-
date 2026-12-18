@@ -250,6 +250,12 @@ public class HostProfileServiceImpl implements HostProfileService {
         metrics.setUptimeSec(h.getServerHostUptimeSec() == null ? 0L : h.getServerHostUptimeSec());
         metrics.setCollectTime(h.getServerHostLastCollectTime() == null ? null
                 : h.getServerHostLastCollectTime().toString());
+        if (info.getCachedBytes() != null) {
+            metrics.setCachedBytes(info.getCachedBytes());
+        }
+        if (info.getPagefileTotalMb() != null) {
+            metrics.setPagefileTotalMb(info.getPagefileTotalMb());
+        }
 
         HostProfileVO vo = new HostProfileVO(
                 info,
@@ -680,6 +686,13 @@ public class HostProfileServiceImpl implements HostProfileService {
         }
         // 句柄数：Windows 汇总各进程 HandleCount，POSIX 计打开文件句柄数；取不到留 -1
         metrics.setHandleCount(handleCount(provider, host));
+        // 系统缓存与页面文件总量：底栏读数从 metrics 出口，避免只留在 info 里导致前端取不到
+        if (info.getCachedBytes() != null) {
+            metrics.setCachedBytes(info.getCachedBytes());
+        }
+        if (info.getPagefileTotalMb() != null) {
+            metrics.setPagefileTotalMb(info.getPagefileTotalMb());
+        }
         return metrics;
     }
 

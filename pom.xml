@@ -51,7 +51,6 @@
         <hikvision.artemis.version>1.1.3</hikvision.artemis.version>
         <poi.version>5.5.1</poi.version>
         <jna.version>5.19.1</jna.version>
-        <easy-captcha.version>1.6.2</easy-captcha.version>
         <oshi.version>6.8.0</oshi.version>
         <lombok.version>1.18.48</lombok.version>
         <!-- Commons IO：本仓与 parent/utils 仓统一钉到 2.22.0 -->
@@ -338,6 +337,13 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- 验证码模块：图形验证码签发、登录人机校验与第三方验证码服务（parent 仓独立 starter） -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-captcha-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <!-- 日志采集/检索一体化模块：monitor 应用以 server 模式集成
                  （TCP 接收 + 存储 + /v2/logger REST/SSE）；
                  client 模式已随 spring-support-common-starter 传递给全部宿主 -->
@@ -601,11 +607,6 @@
                 <version>${jna.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.github.whvcse</groupId>
-                <artifactId>easy-captcha</artifactId>
-                <version>${easy-captcha.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>com.github.oshi</groupId>
                 <artifactId>oshi-core</artifactId>
                 <version>${oshi.version}</version>
@@ -640,6 +641,14 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-common-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
+            <!-- 验证码校验门户（CaptchaCodeStore / Verifications / com.chua.captcha.verify.*）：
+                 common-system 的 CaptchaController、ThirdPartyCaptchaGate 直接使用 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-captcha-starter</artifactId>
                 <version>${utils.version}</version>
             </dependency>
 

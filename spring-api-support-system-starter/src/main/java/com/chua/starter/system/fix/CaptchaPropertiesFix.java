@@ -1,6 +1,6 @@
 package com.chua.starter.system.fix;
 
-import com.chua.starter.common.support.properties.CaptchaProperties;
+import com.chua.starter.captcha.support.properties.CaptchaProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;

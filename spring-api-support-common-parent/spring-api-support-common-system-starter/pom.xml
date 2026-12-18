@@ -78,10 +78,15 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-socket-starter</artifactId>
     </dependency>
-    <!-- 图形验证码生成（CaptchaController 使用 com.wf.captcha 的算术 / 中文 / GIF 验证码） -->
+    <!-- 验证码模块：CaptchaIssuer / CaptchaProperties / LoginVerificationService / ThirdPartyCaptchaService（原 common-starter 迁出） -->
     <dependency>
-      <groupId>com.github.whvcse</groupId>
-      <artifactId>easy-captcha</artifactId>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-captcha-starter</artifactId>
+    </dependency>
+    <!-- 验证码校验门户（CaptchaCodeStore / com.chua.captcha.verify.*）：CaptchaController 与 ThirdPartyCaptchaGate 直接使用 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-captcha-starter</artifactId>
     </dependency>
     <!-- 菜单注解注册器（MenuAnnotationRegistrar）需要 MVC 的 HandlerMethod / RequestMappingHandlerMapping，
          按同库模块既有约定以 provided 引入：编译期需要，运行时由宿主 Web 应用提供 -->

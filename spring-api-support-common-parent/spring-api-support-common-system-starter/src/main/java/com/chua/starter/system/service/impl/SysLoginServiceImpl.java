@@ -219,7 +219,7 @@ public class SysLoginServiceImpl implements SysLoginService {
     /** 远程签发的可信一次性凭证。 */
     private final VerifiedLoginGrantStore verifiedLoginGrantStore;
     /** 登录验证统一服务（图形验证码 / 动态口令 / 第三方人机验证）。 */
-    private final com.chua.starter.common.support.captcha.LoginVerificationService loginVerificationService;
+    private final com.chua.starter.captcha.support.captcha.LoginVerificationService loginVerificationService;
 
     /**
      * 本次登录已切入的租户标识。

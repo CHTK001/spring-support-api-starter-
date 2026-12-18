@@ -1,7 +1,7 @@
 package com.chua.starter.system.support;
 
 import com.chua.captcha.verify.CaptchaVerifyResult;
-import com.chua.starter.common.support.captcha.ThirdPartyCaptchaService;
+import com.chua.starter.captcha.support.captcha.ThirdPartyCaptchaService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
