@@ -4,7 +4,6 @@ import com.chua.starter.common.support.user.UserOption;
 import com.chua.starter.common.support.user.UserQuery;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.rpc.support.json.RpcCallContext;
-import com.chua.starter.account.manage.security.AppKeyJwtPrincipal;
 import com.chua.starter.account.manage.security.AppKeyJwtService;
 import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import lombok.extern.slf4j.Slf4j;
@@ -214,7 +213,7 @@ public class RpcAuthGateway {
         if (service == null) {
             throw new RpcAuthException("当前宿主未装配 AppKey 校验能力，不接受 AppKey 令牌");
         }
-        AppKeyJwtPrincipal principal;
+        AppKeyJwtService.AppKeyJwtPrincipal principal;
         try {
             principal = service.verify(token, remoteIp);
         } catch (RuntimeException error) {
