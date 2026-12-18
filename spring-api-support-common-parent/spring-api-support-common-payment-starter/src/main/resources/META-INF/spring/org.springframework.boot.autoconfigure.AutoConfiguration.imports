@@ -1,1 +1,2 @@
 com.chua.payment.support.configuration.PaymentAutoConfiguration
+com.chua.payment.support.configuration.PaymentEndpointAutoConfiguration
