@@ -2,6 +2,14 @@
 
 > 从 `@Configuration` / `@AutoConfiguration` 类中的 `@Bean` 方法自动抽取（2026-12-18）。条件装配的生效判断以宿主环境为准。
 
-**本模块未声明 `@Bean`**（检索依据：`@Configuration`/`@AutoConfiguration` 类内 `@Bean` = 0）。
+| Bean 名称 | 返回类型 | 声明类 | 条件 | 位置 |
+| --- | --- | --- | --- | --- |
+| `captchaCodeStore` | `CaptchaCodeStore` | CaptchaCodeStoreConfiguration | — | spring-api-support-common-parent/spring-api-support-common-system-starter/src/main/java/com/chua/starter/system/configuration/CaptchaCodeStoreConfiguration.java:39 |
+| `primaryCacheManager` | `CacheManager` | DefaultCacheManagerConfiguration | — | spring-api-support-common-parent/spring-api-support-common-system-starter/src/main/java/com/chua/starter/system/configuration/DefaultCacheManagerConfiguration.java:82 |
+| `defaultCacheManager` | `CacheManager` | DefaultCacheManagerConfiguration | — | spring-api-support-common-parent/spring-api-support-common-system-starter/src/main/java/com/chua/starter/system/configuration/DefaultCacheManagerConfiguration.java:112 |
+| `eduAuthDataSourceProperties` | `EduAuthDataSourceProperties` | EduAuthDataSourceConfiguration | — | spring-api-support-common-parent/spring-api-support-common-system-starter/src/main/java/com/chua/starter/system/configuration/EduAuthDataSourceConfiguration.java:74 |
+| `privilegedVisibilityInnerInterceptor` | `InnerInterceptor` | SystemAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-system-starter/src/main/java/com/chua/starter/system/configuration/SystemAutoConfiguration.java:65 |
+| `authClientPropertiesBridge` | `ApplicationRunner` | SystemAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-system-starter/src/main/java/com/chua/starter/system/configuration/SystemAutoConfiguration.java:86 |
+| `systemServiceInfoContributor` | `ServiceInfoContributor` | SystemAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-system-starter/src/main/java/com/chua/starter/system/configuration/SystemAutoConfiguration.java:161 |
 
-> 纯工具 / 纯 Java 模块通常不暴露 Bean；能力经静态入口或 SPI 提供。
+共 **7** 个 `@Bean`。宿主可用 `ApplicationContext#getBeanNamesForType` 复核实际装配结果。

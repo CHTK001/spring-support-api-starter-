@@ -2,6 +2,13 @@
 
 > 从 `@Configuration` / `@AutoConfiguration` 类中的 `@Bean` 方法自动抽取（2026-12-18）。条件装配的生效判断以宿主环境为准。
 
-**本模块未声明 `@Bean`**（检索依据：`@Configuration`/`@AutoConfiguration` 类内 `@Bean` = 0）。
+| Bean 名称 | 返回类型 | 声明类 | 条件 | 位置 |
+| --- | --- | --- | --- | --- |
+| `hostRealtimePushBinder` | `ApplicationRunner` | HostRealtimePushConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/HostRealtimePushConfiguration.java:92 |
+| `monitorSchemaInitializer` | `ApplicationDataSourceScriptDatabaseInitializer` | MonitorAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorAutoConfiguration.java:53 |
+| `monitorServiceInfoContributor` | `ServiceInfoContributor` | MonitorAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorAutoConfiguration.java:65 |
+| `monitorSocketPushPayloadMode` | `SocketQueueBridge.PayloadMode` | MonitorSocketQueueConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorSocketQueueConfiguration.java:20 |
+| `sseSocketSessionTemplate` | `SseSocketSessionTemplate` | MonitorSseCompatibilityConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorSseCompatibilityConfiguration.java:32 |
+| `seriesEngine` | `SeriesEngine` | SeriesEngineConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/SeriesEngineConfiguration.java:62 |
 
-> 纯工具 / 纯 Java 模块通常不暴露 Bean；能力经静态入口或 SPI 提供。
+共 **6** 个 `@Bean`。宿主可用 `ApplicationContext#getBeanNamesForType` 复核实际装配结果。
