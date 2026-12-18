@@ -283,6 +283,12 @@
 - **保存/注册走 `mode:SINGLE` 能力路由，后端瞬时不可用时会报成「能力缺失」（2026-12-11 实测，注意区分）**：`rebuildAgent`/`register` 调 `AgentProviderFactory.createAgent(preferred, required={mode:SINGLE}, allowFallback)`，候选来自 `capabilityCandidates()` → `providers()` **逐个实例化每个实现**并读 `supportedFeatures()`，实例化失败会被吞成「available=false + features=[]」。所以 194 出现瞬时不可用窗口（同轮读取接口还 502）时，保存会返回 `400 INVALID_PARAM`：显式引擎是「不满足所需能力 mode:SINGLE，且不允许切换实现」，自动模式是「…且没有其它可用实现」——**这不是真缺能力**：窗口恢复后同一 `PUT /managed/{id}` 与 `POST /register` 均 200。排查口径：连续采样 `GET /api/agents/runtime/providers`（`agentscope`/`opencode-server` 应恒为 `available=true` 且含 `mode:SINGLE`，只有 `router` 不含），再用 API 直接 `register` 对照；`serverReady` 不可作为判据（该端点走 `installationAvailability()`，`serverReady` 硬编码 false，会话级 server 由各 Agent 自启）；`POST /engine/prepare` 的 `started=true` 后 2 秒回落、`reason=null` 属可观测性缺口。
 - 验收报告：`D:\ch\验收报告\Agent管理与AgentManager热重载验收.md`（热重载 8 场景 + 17 项真实链路断言 + §七 页面逐控件 97/97）；探针 `temp/agent-accept/matrix.ps1`、`temp/agent-accept/run-all-with-vite.ps1` 与 `test/ai-console/agent-accept.mjs`。
 
+## 账号列表 500 / 空列表先查 config 字段 JSON（2026-12-18 实证）
+
+- `GET /api/accounts` 报 `S0512C0000 INTERNAL_ERROR`、`error` 含 `Error attempting to get column 'sys_account_config' ... JsonParseException: Unexpected character 't' ... expecting double-quote to start field name` 时，**不是查询/SQL 错，是某行 `sys_account_config` 存了 JS 对象字面量**（如 `{tempProvider:mail-tm,tempAccountId:...,capabilities:[verify],secretId:null}`，键无引号）。MyBatis 反序列化整批账号时 Jackson 抛错，整条 list 失败；前端表现为「账号列表为空」或 500，极易误判成归属过滤（owner）问题。
+- 判据 SQL：`select sys_account_id, sys_account_config from monitordb.sys_account where sys_account_deleted=0 and JSON_VALID(sys_account_config)=0`。`ManageAccountServiceImpl.applyOwnership` 的归属过滤（`owner IS NULL OR owner=currentUserId`）是另一条独立的空列表原因，两者要先分清：看接口是 200 空数组（归属）还是 500（非法 JSON）。
+- 修法：备份原值后把该行 config 改成语义等价的合法 JSON（键加双引号、数组/值合法），`JSON_VALID` 应从 0 变 1；无需重启（每次请求实时查库）。本次备份在 194 `D:\monitor\tmp\bad-config-backup\`。
+
 ## 提交
 
 只提交自己的文件，避开其它会话的在途改动。
