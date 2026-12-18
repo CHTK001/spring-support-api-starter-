@@ -101,3 +101,4 @@
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 5 个内部模块
 - 易踩坑：索引文件名必须等于接口当前 FQN；渠道类实现已在 ai 模块（接口包 `com.chua.starter.ai.support.channel.spi.*`），邮箱类在 email-starter（接口包 `com.chua.starter.email.support.mail.*`），在本模块按旧 `account.*` 包名登记恒悬空（Class.forName 静默跳过）——新增登记先 grep 实现类真实包。
 - 最近一次大任务结论：2026-12-15 SPI 悬空索引对账删重复登记并修正两索引 FQN（证据：备份目录与 §3 逐行所在模块；运行可达性待宿主启动复验）
+- 扩展文档（本模块，自动生成）：[`docs/architecture.md`](architecture.md)（架构图 + 使用流程）、[`docs/dependencies.md`](dependencies.md)（上游/下游/外部 starter）、[`docs/annotations.md`](annotations.md)（注解清单与用法）、[`docs/configuration.md`](configuration.md)（`@ConfigurationProperties` 全量字段）、[`docs/beans.md`](beans.md)（`@Bean` 清单与条件）

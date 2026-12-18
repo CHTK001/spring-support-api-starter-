@@ -61,3 +61,4 @@
 - **短信两种方式、邮件只走模板**：`sendContent` 的 SMS 走 `MailboxService.smsPush(...)`（凭据在账号侧）并渲染 `${var}` / `{{var}}` 占位符；EMAIL 返回可读原因。`MailboxSendRequest.mode=template|content`。短信模板没有可枚举来源，`/v2/message/template/sync` 对 SMS 恒为 0，模板与运营商模板码（`sysMessageExternalCode`）由控制台维护后手工录入（前端模板表单/列表已支持）。
 - 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
 - 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
+- 扩展文档（本模块，自动生成）：[`docs/architecture.md`](architecture.md)（架构图 + 使用流程）、[`docs/dependencies.md`](dependencies.md)（上游/下游/外部 starter）、[`docs/annotations.md`](annotations.md)（注解清单与用法）、[`docs/configuration.md`](configuration.md)（`@ConfigurationProperties` 全量字段）、[`docs/beans.md`](beans.md)（`@Bean` 清单与条件）
