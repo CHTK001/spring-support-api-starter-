@@ -8,13 +8,18 @@ import com.chua.starter.account.common.ApiException;
 import com.chua.starter.message.support.entity.SysMessageTemplate;
 import com.chua.starter.message.support.mapper.SysMessageTemplateMapper;
 import com.chua.common.support.task.message.MessageTemplateRenderer;
+import com.chua.starter.common.support.oauth.AuthService;
+import com.chua.starter.common.support.oauth.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -91,6 +96,11 @@ public class MessageTemplateService {
      * 模板映射器
      */
     private final SysMessageTemplateMapper mapper;
+
+    /**
+     * 当前登录用户（宿主未接鉴权时为空，内置变量 {@code currentUser} 随之留空）
+     */
+    private final ObjectProvider<AuthService> authServiceProvider;
 
     /**
      * 默认模板快照（volatile：模板变更时置空，下次读取重建）
@@ -360,8 +370,16 @@ public class MessageTemplateService {
         // 渲染期内置变量：时间相关，避免模板里出现不可解释的空值
         long now = System.currentTimeMillis();
         values.putIfAbsent("time", TIME_FORMATTER.format(Instant.ofEpochMilli(now)));
-        values.putIfAbsent("date", java.time.LocalDate.now().toString());
+        values.putIfAbsent("date", LocalDate.now().toString());
         values.putIfAbsent("timestamp", now);
+        // 内置变量：当前日期 / 时间 / 日期时间 / 当前登录用户显示名
+        values.putIfAbsent("currentDate", LocalDate.now().toString());
+        values.putIfAbsent("currentTime", LocalTime.now().withNano(0).toString());
+        values.putIfAbsent("currentDateTime", TIME_FORMATTER.format(Instant.ofEpochMilli(now)));
+        String currentUser = currentUserName();
+        if (currentUser != null) {
+            values.putIfAbsent("currentUser", currentUser);
+        }
 
         Set<String> missing = new LinkedHashSet<>();
         String renderedSubject = substitute(subject, values, missing);
@@ -372,6 +390,38 @@ public class MessageTemplateService {
         result.put("content", renderedContent);
         result.put("missing", new ArrayList<>(missing));
         return result;
+    }
+
+    /**
+     * 当前登录用户的显示名（昵称/姓名优先，其次登录名）。
+     *
+     * <p>宿主未接鉴权、或调用发生在无请求上下文的后台线程时返回 {@code null}，
+     * 内置变量 {@code currentUser} 随之留作未取值，不会渲染成空串。</p>
+     *
+     * @return 显示名；取不到返回 {@code null}
+     */
+    private String currentUserName() {
+        if (authServiceProvider == null) {
+            return null;
+        }
+        try {
+            AuthService service = authServiceProvider.getIfAvailable();
+            if (service == null) {
+                return null;
+            }
+            CurrentUser user = service.getCurrentUser();
+            if (user == null) {
+                return null;
+            }
+            String name = user.getName();
+            if (name == null || name.isBlank()) {
+                name = user.getUsername();
+            }
+            return name == null || name.isBlank() ? null : name;
+        } catch (RuntimeException e) {
+            log.debug("读取当前登录用户失败，内置变量 currentUser 留空: {}", e.getMessage());
+            return null;
+        }
     }
 
     /**
@@ -434,9 +484,11 @@ public class MessageTemplateService {
      */
     public List<String> variablesOf(String kind) {
         if (KIND_EMAIL.equals(normalizeKind(kind))) {
-            return List.of("from", "subject", "body", "code", "email", "time", "date");
+            return List.of("from", "subject", "body", "code", "email", "time", "date",
+                    "currentUser", "currentDate", "currentTime", "currentDateTime");
         }
-        return List.of("from", "content", "code", "phone", "time", "date");
+        return List.of("from", "content", "code", "phone", "time", "date",
+                "currentUser", "currentDate", "currentTime", "currentDateTime");
     }
 
     /**
