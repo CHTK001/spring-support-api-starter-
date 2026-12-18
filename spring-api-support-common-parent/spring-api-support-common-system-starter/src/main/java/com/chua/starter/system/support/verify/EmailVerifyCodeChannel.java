@@ -35,27 +35,6 @@ public class EmailVerifyCodeChannel implements VerifyCodeChannel {
     }
 
     @Override
-    public boolean readyFor(com.chua.starter.entity.system.SysUser user) {
-        if (user == null || user.getSysUserEmail() == null) {
-            return false;
-        }
-        if (user.getSysUserEmailVerified() == null || user.getSysUserEmailVerified() != 1) {
-            return false;
-        }
-        return user.getSysUserEmail().trim().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
-    }
-
-    @Override
-    public String maskedTarget(com.chua.starter.entity.system.SysUser user) {
-        if (user == null || user.getSysUserEmail() == null) {
-            return "****";
-        }
-        String email = user.getSysUserEmail().trim();
-        int at = email.indexOf('@');
-        return at <= 0 ? "****" : email.charAt(0) + "****" + email.substring(at);
-    }
-
-    @Override
     public void send(VerifyCodeMessage message) throws Exception {
         SysMessageService messages = messages();
         if (messages == null) {
