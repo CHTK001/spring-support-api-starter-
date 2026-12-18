@@ -26,7 +26,6 @@ graph LR
 | `com.chua:spring-api-support-common-message-starter` | compile |  |
 | `com.chua:spring-api-support-common-service-starter` | compile |  |
 | `com.chua:utils-support-geoip2-starter` | compile |  |
-| `com.chua:utils-support-resource-geolite2` | compile |  |
 | `com.chua:spring-api-support-oauth-starter` | compile |  |
 | `com.chua:spring-support-filesystem-starter` | compile |  |
 | `com.chua:spring-api-support-common-tenant-starter` | compile |  |

@@ -200,7 +200,7 @@ graph LR
 
 - **上游（本模块依赖）**：`spring-api-support-common-attendance-starter`、`spring-api-support-common-message-starter`、`spring-api-support-common-service-starter`、`spring-api-support-common-signin-starter`、`spring-api-support-common-system-starter`、`spring-api-support-common-tenant-starter`、`spring-api-support-oauth-starter`
 - **下游（依赖本模块）**：无
-- **外部基础 starter（编译期）**：`spring-support-filesystem-starter`、`spring-support-job-starter`、`spring-support-socket-io-starter`、`spring-support-swagger-starter`、`utils-support-geoip2-starter`、`utils-support-resource-geolite2`
+- **外部基础 starter（编译期）**：`spring-support-filesystem-starter`、`spring-support-job-starter`、`spring-support-socket-io-starter`、`spring-support-swagger-starter`、`utils-support-geoip2-starter`
 - 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
 
 <!-- api-deps-graph:end -->
