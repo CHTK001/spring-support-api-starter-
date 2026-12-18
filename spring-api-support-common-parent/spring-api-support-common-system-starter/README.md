@@ -179,6 +179,26 @@ plugin:
 
 `PhoneAutoRegister` 的初始值为 `false`，种子归 common-service 的独立增量 `V1.3__initdata_phone_auto_register.sql`；已执行 V1.2 的存量库也能补齐，已有配置不被覆盖。开关通过参数配置接口修改。手机号注册和绑定使用独立串行化事务与手机号范围锁；部署后的实际并发、短信投递和登录链路仍需真实环境验收。
 
+## 6.1 高危操作二次验证（@RequireStepUp）
+
+`@RequireStepUp` 是本模块的自定义注解（`com.chua.starter.system.support.stepup.RequireStepUp`），标记「即便已登录、也必须现场再验证一次身份」的写端点。它与 `@Permission` 叠加而不是替代：`@Permission` 管「有没有权限」，`@RequireStepUp` 管「现在是不是本人操作」。
+
+生效方式：`StepUpConfiguration` 把 `StepUpInterceptor` 注册到 `/**`（排除签发端点），只拦截标注了 `@RequireStepUp` 的方法或控制器类。
+
+令牌：`POST /v2/security/step-up` 校验通过后签发 5 分钟 HMAC 令牌（`v1.<会话主体摘要>.<过期秒>.<nonce>.<hmac>`），无状态、不落库。主体取当前请求的访问令牌（`x-oauth-token` / `Authorization: Bearer` / `x-oauth-cookie`）的 SHA-256，因此 A 用户/会话的令牌不能通过 B 的请求；同一会话在有效期内可复用（提权窗口）。
+
+验证方式支持 **TOTP / SMS / EMAIL**，复用登录二次认证的 `SecondFactorChannel` SPI 三实现：
+
+- `GET /v2/security/step-up/status`：返回开关、TTL、当前用户三种方式是否 `ready`、偏好方式。
+- `POST /v2/security/step-up/send`：向 SMS/EMAIL 下发验证码（TOTP 返回 `sent=false`）；业务场景按会话隔离（`stepup:<sessionSha>`），不会与登录二次认证的码混用。
+- `POST /v2/security/step-up`：请求体 `{method?, code}`，未传 `method` 时取用户偏好（`sys_user_second_factor_method`），偏好不可用按 TOTP → SMS → EMAIL 回落。
+
+失败语义：缺少或无效令牌返回 **403** + `X-Step-Up-Required: 1`（不用 401，避免前端当成会话失效踢回登录页）；前端完成验证后带 `X-Step-Up-Token` 重放原请求。
+
+开关与部署：`plugin.security.step-up.enabled=false` 时整体放行；`plugin.security.step-up.ttl-seconds` 默认 300。令牌签名密钥取 `plugin.security.step-up.secret`，**多实例必须显式配置同一个值**，留空时各节点启动随机生成、互不认对方的令牌。
+
+已标注端点：错误日志清理、用户删除/批删/重置密码、角色数据权限保存/删除、菜单删除、全局限流应用、账号黑白名单新增/更新/删除。注解清单与源码位置见 `docs/ANNOTATIONS.md`。
+
 ## 7. 使用场景
 
 **适用**：
