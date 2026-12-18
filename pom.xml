@@ -121,6 +121,12 @@
                 <artifactId>jaxb-impl</artifactId>
                 <version>${javax.jaxb.version}</version>
             </dependency>
+            <dependency>
+                <groupId>ai.z.openapi</groupId>
+                <artifactId>zai-sdk</artifactId>
+                <!-- 历史制品兼容：zai 模块已删除，保留版本供本地仓旧版 ai-starter POM 解析 -->
+                <version>0.3.0</version>
+            </dependency>
             <!-- WinRM 的 javax JAXB 核心，与 org.glassfish.jaxb 的 Jakarta 核心分开管理。 -->
             <dependency>
                 <groupId>com.sun.xml.bind</groupId>
@@ -727,6 +733,11 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-tshark-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-travel-starter</artifactId>
                 <version>${utils.version}</version>
             </dependency>
             <!-- Monitor remote-control WebRTC runtime -->

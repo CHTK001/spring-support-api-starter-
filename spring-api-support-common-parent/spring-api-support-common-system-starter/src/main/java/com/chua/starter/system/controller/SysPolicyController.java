@@ -25,6 +25,7 @@ import com.chua.starter.system.pojo.policy.RateLimitGlobalVO;
 import com.chua.starter.system.service.SysAccountBlackwhiteService;
 import com.chua.starter.system.service.SysPolicyConfigService;
 import com.chua.starter.system.service.SysRateLimitRuleService;
+import com.chua.starter.system.support.stepup.RequireStepUp;
 import com.chua.starter.system.support.ApiRouteExecutor;
 import com.chua.starter.system.support.PolicyAnnotationBridge;
 import com.chua.starter.system.support.PolicyHitCollector;
@@ -185,6 +186,7 @@ public class SysPolicyController {
      * @return 结果
      */
     @Operation(summary = "应用全局限流配置")
+    @RequireStepUp
     @PostMapping("/ratelimit/global/apply")
     @SysLog
     @Permission(value = "sys:policy:ratelimit:apply", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
@@ -224,6 +226,7 @@ public class SysPolicyController {
      * @return 新增结果
      */
     @Operation(summary = "新增账号黑白名单")
+    @RequireStepUp
     @PostMapping("/account-bw/save")
     @SysLog
     @Permission(value = "sys:policy:account:save", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
@@ -238,6 +241,7 @@ public class SysPolicyController {
      * @return 更新结果
      */
     @Operation(summary = "更新账号黑白名单")
+    @RequireStepUp
     @PutMapping("/account-bw/update")
     @SysLog
     @Permission(value = "sys:policy:account:update", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
@@ -252,6 +256,7 @@ public class SysPolicyController {
      * @return 删除结果
      */
     @Operation(summary = "删除账号黑白名单")
+    @RequireStepUp
     @DeleteMapping("/account-bw/delete")
     @SysLog
     @Permission(value = "sys:policy:account:delete", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
