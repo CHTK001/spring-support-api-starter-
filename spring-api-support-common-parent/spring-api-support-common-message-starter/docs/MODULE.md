@@ -1,4 +1,4 @@
-模块：spring-api-support-common-message-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter｜构建：pom.xml｜最后更新：2026-12-17
+模块：spring-api-support-common-message-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-message-starter｜构建：pom.xml｜最后更新：2026-12-18
 
 ## 1. 模块说明
 
@@ -48,6 +48,7 @@
 
 ## 5. 任务：进行中
 
+- 新邮件 Socket 推送改账号级开关（2026-12-18，提交 `3142dc1ca`）：`MailNewMessagePoller` 的轮询总开关 `plugin.account.mail-notify.enable` 改为**缺省开启**（`matchIfMissing=true`，无需配全局开关）；Socket 推送不再无条件遍历 `NewMailNotifier`，改为读账号 `config.notifySocket`（默认关闭），只有该账号开启时才经 `SocketNewMailPublisher`（`SocketSessionTemplate.broadcast("message", …)`）推送；SSE 公共事件不受影响。前端账号表单在「新邮件通知」旁新增「Socket 推送」开关（`config.notifySocket`，依附 notifyNew），提交 `02c882de4`（sync 带走）。`mvn -o -q compile -pl ...message-starter` EXIT=0；前端定向 vue-tsc 0 错误。后端 194 部署需换 common-message jar 才生效。
 - ~~socket 渠道实现迁出：`SocketMessagePush` 移入 spring-support-socket-starter 的 `socket-bean`，本模块索引只留 station/dispatcher/hook~~（2026-12-15，证据：clean compile EXIT=0、18170 渠道列表含 SOCKET-BEAN，提交 `5a16ca263`）
 
 ## 6. 任务：未完成

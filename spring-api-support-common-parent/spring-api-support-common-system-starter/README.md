@@ -198,7 +198,7 @@ plugin:
 - `POST /v2/security/step-up/send`：向 SMS/EMAIL 下发验证码（TOTP 返回 `sent=false`）；业务场景按会话隔离（`stepup:<sessionSha>`），不会与登录二次认证的码混用。
 - `POST /v2/security/step-up`：请求体 `{method?, code}`，未传 `method` 时取用户偏好（`sys_user_second_factor_method`），偏好不可用按 TOTP → SMS → EMAIL 回落。
 
-验证码必须走模板（不再硬编码正文）：先在「模板管理 → 消息模板」建 SMS/EMAIL 模板（类型选「验证码」，正文含 `{{code}}` 与 `{{validity}}`），再在「参数配置」把 `verify-code-delivery.sms-template-code` / `verify-code-delivery.email-template-code` 填成模板编码；运行时按编码解析可用模板 ID，未配置时回落 `plugin.system.verify-code.delivery.sms-template-id` / `email-template-id`（yml，兼容旧部署）。两处都为空时，该渠道不宣称可用，step-up 会自动改用其它就绪方式。模板类型常量 `VERIFY_CODE` 定义在 account-starter 的 `com.chua.starter.account.template.TemplateTypes`。
+验证码必须走模板（不再硬编码正文）：启动时会自动补齐——同渠道存在启用中的 provider 且模板缺失时，创建 `VERIFY_CODE_SMS` / `VERIFY_CODE_EMAIL`（类型「验证码」，正文含 `{{code}}` 与 `{{validity}}`）；「参数配置」也自动补 `verify-code-delivery.sms-template-code` / `email-template-code` 两条，默认值即这两个编码。管理员可随时在「模板管理」改模板、在「参数配置」换编码；运行时按编码解析可用模板 ID，未配置时回落 `plugin.system.verify-code.delivery.sms-template-id` / `email-template-id`（yml，兼容旧部署）。两处都为空时，该渠道不宣称可用，step-up 会自动改用其它就绪方式。模板类型常量 `VERIFY_CODE` 与默认编码定义在 account-starter 的 `com.chua.starter.account.template.TemplateTypes`。
 
 失败语义：缺少或无效令牌返回 **403** + `X-Step-Up-Required: 1`（不用 401，避免前端当成会话失效踢回登录页）；前端完成验证后带 `X-Step-Up-Token` 重放原请求。
 
