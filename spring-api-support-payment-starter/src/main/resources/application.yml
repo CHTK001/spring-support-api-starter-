@@ -40,7 +40,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        # payment = 支付运行时可观测端点（/actuator/payment，只读计数），见 PaymentOpsEndpoint
+        include: health,payment
   endpoint:
     health:
       show-details: never
