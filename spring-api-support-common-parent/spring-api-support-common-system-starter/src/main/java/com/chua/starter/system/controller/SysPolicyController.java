@@ -132,6 +132,7 @@ public class SysPolicyController {
      * @return 保存结果
      */
     @Operation(summary = "新增加限流规则")
+    @RequireStepUp
     @PostMapping("/ratelimit/save")
     @SysLog
     @Permission(value = "sys:policy:ratelimit:save", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
@@ -146,6 +147,7 @@ public class SysPolicyController {
      * @return 更新结果
      */
     @Operation(summary = "更新限流规则")
+    @RequireStepUp
     @PutMapping("/ratelimit/update")
     @SysLog
     @Permission(value = "sys:policy:ratelimit:update", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
@@ -160,6 +162,7 @@ public class SysPolicyController {
      * @return 删除结果
      */
     @Operation(summary = "删除限流规则")
+    @RequireStepUp
     @DeleteMapping("/ratelimit/delete")
     @SysLog
     @Permission(value = "sys:policy:ratelimit:delete", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
