@@ -1,6 +1,7 @@
 package com.chua.starter.message.support.mail;
 
 import com.chua.common.support.spi.ServiceProvider;
+import com.chua.starter.email.support.mail.AccountInboxProvider;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;

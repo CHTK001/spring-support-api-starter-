@@ -1,4 +1,4 @@
-# spring-api-support-common-parent · 注解说明与使用流程
+# spring-api-support-common-payment-starter · 注解说明与使用流程
 
 > 从源码自动统计（2026-12-18）：只列本模块实际出现的注解。
 

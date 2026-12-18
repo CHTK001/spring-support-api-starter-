@@ -80,6 +80,7 @@
 ## 4. 任务：已完成
 
 - ~~高危操作二次验证（step-up）~~（2026-12-17，证据：新增 `StepUpProperties`（`plugin.security.step-up`：enabled/ttlSeconds/secret/header/excludePaths）、`@RequireStepUp`、`StepUpService`（HMAC 无状态令牌，5 分钟）、`StepUpInterceptor`（403 + `X-Step-Up-Required: 1`）、`StepUpConfiguration`、`StepUpController`（`GET /v2/security/step-up/status`、`POST /v2/security/step-up`，TOTP 已绑定才校验验证码）；`SysErrorLogController.clean` 已标注 `@RequireStepUp`；`mvn -o -q compile` EXIT=0；编码 BOM=0/U+FFFD=0；运行态未实测）
+- ~~高危操作二次验证支持 TOTP/短信/邮箱并绑定会话~~（2026-12-18，证据：`StepUpController` 的 status 返回当前用户三种方式的 ready/偏好，新增 `POST /v2/security/step-up/send`（SMS/EMAIL 下发，业务场景 `stepup:<sessionSha>`），`POST /v2/security/step-up` 改为 `{method?, code}` 并复用 `SecondFactorChannel` 三实现；`StepUpSubjects` 从 `x-oauth-token`/`Bearer`/`x-oauth-cookie` 取访问令牌并以 SHA-256 作为主体，拦截器按本次请求的会话主体校验，A 的令牌不能通过 B 的请求；`mvn -o -q compile` EXIT=0；运行态未实测）
 
 - ~~登录图形验证码与 TOTP 收敛到 utils 验证门户：`SysLoginServiceImpl` 改用 `codeKey + securityCode` 走 `verifyGraphical`（旧 session/ulid 保留兼容），`SimpleSysUserServiceImpl` 与 `TotpSecondFactorChannel` 改走 `verifyTotp`，`/v2/captcha` 复用 `CaptchaIssuer` + Redis 答案存储并停止回传答案~~（2026-12-17，证据：`mvn -o compile` `BUILD SUCCESS`；utils 门户测试 26/26；`CaptchaCodeStoreConfiguration` 在无 Redis 时回落内存）
 - ~~登录/发信接入第三方人机验证闸门（`ThirdPartyCaptchaGate`）：账号密码登录、短信/邮箱登录、短信/邮箱验证码发送五个匿名入口前置校验，凭证头 `X-Captcha-Token`；登录第二步（带 `otpCode`）不再重复校验~~（2026-12-17，证据：`mvn -o compile` `BUILD SUCCESS`；服务端校验实现与门户测试见 `utils-support-captcha-verify-starter` 15/15）

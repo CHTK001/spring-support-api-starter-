@@ -1,4 +1,4 @@
-# spring-api-support-common-parent · 架构与使用流程
+# spring-api-support-common-colabbook-starter · 架构与使用流程
 
 > 由源码与 pom 自动抽取（2026-12-18 快照）：Java 0 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 

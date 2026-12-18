@@ -1,10 +1,7 @@
-# spring-api-support-common-parent · Spring Bean 清单
+# spring-api-support-common-message-starter · Spring Bean 清单
 
 > 从 `@Configuration` / `@AutoConfiguration` 类中的 `@Bean` 方法自动抽取（2026-12-18）。条件装配的生效判断以宿主环境为准。
 
-| Bean 名称 | 返回类型 | 声明类 | 条件 | 位置 |
-| --- | --- | --- | --- | --- |
-| `messageServiceInfoContributor` | `ServiceInfoContributor` | MessageAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/configuration/MessageAutoConfiguration.java:58 |
-| `templateServiceInfoContributor` | `ServiceInfoContributor` | TemplateAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-message-starter/src/main/java/com/chua/starter/message/support/template/support/configuration/TemplateAutoConfiguration.java:62 |
+**本模块未声明 `@Bean`**（检索依据：`@Configuration`/`@AutoConfiguration` 类内 `@Bean` = 0）。
 
-共 **2** 个 `@Bean`。宿主可用 `ApplicationContext#getBeanNamesForType` 复核实际装配结果。
+> 纯工具 / 纯 Java 模块通常不暴露 Bean；能力经静态入口或 SPI 提供。
