@@ -51,27 +51,27 @@ public class StepUpService {
     }
 
     /**
-     * 为指定用户签发短期令牌。
+     * 为指定会话主体签发短期令牌。
      *
-     * @param userId 用户标识（sysUserId，字符串形式）
+     * @param subject 会话主体（`StepUpSubjects#subject` 的摘要），不是裸用户 id
      * @return 令牌、绝对过期秒与 TTL
      */
-    public StepUpResult issue(String userId) {
+    public StepUpResult issue(String subject) {
         long ttl = Math.max(MIN_TTL_SECONDS, properties.getTtlSeconds());
         long expireAt = Instant.now().getEpochSecond() + ttl;
         String nonce = UUID.randomUUID().toString().replace("-", "");
-        String payload = VERSION + "." + userId + "." + expireAt + "." + nonce;
+        String payload = VERSION + "." + subject + "." + expireAt + "." + nonce;
         return new StepUpResult(payload + "." + hmac(payload), expireAt, ttl);
     }
 
     /**
      * 校验令牌是否有效。
      *
-     * @param token  请求头里的令牌
-     * @param userId 期望绑定的用户（null 表示不校验绑定）
+     * @param token   请求头里的令牌
+     * @param subject 期望绑定的会话主体（null 表示不校验绑定）
      * @return true 表示未过期且签名正确
      */
-    public boolean verify(String token, String userId) {
+    public boolean verify(String token, String subject) {
         if (!StringUtils.hasText(token)) {
             return false;
         }
@@ -85,7 +85,7 @@ public class StepUpService {
         if (parts.length != 4 || !VERSION.equals(parts[0])) {
             return false;
         }
-        if (StringUtils.hasText(userId) && !userId.equals(parts[1])) {
+        if (StringUtils.hasText(subject) && !subject.equals(parts[1])) {
             return false;
         }
         long expireAt;

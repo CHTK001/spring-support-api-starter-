@@ -5,11 +5,14 @@ import com.chua.starter.oauth.client.support.annotation.UserValue;
 import com.chua.starter.service.SimpleSysUserService;
 import com.chua.starter.system.properties.StepUpProperties;
 import com.chua.starter.system.support.stepup.StepUpService;
+import com.chua.starter.system.support.stepup.StepUpSubjects;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -78,7 +81,8 @@ public class StepUpController {
     public ReturnResult<StepUpService.StepUpResult> stepUp(
             @RequestBody(required = false) StepUpRequest request,
             @Parameter(hidden = true) @UserValue("sysUserId") Integer sysUserId,
-            @Parameter(hidden = true) @UserValue("username") String username) {
+            @Parameter(hidden = true) @UserValue("username") String username,
+            HttpServletRequest httpRequest) {
         if (!stepUpProperties.isEnabled()) {
             return ReturnResult.error("二次验证未启用");
         }
@@ -97,7 +101,11 @@ public class StepUpController {
                 return ReturnResult.error(verified == null ? "验证码校验失败" : verified.getMsg());
             }
         }
-        StepUpService.StepUpResult result = stepUpService.issue(String.valueOf(sysUserId));
+        String sessionToken = StepUpSubjects.sessionToken(httpRequest);
+        if (!StringUtils.hasText(sessionToken)) {
+            return ReturnResult.error("无法识别当前会话，请重新登录后再试");
+        }
+        StepUpService.StepUpResult result = stepUpService.issue(StepUpSubjects.subject(sessionToken));
         log.info("[step-up] 已签发二次验证令牌: userId={}, ttl={}s", sysUserId, result.ttlSeconds());
         return ReturnResult.ok(result);
     }
