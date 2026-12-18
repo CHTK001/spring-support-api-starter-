@@ -27,10 +27,10 @@ import org.springframework.stereotype.Component;
 public class VerifyCodeTemplateInitializer implements ApplicationRunner {
 
     /** 短信验证码模板编码。 */
-    public static final String SMS_TEMPLATE_CODE = "VERIFY_CODE_SMS";
+    public static final String SMS_TEMPLATE_CODE = TemplateTypes.VERIFY_CODE_SMS;
 
     /** 邮件验证码模板编码。 */
-    public static final String EMAIL_TEMPLATE_CODE = "VERIFY_CODE_EMAIL";
+    public static final String EMAIL_TEMPLATE_CODE = TemplateTypes.VERIFY_CODE_EMAIL;
 
     private final MessageTemplateService templateService;
 

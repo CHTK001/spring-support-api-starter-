@@ -1,5 +1,6 @@
 package com.chua.starter.system.support.verify;
 
+import com.chua.starter.account.template.TemplateTypes;
 import com.chua.starter.entity.service.SysSetting;
 import com.chua.starter.service.SysSettingService;
 import com.chua.starter.service.pojo.setting.SysSettingUpdate;
@@ -34,12 +35,14 @@ public class VerifyCodeDeliverySettingInitializer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         ensure(VerifyCodeDeliverySettings.SMS_TEMPLATE_CODE_KEY, "短信验证码模板编码",
-                "短信二次验证/登录验证码使用的消息模板编码（sys_message_template_code）", 920);
+                "短信二次验证/登录验证码使用的消息模板编码（sys_message_template_code）", 920,
+                TemplateTypes.VERIFY_CODE_SMS);
         ensure(VerifyCodeDeliverySettings.EMAIL_TEMPLATE_CODE_KEY, "邮件验证码模板编码",
-                "邮件二次验证/登录验证码使用的消息模板编码（sys_message_template_code）", 921);
+                "邮件二次验证/登录验证码使用的消息模板编码（sys_message_template_code）", 921,
+                TemplateTypes.VERIFY_CODE_EMAIL);
     }
 
-    private void ensure(String code, String name, String remark, int sort) {
+    private void ensure(String code, String name, String remark, int sort, String defaultValue) {
         try {
             List<SysSetting> rows = settingService.list(new SysSettingUpdate(), null);
             if (rows != null) {
@@ -53,8 +56,8 @@ public class VerifyCodeDeliverySettingInitializer implements ApplicationRunner {
             setting.setSysSettingName(name);
             setting.setSysSettingCode(code);
             setting.setSysSettingGroup(GROUP);
-            setting.setSysSettingValue("");
-            setting.setSysSettingDefaultValue("");
+            setting.setSysSettingValue(defaultValue);
+            setting.setSysSettingDefaultValue(defaultValue);
             setting.setSysSettingValueType("string");
             setting.setSysSettingRemark(remark);
             setting.setSysSettingSort(sort);

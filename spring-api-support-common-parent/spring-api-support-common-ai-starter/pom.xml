@@ -106,7 +106,7 @@
     </dependency>
     <!-- ONNX 模型注册器（OCR 识别、文本向量等模型实现）。
          注意：这里只引「实现」，不引「权重」——具体模型构件（utils-support-models-onnx-*）
-         由各应用按需声明，否则每个下游可执行 jar 都会被捆绑上百兆权重 -->
+         由部署方提供模型文件，本仓三个后端仓不得声明 utils-support-models-* 依赖，否则每个下游可执行 jar 都会被捆绑上百兆权重 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-deeplearning-onnx-starter</artifactId>

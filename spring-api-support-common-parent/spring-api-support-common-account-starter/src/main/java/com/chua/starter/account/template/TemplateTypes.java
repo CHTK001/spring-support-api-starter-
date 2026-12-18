@@ -30,6 +30,12 @@ public final class TemplateTypes {
     /** 二次验证 / 登录验证码模板。 */
     public static final String VERIFY_CODE = "VERIFY_CODE";
 
+    /** 默认短信验证码模板编码。 */
+    public static final String VERIFY_CODE_SMS = "VERIFY_CODE_SMS";
+
+    /** 默认邮件验证码模板编码。 */
+    public static final String VERIFY_CODE_EMAIL = "VERIFY_CODE_EMAIL";
+
     private TemplateTypes() {
     }
 }
