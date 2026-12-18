@@ -375,11 +375,13 @@ graph LR
   UP1["entity"] --> CUR
   CUR --> DOWN0["eduai"]
   CUR --> DOWN1["system"]
-  CUR --> DOWN2["system"]
+  CUR --> DOWN2["system（壳）"]
 ```
 
 - **上游（本模块依赖）**：`spring-api-support-common-account-starter`、`spring-api-support-common-entity-starter`
 - **下游（依赖本模块）**：`spring-api-support-common-eduai-starter`、`spring-api-support-common-system-starter`、`spring-api-support-system-starter`
 - **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-dispatcher-starter`、`spring-support-email-starter`、`spring-support-socket-starter`、`utils-support-email-starter`
-- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
+
 <!-- api-deps-graph:end -->
+

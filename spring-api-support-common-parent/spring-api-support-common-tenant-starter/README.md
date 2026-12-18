@@ -249,12 +249,14 @@ Maven 坐标（随 `spring-api-support-common-parent` 版本管理，当前 `4.0
 graph LR
   CUR["tenant"]
   UP0["system"] --> CUR
-  CUR --> DOWN0["system"]
-  CUR --> DOWN1["tenanted"]
+  CUR --> DOWN0["system（壳）"]
+  CUR --> DOWN1["tenanted（壳）"]
 ```
 
 - **上游（本模块依赖）**：`spring-api-support-common-system-starter`
 - **下游（依赖本模块）**：`spring-api-support-system-starter`、`spring-api-support-tenanted-starter`
 - **外部基础 starter（编译期）**：`spring-support-datasource-starter`、`spring-support-mybatis-starter`、`spring-support-socket-starter`、`spring-support-sync-starter`
-- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
+
 <!-- api-deps-graph:end -->
+

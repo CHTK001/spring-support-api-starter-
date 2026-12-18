@@ -110,7 +110,7 @@ java -jar spring-api-support-datalake-starter-4.0.0.51.jar \
 <!-- api-deps-graph:start -->
 ```mermaid
 graph LR
-  CUR["datalake-starter"]
+  CUR["datalake（壳）"]
   EXT0["spring-support-common-starter"] --> CUR
   EXT1["spring-support-datalake-starter"] --> CUR
   EXT2["spring-support-datasource-starter"] --> CUR
@@ -121,8 +121,10 @@ graph LR
   EXT7["utils-support-mysql-starter"] --> CUR
 ```
 
-- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块（本宿主只装配外部基础 starter 与自身业务）。
-- **下游（依赖本模块）**：无。
+- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块
+- **下游（依赖本模块）**：无
 - **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-datalake-starter`、`spring-support-datasource-starter`、`spring-support-socket-sse-starter`、`utils-support-datalake-sink-modbus-starter`、`utils-support-kcp-starter`、`utils-support-mqtt-starter`、`utils-support-mysql-starter`
-- 说明：本图由 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节。
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
+
 <!-- api-deps-graph:end -->
+

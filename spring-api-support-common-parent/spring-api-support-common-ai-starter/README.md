@@ -517,5 +517,7 @@ graph LR
 - **上游（本模块依赖）**：`spring-api-support-common-account-starter`
 - **下游（依赖本模块）**：`spring-api-support-common-eduai-starter`、`spring-api-support-common-monitor-starter`
 - **外部基础 starter（编译期）**：`spring-support-cache-starter`、`spring-support-common-starter`、`spring-support-datasearch-starter`、`spring-support-filesystem-starter`、`spring-support-mybatis-starter`、`spring-support-oauth-starter`、`spring-support-rpc-starter`、`utils-support-claude-starter`、`utils-support-datasearch-starter`、`utils-support-deeplearning-agentscope-starter`、`utils-support-deeplearning-jitllm-starter`、`utils-support-deeplearning-langchain4j-starter`、`utils-support-deeplearning-onnx-starter`、`utils-support-deeplearning-safetensors-starter`、`utils-support-deeplearning-starter`、`utils-support-dingding-starter`、`utils-support-feishu-starter`、`utils-support-ilink-starter`、`utils-support-jvector-starter`、`utils-support-milvus-starter`、`utils-support-openai-starter`、`utils-support-oshi-starter`、`utils-support-pdf-starter`、`utils-support-qq-starter`、`utils-support-ssh-starter`、`utils-support-tika-starter`、`utils-support-word-starter`
-- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
+
 <!-- api-deps-graph:end -->
+

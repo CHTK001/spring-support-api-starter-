@@ -662,11 +662,13 @@ spring-api-support-sdk-parent
 ```mermaid
 graph LR
   CUR["payment"]
-  CUR --> DOWN0["payment"]
+  CUR --> DOWN0["payment（壳）"]
 ```
 
-- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块
 - **下游（依赖本模块）**：`spring-api-support-payment-starter`
 - **外部基础 starter（编译期）**：`spring-support-aliyun-starter`、`spring-support-common-starter`、`spring-support-job-starter`、`spring-support-mybatis-starter`、`spring-support-redis-starter`、`spring-support-socket-sse-starter`、`spring-support-tencent-starter`、`utils-support-pay-alipay-starter`、`utils-support-pay-jdpay-starter`、`utils-support-pay-paypal-starter`、`utils-support-pay-qq-starter`、`utils-support-pay-starter`、`utils-support-pay-unionpay-starter`、`utils-support-pay-wallet-starter`、`utils-support-pay-wechat-starter`、`utils-support-zxing-starter`
-- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
+
 <!-- api-deps-graph:end -->
+

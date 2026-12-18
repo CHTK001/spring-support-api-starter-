@@ -248,16 +248,18 @@ graph LR
   UP3["message"] --> CUR
   UP4["service"] --> CUR
   CUR --> DOWN0["tenant"]
-  CUR --> DOWN1["eduai"]
-  CUR --> DOWN2["monitor"]
-  CUR --> DOWN3["oauth"]
-  CUR --> DOWN4["payment"]
-  CUR --> DOWN5["system"]
-  CUR --> DOWN6["tenanted"]
+  CUR --> DOWN1["eduai（壳）"]
+  CUR --> DOWN2["monitor（壳）"]
+  CUR --> DOWN3["oauth（壳）"]
+  CUR --> DOWN4["payment（壳）"]
+  CUR --> DOWN5["system（壳）"]
+  CUR --> DOWN6["tenanted（壳）"]
 ```
 
 - **上游（本模块依赖）**：`spring-api-support-common-account-starter`、`spring-api-support-common-configuration-starter`、`spring-api-support-common-entity-starter`、`spring-api-support-common-message-starter`、`spring-api-support-common-service-starter`
 - **下游（依赖本模块）**：`spring-api-support-common-tenant-starter`、`spring-api-support-eduai-starter`、`spring-api-support-monitor-starter`、`spring-api-support-oauth-starter`、`spring-api-support-payment-starter`、`spring-api-support-system-starter`、`spring-api-support-tenanted-starter`
 - **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-email-starter`、`spring-support-mybatis-starter`、`spring-support-oauth-starter`、`spring-support-oauth-third-starter`、`spring-support-redis-starter`、`spring-support-socket-starter`
-- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
+
 <!-- api-deps-graph:end -->
+

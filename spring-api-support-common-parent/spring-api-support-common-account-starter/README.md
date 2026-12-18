@@ -454,11 +454,13 @@ graph LR
   CUR --> DOWN1["eduai"]
   CUR --> DOWN2["message"]
   CUR --> DOWN3["system"]
-  CUR --> DOWN4["oauth"]
+  CUR --> DOWN4["oauth（壳）"]
 ```
 
-- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块
 - **下游（依赖本模块）**：`spring-api-support-common-ai-starter`、`spring-api-support-common-eduai-starter`、`spring-api-support-common-message-starter`、`spring-api-support-common-system-starter`、`spring-api-support-oauth-starter`
 - **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-datasearch-starter`、`spring-support-email-starter`、`spring-support-mybatis-starter`、`spring-support-socket-starter`
-- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
+
 <!-- api-deps-graph:end -->
+

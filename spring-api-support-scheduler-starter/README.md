@@ -243,7 +243,7 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 <!-- api-deps-graph:start -->
 ```mermaid
 graph LR
-  CUR["scheduler-starter"]
+  CUR["scheduler（壳）"]
   EXT0["spring-support-collect-starter"] --> CUR
   EXT1["spring-support-datalake-starter"] --> CUR
   EXT2["spring-support-job-starter"] --> CUR
@@ -251,8 +251,10 @@ graph LR
   EXT4["spring-support-swagger-starter"] --> CUR
 ```
 
-- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块（本宿主只装配外部基础 starter 与自身业务）。
-- **下游（依赖本模块）**：无。
+- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块
+- **下游（依赖本模块）**：无
 - **外部基础 starter（编译期）**：`spring-support-collect-starter`、`spring-support-datalake-starter`、`spring-support-job-starter`、`spring-support-osgi-starter`、`spring-support-swagger-starter`
-- 说明：本图由 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节。
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名。
+
 <!-- api-deps-graph:end -->
+
