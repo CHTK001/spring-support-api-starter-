@@ -50,7 +50,8 @@ public class StepUpInterceptor implements HandlerInterceptor {
             return true;
         }
         String token = request.getHeader(properties.getHeader());
-        if (stepUpService.verify(token, null)) {
+        String sessionToken = StepUpSubjects.sessionToken(request);
+        if (sessionToken != null && stepUpService.verify(token, StepUpSubjects.subject(sessionToken))) {
             return true;
         }
         log.info("[step-up] 拒绝 {} {}：缺少或无效的二次验证令牌", request.getMethod(), request.getRequestURI());
