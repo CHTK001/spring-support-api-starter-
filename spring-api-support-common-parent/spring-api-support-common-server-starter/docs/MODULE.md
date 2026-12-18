@@ -6,7 +6,7 @@
         的 SSH/SFTP/RDP/VNC 远程控制 WebSocket 网关，以及批量命令执行、文件分发与 cron 计划任务。（spring-api-support-common-server-starter，spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter）
 - 依赖方向：上游（本模块依赖）／下游（依赖本模块）
 - 边界：归属本模块的业务／不归属（见规则.md R1/R2）
-- 装配入口：AutoConfiguration.imports 5 条（com.chua.starter.server.support.config.ServerAutoConfiguration、com.chua.starter.server.support.acme.config.AcmeAutoConfiguration、com.chua.starter.server.support.schedule.ReleaseScheduleAutoConfiguration、com.chua.starter.serverjob.ServerJobAutoConfiguration、com.chua.starter.server.mcp.support.config.ServerMcpAutoConfiguration）；SPI 索引 META-INF/extensions 提供 10 个接口、47 条实现登记
+- 装配入口：AutoConfiguration.imports 4 条（com.chua.starter.server.support.config.ServerAutoConfiguration、com.chua.starter.server.support.acme.config.AcmeAutoConfiguration、com.chua.starter.server.support.schedule.ReleaseScheduleAutoConfiguration、com.chua.starter.serverjob.ServerJobAutoConfiguration）；SPI 索引 META-INF/extensions 提供 10 个接口、47 条实现登记
 - 协作契约：提供 SPI：com.chua.starter.server.support.spi.HostCollectProvider、com.chua.starter.server.support.spi.HostDetectProvider、com.chua.starter.server.support.spi.HostOperationsProvider、com.chua.starter.server.support.spi.HostRemoteProvider、com.chua.starter.server.support.spi.PackageManagerProvider、com.chua.starter.server.support.spi.ProjectPlatformProvider、com.chua.starter.server.support.spi.ProjectTypeProvider、com.chua.starter.server.support.spi.SystemInfoProvider 等 10 项；消费 SPI：com.chua.common.support.datasearch.email.spi.EmailProvider、com.chua.common.support.nativeapi.NmapScanner、com.chua.common.support.network.discovery.ServiceDiscovery、com.chua.common.support.network.server.filter.ServerFilter、com.chua.common.support.network.server.Server、com.chua.common.support.network.ssl.AcmeProvider、com.chua.starter.server.support.spi.HostAgentHistoryWriter、com.chua.starter.server.support.spi.LocalMetricProbe 等 18 项
 - 协作契约（与相邻模块）：
 
@@ -127,6 +127,7 @@
 
 ## 4. 任务：已完成
 
+- ~~server 瘦身第一批：删除 nmap / 串口 / SIP / 邮箱 / 服务节点网关 / MCP；workbench 补 docker 条件守卫~~（2026-12-18，证据：删除 28 个后端源文件（含 `server/`、`sip/`、`terminal/com|agent`、`operlog/`、`server/mcp`、`ScServiceManage` 等 14 个前端文件）+ `pom.xml` 去掉 mcp/jSerialComm/email/datasearch/socket-websse/socket-websocket 六条依赖 + `AutoConfiguration.imports` 去掉 `ServerMcpAutoConfiguration`；monitor 删 `HostPortScanEventListener`、`AssetLinkageService` 摘掉 `ServerManageService`；`ServerHostController/Service` 去 scanPorts、`MsServerHost` 去 ports 两列、`V1.0__init_all_server.sql` 去 `ms_server_node`/`ms_server_oper_log` 两表与两列；`mvn -o compile` 服务端 EXIT=0（0 ERROR）、monitor EXIT=0）
 - ~~全仓 `Class.forName` 收口到 `ReflectUtils`~~（2026-12-17，证据：本模块 1 处改为 `ReflectUtils.loadClass(...)`（`ServerFilterFactory` 按 setting 实例运行时类定位嵌套枚举），保留 `ClassNotFoundException` 语义；`mvn -o -q compile -Dmaven.test.skip=true` EXIT=0；BOM=0/严格 UTF-8/U+FFFD=0）
 
 - ~~主机认证 SSH_AGENT：`AuthType.SSH_AGENT`、`SshCredential` 扩展 authType/agentSocket（保留三参兼容构造）、`resolveCredential/resolveCredentials/autoCreateIdentity` 接线、`SshClients` 透传到 utils SPI；`ServerIdentityServiceImpl` 校验用户名必填；旁路收口：地址账号合并保留类型、连接回退显式 NONE、两处 SftpClient 构建与 ACME 直连透传 agent~~（2026-12-14，证据：utils `install` EXIT=0、`compile` EXIT=0、SPI 探针 12/12、真实 OpenSSH sshd 产品探针密码/公钥 PASS；编码 BOM=0/NOT_UTF8=0/FFFD=0；浏览器逐控件与产品 ssh-agent 真登录未实测（Windows 命名管道无客户端））
@@ -150,7 +151,7 @@
 - ~~协议子类全量启动矩阵（30 个子类）~~（2026-12-17，证据：`matrix-protocols.mjs` 对 `protocols` 全 30 个别名逐个「建→启→探活→停→删」：29 个 `RUNNING`、25 个 TCP 端口可连（kcp/webrtc/jdk-udp/udp 非 TCP 不作判据）、`com` 按设计报「缺少串口设备 config.device」；停止/删除全部 200，清理后基线 0；结果 `matrix-protocols.json`）
 
 ## 5. 任务：进行中
-- 暂无（节点表单解析回显与运行指标已完成，见 §4）
+- **server 模块瘦身：只保留「维护服务器信息」**（2026-12-18 起，用户逐条定版）：已删 nmap 端口扫描、串口 Com/ComAgent/Serial、SIP、邮箱工作台、服务节点网关（`ms_server_node` + 节点操作日志 + 过滤器插件 + 实时日志）、`server/mcp` 包与 `spring-support-mcp-starter` 依赖；workbench 保留并补 `@ConditionalOnClass`（docker 仍 `provided`）。**尚未完成**：① 前端 `api/index.ts` 的 scanPorts/mailbox 死函数、`api/serviceManage.ts` 节点段、`HostAccountView.vue` 与 `ScCredentialTab.vue` 的邮箱 UI 块；② ACME 前后端独立成 `common-acme` + 独立页面包；③ 发布/项目/Arthas 迁出为 `common-release`（需先把 `ReleaseServiceImpl` 直连的 `MsServerHostMapper`/`MsServerConfigMapper` 改成 `ServerHostService` 契约，R2）；④ 194 重新构建该 jar 并真链路复验。证据（已完成部分）：`mvn -o compile` 服务端 EXIT=0、monitor EXIT=0，编码未动。
 
 ## 6. 任务：未完成
 

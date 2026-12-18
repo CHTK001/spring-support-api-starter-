@@ -317,6 +317,19 @@ public class SysMessageServiceImpl implements SysMessageService {
     }
 
     @Override
+    public Integer verificationTemplateIdByCode(String code, String channel) {
+        if (StringUtils.isBlank(code) || StringUtils.isBlank(channel)) {
+            return null;
+        }
+        SysMessageTemplate template = templateService.findByCode(code.trim());
+        if (template == null || !Integer.valueOf(1).equals(template.getSysMessageTemplateStatus())) {
+            return null;
+        }
+        Integer templateId = template.getSysMessageTemplateId();
+        return verificationAvailable(templateId, channel) ? templateId : null;
+    }
+
+    @Override
     public ReturnResult<List<MessageResponse>> sendVerification(MessageSendRequest request) {
         if (request == null || isEmpty(request.target()) || request.target().size() != 1
                 || StringUtils.isBlank(request.target().getFirst())) {

@@ -57,6 +57,15 @@ public interface SysMessageService {
 
     boolean verificationAvailable(Integer templateId, String channel);
 
+    /**
+     * 按模板编码解析可用的验证码模板 ID。
+     *
+     * @param code    模板编码（sys_message_template_code）
+     * @param channel 渠道（SMS / EMAIL）
+     * @return 可用模板 ID；编码为空、模板停用或渠道不匹配时返回 null
+     */
+    Integer verificationTemplateIdByCode(String code, String channel);
+
     ReturnResult<List<MessageResponse>> sendVerification(MessageSendRequest request);
 
     ReturnResult<List<MessageResponse>> sendContent(MessageContentSendRequest request);

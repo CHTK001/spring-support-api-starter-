@@ -99,6 +99,13 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-job-starter</artifactId>
     </dependency>
+    <!-- RPC 导出：PaymentRpcExportAutoConfiguration 用 RpcServerHolder 把客户端查询服务注册进当前 RpcServer；
+         仅编译期契约（宿主自带 spring-support-rpc-starter 时才装配，没有时整块跳过） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-rpc-starter</artifactId>
+      <scope>provided</scope>
+    </dependency>
     <!-- 订单状态机：静态转移表（OrderStateMachineConfig），不引入框架依赖。
          spring-statemachine-starter 的构建器 Bean 在 AOT 阶段无法生成代码，
          会阻断 GraalVM Native 打包，故不再声明。 -->

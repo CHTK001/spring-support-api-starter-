@@ -4,7 +4,6 @@ import com.chua.common.support.spi.annotations.Spi;
 import com.chua.spring.support.configuration.SpringBeanUtils;
 import com.chua.starter.message.support.pojo.MessageSendRequest;
 import com.chua.starter.message.support.service.SysMessageService;
-import com.chua.starter.system.properties.VerifyCodeDeliveryProperties;
 
 import java.util.Map;
 
@@ -14,14 +13,14 @@ public class SmsVerifyCodeChannel implements VerifyCodeChannel {
 
     @Override
     public boolean configured() {
-        Integer templateId = SpringBeanUtils.getBean(VerifyCodeDeliveryProperties.class).smsTemplateId();
+        Integer templateId = SpringBeanUtils.getBean(VerifyCodeDeliverySettings.class).smsTemplateId();
         return SpringBeanUtils.getBean(SysMessageService.class).verificationAvailable(templateId, "SMS");
     }
 
     @Override
     public void send(VerifyCodeMessage message) throws Exception {
         SysMessageService messages = SpringBeanUtils.getBean(SysMessageService.class);
-        Integer templateId = SpringBeanUtils.getBean(VerifyCodeDeliveryProperties.class).smsTemplateId();
+        Integer templateId = SpringBeanUtils.getBean(VerifyCodeDeliverySettings.class).smsTemplateId();
         if (!messages.verificationAvailable(templateId, "SMS")) {
             throw new IllegalStateException("短信验证码消息模板未配置或不可用");
         }

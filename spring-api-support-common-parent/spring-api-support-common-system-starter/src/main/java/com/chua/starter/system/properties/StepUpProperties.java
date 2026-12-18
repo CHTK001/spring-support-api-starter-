@@ -10,8 +10,8 @@ import java.util.List;
  * 高危操作二次验证（step-up）配置。
  *
  * <p>命中 {@code @RequireStepUp} 的端点必须携带短期令牌（默认头 {@code X-Step-Up-Token}），
- * 令牌由 {@code POST /v2/security/step-up} 在用户完成 TOTP 校验后签发。开关关闭时拦截器整体放行，
- * 便于灰度；默认开启，因为该能力只作用于显式标注的端点。</p>
+ * 令牌由 {@code POST /v2/security/step-up} 在用户完成 TOTP/SMS/EMAIL 校验后签发。开关默认关闭，
+ * 需要时显式开启（灰度/回退都靠它）；关闭时拦截器整体放行。</p>
  *
  * <p>令牌是无状态 HMAC，不落库。{@link #secret} 留空时进程启动随机生成，
  * <b>多实例部署必须显式配置同一个 secret</b>，否则各节点互不认对方的令牌。</p>
@@ -29,9 +29,9 @@ public class StepUpProperties {
     public static final String PRE = "plugin.security.step-up";
 
     /**
-     * 是否启用二次验证（关闭时拦截器直接放行）。
+     * 是否启用二次验证（默认关闭；关闭时拦截器直接放行）。
      */
-    private boolean enabled = true;
+    private boolean enabled = false;
 
     /**
      * 令牌有效期（秒）。

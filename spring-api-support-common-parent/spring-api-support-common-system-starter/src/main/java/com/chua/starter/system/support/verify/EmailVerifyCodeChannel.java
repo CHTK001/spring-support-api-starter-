@@ -2,22 +2,19 @@ package com.chua.starter.system.support.verify;
 
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.spring.support.configuration.SpringBeanUtils;
-import com.chua.starter.email.support.mail.MailboxSendRequest;
-import com.chua.starter.email.support.mail.MailboxService;
-import com.chua.starter.account.manage.store.AccountKind;
+import com.chua.starter.message.support.pojo.MessageSendRequest;
+import com.chua.starter.message.support.service.SysMessageService;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.List;
 import java.util.Map;
 
 /**
- * 邮箱验证码渠道
+ * 邮箱验证码渠道：经消息模块的模板投递，不在渠道内硬编码正文。
  *
- * <p>发信参数不再取系统配置里的 smtp 分组，而是交给账号管理的邮件账号
- * （账号管理中 kind={@code EMAIL} 的默认账号）统一维护：本类只把「收件人 + 验证码正文」
- * 交给 {@link MailboxService}，SMTP 环境、渠道选择与投递结果校验都由账号模块的发信门面负责。</p>
- *
- * <p>SPI 以公共无参构造实例化，无法构造器注入，因此发信门面通过
- * {@link SpringBeanUtils} 延迟取用。</p>
+ * <p>模板由系统配置 {@code verify-code-delivery.email-template-code} 选定（参数配置可改），
+ * 未配置时回落 {@code plugin.system.verify-code.delivery.email-template-id}。模板需为
+ * {@code EMAIL} 渠道、含 {@code code} 与 {@code validity} 变量。</p>
  *
  * @since 4.0.0.50
  * @author CH
@@ -27,76 +24,67 @@ import java.util.Map;
 public class EmailVerifyCodeChannel implements VerifyCodeChannel {
 
     /**
-     * 渠道标识，与 SPI 注册键一致
+     * 渠道标识，与 SPI 注册键一致。
      */
     public static final String PROVIDER = "EMAIL";
 
-    /**
-     * 账号种类：邮件
-     */
-    private static final String KIND = AccountKind.EMAIL;
-
-    /**
-     * 邮件主题
-     */
-    private static final String SUBJECT = "邮箱验证码";
-
     @Override
-    /**
-     * 配置好的
-    */
     public boolean configured() {
-        MailboxService mailbox = mailbox();
-        return null != mailbox && mailbox.sendable(KIND);
+        SysMessageService messages = messages();
+        return messages != null && messages.verificationAvailable(settings().emailTemplateId(), PROVIDER);
     }
 
     @Override
-    /**
-     * 发送
-     * @param message 消息
-     */
+    public boolean readyFor(com.chua.starter.entity.system.SysUser user) {
+        if (user == null || user.getSysUserEmail() == null) {
+            return false;
+        }
+        if (user.getSysUserEmailVerified() == null || user.getSysUserEmailVerified() != 1) {
+            return false;
+        }
+        return user.getSysUserEmail().trim().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    }
+
+    @Override
+    public String maskedTarget(com.chua.starter.entity.system.SysUser user) {
+        if (user == null || user.getSysUserEmail() == null) {
+            return "****";
+        }
+        String email = user.getSysUserEmail().trim();
+        int at = email.indexOf('@');
+        return at <= 0 ? "****" : email.charAt(0) + "****" + email.substring(at);
+    }
+
+    @Override
     public void send(VerifyCodeMessage message) throws Exception {
-        MailboxService mailbox = mailbox();
-        if (null == mailbox) {
+        SysMessageService messages = messages();
+        if (messages == null) {
             throw new IllegalStateException("账号模块不可用，无法下发邮件验证码");
         }
-        if (!mailbox.sendable(KIND)) {
-            throw new IllegalStateException("服务器未配置邮箱发信通道，请联系管理员在账号管理中添加邮件账号并设为默认");
+        Integer templateId = settings().emailTemplateId();
+        if (!messages.verificationAvailable(templateId, PROVIDER)) {
+            throw new IllegalStateException("邮箱验证码消息模板未配置或不可用");
         }
-        MailboxSendRequest request = new MailboxSendRequest();
-        request.setTo(message.target());
-        request.setSubject(SUBJECT);
-        request.setContent(buildContent(message));
-        request.setContentType("text");
-        Map<String, Object> result = mailbox.sendByKind(KIND, request);
-        if (!Boolean.TRUE.equals(result.get("success"))) {
-            Object reason = result.get("message");
-            throw new IllegalStateException(null == reason ? "邮件投递失败" : String.valueOf(reason));
+        var result = messages.sendVerification(new MessageSendRequest(
+                List.of(message.target()), String.valueOf(templateId), "验证码通知",
+                Map.of("code", message.code(), "validity", message.validityText())));
+        var deliveries = result == null ? null : result.getData();
+        if (result == null || !result.isSuccess() || deliveries == null || deliveries.size() != 1
+                || deliveries.getFirst() == null || !deliveries.getFirst().isSuccess()) {
+            throw new IllegalStateException("邮箱验证码未投递，请稍后重试");
         }
     }
 
-    /**
-     * 取账号模块的发信门面
-     *
-     * @return 门面实例；容器未就绪时返回 {@code null}
-     */
-    private MailboxService mailbox() {
+    private SysMessageService messages() {
         try {
-            return SpringBeanUtils.getBean(MailboxService.class);
+            return SpringBeanUtils.getBean(SysMessageService.class);
         } catch (RuntimeException e) {
-            log.debug("[system-verify] 获取账号发信门面失败: {}", e.getMessage());
+            log.debug("[system-verify] 获取消息服务失败: {}", e.getMessage());
             return null;
         }
     }
 
-    /**
-     * 验证码正文
-     *
-     * @param message 验证码消息
-     * @return 正文
-     */
-    private String buildContent(VerifyCodeMessage message) {
-        return "您的验证码是：" + message.code() + "，" + message.validityText() + "。"
-                + "若非本人操作，请忽略本邮件并尽快修改账号密码。";
+    private VerifyCodeDeliverySettings settings() {
+        return SpringBeanUtils.getBean(VerifyCodeDeliverySettings.class);
     }
 }

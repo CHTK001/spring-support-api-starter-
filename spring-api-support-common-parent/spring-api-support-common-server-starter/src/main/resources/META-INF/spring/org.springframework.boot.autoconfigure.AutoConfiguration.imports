@@ -2,4 +2,3 @@ com.chua.starter.server.support.config.ServerAutoConfiguration
 com.chua.starter.server.support.acme.config.AcmeAutoConfiguration
 com.chua.starter.server.support.schedule.ReleaseScheduleAutoConfiguration
 com.chua.starter.serverjob.ServerJobAutoConfiguration
-com.chua.starter.server.mcp.support.config.ServerMcpAutoConfiguration

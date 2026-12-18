@@ -26,11 +26,6 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-common-starter</artifactId>
         </dependency>
-        <!-- MCP 工具契约与传输：服务器资产工具贡献者（合并自原 server-mcp 模块） -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-mcp-starter</artifactId>
-        </dependency>
         <!-- Docker 主机上下文与工作台客户端：源码直接使用 DockerChannel/DockerEngineClient，
              但 Docker 业务只在宿主显式装配 docker-starter 时启用，故声明 provided（不强制带入） -->
         <dependency>
@@ -53,12 +48,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-websocket</artifactId>
-        </dependency>
-
-        <!-- 串口终端：SerialWebSocketHandler 等直接使用 SerialPort，缺依赖整模块编译不过 -->
-        <dependency>
-            <groupId>com.fazecast</groupId>
-            <artifactId>jSerialComm</artifactId>
         </dependency>
 
         <!-- 主机运行时控制器与服务使用 Reactor 异步返回，依赖由根 POM 统一管理 -->
@@ -100,16 +89,6 @@
             <groupId>com.chua</groupId>
             <artifactId>utils-support-winrm-starter</artifactId>
         </dependency>
-        <!-- 邮件客户端：邮箱台账与 IMAP 收件 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-email-starter</artifactId>
-        </dependency>
-        <!-- SSE 传输实现：服务端事件流推送 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-socket-sse-starter</artifactId>
-        </dependency>
         <!-- 实时推送契约：SocketSessionTemplate 会话推送 -->
         <dependency>
             <groupId>com.chua</groupId>
@@ -120,11 +99,6 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-socket-io-starter</artifactId>
         </dependency>
-        <!-- 服务管理 ROOM 节点直接使用 RoomServer/RoomProperties，必须由 server 自带该实现 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-socket-websocket-starter</artifactId>
-        </dependency>
         <!-- 服务发现查询控制器直接消费 DiscoveryService，能力与依赖同进退 -->
         <dependency>
             <groupId>com.chua</groupId>
@@ -134,11 +108,6 @@
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>utils-support-acme-starter</artifactId>
-        </dependency>
-        <!-- 公共数据查询：天气 / 节假日 / 汇率 / IP / 位置 / 台风 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-datasearch-starter</artifactId>
         </dependency>
 
         <!-- Git 自动发布 / Git 仓库面板：GitClient（clone/pull/分支/日志/状态） -->

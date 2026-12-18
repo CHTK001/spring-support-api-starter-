@@ -294,18 +294,6 @@ public class ServerHostController {
     }
 
     /**
-     * 端口扫描：依赖本机 nmap 对目标主机做 TCP 连接扫描，解析开放端口并回写资产表
-     *
-     * @param id 主机 标识
-     * @return 更新后的主机（含端口扫描结果）
-     */
-    @Operation(summary = "端口扫描")
-    @PostMapping("/{id}/scan-ports")
-    public ReturnResult<MsServerHost> scanPorts(@PathVariable Long id) {
-        return serverHostService.scanPorts(id);
-    }
-
-    /**
      * 安装 nginx（仅支持 SSH 开启的 Linux/macOS 主机）
      *
      * @param id 主机主键

@@ -114,9 +114,12 @@ public class AccountPaymentQueryServiceImpl implements AccountPaymentQueryServic
             throw new PaymentException("查询参数不能为空");
         }
         LambdaQueryWrapper<TransactionRecord> wrapper = new LambdaQueryWrapper<>();
-        // 拼接值为代码内常量/已校验，无外部输入：SQL 片段为固定字面量，userId 经 {0} 占位符参数化绑定
-        wrapper.apply("order_id IN (SELECT pay_order_id FROM pay_order WHERE pay_order_user_id = {0} AND (pay_order_deleted IS NULL OR pa" +
-            "y_order_deleted = 0))", request.userId());
+        // 列名走实体映射（pay_transaction_record_order_id），不要手写裸列名 order_id：
+        // 此前手写的 order_id 在线上直接 Unknown column（HTTP /account/transactions 与 RPC 同一条路径）。
+        // 子查询里的 userId 是 Long，作为字面量拼接安全；子查询本身是固定文本。
+        wrapper.inSql(TransactionRecord::getOrderId,
+            "SELECT pay_order_id FROM pay_order WHERE pay_order_user_id = " + request.userId()
+                + " AND (pay_order_deleted IS NULL OR pay_order_deleted = 0)");
         if (StringUtils.hasText(request.orderNo())) {
             wrapper.eq(TransactionRecord::getOrderNo, request.orderNo().trim());
         }

@@ -432,20 +432,6 @@ public class MsServerHost extends SysBase {
     private Long serverHostDelayMs; // 服务端主机延迟ms
 
     /**
-     * 端口扫描结果（JSON 数组字符串：[{"端口":22,"协议":"tcp","服务":"ssh","状态":"打开"}]）
-     */
-    @TableField("server_host_ports")
-    @Schema(description = "端口扫描结果(JSON数组)", example = "[{\"port\":22,\"protocol\":\"tcp\",\"service\":\"ssh\"}]")
-    private String serverHostPorts; // 服务端主机端口
-
-    /**
-     * 最近端口扫描时间
-     */
-    @TableField("server_host_last_port_scan_time")
-    @Schema(description = "最近端口扫描时间")
-    private java.time.LocalDateTime serverHostLastPortScanTime; // 服务端主机最后一个端口扫描时间
-
-    /**
      * 最近延迟检测时间
      */
     @TableField("server_host_last_delay_time")

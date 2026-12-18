@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +38,7 @@ import java.util.Map;
 @RestController
 @RequestMapping(ServerConstants.API_PREFIX + "/host/{hostId}")
 @RequiredArgsConstructor
+@ConditionalOnClass(name = "com.chua.starter.docker.support.DockerHostContext")
 public class WorkbenchController {
 
     /**

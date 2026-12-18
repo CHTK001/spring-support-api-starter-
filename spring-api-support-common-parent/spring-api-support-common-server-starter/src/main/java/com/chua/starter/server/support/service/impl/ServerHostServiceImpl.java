@@ -3,9 +3,6 @@ package com.chua.starter.server.support.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.common.support.nativeapi.NativeServices;
-import com.chua.common.support.nativeapi.NmapScanner;
-import com.chua.common.support.nativeapi.NmapSpi;
 import com.chua.common.support.network.net.NetUtils;
 import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.utils.NumberUtils;
@@ -20,7 +17,6 @@ import com.chua.starter.server.support.entity.MsServerIdentity;
 import com.chua.starter.server.support.entity.MsServerKey;
 import com.chua.starter.server.support.enums.AuthType;
 import com.chua.starter.server.support.enums.ProtocolType;
-import com.chua.starter.server.support.event.HostPortScanEvent;
 import com.chua.starter.server.support.mapper.MsServerHostIdentityMapper;
 import com.chua.starter.server.support.mapper.MsServerHostMapper;
 import com.chua.starter.server.support.mapper.MsServerIdentityMapper;
@@ -192,22 +188,6 @@ public class ServerHostServiceImpl implements ServerHostService {
        * Windows 一次性引导安装 OpenSSH 时的 WinRM 兜底通道
        */
     private final WinrmShell winrmShell;
-
-      /**
-       * Spring 事件发布器（后台扫描完成后发布事件，由监控模块转发 Socket）
-       */
-    private final ApplicationEventPublisher eventPublisher;
-
-      /**
-       * 端口扫描中的主机集合，防止同一主机并发扫描
-       */
-    private final Set<Long> portScanning = ConcurrentHashMap.newKeySet();
-
-      /**
-       * 端口扫描后台执行器：扫描为阻塞式 native 调用，用虚拟线程承载不占用平台线程
-       */
-    private final ExecutorService portScanExecutor =
-            Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("port-scan-").factory());
 
       /**
        * 探针标识随机源
@@ -1121,107 +1101,6 @@ public class ServerHostServiceImpl implements ServerHostService {
                 .set(MsServerHost::getServerHostAgentTime, null)
                 .set(MsServerHost::getServerHostAgentError, null));
         return ReturnResult.ok();
-    }
-
-    @Override
-    public ReturnResult<MsServerHost> scanPorts(Long hostId) {
-        MsServerHost host = hostMapper.selectById(hostId);
-        if (host == null) {
-            return ReturnResult.error("主机不存在: " + hostId);
-        }
-        String address = host.getServerHostAddress();
-        if (isBlank(address)) {
-            return ReturnResult.error("主机地址为空，无法扫描端口");
-        }
-        NmapSpi nmap = NativeServices.get(NmapSpi.class);
-        if (nmap == null || !nmap.isLoaded()) {
-            return ReturnResult.error("Rust Nmap 原生库未加载，请检查 jar 内置 native 库是否随平台分发");
-        }
-          // 同一主机同时只允许一个扫描任务，重复点击直接拒绝
-        if (!portScanning.add(hostId)) {
-            return ReturnResult.error("该主机端口扫描正在进行中，请等待本次扫描完成");
-        }
-        final String addr = address.trim();
-        try {
-            portScanExecutor.submit(() -> runPortScan(hostId, addr));
-        } catch (Exception e) {
-            portScanning.remove(hostId);
-            return ReturnResult.error("端口扫描任务提交失败: " + e.getMessage());
-        }
-          // 立即返回，扫描结果落库后由 Socket 事件推送，前端不阻塞等待
-        return ReturnResult.ok(hostMapper.selectById(hostId),
-                "端口扫描已开始，正在后台扫描 " + addr + " 常用端口，完成后自动更新");
-    }
-
-      /**
-       * 后台执行端口扫描：扫描结果落库并发布事件；异常折算为失败事件，绝不抛出线程外。
-       *
-       * @param hostId 主机标识
-       * @param addr   主机地址
-       */
-    private void runPortScan(Long hostId, String addr) {
-        long start = System.currentTimeMillis();
-        try {
-              // 只扫常用端口：1~65535 全量扫描实测超过 240 秒不返回，且期间把同进程采集接口拖慢数倍
-            NmapScanner scanner = ServiceProvider.of(NmapScanner.class).getExtension((String) null);
-            if (scanner == null) {
-                throw new IllegalStateException("NmapScanner 实现未加载，请检查 utils-support-native-nmap 是否在 classpath");
-            }
-            NmapScanner.ScanResult result = scanner.scanCommonPorts(addr);
-            List<NmapScanner.PortInfo> openPorts = new ArrayList<>();
-            if (result.getPorts() != null) {
-                for (NmapScanner.PortInfo p : result.getPorts()) {
-                    if (p.getState() == NmapScanner.PortState.OPEN) {
-                        openPorts.add(p);
-                    }
-                }
-            }
-            String portsJson = toPortsJson(openPorts);
-            LocalDateTime scanTime = LocalDateTime.now();
-            MsServerHost update = hostMapper.selectById(hostId);
-            if (update != null) {
-                update.setServerHostPorts(portsJson);
-                update.setServerHostLastPortScanTime(scanTime);
-                hostMapper.updateById(update);
-            }
-            long elapsed = (System.currentTimeMillis() - start) / 1000;
-            eventPublisher.publishEvent(new HostPortScanEvent(hostId, addr, true, openPorts.size(),
-                    result.getTotalPorts(), elapsed, portsJson, scanTime, null));
-        } catch (Exception e) {
-            log.warn("[server] 端口扫描异常 hostId={} address={}: {}", hostId, addr, e.getMessage());
-            long elapsed = (System.currentTimeMillis() - start) / 1000;
-            eventPublisher.publishEvent(new HostPortScanEvent(hostId, addr, false, 0, 0,
-                    elapsed, null, LocalDateTime.now(), e.getMessage()));
-        } finally {
-            portScanning.remove(hostId);
-        }
-    }
-
-      /**
-       * 端口扫描结果列表序列化为 JSON 数组字符串
-       *
-       * @param ports 端口列表
-       * @return JSON 字符串
-       */
-    private String toPortsJson(List<NmapScanner.PortInfo> ports) {
-        if (CollectionUtils.isEmpty(ports)) {
-            return "[]";
-        }
-        try {
-            List<Map<String, String>> list = new ArrayList<>(ports.size());
-            for (NmapScanner.PortInfo p : ports) {
-                Map<String, String> entry = new LinkedHashMap<>();
-                entry.put("port", String.valueOf(p.getPort()));
-                entry.put("protocol", p.getProtocol() == null ? "tcp" : p.getProtocol().toLowerCase());
-                entry.put("service", p.getServiceName() == null ? "unknown" : p.getServiceName());
-                entry.put("state", p.getState() == null ? "open" : p.getState().name().toLowerCase());
-                list.add(entry);
-            }
-            return MAPPER.writeValueAsString(list);
-        } catch (Exception e) {
-            log.warn("[server] 端口结果序列化失败: {}", e.getMessage());
-            return "[]";
-        }
     }
 
     @Override

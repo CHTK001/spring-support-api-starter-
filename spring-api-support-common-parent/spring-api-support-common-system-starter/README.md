@@ -133,6 +133,11 @@ flowchart TD
 | plugin.user-agreement.enable | boolean | true | 是否初始化用户协议设置（matchIfMissing=true） |
 | plugin.oauth.address / login-address / auth-address | String | 未配置 | 由 authClientPropertiesBridge 桥接给 AuthClientProperties |
 | policy.header.first-party-enabled | boolean | — | 热重载运行期开关（策略管理页面），与硬闸取「与」 |
+| plugin.security.step-up.enabled | boolean | false | 高危操作二次验证总开关；默认关闭，开启后 `@RequireStepUp` 端点要求 `X-Step-Up-Token` |
+| plugin.security.step-up.ttl-seconds | long | 300 | step-up 令牌有效期（秒） |
+| plugin.security.step-up.secret | String | ""（启动随机） | 令牌 HMAC 密钥；多实例必须显式配置同一值 |
+| plugin.security.step-up.header | String | X-Step-Up-Token | 携带令牌的请求头 |
+| plugin.security.step-up.exclude-paths | List | /v2/security/step-up | 不参与拦截的路径 |
 
 ## 6. 使用方式
 
@@ -195,7 +200,7 @@ plugin:
 
 失败语义：缺少或无效令牌返回 **403** + `X-Step-Up-Required: 1`（不用 401，避免前端当成会话失效踢回登录页）；前端完成验证后带 `X-Step-Up-Token` 重放原请求。
 
-开关与部署：`plugin.security.step-up.enabled=false` 时整体放行；`plugin.security.step-up.ttl-seconds` 默认 300。令牌签名密钥取 `plugin.security.step-up.secret`，**多实例必须显式配置同一个值**，留空时各节点启动随机生成、互不认对方的令牌。
+开关与部署：`plugin.security.step-up.enabled` **默认 `false`**（关闭时整体放行，注解保持惰性），需要时显式开启；`plugin.security.step-up.ttl-seconds` 默认 300。令牌签名密钥取 `plugin.security.step-up.secret`，**多实例必须显式配置同一个值**，留空时各节点启动随机生成、互不认对方的令牌。
 
 已标注端点：错误日志清理、用户删除/批删/重置密码、角色数据权限保存/删除、菜单删除、全局限流应用、账号黑白名单新增/更新/删除。注解清单与源码位置见 `docs/annotations.md`。
 

@@ -3,7 +3,6 @@ package com.chua.starter.monitor.support.asset.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.monitor.support.asset.model.AssetDetailView;
-import com.chua.starter.monitor.support.asset.model.AssetDetailView.NodeChannel;
 import com.chua.starter.monitor.support.asset.model.AssetDetailView.MonitorItem;
 import com.chua.starter.monitor.support.asset.model.AssetSearchItemVO;
 import com.chua.starter.monitor.support.entity.MsMonitor;
@@ -11,9 +10,7 @@ import com.chua.starter.monitor.support.entity.MsMonitorAlarmEvent;
 import com.chua.starter.monitor.support.mapper.MsMonitorAlarmEventMapper;
 import com.chua.starter.monitor.support.service.MonitorService;
 import com.chua.starter.server.support.entity.MsServerHost;
-import com.chua.starter.server.support.server.model.ServerNodeView;
 import com.chua.starter.server.support.service.ServerHostService;
-import com.chua.starter.server.support.service.ServerManageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -45,12 +42,6 @@ public class AssetLinkageService {
      * 资产台账服务（来自 spring-支持-服务端-启动）
     */
     private final ServerHostService serverHostService;
-    /**
-     * 服务节点查询门面（含运行态）
-    */
-    private final ServerManageService serverManageService;
-    /**
-    */
     /**
      * 监控项 服务，主机↔监控归属解析出口
     */
@@ -125,20 +116,6 @@ public class AssetLinkageService {
                 .setCollectEnabled(toBoolean(host.getServerHostCollectEnabled()))
                 .setAgentEnabled(toBoolean(host.getServerHostAgentEnabled()))
                 .setRemoteEnabled(toBoolean(host.getServerHostRemoteEnabled()));
-
-        List<ServerNodeView> nodes = loadNodesForHost(host);
-        view.setNodeCount(nodes.size());
-        List<NodeChannel> channels = new ArrayList<>();
-        int running = 0;
-        for (ServerNodeView node : nodes) {
-            NodeChannel ch = toChannel(node);
-            if ("RUNNING".equals(ch.getStatus())) {
-                running++;
-            }
-            channels.add(ch);
-        }
-        view.setChannels(channels);
-        view.setRunningCount(running);
 
         // 资产 → 监控项 → 告警 聚合
         /**
@@ -256,56 +233,6 @@ public class AssetLinkageService {
         } catch (Exception e) {
             return 9;
         }
-    }
-
-    /**
-     * 从库里取挂在该主机 IP 上的全部服务节点（无论是否运行）。
-     *
-     * @param host 主机
-     * @return 节点列表
-     */
-    private List<ServerNodeView> loadNodesForHost(MsServerHost host) {
-        String address = host.getServerHostAddress();
-        if (address == null || address.isBlank()) {
-            return new ArrayList<>();
-        }
- // 主机 字段可能存 IP 或域名字面量；兼容主机 地址/公共IP/私有IP
-        List<String> candidates = new ArrayList<>();
-        candidates.add(address.trim());
-        if (host.getServerHostPublicIp() != null && !host.getServerHostPublicIp().isBlank()) {
-            candidates.add(host.getServerHostPublicIp().trim());
-        }
-        if (host.getServerHostPrivateIp() != null && !host.getServerHostPrivateIp().isBlank()) {
-            candidates.add(host.getServerHostPrivateIp().trim());
-        }
-        ReturnResult<List<ServerNodeView>> result = serverManageService.list();
-        if (result == null || !result.isOk() || result.getData() == null) {
-            return new ArrayList<>();
-        }
-        return result.getData().stream()
-                .filter(node -> candidates.contains(node.host()))
-                .sorted(java.util.Comparator.comparing(ServerNodeView::id))
-                .toList();
-    }
-
-    /**
-     * 把节点定义为通道摘要，并叠加运行时真实状态。
-     *
-     * @param node 节点定义
-     * @return 通道摘要
-     */
-    private NodeChannel toChannel(ServerNodeView node) {
-        NodeChannel ch = new NodeChannel()
-                .setNodeId(node.id())
-                .setName(node.name())
-                .setProtocol(node.protocol())
-                .setPort(node.port());
-        if ("RUNNING".equals(node.status()) && node.serverUrl() != null) {
-            ch.setUrl(node.serverUrl());
-        }
-        ch.setStatus(node.status());
-        ch.setExtra(node.config());
-        return ch;
     }
 
     /**
