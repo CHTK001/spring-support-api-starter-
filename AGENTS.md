@@ -25,7 +25,7 @@
 - **不声明**：数据库驱动（R7 归部署壳）、web 容器（`spring-boot-starter-web`）、health、实现选择（socket-io 等）。
 - **不声明**其它 starter 已传递的重复依赖（例：声明了 `spring-support-datasource-starter` 就不再写 `utils-support-datasource-starter`）。
 - **不声明源码零引用的依赖**：先 `grep` 再删，禁止「怕以后要用」留着。
-- 三方库按「谁直接用谁声明」归属：只被本模块使用的（如 `easy-captcha`）落在本模块，不许塞进部署壳。
+- 三方库按「谁直接用谁声明」归属：只被本模块使用的（如 `easy-captcha` 随 2026-12-18 迁出的 `spring-support-captcha-starter` 归 parent 仓）落在直接使用它的模块，不许塞进部署壳。
 
 **部署壳（可执行 starter，如 `system-starter` / `tenanted-starter` / `scheduler-starter`）**：
 
