@@ -30,10 +30,12 @@ import com.chua.common.support.utils.CollectionUtils;
  * {@link NewMailNotifier} 通知已装配的通知实现（Socket 推送由本模块内置），
  * 并同时发布 {@code AccountRealtimeEvent} 公共事件（账号侧 SSE 服务消费后广播）。</p>
  *
- * <p><b>副作用控制（R5）</b>：本类只依赖 {@code @ConditionalOnProperty}
- * （{@code plugin.account.mail-notify.enable}，默认 {@code false}）——开关关闭时
- * Bean 不注册，{@code @EnableScheduling} 的定时任务也不会带进宿主。
- * 通知实现是可选的：容器里没有 {@link NewMailNotifier} 时只走 SSE，不报错、
+ * <p><b>副作用控制（R5）</b>：轮询器总开关 {@code plugin.account.mail-notify.enable}
+ * 默认开启（{@code matchIfMissing=true}）——安装即用，不需要配全局开关；显式设
+ * {@code false} 时 Bean 不注册，{@code @EnableScheduling} 的定时任务也不会带进宿主。
+ * <b>真正的通知开关在账号级</b>：轮询由账号 {@code config.notifyNew} 决定，Socket 推送
+ * 由账号 {@code config.notifySocket} 决定——两者都在账号表单里按账号配置，没有全局
+ * Socket 开关。通知实现是可选的：容器里没有 {@link NewMailNotifier} 时只走 SSE，不报错、
  * 不影响轮询；本类不以 Socket 类型作为装配前提，未开启 Socket 时
  * 新邮件轮询与 SSE 推送仍完整可用。</p>
  *
@@ -43,7 +45,7 @@ import com.chua.common.support.utils.CollectionUtils;
 @Slf4j
 @Component
 @EnableScheduling
-@ConditionalOnProperty(prefix = "plugin.account.mail-notify", name = "enable", havingValue = "true")
+@ConditionalOnProperty(prefix = "plugin.account.mail-notify", name = "enable", havingValue = "true", matchIfMissing = true)
 public class MailNewMessagePoller {
 
     /**
@@ -72,9 +74,10 @@ public class MailNewMessagePoller {
     private final Map<String, Long> lastPollAt = new ConcurrentHashMap<>();
 
     /**
-     * 开关兜底（Bean 层已由 {@code @ConditionalOnProperty} 控制，此处再防御一次）
+     * 开关兜底（Bean 层已由 {@code @ConditionalOnProperty} 控制，此处再防御一次）。
+     * 默认值与注解一致为开启：账号级 {@code notifyNew} / {@code notifySocket} 才是真正的开关。
      */
-    @Value("${plugin.account.mail-notify.enable:false}")
+    @Value("${plugin.account.mail-notify.enable:true}")
     private boolean enable;
 
     /**
@@ -162,7 +165,11 @@ public class MailNewMessagePoller {
         // 更新基线为当前时间：只推送本次发现的新邮件
         lastPollAt.put(accountId, System.currentTimeMillis());
         MailboxMessage latest = messages.get(0); // 列表最新在前
-        notifyInstalled(account, messages.size(), latest);
+        // Socket 推送按账号级开关 notifySocket 决定（默认关闭）；
+        // SSE 公共事件不受此开关影响，继续按 notifyNew 的通知走。
+        if (Boolean.TRUE.equals(config.get("notifySocket"))) {
+            notifyInstalled(account, messages.size(), latest);
+        }
         publishSse(account, messages.size(), latest);
         log.info("[mail-notify] 发现新邮件: accountId={}, accountName={}, count={}",
                 accountId, account.getName(), messages.size());
@@ -171,7 +178,8 @@ public class MailNewMessagePoller {
     /**
      * 依次调用已安装的通知实现（如 Socket 推送）。
      *
-     * <p>没有安装任何实现时直接跳过——通知是旁路能力，缺装不影响轮询与 SSE。
+     * <p>只在账号 {@code config.notifySocket=true} 时由 {@link #pollOne} 调用；
+     * 没有安装任何实现时直接跳过——通知是旁路能力，缺装不影响轮询与 SSE。
      * 单个实现抛异常只记日志，不影响其它实现与主流程。</p>
      *
      * @param account 账号
