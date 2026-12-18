@@ -169,6 +169,11 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
+    <!-- AI 能力底座：对话客户端聚合（ChatClient）与只读目录（ChatClientCatalog），不含业务 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-ai-starter</artifactId>
+    </dependency>
     <!-- 渠道凭据与余额配置复用账号服务；渠道规则、持久层及客户端由 AI 自身提供。 -->
     <dependency>
       <groupId>com.chua</groupId>

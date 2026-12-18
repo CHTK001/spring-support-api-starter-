@@ -22,6 +22,7 @@ graph LR
 | `com.mysql:mysql-connector-j` | runtime |  |
 | `org.springframework.boot:spring-boot-starter-web` | compile |  |
 | `com.chua:spring-support-rpc-starter` | compile |  |
+| `com.chua:utils-support-rpc-json-starter` | provided |  |
 
 ## 下游（同仓反向依赖本模块）
 
@@ -30,7 +31,7 @@ graph LR
 ## 归类
 
 - 同仓内部：`spring-api-support-common-payment-starter`、`spring-api-support-common-system-starter`
-- 外部基础 starter：`spring-support-swagger-starter`、`spring-support-oauth-starter`、`spring-support-job-starter`、`spring-support-rpc-starter`
+- 外部基础 starter：`spring-support-swagger-starter`、`spring-support-oauth-starter`、`spring-support-job-starter`、`spring-support-rpc-starter`、`utils-support-rpc-json-starter`
 - 第三方：`org.springframework.boot:spring-boot-health`、`com.mysql:mysql-connector-j`、`org.springframework.boot:spring-boot-starter-web`
 
 > 依赖方向铁律：只能向下依赖（`spring-api-support-*` → `spring-support-*` → `utils-support-*`）；跨仓不得反向。改动依赖后请重跑生成器。

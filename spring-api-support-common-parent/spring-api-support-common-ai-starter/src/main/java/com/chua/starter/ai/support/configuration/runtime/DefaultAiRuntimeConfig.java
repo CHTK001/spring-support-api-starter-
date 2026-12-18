@@ -4,10 +4,10 @@ import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.ai.chat.MemoryChatClient;
 import com.chua.common.support.ai.runtime.AiRuntimeConfig;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.ai.support.configuration.chat.AiChatProperties;
+import com.chua.starter.ai.capability.config.AiChatProperties;
 import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
 import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

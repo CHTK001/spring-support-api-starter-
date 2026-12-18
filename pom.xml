@@ -344,6 +344,13 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- AI 能力底座：对话客户端聚合与只读目录（不含渠道/会话/计费业务） -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-ai-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <!-- 日志采集/检索一体化模块：monitor 应用以 server 模式集成
                  （TCP 接收 + 存储 + /v2/logger REST/SSE）；
                  client 模式已随 spring-support-common-starter 传递给全部宿主 -->

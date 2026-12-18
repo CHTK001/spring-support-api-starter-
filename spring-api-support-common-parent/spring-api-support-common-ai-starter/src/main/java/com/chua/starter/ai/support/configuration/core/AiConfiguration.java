@@ -8,13 +8,13 @@ import com.chua.common.support.ai.chat.MemoryChatClient;
 import com.chua.common.support.ai.chat.aggregate.AggregateChatClient;
 import com.chua.common.support.ai.chat.aggregate.AggregateChatClientSetting;
 import com.chua.common.support.spi.ServiceProvider;
-import com.chua.starter.ai.support.configuration.chat.AiChatProperties;
+import com.chua.starter.ai.capability.config.AiChatProperties;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
 import com.chua.starter.ai.support.manage.updater.ChatClientHotUpdater;
 import com.chua.starter.ai.support.manage.api.AgentMcpRuntimeService;
 import com.chua.starter.ai.support.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.registry.AgentRegistry;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.service.AIDialogRecordService;
 import com.chua.starter.ai.support.service.impl.AIDialogLocalRecordService;
 import com.chua.starter.common.support.serviceinfo.ServiceInfoContributor;
@@ -71,7 +71,6 @@ import java.util.Set;
 // 渠道持久层由账号模块自足装配；此处仅扫描 AI 自有持久层。
 @MapperScan({"com.chua.starter.ai.support.mapper", 
         "com.chua.starter.ai.support.manage.mapper"})
-@EnableConfigurationProperties(AiChatProperties.class)
 public class AiConfiguration {
 
     /**
@@ -89,79 +88,12 @@ public class AiConfiguration {
     }
 
     /**
-     * YAML 配置的对话客户端。
-     *
-     * <p>声明在 {@link #defaultChatClient(ApplicationContext)} 之前：后者带
-     * {@code @ConditionalOnMissingBean(ChatClient)}，本 bean 先注册后它就会被跳过，
-     * 从而不会出现「聚合客户端」和「YAML 客户端」两个 ChatClient bean 相互干扰。
-     * 注册中心在 {@code ApplicationReadyEvent} 时按类型收集 ChatClient，本 bean 会被收进去。</p>
-     *
-     * <p>只在 {@code plugin.ai.chat.enabled=true} 时创建；没配密钥的环境不会凭空多出一个
-     * 必然调用失败的客户端。</p>
-     *
-     * <p>{@code app-key} 为空时同样不创建 —— 否则能力门会报「可用」而调用必然 401，
-     * 前端会显示成可用状态、点下去才失败。缺密钥由 {@code onApplicationReady} 打 WARN 说明。</p>
-     *
-     * @param properties YAML 配置
-     * @return 对话客户端
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = "plugin.ai.chat", name = "enabled", havingValue = "true")
-    @ConditionalOnExpression("'${plugin.ai.chat.app-key:}'.trim().length() > 0")
-    public ChatClient yamlChatClient(AiChatProperties properties) {
-        // YAML 没有指定厂商时，SPI 查不到空 provider（返回 null）。所有 OpenAI 兼容网关的
-        // @Spi 都共用了 "openai" 别名，直接按它路由：没写 baseUrl 就走实现类内置默认地址，
-        // 写了则走配置的地址；实现了兜底逻辑，不再需要厂商标识 switch。
-        String provider = StringUtils.hasText(properties.provider())
-                ? properties.provider().trim().toLowerCase(Locale.ROOT)
-                : ChatClient.OPENAI_EXTENSION;
-        ChatClientSetting setting = ChatClientSetting.builder()
-                .provider(provider)
-                .baseUrl(properties.baseUrl())
-                .appKey(properties.appKey())
-                .appSecret(properties.appSecret())
-                .model(properties.model())
-                .temperature(properties.temperature())
-                .maxTokens(properties.maxTokens())
-                .timeoutMillis(properties.timeoutMillis())
-                .authScheme(properties.authScheme())
-                .authHeader(properties.authHeader())
-                .authPrefix(properties.authPrefix())
-                .proxy(properties.proxy())
-                .build();
-        ChatClient client = ChatClient.create(setting);
-        if (client == null) {
-            throw new IllegalStateException("[AiConfiguration] 无法创建对话客户端，provider=" + provider);
-        }
-        log.info("[AiConfiguration] 已按 YAML 配置装配对话客户端: provider={}, model={}, baseUrl={}",
-                provider,
-                properties.model(),
-                properties.baseUrl() == null ? "(实现类默认)" : properties.baseUrl());
-        return client;
-    }
-
-    /**
      * YAML 对话客户端的 Bean 名。
      *
      * <p>容器就绪后 {@link #onApplicationReady} 收集客户端时按 Bean 名登记，
      * 该常量用于识别「这就是 YAML 装配的那个客户端」，以便再按其 provider 补登记一次。</p>
      */
     private static final String YAML_CHAT_CLIENT_BEAN = "yamlChatClient";
-
-    /**
-     * 全局 对话客户端 注册中心。
-     * @return 对话客户端registry的结果
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    public ChatClientRegistry chatClientRegistry() {
-        log.info("[AiConfiguration] 创建 ChatClientRegistry");
-        /**
-         * 对话客户端registry。
-         * @return 对话客户端registry的结果
-         */
-        return new ChatClientRegistry();
-    }
 
     /**
      * 全局 Agent 注册中心。
@@ -193,74 +125,6 @@ public class AiConfiguration {
          * @return AIdialog本地record服务的结果
          */
         return new AIDialogLocalRecordService();
-    }
-
-    /**
-     * 默认 对话客户端 — 聚合客户端。
-     *
-     * <p>通过 SPI 发现 ChatClient 实现，聚合为 AggregateChatClient。
-     * 如果找不到任何实现，返回 空（业务层自行处理兜底）。
-     * @param applicationContext application上下文
-     * @return 默认对话客户端的结果
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    public ChatClient defaultChatClient(ApplicationContext applicationContext) {
-        log.info("[AiConfiguration] 发现 ChatClient 实现...");
-
-        // collect() 返回不可变集合，removeIf 会抛 UnsupportedOperationException，必须先拷成可变列表
-        List<ChatClient> spiClients = new java.util.ArrayList<>(ServiceProvider.of(ChatClient.class).collect());
-        // 剔除演示用的内存客户端：它永远「成功」返回固定文案，一旦进入 failover 聚合且排在
-        // 前面（SPI 收集顺序），真实供应商永远不会被调用，RAG 会静默产出「内存模式」假答案。
-        // 它不是真实能力，任何生产装配都不应带上它。
-        spiClients.removeIf(c -> c instanceof MemoryChatClient);
-        log.info("[AiConfiguration] SPI 发现 {} 个 ChatClient（已剔除内存演示客户端）", spiClients.size());
-
-        Map<String, ChatClient> springClients = applicationContext.getBeansOfType(ChatClient.class);
-        // 排除注册中心自身
-        springClients.values().removeIf(c -> c instanceof ChatClientRegistry || c instanceof AgentRegistry);
-
-        log.info("[AiConfiguration] Spring 容器中有 {} 个 ChatClient Bean", springClients.size());
-
-        if (!spiClients.isEmpty() || !springClients.isEmpty()) {
-            AggregateChatClientSetting config = new AggregateChatClientSetting();
-            config.setStrategy("failover");
-            AggregateChatClient aggregate = new AggregateChatClient(config);
-            // 必须把发现到的客户端**真正装载进聚合路由**，否则聚合是个空壳：
-            // AggregateChatClient 只持有 allClients，配置里的 clients 是「provider/apiKey」
-            // 这类描述性 DTO，装不下已经是实例的 ChatClient，只能用 addClient 注入。
-            // 少了这段的后果不是启动失败，而是运行期每次调用都抛
-            //   IllegalArgumentException: No clients configured
-            // 并被 RagClientManager 包成
-            //   AggregateChatClient failed: No clients configured
-            // 表现为 /ask 等所有对话接口 100% 返回 500「Node execution failed: generate」，
-            // 启动日志一切正常（因为判定条件只检查集合非空），非常难定位。
-            List<ChatClient> loaded = new java.util.ArrayList<>(spiClients);
-            int index = 0;
-            for (ChatClient client : spiClients) {
-                aggregate.addClient("spi-" + index++, null, 1, client);
-            }
-            for (Map.Entry<String, ChatClient> entry : springClients.entrySet()) {
-                // 同一个实例可能既被 SPI 发现又被 Spring 收录，按身份去重避免重复装载
-                if (loaded.contains(entry.getValue())) {
-                    continue;
-                }
-                loaded.add(entry.getValue());
-                aggregate.addClient(entry.getKey(), null, 1, entry.getValue());
-            }
-            log.info("[AiConfiguration] 聚合客户端装载完成: spi={} spring={} 聚合内实际={}",
-                    spiClients.size(), springClients.size(), aggregate.clientCount());
-            if (aggregate.clientCount() == 0) {
-                // 走到这里说明发现到的客户端都装载失败，宁可返回 null 让上层明确报
-                // 「未配置可用 AI 客户端」，也不要交出一个必然抛 No clients configured 的空壳
-                log.error("[AiConfiguration] 聚合客户端为空，对话能力不可用");
-                return null;
-            }
-            return aggregate;
-        }
-
-        log.warn("[AiConfiguration] 未发现任何 ChatClient 实现");
-        return null;
     }
 
     /**

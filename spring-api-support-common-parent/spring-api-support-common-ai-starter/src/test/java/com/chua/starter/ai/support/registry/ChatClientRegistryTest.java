@@ -1,6 +1,7 @@
 package com.chua.starter.ai.support.registry;
 
 import com.chua.common.support.ai.chat.ChatClientSetting;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.channel.free.FreeChannelChatClient;
 import org.junit.jupiter.api.Test;
 

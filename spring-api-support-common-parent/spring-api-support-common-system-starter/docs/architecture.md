@@ -1,6 +1,6 @@
 # spring-api-support-common-system-starter · 架构与使用流程
 
-> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 348 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
+> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 350 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 
 ## 1. 分层与文件分布
 
@@ -46,7 +46,7 @@ graph TD
 graph LR
   P_com_chua_starter_system_pojo["com.chua.starter.system.pojo · 78"]
   P_com_chua_starter_system_service["com.chua.starter.system.service · 72"]
-  P_com_chua_starter_system_support["com.chua.starter.system.support · 49"]
+  P_com_chua_starter_system_support["com.chua.starter.system.support · 51"]
   P_com_chua_starter_system_mapper["com.chua.starter.system.mapper · 35"]
   P_com_chua_starter_system_controller["com.chua.starter.system.controller · 32"]
   P_com_chua_starter_system_login["com.chua.starter.system.login · 21"]

@@ -54,7 +54,7 @@ import com.chua.starter.ai.support.model.AiChatRequest;
 import com.chua.starter.ai.support.model.ChatInputCapabilityPolicy;
 import com.chua.starter.ai.support.model.AiChatResult;
 import com.chua.starter.ai.support.model.AiClientProbe;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.registry.AgentRegistry;
 import com.chua.deeplearning.support.agent.opencode.OpencodeServerAgent;
 import com.chua.starter.ai.support.service.AgentEvalRecorderProvider;

@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  * 全局 Agent 注册中心。
  *
  * <p>管理所有 AI Agent 实例，支持按名称、能力、分组等维度查找。
- * 与 {@link ChatClientRegistry} 配合，Agent 通过 对话客户端 与大模型通信。
+ * 与 {@link com.chua.starter.ai.capability.registry.ChatClientRegistry} 配合，Agent 通过 对话客户端 与大模型通信。
  *
  * <h2>注册体系</h2>
  * <pre>

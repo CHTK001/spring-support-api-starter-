@@ -3,7 +3,7 @@ package com.chua.starter.aiactuator;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;

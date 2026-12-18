@@ -36,7 +36,8 @@ graph LR
 | `com.chua:spring-api-support-common-message-starter` | compile |  |
 | `com.chua:spring-support-email-starter` | compile |  |
 | `com.chua:spring-support-socket-starter` | compile |  |
-| `com.github.whvcse:easy-captcha` | compile |  |
+| `com.chua:spring-support-captcha-starter` | compile |  |
+| `com.chua:utils-support-captcha-starter` | compile |  |
 | `org.springframework:spring-web` | provided |  |
 | `org.springframework:spring-webmvc` | provided |  |
 | `com.github.oshi:oshi-core` | compile |  |
@@ -54,7 +55,7 @@ graph LR
 ## 归类
 
 - 同仓内部：`spring-api-support-common-entity-starter`、`spring-api-support-common-service-starter`、`spring-api-support-common-configuration-starter`、`spring-api-support-common-account-starter`、`spring-api-support-common-message-starter`
-- 外部基础 starter：`spring-support-common-starter`、`spring-support-oauth-third-starter`、`spring-support-oauth-starter`、`spring-support-redis-starter`、`spring-support-swagger-starter`、`spring-support-mybatis-starter`、`spring-support-email-starter`、`spring-support-socket-starter`
-- 第三方：`com.github.whvcse:easy-captcha`、`org.springframework:spring-web`、`org.springframework:spring-webmvc`、`com.github.oshi:oshi-core`
+- 外部基础 starter：`spring-support-common-starter`、`spring-support-oauth-third-starter`、`spring-support-oauth-starter`、`spring-support-redis-starter`、`spring-support-swagger-starter`、`spring-support-mybatis-starter`、`spring-support-email-starter`、`spring-support-socket-starter`、`spring-support-captcha-starter`、`utils-support-captcha-starter`
+- 第三方：`org.springframework:spring-web`、`org.springframework:spring-webmvc`、`com.github.oshi:oshi-core`
 
 > 依赖方向铁律：只能向下依赖（`spring-api-support-*` → `spring-support-*` → `utils-support-*`）；跨仓不得反向。改动依赖后请重跑生成器。

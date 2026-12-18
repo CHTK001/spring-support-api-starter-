@@ -6,7 +6,7 @@ import com.chua.starter.ai.support.chat.ModelClientResolver;
 import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
 import com.chua.starter.ai.support.model.InputOptimizeRequest;
 import com.chua.starter.ai.support.model.InputOptimizeResponse;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.service.AiInputOptimizeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

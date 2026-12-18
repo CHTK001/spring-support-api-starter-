@@ -1,6 +1,6 @@
 # spring-api-support-common-account-starter · 架构与使用流程
 
-> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 75 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
+> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 76 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 
 ## 1. 分层与文件分布
 
@@ -42,10 +42,10 @@ graph LR
   P_com_chua_starter_account_spi["com.chua.starter.account.spi · 6"]
   P_com_chua_starter_account_common["com.chua.starter.account.common · 3"]
   P_com_chua_starter_account_configuration["com.chua.starter.account.configuration · 2"]
+  P_com_chua_starter_account_template["com.chua.starter.account.template · 2"]
   P_com_chua_starter_account["com.chua.starter.account · 1"]
   P_com_chua_starter_account_creditcard["com.chua.starter.account.creditcard · 1"]
   P_com_chua_starter_account_support["com.chua.starter.account.support · 1"]
-  P_com_chua_starter_account_template["com.chua.starter.account.template · 1"]
 ```
 
 ## 3. 入口与使用流程

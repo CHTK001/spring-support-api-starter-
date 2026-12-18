@@ -22,7 +22,7 @@ import com.chua.common.support.utils.StringUtils;
  * Agent 对话客户端 —— 将 Agent 运行时包装为 对话客户端。
  *
  * <p>用于将已注册的 Agent 实例暴露为可被对话链路调用的 ChatClient，
- * 注册到 {@link com.chua.starter.ai.support.registry.ChatClientRegistry} 后
+ * 注册到 {@link com.chua.starter.ai.capability.registry.ChatClientRegistry} 后
  * 即可在模型管理页中选择使用。</p>
  *
  * @since 4.0.0.42

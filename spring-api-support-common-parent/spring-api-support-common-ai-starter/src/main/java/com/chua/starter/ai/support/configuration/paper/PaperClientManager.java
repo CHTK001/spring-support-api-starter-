@@ -16,7 +16,7 @@ import com.chua.starter.ai.support.configuration.client.ModelIds;
 import com.chua.starter.ai.support.configuration.layout.LayoutClientManager;
 import com.chua.starter.ai.support.configuration.ocr.OcrClientManager;
 import com.chua.starter.ai.support.configuration.ocr.OcrSettingsChangedEvent;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;

@@ -1,21 +1,21 @@
 # spring-api-support-common-server-starter · 架构与使用流程
 
-> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 498 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
+> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 443 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 
 ## 1. 分层与文件分布
 
 ```mermaid
 graph TD
-  L_Controller["Controller · 41"]
-  L_Service["Service · 47"]
-  L_ServiceImpl["ServiceImpl · 31"]
-  L_Mapper["Mapper · 26"]
-  L_Entity["Entity · 26"]
-  L_VO["VO · 36"]
+  L_Controller["Controller · 36"]
+  L_Service["Service · 42"]
+  L_ServiceImpl["ServiceImpl · 28"]
+  L_Mapper["Mapper · 24"]
+  L_Entity["Entity · 24"]
+  L_VO["VO · 35"]
   L_DTO["DTO · 1"]
-  L_Configuration["Configuration · 7"]
-  L_AutoConfiguration["AutoConfiguration · 5"]
-  L_Filter["Filter · 2"]
+  L_Configuration["Configuration · 6"]
+  L_AutoConfiguration["AutoConfiguration · 4"]
+  L_Filter["Filter · 1"]
   L_Job["Job · 2"]
   L_Provider["Provider · 54"]
   L_Client["Client · 2"]
@@ -35,16 +35,16 @@ graph TD
 
 | 层 | 文件数 |
 | --- | --- |
-| Controller | 41 |
-| Service | 47 |
-| ServiceImpl | 31 |
-| Mapper | 26 |
-| Entity | 26 |
-| VO | 36 |
+| Controller | 36 |
+| Service | 42 |
+| ServiceImpl | 28 |
+| Mapper | 24 |
+| Entity | 24 |
+| VO | 35 |
 | DTO | 1 |
-| Configuration | 7 |
-| AutoConfiguration | 5 |
-| Filter | 2 |
+| Configuration | 6 |
+| AutoConfiguration | 4 |
+| Filter | 1 |
 | Job | 2 |
 | Provider | 54 |
 | Client | 2 |
@@ -53,8 +53,7 @@ graph TD
 
 ```mermaid
 graph LR
-  P_com_chua_starter_server_support["com.chua.starter.server.support · 491"]
-  P_com_chua_starter_server_mcp["com.chua.starter.server.mcp · 5"]
+  P_com_chua_starter_server_support["com.chua.starter.server.support · 441"]
   P_com_chua_starter_serverjob["com.chua.starter.serverjob · 2"]
 ```
 
@@ -78,8 +77,6 @@ graph LR
 | HostHistoryController | `/` | 1 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/HostHistoryController.java |
 | HostNetworkController | `/` | 4 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/HostNetworkController.java |
 | HostProfileController | `/` | 26 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/HostProfileController.java |
-| MailboxConnectionController | `/ms/server/identity` | 3 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/MailboxConnectionController.java |
-| MailboxController | `/` | 2 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/MailboxController.java |
 | MaintenancePlanController | `/ms/server/maintenance-plan` | 4 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/MaintenancePlanController.java |
 | MonitorServerController | `/v1/gen/server` | 7 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/MonitorServerController.java |
 | ProxyController | `/` | 10 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ProxyController.java |
@@ -92,11 +89,8 @@ graph LR
 | ServerCredentialController | `/` | 9 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ServerCredentialController.java |
 | ServerDiscoveryController | `/ms/monitor/discovery` | 3 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ServerDiscoveryController.java |
 | ServerGroupController | `/` | 5 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ServerGroupController.java |
-| ServerHostController | `/` | 21 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ServerHostController.java |
-| ServerManageController | `/ms/monitor/server` | 29 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ServerManageController.java |
-| ServerOperLogController | `/ms/monitor/server/oper-log` | 1 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ServerOperLogController.java |
+| ServerHostController | `/` | 20 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ServerHostController.java |
 | SftpController | `/` | 8 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/SftpController.java |
-| SipController | `/` | 5 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/SipController.java |
 | SystemManageController | `/ms/system` | 31 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/SystemManageController.java |
 | TerminalController | `/` | 11 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/TerminalController.java |
 | TerminalShareController | `/` | 6 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/TerminalShareController.java |
@@ -110,7 +104,6 @@ graph LR
 - `com.chua.starter.server.support.acme.config.AcmeAutoConfiguration`
 - `com.chua.starter.server.support.schedule.ReleaseScheduleAutoConfiguration`
 - `com.chua.starter.serverjob.ServerJobAutoConfiguration`
-- `com.chua.starter.server.mcp.support.config.ServerMcpAutoConfiguration`
 
 **SPI 索引**（`META-INF/extensions` / `services`）：
 

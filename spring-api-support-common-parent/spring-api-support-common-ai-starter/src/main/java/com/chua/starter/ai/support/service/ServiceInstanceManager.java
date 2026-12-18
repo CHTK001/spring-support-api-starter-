@@ -13,7 +13,7 @@ import com.chua.starter.ai.support.entity.SysAiServiceInstance;
 import com.chua.starter.ai.support.mapper.SysAiServiceAccessLogMapper;
 import com.chua.starter.ai.support.mapper.SysAiServiceInstanceMapper;
 import com.chua.starter.ai.support.model.AiChatRequest;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
 import com.chua.starter.ai.support.service.protocol.ClaudeMessagesFilter;
 import com.chua.starter.ai.support.service.protocol.GeminiProtocolFilter;

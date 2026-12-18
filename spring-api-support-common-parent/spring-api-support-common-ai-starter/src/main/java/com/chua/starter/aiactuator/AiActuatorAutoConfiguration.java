@@ -5,7 +5,7 @@ import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.core.AiConfiguration;
 import com.chua.starter.ai.support.configuration.properties.DefaultModelResolver;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;

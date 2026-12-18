@@ -4,8 +4,9 @@
 
 | 注解 | 次数 | 示例位置 |
 | --- | --- | --- |
-| `@Component` | 1 | `spring-api-support-payment-starter/src/main/java/com/chua/starter/payment/PaymentRpcExporter.java:29` |
-| `@ConditionalOnProperty` | 1 | `spring-api-support-payment-starter/src/main/java/com/chua/starter/payment/PaymentRpcExporter.java:31` |
+| `@Component` | 2 | `spring-api-support-payment-starter/src/main/java/com/chua/starter/payment/PaymentRpcExporter.java:24`<br>`spring-api-support-payment-starter/src/main/java/com/chua/starter/payment/rpc/RpcAuthGateway.java:44` |
+| `@Service` | 1 | `spring-api-support-payment-starter/src/main/java/com/chua/starter/payment/rpc/GuardedUserPaymentRpcServiceImpl.java:30` |
+| `@ConditionalOnProperty` | 1 | `spring-api-support-payment-starter/src/main/java/com/chua/starter/payment/PaymentRpcExporter.java:25` |
 
 ## 使用流程（按注解）
 

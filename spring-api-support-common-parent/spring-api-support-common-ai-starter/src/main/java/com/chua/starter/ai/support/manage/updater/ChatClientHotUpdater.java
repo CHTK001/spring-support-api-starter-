@@ -12,7 +12,7 @@ import com.chua.starter.ai.support.manage.event.SettingChangedEvent;
 import com.chua.starter.ai.support.mapper.SysAiGlobalSettingMapper;
 import com.chua.starter.ai.support.mapper.SysAiManufacturerKeyMapper;
 import com.chua.starter.ai.support.mapper.SysAiManufacturerMapper;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.util.ProviderRouteTargets;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

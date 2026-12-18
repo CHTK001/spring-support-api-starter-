@@ -1,6 +1,6 @@
 # spring-api-support-common-monitor-starter · 架构与使用流程
 
-> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 185 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
+> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 184 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 
 ## 1. 分层与文件分布
 
@@ -47,7 +47,7 @@ graph TD
 
 ```mermaid
 graph LR
-  P_com_chua_starter_monitor_support["com.chua.starter.monitor.support · 160"]
+  P_com_chua_starter_monitor_support["com.chua.starter.monitor.support · 159"]
   P_com_chua_starter_monitor_core["com.chua.starter.monitor.core · 13"]
   P_com_chua_starter_monitor_service["com.chua.starter.monitor.service · 4"]
   P_com_chua_starter_monitor_controller["com.chua.starter.monitor.controller · 2"]

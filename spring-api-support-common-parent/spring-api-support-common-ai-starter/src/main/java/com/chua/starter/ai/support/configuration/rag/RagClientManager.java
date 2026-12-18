@@ -38,7 +38,7 @@ import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
 import com.chua.starter.ai.support.channel.service.AccountChannelService;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.common.support.ai.chat.route.RouteTarget;
 import com.chua.starter.ai.support.chat.ModelClientResolver;

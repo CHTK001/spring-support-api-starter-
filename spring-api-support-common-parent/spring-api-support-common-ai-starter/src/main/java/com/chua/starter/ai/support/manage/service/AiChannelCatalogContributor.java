@@ -3,7 +3,7 @@ package com.chua.starter.ai.support.manage.service;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.view.AccountChannelCatalogContributor;
 import com.chua.starter.ai.support.chat.RouterGroupService;
-import com.chua.starter.ai.support.registry.ChatClientRegistry;
+import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
