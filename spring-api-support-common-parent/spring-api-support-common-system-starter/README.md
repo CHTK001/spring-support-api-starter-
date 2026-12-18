@@ -198,11 +198,13 @@ plugin:
 - `POST /v2/security/step-up/send`：向 SMS/EMAIL 下发验证码（TOTP 返回 `sent=false`）；业务场景按会话隔离（`stepup:<sessionSha>`），不会与登录二次认证的码混用。
 - `POST /v2/security/step-up`：请求体 `{method?, code}`，未传 `method` 时取用户偏好（`sys_user_second_factor_method`），偏好不可用按 TOTP → SMS → EMAIL 回落。
 
+验证码必须走模板（不再硬编码正文）：先在「模板管理 → 消息模板」建 SMS/EMAIL 模板（类型选「验证码」，正文含 `{{code}}` 与 `{{validity}}`），再在「参数配置」把 `verify-code-delivery.sms-template-code` / `verify-code-delivery.email-template-code` 填成模板编码；运行时按编码解析可用模板 ID，未配置时回落 `plugin.system.verify-code.delivery.sms-template-id` / `email-template-id`（yml，兼容旧部署）。两处都为空时，该渠道不宣称可用，step-up 会自动改用其它就绪方式。模板类型常量 `VERIFY_CODE` 定义在 account-starter 的 `com.chua.starter.account.template.TemplateTypes`。
+
 失败语义：缺少或无效令牌返回 **403** + `X-Step-Up-Required: 1`（不用 401，避免前端当成会话失效踢回登录页）；前端完成验证后带 `X-Step-Up-Token` 重放原请求。
 
 开关与部署：`plugin.security.step-up.enabled` **默认 `false`**（关闭时整体放行，注解保持惰性），需要时显式开启；`plugin.security.step-up.ttl-seconds` 默认 300。令牌签名密钥取 `plugin.security.step-up.secret`，**多实例必须显式配置同一个值**，留空时各节点启动随机生成、互不认对方的令牌。
 
-已标注端点：错误日志清理、用户删除/批删/重置密码、角色数据权限保存/删除、菜单删除、全局限流应用、账号黑白名单新增/更新/删除。注解清单与源码位置见 `docs/annotations.md`。
+已标注端点：错误日志清理、用户删除/批删/重置密码、角色数据权限保存/删除、菜单删除、限流规则增删改、全局限流应用、账号黑白名单新增/更新/删除。注解清单与源码位置见 `docs/annotations.md`。
 
 ## 7. 使用场景
 

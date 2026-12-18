@@ -2,7 +2,7 @@ package com.chua.starter.payment.rpc;
 
 import com.chua.common.support.user.UserOption;
 import com.chua.common.support.user.UserQuery;
-import com.chua.oauth.sso.support.user.UserResume;
+import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.rpc.support.json.RpcCallContext;
 import com.chua.starter.account.manage.security.AppKeyJwtPrincipal;
 import com.chua.starter.account.manage.security.AppKeyJwtService;
