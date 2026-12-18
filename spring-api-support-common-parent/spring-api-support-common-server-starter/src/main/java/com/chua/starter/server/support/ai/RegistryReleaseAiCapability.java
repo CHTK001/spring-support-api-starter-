@@ -1,7 +1,7 @@
 package com.chua.starter.server.support.ai;
 
 import com.chua.common.support.ai.chat.ChatClient;
-import com.chua.starter.common.support.ai.ChatClientCatalog;
+import com.chua.common.support.ai.chat.ChatClientCatalog;
 import org.springframework.beans.factory.ObjectProvider;
 
 import java.util.LinkedHashSet;

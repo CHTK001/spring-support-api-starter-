@@ -1,14 +1,15 @@
 package com.chua.starter.payment.rpc;
 
+import com.chua.common.support.reflection.ReflectUtils;
 import com.chua.starter.common.support.user.UserOption;
 import com.chua.starter.common.support.user.UserQuery;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.chua.rpc.support.json.RpcCallContext;
-import com.chua.starter.account.manage.security.AppKeyJwtService;
 import com.chua.starter.oauth.client.support.execute.AuthClientExecute;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayDeque;
@@ -68,7 +69,7 @@ public class RpcAuthGateway {
      */
     private static final int AUDIT_RING = 200;
 
-    private final ObjectProvider<AppKeyJwtService> appKeyJwtService;
+    private final ApplicationContext applicationContext;
     private final ObjectProvider<UserQuery> userQuery;
 
     /**

@@ -1,6 +1,6 @@
 package com.chua.starter.server.support.ai;
 
-import com.chua.starter.common.support.ai.ChatClientCatalog;
+import com.chua.common.support.ai.chat.ChatClientCatalog;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
