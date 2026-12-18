@@ -69,6 +69,11 @@ public class RpcAuthGateway {
      */
     private static final int AUDIT_RING = 200;
 
+    /**
+     * 账号模块的 AppKey JWT 服务（运行时可选：宿主装了账号模块才有）
+     */
+    private static final String APP_KEY_JWT_SERVICE = "com.chua.starter.account.manage.security.AppKeyJwtService";
+
     private final ApplicationContext applicationContext;
     private final ObjectProvider<UserQuery> userQuery;
 
@@ -218,8 +223,7 @@ public class RpcAuthGateway {
         }
         Object principal;
         try {
-            principal = ReflectUtils.invoke(service, "verify",
-                    new Class<?>[]{String.class, String.class}, token, remoteIp);
+            principal = ReflectUtils.invoke(service, "verify", token, remoteIp);
         } catch (RuntimeException error) {
             throw new RpcAuthException("AppKey 令牌无效或已过期：" + error.getMessage());
         }

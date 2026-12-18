@@ -225,13 +225,22 @@ public class OauthSecurityProperties {
          * 现在匹配器已改为剥离上下文路径后的锚定 Ant 匹配，因此这里只需书写<b>逻辑路径</b>。
          * 三方平台回调（{@code /oauth2/callback/**}、{@code /gitee/**}）由第三方以
          * 顶层跳转方式发起、无 Cookie 浏览器会话，不适用 double-submit，故豁免。</p>
+         *
+         * <p><b>任务分发机器端点</b>（{@code /v2/taskdistribution/task/**}）：它们没有 OAuth 用户身份，
+         * 由远端工作节点以 {@code X-Task-Token} 或本机回环调用，double-submit 只适用于浏览器 Cookie 场景，
+         * 因此豁免 CSRF；鉴权由 {@code TaskDistributionController} 的令牌/回环闸门负责。
+         * 注意：2026-12-18 起该前缀下只剩 submit / status / cancel / result 四个机器端点，
+         * 人机管理端点已下线，不要再新增面向浏览器的端点进这条豁免。</p>
          */
         private List<String> ignorePaths = new ArrayList<>(List.of(
                 "/actuator/**",
                 "/oauth2/callback/**",
                 "/oauth2/**/callback",
                 "/gitee/**",
-                "/health"
+                "/health",
+                "/v2/taskdistribution/task/submit",
+                "/v2/taskdistribution/task/result",
+                "/v2/taskdistribution/task/*/cancel"
         ));
     }
 
