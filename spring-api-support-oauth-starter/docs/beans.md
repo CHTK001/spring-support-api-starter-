@@ -9,5 +9,7 @@
 | `authServerServiceInfoContributor` | `com.chua.starter.common.support.serviceinfo.ServiceInfoContributor` | EnableAuthServerConfiguration | — | spring-api-support-oauth-starter/src/main/java/com/chua/starter/oauth/sso/support/configuration/EnableAuthServerConfiguration.java:159 |
 | `rateLimitManager` | `RateLimitManager` | OauthSecurityConfiguration | — | spring-api-support-oauth-starter/src/main/java/com/chua/starter/oauth/sso/support/configuration/OauthSecurityConfiguration.java:47 |
 | `oauthTraceFilterRegistration` | `FilterRegistrationBean<OAuthTraceFilter>` | OAuthTraceConfiguration | — | spring-api-support-oauth-starter/src/main/java/com/chua/starter/oauth/sso/support/configuration/OAuthTraceConfiguration.java:29 |
+| `customOpenAPI` | `OpenAPI` | OpenApiConfiguration | — | spring-api-support-oauth-starter/src/main/java/com/chua/starter/oauth/sso/support/configuration/OpenApiConfiguration.java:32 |
+| `ssoRedisTemplate` | `RedisTemplate<String, Object>` | SsoRedisConfiguration | — | spring-api-support-oauth-starter/src/main/java/com/chua/starter/oauth/sso/support/configuration/SsoRedisConfiguration.java:23 |
 
-共 **5** 个 `@Bean`。宿主可用 `ApplicationContext#getBeanNamesForType` 复核实际装配结果。
+共 **7** 个 `@Bean`。宿主可用 `ApplicationContext#getBeanNamesForType` 复核实际装配结果。

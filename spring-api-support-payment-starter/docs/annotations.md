@@ -4,7 +4,8 @@
 
 | 注解 | 次数 | 示例位置 |
 | --- | --- | --- |
-| （本模块未使用注解） | 0 | - |
+| `@Component` | 1 | `spring-api-support-payment-starter/src/main/java/com/chua/starter/payment/PaymentRpcExporter.java:29` |
+| `@ConditionalOnProperty` | 1 | `spring-api-support-payment-starter/src/main/java/com/chua/starter/payment/PaymentRpcExporter.java:31` |
 
 ## 使用流程（按注解）
 

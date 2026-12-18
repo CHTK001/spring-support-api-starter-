@@ -4,6 +4,13 @@
 
 | Bean 名称 | 返回类型 | 声明类 | 条件 | 位置 |
 | --- | --- | --- | --- | --- |
+| `defaultUserOpenIdResolver` | `UserOpenIdResolver` | PaymentAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/configuration/PaymentAutoConfiguration.java:54 |
+| `paymentServiceInfoContributor` | `ServiceInfoContributor` | PaymentAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/configuration/PaymentAutoConfiguration.java:67 |
+| `walletStore` | `WalletStore` | PaymentAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/configuration/PaymentAutoConfiguration.java:79 |
+| `walletMerchantGate` | `WalletMerchantGate` | PaymentAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/configuration/PaymentAutoConfiguration.java:95 |
+| `walletIdempotency` | `WalletIdempotency` | PaymentAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/configuration/PaymentAutoConfiguration.java:107 |
+| `walletLedger` | `WalletLedger` | PaymentAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/configuration/PaymentAutoConfiguration.java:119 |
 | `paymentOpsEndpoint` | `PaymentOpsEndpoint` | PaymentEndpointAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/configuration/PaymentEndpointAutoConfiguration.java:46 |
+| `paymentOauthWhitelistInitializer` | `SmartInitializingSingleton` | PaymentOauthWhitelistConfiguration | — | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/configuration/PaymentOauthWhitelistConfiguration.java:37 |
 
-共 **1** 个 `@Bean`。宿主可用 `ApplicationContext#getBeanNamesForType` 复核实际装配结果。
+共 **8** 个 `@Bean`。宿主可用 `ApplicationContext#getBeanNamesForType` 复核实际装配结果。
