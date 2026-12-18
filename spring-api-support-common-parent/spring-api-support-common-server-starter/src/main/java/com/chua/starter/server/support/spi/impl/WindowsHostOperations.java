@@ -466,12 +466,18 @@ public class WindowsHostOperations extends HostOperations {
                 enabled = "true".equalsIgnoreCase(flag.asText().trim());
             }
         }
+        com.fasterxml.jackson.databind.JsonNode missingFlag = node.get("fileMissing");
+        boolean fileMissing = missingFlag != null && !missingFlag.isNull()
+                && (missingFlag.isBoolean() ? missingFlag.asBoolean()
+                : "true".equalsIgnoreCase(missingFlag.asText().trim()));
         rows.add(new StartupItemVO(name,
                 startupText(node, "command"),
                 startupText(node, "source"),
                 enabled,
                 startupText(node, "scope"),
-                startupText(node, "location")));
+                startupText(node, "location"),
+                startupText(node, "publisher"),
+                fileMissing));
     }
 
     /**

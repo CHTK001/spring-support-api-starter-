@@ -26,7 +26,7 @@ public class PushConfigService {
     public static final long DEFAULT_INTERVAL_MS = 30000L;
     public static final long MIN_INTERVAL_MS = 3000L;
     public static final String SECTION_SUMMARY = "summary";
-    public static final List<String> SECTIONS = List.of("summary", "processes", "ports", "services", "disks", "network", "gpus", "sensors", "memory-modules", "disk-io", "batteries");
+    public static final List<String> SECTIONS = List.of("summary", "processes", "ports", "services", "disks", "network", "gpus", "sensors", "memory-modules", "disk-io", "batteries", "perf", "startup");
     public static final List<String> DETAIL_SECTIONS = SECTIONS.stream().filter(section -> !SECTION_SUMMARY.equals(section)).toList();
     private final MsServerPushConfigMapper mapper;
     private static final long CACHE_TTL_MS = 5000L;
@@ -120,6 +120,8 @@ public class PushConfigService {
             case "services" -> "服务";
             case "disks" -> "磁盘";
             case "network" -> "网络";
+            case "perf" -> "性能";
+            case "startup" -> "启动项";
             default -> section;
         };
     }

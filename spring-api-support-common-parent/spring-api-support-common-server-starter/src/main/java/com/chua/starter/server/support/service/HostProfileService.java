@@ -11,9 +11,11 @@ import com.chua.starter.server.support.model.HostResourceSummaryVO;
 import com.chua.starter.server.support.model.MountRowVO;
 import com.chua.starter.server.support.model.NetProcessRowVO;
 import com.chua.starter.server.support.model.NetworkInterfaceRowVO;
+import com.chua.starter.server.support.model.PerfSnapshotVO;
 import com.chua.starter.server.support.model.ProcessRowVO;
 import com.chua.starter.server.support.model.SectionPage;
 import com.chua.starter.server.support.model.ServiceRowVO;
+import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemConfigItemVO;
 
 import java.util.List;
@@ -81,6 +83,11 @@ public interface HostProfileService {
     String SECTION_DELETED_FILES = "deleted-files";
 
     /**
+     * 画像分区：启动项（登录 / 开机自动运行的程序）
+     */
+    String SECTION_STARTUP = "startup";
+
+    /**
      * 拉取概览 + 实时指标并回写主机台账。
      *
      * @param hostId  主机标识
@@ -97,6 +104,18 @@ public interface HostProfileService {
      * @return 表中保存的画像视图（从未采集过的字段为空）
      */
     ReturnResult<HostProfileVO> snapshot(Long hostId);
+
+    /**
+     * 本机性能扩展快照（性能页专用）：CPU 规格与内核时间、内存构成、物理磁盘计数器与介质信息、
+     * GPU 引擎利用率与显存、电池电压 / 满充容量 / 循环次数。
+     *
+     * <p>仅本机 Windows 通道（{@code LOCAL}）提供；其它通道返回失败并说明原因，
+     * 前端遇到失败保持「—」而不伪造。</p>
+     *
+     * @param hostId 主机标识
+     * @return 性能扩展快照；通道不支持或采集代理未就绪时失败
+     */
+    ReturnResult<PerfSnapshotVO> perf(Long hostId);
 
     /**
      * 底部状态条的资源摘要：句柄 / inode 使用率。
@@ -230,6 +249,18 @@ public interface HostProfileService {
      * @return 采集结果（含平台是否支持）
      */
     ReturnResult<DeletedFilesVO> deletedFiles(Long hostId);
+
+    /**
+     * 启动项分区：登录 / 开机自动运行的程序。
+     *
+     * <p>Windows 合并注册表 Run 键、启动文件夹与带登录 / 开机触发器的计划任务；
+     * POSIX 取已启用的 systemd 服务与 {@code /etc/init.d} 脚本。通道没有该能力时返回失败，
+     * 不返回空列表冒充「没有启动项」。</p>
+     *
+     * @param hostId 主机标识
+     * @return 启动项列表
+     */
+    ReturnResult<List<StartupItemVO>> startupItems(Long hostId);
 
     /**
      * 释放已删除文件占用的空间（截断描述符，不杀进程）。

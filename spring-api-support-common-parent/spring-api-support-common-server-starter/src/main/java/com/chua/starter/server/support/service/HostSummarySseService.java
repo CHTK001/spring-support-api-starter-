@@ -358,6 +358,8 @@ public class HostSummarySseService {
             case "memory-modules" -> profileService.memoryModules(hostId);
             case "disk-io" -> profileService.diskIo(hostId);
             case "batteries" -> profileService.batteries(hostId);
+            case "perf" -> profileService.perf(hostId);
+            case "startup" -> profileService.startupItems(hostId);
             default -> null;
         };
         return result == null || !result.isOk() ? null : result.getData();

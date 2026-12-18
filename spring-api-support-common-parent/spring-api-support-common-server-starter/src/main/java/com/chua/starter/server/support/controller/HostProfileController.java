@@ -155,7 +155,7 @@ public class HostProfileController {
      * @return 分区数据
      */
     @Operation(summary = "主机画像分区",
-            description = "监听端口/进程/服务/磁盘/网卡/环境变量/防火墙/挂载盘/系统配置/已删除文件，"
+            description = "监听端口/进程/服务/磁盘/网卡/环境变量/防火墙/挂载盘/系统配置/已删除文件/perf 性能扩展快照，"
                     + "进程与服务支持关键字检索")
     @GetMapping("/{hostId}/{section}")
     public ReturnResult<?> section(@PathVariable("hostId") Long hostId,
@@ -175,6 +175,7 @@ public class HostProfileController {
             case HostProfileService.SECTION_MOUNTS -> profileService.mounts(hostId);
             case HostProfileService.SECTION_SYSTEM_CONFIGS -> profileService.systemConfigs(hostId);
             case HostProfileService.SECTION_DELETED_FILES -> profileService.deletedFiles(hostId);
+            case HostProfileService.SECTION_STARTUP -> profileService.startupItems(hostId);
             default -> ReturnResult.error("不支持的画像分区: " + section);
         };
     }
@@ -320,7 +321,8 @@ public class HostProfileController {
         }
         // 名称以路径变量为准：请求体里的同名值可能被前端省略或篡改
         StartupItemVO item = new StartupItemVO(name, request.command(), request.source(),
-                request.enabled(), request.scope(), request.location());
+                request.enabled(), request.scope(), request.location(),
+                request.publisher(), request.fileMissing());
         HostActionVO result;
         try {
             result = provider.setStartupEnabled(host, item, request.enabled());

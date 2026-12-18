@@ -61,6 +61,11 @@ public class LocalOshiProvider implements SystemInfoProvider {
     private volatile LocalSystemInfoService resolvedService;
 
     /**
+     * 本机 Windows 性能扩展采集代理（延迟解析，可缺省：非 Windows 宿主不注册为可用）
+     */
+    private volatile com.chua.starter.server.support.perf.WindowsPerfAgent resolvedPerfAgent;
+
+    /**
      * 懒取本机系统信息采集服务。
      *
      * @return 采集服务
@@ -122,7 +127,60 @@ public class LocalOshiProvider implements SystemInfoProvider {
     @Override
     public HostInfoVO hostInfo(MsServerHost host) {
         // 按需画像刷新（点击刷新）：探测公网 IP；时间轮周期采集不探测
-        return localService().getHostInfo(true);
+        HostInfoVO info = localService().getHostInfo(true);
+        // 本机 Windows 性能计数器代理已在后台常驻刷新快照，这里只做内存合并（毫秒级）：
+        // 把 OSHI 不提供的「系统缓存」「GPU 占用」并入概览，供画像 metrics 与性能页直接复用
+        com.chua.starter.server.support.model.PerfSnapshotVO snap = perfSnapshot(false);
+        if (info != null && snap != null) {
+            if (snap.getMemory() != null && snap.getMemory().getCacheBytes() != null) {
+                info.setCachedBytes(snap.getMemory().getCacheBytes());
+            }
+            com.chua.starter.server.support.model.PerfSnapshotVO.Gpu gpu = snap.firstGpu();
+            if (gpu != null) {
+                if (gpu.getUsagePercent() != null) {
+                    info.setGpuPercent(gpu.getUsagePercent());
+                }
+                if ((info.getGpu() == null || info.getGpu().isBlank())
+                        && gpu.getName() != null && !gpu.getName().isBlank()) {
+                    info.setGpu(gpu.getName());
+                }
+            }
+        }
+        return info;
+    }
+
+    /**
+     * 取本机性能扩展采集代理（延迟解析 Spring Bean；未装配或非 Windows 返回 null）。
+     *
+     * @return 代理；不可用返回 null
+     */
+    private com.chua.starter.server.support.perf.WindowsPerfAgent perfAgent() {
+        com.chua.starter.server.support.perf.WindowsPerfAgent cached = resolvedPerfAgent;
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            com.chua.starter.server.support.perf.WindowsPerfAgent bean =
+                    SpringBeanUtils.getBean(com.chua.starter.server.support.perf.WindowsPerfAgent.class);
+            resolvedPerfAgent = bean;
+            return bean;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 取本机性能扩展快照。
+     *
+     * @param wait true 时允许等待首次冷启动（最多 4.5 秒）
+     * @return 快照；不可用返回 null
+     */
+    private com.chua.starter.server.support.model.PerfSnapshotVO perfSnapshot(boolean wait) {
+        com.chua.starter.server.support.perf.WindowsPerfAgent agent = perfAgent();
+        if (agent == null) {
+            return null;
+        }
+        return wait ? agent.snapshot(4500L) : agent.snapshot(0L);
     }
 
     @Override
@@ -374,8 +432,46 @@ public class LocalOshiProvider implements SystemInfoProvider {
 
     @Override
     public List<com.chua.starter.server.support.model.GpuRowVO> gpus(MsServerHost host) {
-        return listOrNull(host, "gpu.list", null,
-                com.chua.starter.server.support.util.SysInformerMapper::gpus);
+        // 原生库优先（枚举真实显示适配器与显存）；原生侧不稳定时（如远程会话下 EnumDisplayDevicesW
+        // 枚举不到适配器）回退到本机性能计数器代理里的 GPU 条目，保证性能页有真实读数
+        com.chua.starter.server.support.spi.SectionUnavailableException nativeError = null;
+        List<com.chua.starter.server.support.model.GpuRowVO> nativeRows = null;
+        try {
+            nativeRows = listOrNull(host, "gpu.list", null,
+                    com.chua.starter.server.support.util.SysInformerMapper::gpus);
+            if (nativeRows != null && !nativeRows.isEmpty()) {
+                return nativeRows;
+            }
+        } catch (com.chua.starter.server.support.spi.SectionUnavailableException e) {
+            nativeError = e;
+        }
+        List<com.chua.starter.server.support.model.GpuRowVO> fallback = gpusFromPerf();
+        if (fallback != null && !fallback.isEmpty()) {
+            return fallback;
+        }
+        if (nativeError != null) {
+            throw nativeError;
+        }
+        return nativeRows;
+    }
+
+    /**
+     * 用本机性能扩展快照里的 GPU 条目组装 GPU 列表（显存已用为字节，与原生库口径一致）。
+     *
+     * @return GPU 行；快照不可用或无 GPU 时返回 null
+     */
+    private List<com.chua.starter.server.support.model.GpuRowVO> gpusFromPerf() {
+        com.chua.starter.server.support.model.PerfSnapshotVO snap = perfSnapshot(false);
+        if (snap == null || snap.getGpus() == null || snap.getGpus().isEmpty()) {
+            return null;
+        }
+        List<com.chua.starter.server.support.model.GpuRowVO> rows = new ArrayList<>();
+        for (com.chua.starter.server.support.model.PerfSnapshotVO.Gpu g : snap.getGpus()) {
+            Long used = g.getMemoryUsed() != null && g.getMemoryUsed() > 0 ? g.getMemoryUsed() : null;
+            rows.add(new com.chua.starter.server.support.model.GpuRowVO(
+                    g.getVendor(), g.getName(), null, used, g.getUsagePercent(), null, null, g.getDriverVersion()));
+        }
+        return rows;
     }
 
     @Override

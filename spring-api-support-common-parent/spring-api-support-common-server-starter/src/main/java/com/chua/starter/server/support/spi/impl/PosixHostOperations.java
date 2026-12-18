@@ -1347,7 +1347,7 @@ public class PosixHostOperations extends HostOperations {
                 }
                 // systemctl enable 生成的启用符号链接落在该目录
                 rows.add(new StartupItemVO(unit, "", "systemd 服务", Boolean.TRUE, "system",
-                        "/etc/systemd/system"));
+                        "/etc/systemd/system", "", Boolean.FALSE));
             }
         }
         ShellSupport.ProbeResult initd = run("ls -1 /etc/init.d 2>/dev/null");
@@ -1358,7 +1358,7 @@ public class PosixHostOperations extends HostOperations {
                     continue;
                 }
                 rows.add(new StartupItemVO(script, "/etc/init.d/" + script, "init.d 脚本", null, "system",
-                        "/etc/init.d"));
+                        "/etc/init.d", "", Boolean.FALSE));
             }
         }
         return rows;

@@ -293,6 +293,17 @@ final class WindowsProfileScripts {
     static String startupItems() {
         return "$ProgressPreference='SilentlyContinue';"
                   + "$out=New-Object System.Collections.ArrayList;"
+                  // 取命令首个可执行文件的发布者（VersionInfo.CompanyName）与「文件是否存在」：
+                  // 只对绝对路径判定，相对命令（如 rundll32.exe）无法定位就不下结论。
+                  + "function __si($cmd){$q=[char]34;$s=[string]$cmd;$p='';"
+                  + "if($s -match ('^\\s*'+$q+'([^'+$q+']+)'+$q)){$p=$Matches[1]}"
+                  + "elseif($s -match ('^\\s*([^\\s'+$q+']+)')){$p=$Matches[1]};"
+                  + "$miss=$false;$pub='';"
+                  + "if($p -and ($p -match '^[A-Za-z]:\\\\' -or $p.StartsWith('\\\\'))){"
+                  + "if(Test-Path -LiteralPath $p -PathType Leaf -ErrorAction SilentlyContinue){"
+                  + "try{$pub=[string](Get-Item -LiteralPath $p -ErrorAction Stop).VersionInfo.CompanyName}catch{}}"
+                  + "else{$miss=$true}};"
+                  + "return @{publisher=$pub;missing=$miss}};"
                   // 用户 / 系统 / 32 位视图的启用位审批表
                   + "$au=@{};try{$k=Get-Item -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -ErrorAction Stop;"
                   + "foreach($n in $k.GetValueNames()){$v=$k.GetValue($n);if($v -is [byte[]] -and $v.Length -gt 0){$au[$n]=((($v[0] -band 1) -eq 0))}}}catch{};"
@@ -311,23 +322,25 @@ final class WindowsProfileScripts {
                   + "@{p='HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run';s='注册表系统（32 位视图）';c='system';a=$am32});"
                   + "foreach($d in $defs){try{$k=Get-Item -LiteralPath $d.p -ErrorAction Stop;"
                   + "foreach($n in $k.GetValueNames()){$en=$null;if($d.a.ContainsKey($n)){$en=$d.a[$n]};"
-                  + "[void]$out.Add([pscustomobject]@{name=$n;command=[string]$k.GetValue($n);source=$d.s;enabled=$en;scope=$d.c;location=$d.p})}}catch{}};"
+                  + "$cm=[string]$k.GetValue($n);$si=__si $cm;"
+                  + "[void]$out.Add([pscustomobject]@{name=$n;command=$cm;source=$d.s;enabled=$en;scope=$d.c;location=$d.p;publisher=$si.publisher;fileMissing=$si.missing})}}catch{}};"
                   // 启动文件夹
                   + "$folders=@("
                   + "@{p=($env:APPDATA+'\\Microsoft\\Windows\\Start Menu\\Programs\\Startup');c='user';a=$afu},"
                   + "@{p=($env:ProgramData+'\\Microsoft\\Windows\\Start Menu\\Programs\\Startup');c='system';a=$afm});"
                   + "foreach($f in $folders){try{if(Test-Path -LiteralPath $f.p){"
                   + "Get-ChildItem -LiteralPath $f.p -File -ErrorAction SilentlyContinue|Where-Object{$_.Name -ne 'desktop.ini'}|ForEach-Object{"
-                  + "$en=$null;if($f.a.ContainsKey($_.FullName)){$en=$f.a[$_.FullName]};"
-                  + "[void]$out.Add([pscustomobject]@{name=$_.Name;command=$_.FullName;source='启动文件夹';enabled=$en;scope=$f.c;location=$f.p})}}}catch{}};"
+                  + "$en=$null;if($f.a.ContainsKey($_.FullName)){$en=$f.a[$_.FullName]};$si=__si $_.FullName;"
+                  + "[void]$out.Add([pscustomobject]@{name=$_.Name;command=$_.FullName;source='启动文件夹';enabled=$en;scope=$f.c;location=$f.p;publisher=$si.publisher;fileMissing=$si.missing})}}}catch{}};"
                   // 计划任务：只看带登录 / 开机触发器的项
                   + "try{Get-ScheduledTask -ErrorAction Stop|ForEach-Object{$t=$_;$hit=$false;"
                   + "foreach($tr in $t.Triggers){$cn=[string]$tr.CimClass.CimClassName;if($cn -match 'Logon|Boot'){$hit=$true}};"
                   + "if($hit){$exe=@();foreach($ac in $t.Actions){if($ac.Execute){$exe+=([string]$ac.Execute+' '+[string]$ac.Arguments)}};"
+                  + "$cmd=($exe -join ' ; ');$si=__si $cmd;"
                   + "$st=[string]$t.State;$en=$null;if($st){$en=($st -ne 'Disabled')};"
                   + "$uid=[string]$t.Principal.UserId;$sc='user';"
                   + "if($uid -match 'SYSTEM|S-1-5-18|LocalService|S-1-5-19|NetworkService|S-1-5-20'){$sc='system'};"
-                  + "[void]$out.Add([pscustomobject]@{name=[string]$t.TaskName;command=($exe -join ' ; ');source='计划任务';enabled=$en;scope=$sc;location=[string]$t.TaskPath})}}}catch{};"
+                  + "[void]$out.Add([pscustomobject]@{name=[string]$t.TaskName;command=$cmd;source='计划任务';enabled=$en;scope=$sc;location=[string]$t.TaskPath;publisher=$si.publisher;fileMissing=$si.missing})}}}catch{};"
                   + "ConvertTo-Json -InputObject @($out) -Depth 4";
     }
 

@@ -14,10 +14,12 @@ import com.chua.starter.server.support.model.InodeUsageVO;
 import com.chua.starter.server.support.model.MountRowVO;
 import com.chua.starter.server.support.model.NetProcessRowVO;
 import com.chua.starter.server.support.model.NetworkInterfaceRowVO;
+import com.chua.starter.server.support.model.PerfSnapshotVO;
 import com.chua.starter.server.support.model.ProcessRowVO;
 import com.chua.starter.server.support.model.ProcessSummaryVO;
 import com.chua.starter.server.support.model.SectionPage;
 import com.chua.starter.server.support.model.ServiceRowVO;
+import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemConfigItemVO;
 import com.chua.starter.server.support.service.AgentHttpClient;
 import com.chua.starter.server.support.service.HostHistoryService;
@@ -25,7 +27,9 @@ import com.chua.starter.server.support.service.HostProfileService;
 import com.chua.starter.server.support.spi.SectionUnavailableException;
 import com.chua.starter.server.support.spi.SystemInfoProvider;
 import com.chua.starter.server.support.spi.SystemInfoProviderRouter;
+import com.chua.starter.server.support.perf.WindowsPerfAgent;
 import com.chua.starter.server.support.spi.impl.AgentProvider;
+import com.chua.starter.server.support.spi.impl.LocalOshiProvider;
 import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.service.PushConfigService;
 import com.chua.starter.server.support.service.ServerHostService;
@@ -116,6 +120,11 @@ public class HostProfileServiceImpl implements HostProfileService {
     private final java.util.concurrent.atomic.AtomicLong historyLastPruneAt =
             new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
 
+    /**
+     * 本机 Windows 性能扩展采集代理（常驻 PowerShell 快照，接口只读内存最新值）
+     */
+    private final WindowsPerfAgent windowsPerfAgent;
+
     @Override
     public ReturnResult<HostProfileVO> refresh(Long hostId, boolean persist) {
         MsServerHost host = serverHostService.findById(hostId);
@@ -192,6 +201,30 @@ public class HostProfileServiceImpl implements HostProfileService {
                     inode.mount(),
                     LocalDateTime.now().toString());
         });
+    }
+
+    @Override
+    public ReturnResult<PerfSnapshotVO> perf(Long hostId) {
+        MsServerHost host = serverHostService.findById(hostId);
+        if (host == null) {
+            return ReturnResult.error("主机不存在: " + hostId);
+        }
+        SystemInfoProvider provider;
+        try {
+            provider = providerRouter.route(host);
+        } catch (Exception e) {
+            return ReturnResult.error("通道不可达: " + cut(e.getMessage()));
+        }
+        if (!(provider instanceof LocalOshiProvider)) {
+            return ReturnResult.error("性能扩展采集仅支持本机 Windows 通道（当前通道："
+                    + provider.getClass().getSimpleName() + "），该主机保持已有字段与「—」");
+        }
+        // 常驻代理每约 2.5 秒刷新一次快照；冷启动（脚本首次收集静态规格）约 4–6 秒，允许短暂等待
+        PerfSnapshotVO snap = windowsPerfAgent.snapshot(4500L);
+        if (snap == null) {
+            return ReturnResult.error(windowsPerfAgent.unavailableReason());
+        }
+        return ReturnResult.ok(snap);
     }
 
     /**
@@ -444,6 +477,12 @@ public class HostProfileServiceImpl implements HostProfileService {
     @Override
     public ReturnResult<String> releaseDeletedFile(Long hostId, long pid, int fd) {
         return act(hostId, (provider, host) -> provider.releaseDeletedFile(host, pid, fd));
+    }
+
+    @Override
+    public ReturnResult<List<StartupItemVO>> startupItems(Long hostId) {
+        // 通道不支持时 startupItems 返回 null：用 collectDeep 才能把「不支持」与「确实没有启动项」分开
+        return collectDeep(hostId, "启动项", (provider, host) -> provider.startupItems(host));
     }
 
     /**
