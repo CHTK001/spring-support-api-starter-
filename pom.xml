@@ -643,6 +643,13 @@
                 <version>${utils.version}</version>
             </dependency>
 
+            <!-- JSON-RPC 传输实现（支付 RPC 鉴权要读请求头/来源地址，部署壳以 provided 引用） -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-rpc-json-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
             <!-- IP 归属地解析默认实现（plugin.ip.ip-type=ip2region），
                  由 common-service-starter 声明；备选实现 geoip2 由部署壳按需声明，版本在此托管 -->
             <dependency>
