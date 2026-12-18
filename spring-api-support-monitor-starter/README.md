@@ -198,3 +198,22 @@ Maven 坐标：
 | `system.metric.enable` | `@ConditionalOnProperty`（`SystemMetricAutoConfiguration`，`havingValue="true"` + `matchIfMissing=true` 语义，缺省 true） | 开启（`/api/apm/**` 装配） |
 | `monitor.acme.enabled` | `@ConditionalOnProperty(prefix="monitor.acme", name="enabled", havingValue="true", matchIfMissing=true)`（server 的 `AcmeAutoConfiguration` 类级） | 开启（ACME 组件、Mapper 与续签 Job 装配） |
 
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["monitor"]
+  UP0["colabbook"] --> CUR
+  UP1["device"] --> CUR
+  UP2["monitor"] --> CUR
+  UP3["software"] --> CUR
+  UP4["system"] --> CUR
+  UP5["oauth"] --> CUR
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-colabbook-starter`、`spring-api-support-common-device-starter`、`spring-api-support-common-monitor-starter`、`spring-api-support-common-software-starter`、`spring-api-support-common-system-starter`、`spring-api-support-oauth-starter`
+- **下游（依赖本模块）**：无
+- **外部基础 starter（编译期）**：`spring-support-collect-starter`、`spring-support-control-starter`、`spring-support-datalake-starter`、`spring-support-docker-starter`、`spring-support-logger-opentelemetry-starter`、`spring-support-logger-skywalking-starter`、`spring-support-lowcode-starter`、`spring-support-socket-io-starter`、`spring-support-swagger-starter`、`spring-support-tshark-starter`、`spring-support-tunnel-starter`、`utils-support-datalake-sink-modbus-starter`、`utils-support-mysql-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

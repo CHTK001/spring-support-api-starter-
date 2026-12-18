@@ -371,3 +371,18 @@ public class DeviceHostApplication {
 |---|---|---|
 | （无总开关） | `AutoConfiguration.imports` 登记自动配置，类级无 `@ConditionalOnProperty` | 随宿主装配生效 |
 | `plugin.device.timeseries.engine` | 取值选择（非布尔）：`redis`/内存等后端；`engine=redis` 但缺 `spring-data-redis` 时反射降级为不可用引擎 | 按模块缺省后端；不可用时不阻断启动 |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["device"]
+  CUR --> DOWN0["monitor"]
+```
+
+- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **下游（依赖本模块）**：`spring-api-support-monitor-starter`
+- **外部基础 starter（编译期）**：`spring-support-mybatis-starter`、`spring-support-socket-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

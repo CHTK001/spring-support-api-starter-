@@ -401,3 +401,18 @@ Spring 层扩展：自定义 `ReleaseAiCapability` Bean 替换默认实现（带
 | `plugin.monitor.local-asset.enabled` | `@ConditionalOnProperty(prefix="plugin.monitor.local-asset", name="enabled", havingValue="true", matchIfMissing=true)`（`LocalHostAssetRegistrar`） | 开启（不配置即登记本机资产） |
 | `monitor.acme.enabled` | `@ConditionalOnProperty(prefix="monitor.acme", name="enabled", havingValue="true", matchIfMissing=true)`（`AcmeAutoConfiguration` 与 `AcmeCertificateRenewJob` 两处） | 开启（ACME 组件与续签任务装配） |
 | `plugin.mcp.enabled` | `@ConditionalOnProperty(prefix="plugin.mcp", name="enabled", havingValue="true", matchIfMissing=true)`（`ServerMcpAutoConfiguration`，与 parent MCP 同口径；仍需 Servlet Web） | 开启（贡献资产工具）；显式 false 才关闭 |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["server"]
+  CUR --> DOWN0["monitor"]
+```
+
+- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **下游（依赖本模块）**：`spring-api-support-common-monitor-starter`
+- **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-discovery-starter`、`spring-support-filesystem-starter`、`spring-support-job-starter`、`spring-support-mcp-starter`、`spring-support-socket-io-starter`、`spring-support-socket-sse-starter`、`spring-support-socket-starter`、`spring-support-socket-websocket-starter`、`utils-support-acme-starter`、`utils-support-datasearch-starter`、`utils-support-email-starter`、`utils-support-git-starter`、`utils-support-guacamole-starter`、`utils-support-maven-starter`、`utils-support-ssh-starter`、`utils-support-winrm-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

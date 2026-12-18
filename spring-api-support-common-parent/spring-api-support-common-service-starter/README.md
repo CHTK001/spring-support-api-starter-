@@ -259,3 +259,22 @@ plugin:
 | 开关 | 装配条件 | 不配置时 |
 |---|---|---|
 | `plugin.optional.enable` | `@ConditionalOnProperty(prefix="plugin.optional", name="enable", havingValue="false", matchIfMissing=true)`（`SpiOptionController` 类级，反向门控） | 开启（未配置此键即装配 SPI 选项端点；显式 `enable=true` 反而关闭） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["service"]
+  UP0["configuration"] --> CUR
+  UP1["entity"] --> CUR
+  CUR --> DOWN0["system"]
+  CUR --> DOWN1["oauth"]
+  CUR --> DOWN2["system"]
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-configuration-starter`、`spring-api-support-common-entity-starter`
+- **下游（依赖本模块）**：`spring-api-support-common-system-starter`、`spring-api-support-oauth-starter`、`spring-api-support-system-starter`
+- **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-datasearch-starter`、`spring-support-oauth-starter`、`spring-support-oauth-third-starter`、`spring-support-redis-starter`、`spring-support-socket-starter`、`utils-support-ip2region-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

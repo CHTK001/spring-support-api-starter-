@@ -435,3 +435,21 @@ plugin:
 |---|---|---|
 | （无总开关） | `EduAiAutoConfiguration` 经 `AutoConfiguration.imports` 无条件登记 + 模块内 Mapper/组件扫描（见 §9） | 随宿主装配生效 |
 | `plugin.eduai.marking.async` | 字段项（非装配门控），`true` 时阅卷走异步任务 + SSE 进度 | `true`（按 yml 缺省） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["eduai"]
+  UP0["account"] --> CUR
+  UP1["ai"] --> CUR
+  UP2["message"] --> CUR
+  CUR --> DOWN0["eduai"]
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-account-starter`、`spring-api-support-common-ai-starter`、`spring-api-support-common-message-starter`
+- **下游（依赖本模块）**：`spring-api-support-eduai-starter`
+- **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-datasource-starter`、`spring-support-dispatcher-starter`、`spring-support-mybatis-starter`、`spring-support-oauth-starter`、`spring-support-redis-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

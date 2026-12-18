@@ -203,3 +203,19 @@ Maven 坐标（父 POM：`com.chua:spring-support-api-parent:4.0.0.51`）：
 |---|---|---|
 | （无总开关） | 组件扫描无条件装配（无 `@ConditionalOnProperty`、无自动配置 imports） | 随应用启动生效；`geo.proxy.enabled` 字段缺省 false、开启才走代理下载 |
 
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["geo-starter"]
+  EXT0["spring-support-common-starter"] --> CUR
+  EXT1["spring-support-swagger-starter"] --> CUR
+  EXT2["utils-support-image-starter"] --> CUR
+```
+
+- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块（本宿主只装配外部基础 starter 与自身业务）。
+- **下游（依赖本模块）**：无。
+- **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-swagger-starter`、`utils-support-image-starter`
+- 说明：本图由 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节。
+<!-- api-deps-graph:end -->

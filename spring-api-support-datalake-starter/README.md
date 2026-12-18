@@ -104,3 +104,25 @@ java -jar spring-api-support-datalake-starter-4.0.0.51.jar \
 | 本模块无 SPI 提供与消费 | - | - | 未实测 |
 
 模块级上下文见 [docs/MODULE.md](docs/MODULE.md)。
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["datalake-starter"]
+  EXT0["spring-support-common-starter"] --> CUR
+  EXT1["spring-support-datalake-starter"] --> CUR
+  EXT2["spring-support-datasource-starter"] --> CUR
+  EXT3["spring-support-socket-sse-starter"] --> CUR
+  EXT4["utils-support-datalake-sink-modbus-starter"] --> CUR
+  EXT5["utils-support-kcp-starter"] --> CUR
+  EXT6["utils-support-mqtt-starter"] --> CUR
+  EXT7["utils-support-mysql-starter"] --> CUR
+```
+
+- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块（本宿主只装配外部基础 starter 与自身业务）。
+- **下游（依赖本模块）**：无。
+- **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-datalake-starter`、`spring-support-datasource-starter`、`spring-support-socket-sse-starter`、`utils-support-datalake-sink-modbus-starter`、`utils-support-kcp-starter`、`utils-support-mqtt-starter`、`utils-support-mysql-starter`
+- 说明：本图由 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节。
+<!-- api-deps-graph:end -->

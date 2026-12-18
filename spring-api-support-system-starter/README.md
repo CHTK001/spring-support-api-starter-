@@ -182,3 +182,24 @@ flowchart TD
 |---|---|---|
 | `plugin.system.server.enable` | `@ConditionalOnProperty(prefix="plugin.system.server", name="enable", havingValue="true", matchIfMissing=true)`（`SystemApplication` 类级总开关；`SystemProperties.enable` 字段缺省 true） | 开启（不配置即装配平台端宿主） |
 | `plugin.job.manage.enable` | `@ConditionalOnProperty(prefix="plugin.job", name="manage.enable", havingValue="true")`（job 治理 Bean 级，无 matchIfMissing + Servlet Web 双条件；本宿主 yml 已置 true） | 关闭（无 `/v2/job/**` 治理端点） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["system"]
+  UP0["attendance"] --> CUR
+  UP1["message"] --> CUR
+  UP2["service"] --> CUR
+  UP3["signin"] --> CUR
+  UP4["system"] --> CUR
+  UP5["tenant"] --> CUR
+  UP6["oauth"] --> CUR
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-attendance-starter`、`spring-api-support-common-message-starter`、`spring-api-support-common-service-starter`、`spring-api-support-common-signin-starter`、`spring-api-support-common-system-starter`、`spring-api-support-common-tenant-starter`、`spring-api-support-oauth-starter`
+- **下游（依赖本模块）**：无
+- **外部基础 starter（编译期）**：`spring-support-filesystem-starter`、`spring-support-job-starter`、`spring-support-socket-io-starter`、`spring-support-swagger-starter`、`utils-support-geoip2-starter`、`utils-support-resource-geolite2`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

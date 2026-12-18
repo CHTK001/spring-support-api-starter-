@@ -257,3 +257,22 @@ Profile 差异：`dev`（MySQL/Redis 本机，四协议全开）、`local`（MyS
 | `plugin.oauth.server.tokenManagement` | `@ConditionalOnProperty(prefix="plugin.oauth.server", name={"tokenManagement","token-management"}, havingValue="redis", matchIfMissing=true)`（`EnableRedisTokenManagerConfiguration`，取值开关非布尔） | `redis`（缺省启用 Redis 令牌管理；仍需 Redis 可用，见 FAQ 3） |
 | `plugin.oauth.server.jwt.jwks-enabled` | `@ConditionalOnProperty(name="plugin.oauth.server.jwt.jwks-enabled", havingValue="true")`（`JwksController` Bean 级，无 matchIfMissing） | 关闭（不暴露 JWKS 端点） |
 | `plugin.auth.server.trace.enabled` | `@ConditionalOnProperty(name="plugin.auth.server.trace.enabled", havingValue="true", matchIfMissing=true)`（`OAuthTraceConfiguration` 链路日志配置） | 开启 |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["oauth"]
+  UP0["account"] --> CUR
+  UP1["service"] --> CUR
+  UP2["system"] --> CUR
+  CUR --> DOWN0["monitor"]
+  CUR --> DOWN1["system"]
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-account-starter`、`spring-api-support-common-service-starter`、`spring-api-support-common-system-starter`
+- **下游（依赖本模块）**：`spring-api-support-monitor-starter`、`spring-api-support-system-starter`
+- **外部基础 starter（编译期）**：`spring-support-datasource-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`、`utils-support-kcp-starter`、`utils-support-mysql-starter`、`utils-support-network-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

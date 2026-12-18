@@ -235,3 +235,29 @@ plugin:
 | `plugin.user-agreement.enable` | `@ConditionalOnProperty(prefix="plugin.user-agreement", name="enable", havingValue="true", matchIfMissing=true)`（`UserAgreementSettingInitializer` 类级） | 开启（未配置此键视为真，种子初始化装配） |
 | `plugin.system.feedback.menu.enabled` | `@ConditionalOnProperty(prefix="plugin.system.feedback.menu", name="enabled", havingValue="true", matchIfMissing=true)`（`FeedbackMenuInitializer` 类级） | 开启 |
 | `plugin.edu-auth.datasource.url` | `@ConditionalOnProperty(prefix="plugin.edu-auth", name="datasource.url", matchIfMissing=false)`（`EduAuthDataSourceConfiguration` + `StudentLoginService` 两处，键存在才装配，空值也算存在） | 关闭（未配 url 时不建学生库数据源、不装学生登录服务） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["system"]
+  UP0["account"] --> CUR
+  UP1["configuration"] --> CUR
+  UP2["entity"] --> CUR
+  UP3["message"] --> CUR
+  UP4["service"] --> CUR
+  CUR --> DOWN0["tenant"]
+  CUR --> DOWN1["eduai"]
+  CUR --> DOWN2["monitor"]
+  CUR --> DOWN3["oauth"]
+  CUR --> DOWN4["payment"]
+  CUR --> DOWN5["system"]
+  CUR --> DOWN6["tenanted"]
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-account-starter`、`spring-api-support-common-configuration-starter`、`spring-api-support-common-entity-starter`、`spring-api-support-common-message-starter`、`spring-api-support-common-service-starter`
+- **下游（依赖本模块）**：`spring-api-support-common-tenant-starter`、`spring-api-support-eduai-starter`、`spring-api-support-monitor-starter`、`spring-api-support-oauth-starter`、`spring-api-support-payment-starter`、`spring-api-support-system-starter`、`spring-api-support-tenanted-starter`
+- **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-email-starter`、`spring-support-mybatis-starter`、`spring-support-oauth-starter`、`spring-support-oauth-third-starter`、`spring-support-redis-starter`、`spring-support-socket-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

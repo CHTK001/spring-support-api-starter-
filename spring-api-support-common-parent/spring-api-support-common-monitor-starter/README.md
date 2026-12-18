@@ -421,3 +421,20 @@ Nginx 与 CSV loader 的实现、注册资源均归 datapool；monitor 不保存
 | `plugin.socket.enable` | `@ConditionalOnProperty(prefix="plugin.socket", name="enable", havingValue="true")`（`MonitorSseCompatibilityConfiguration`，无 matchIfMissing） | 关闭（不补 SSE 会话模板） |
 | `plugin.oauth.require-auth` | `@ConditionalOnProperty(prefix="plugin.oauth", name="require-auth", havingValue="true")`（`ProductionAuthGuard`，无 matchIfMissing） | 关闭（不装生产鉴权守卫） |
 | `plugin.monitor.agent.tcp-port` | 字段项（缺省 `19390`），非装配门控 | `19390` |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["monitor"]
+  UP0["ai"] --> CUR
+  UP1["server"] --> CUR
+  CUR --> DOWN0["monitor"]
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-ai-starter`、`spring-api-support-common-server-starter`
+- **下游（依赖本模块）**：`spring-api-support-monitor-starter`
+- **外部基础 starter（编译期）**：`spring-support-cache-starter`、`spring-support-common-starter`、`spring-support-datapool-starter`、`spring-support-dispatcher-starter`、`spring-support-mybatis-starter`、`spring-support-sync-starter`、`utils-support-metrics-starter`、`utils-support-prometheus-starter`、`utils-support-ssh-starter`、`utils-support-tshark-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

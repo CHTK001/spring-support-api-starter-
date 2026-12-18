@@ -48,3 +48,18 @@
 | 本模块无 SPI 提供与消费 | - | - | 不支持 |
 
 模块级上下文见 [docs/MODULE.md](docs/MODULE.md)。
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["colabbook"]
+  CUR --> DOWN0["monitor"]
+```
+
+- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **下游（依赖本模块）**：`spring-api-support-monitor-starter`
+- **外部基础 starter（编译期）**：无
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

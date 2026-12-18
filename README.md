@@ -38,21 +38,27 @@ graph TB
         TENANTED["tenanted-starter<br/>租户端"]
         CSCHED["scheduler-starter<br/>采集调度载体"]
         GEO["geo-starter<br/>地理空间数据服务 :18171"]
+        DLAKE["datalake-starter<br/>数据湖 :18196"]
+        EDUAPP["eduai-starter<br/>教育 AI 工作台 :19095"]
+        PAYAPP["payment-starter<br/>支付宿主 :19127"]
     end
 
     subgraph CORE["核心层 · spring-api-support-common-parent"]
         CSYS["common-system-starter<br/>用户/角色/菜单/登录"]
+        CACC["common-account-starter<br/>登录账号 / AK-SK / AppKey"]
         CSVC["common-service-starter<br/>字典/文件/消息/设置"]
         CTEN["common-tenant-starter<br/>多租户"]
         CSIG["common-signin-starter<br/>签到"]
+        CATT["common-attendance-starter<br/>打卡考勤"]
         CEDU["common-eduai-starter<br/>教育 AI"]
         CDEV["common-device-starter<br/>设备接入"]
         CMSG["common-message-starter<br/>消息业务 / 模板 / 站内"]
         CPAY["common-payment-starter<br/>支付业务"]
         CMON["common-monitor-starter<br/>指标 / 告警 / 采集"]
-        CACC["common-account-starter<br/>账号 / 渠道 / 凭据"]
         CSRV["common-server-starter<br/>服务器资产 / 运维 / 发布 / MCP 工具"]
         CAI["common-ai-starter<br/>对话 / Agent / 模型网关"]
+        CSW["common-software-starter<br/>软件资源维护"]
+        CCOL["common-colabbook-starter<br/>ColabBook 门户"]
     end
 
     subgraph BASE["基础层"]
@@ -166,24 +172,83 @@ spring-support-api-starter/                            # 反应堆根（spring-s
 
 分层依赖方向见上方架构图：应用层 → 核心层 → 基础层，三层均按需依赖 parent 反应堆 starter（mybatis / redis / socket / socket-io / job / datasource / filesystem / swagger / oauth / mcp 等）。common-ai 随 account 同层迁入本仓，parent 不反向依赖 API 业务。
 
-已核实的关键依赖（以各模块 `pom.xml` 为准）：
+已核实的关键依赖（以各模块 `pom.xml` 为准，详见上方两张图与各模块 README 的「依赖关系」节）：
 
-- `oauth-starter` → `common-system-starter`、`common-service-starter`
-- `system-starter` → `common-system-starter`、`common-service-starter`、`common-tenant-starter`、`spring-support-job-starter`、`spring-support-filesystem-starter`、`spring-support-datasource-starter`、`spring-support-redis-starter`、`spring-support-socket-io-starter`
-- `tenanted-starter` → `common-system-starter`、`common-tenant-starter`
-- `scheduler-starter` → `spring-support-collect-starter`、`spring-support-job-starter`、`spring-support-datalake-starter`；采集、排期与告警由 collect 模块自带，job 提供调度治理入口
-- `geo-starter` → `spring-support-common-starter`、`spring-support-swagger-starter`
-- `common-system-starter` → `spring-api-support-common-account-starter`（凭据与信箱）、`spring-api-support-common-message-starter`（消息业务）、`spring-support-oauth-starter`、`spring-support-redis-starter`、`spring-support-mybatis-starter`、`spring-support-oauth-third-starter`（三方登录业务，宿主实现 `SsoLoginBridge`）
-- `common-eduai-starter` → `spring-api-support-common-ai-starter`、`spring-api-support-common-account-starter`、`spring-support-collect-starter`、`spring-support-datalake-starter`
+- `oauth-starter`（API 仓部署壳）→ `common-system-starter`、`common-account-starter`、`common-service-starter`、`spring-support-oauth-starter`、`spring-support-mybatis-starter`
+- `system-starter` → `common-system-starter`、`common-service-starter`、`common-tenant-starter`、`common-signin-starter`、`common-attendance-starter`、`common-message-starter`、`spring-support-job-starter`、`spring-support-filesystem-starter`、`spring-support-socket-io-starter`、`spring-support-oauth-starter`、`spring-support-geoip2-starter`
+- `tenanted-starter` → `common-system-starter`、`common-tenant-starter`、`spring-support-socket-io-starter`
+- `monitor-starter` → `common-monitor-starter`、`common-system-starter`、`common-device-starter`、`common-software-starter`、`common-colabbook-starter`、`spring-support-oauth-starter`、`spring-support-collect-starter`、`spring-support-datalake-starter`
+- `scheduler-starter` → `spring-support-collect-starter`、`spring-support-job-starter`、`spring-support-datalake-starter`、`spring-support-osgi-starter`；采集、排期与告警由 collect 模块自带，job 只提供调度治理入口
+- `geo-starter` → `spring-support-common-starter`、`spring-support-swagger-starter`、`utils-support-image-starter`
+- `payment-starter` → `common-payment-starter`、`common-system-starter`、`spring-support-oauth-starter`、`spring-support-job-starter`、`spring-support-rpc-starter`；`common-payment-starter` 自身只依赖 `spring-support-common-starter`（契约）、mybatis、redis、socket-sse、job 与 `utils-support-pay-*` 渠道实现，**不依赖 datasource 或 system**
+- `common-system-starter` → `common-account-starter`（登录账号）、`common-message-starter`、`common-service-starter`、`common-entity-starter`、`common-configuration-starter`、`spring-support-oauth-starter`、`spring-support-oauth-third-starter`（三方登录，宿主实现 `SsoLoginBridge`）、redis / mybatis / socket / email
+- `common-account-starter` → `spring-support-common-starter`、mybatis-starter、socket-starter、email-starter、datasearch-starter（**零内向上游**，system / message / ai / eduai 反过来依赖它）
+- `common-eduai-starter` → `common-ai-starter`、`common-account-starter`、`common-message-starter`、collect / datalake / osgi / mybatis
 - `common-device-starter` → `spring-support-common-starter`、`spring-support-mybatis-starter`、`spring-support-socket-starter`
-- `common-message-starter` → `spring-api-support-common-account-starter`（`MailboxService` 凭据）、`spring-support-socket-starter`、`spring-support-dispatcher-starter`；模板、发送编排、站内消息与日志全部在本模块，system 只提供 `UserQuery` 用户/角色数据
-- `common-payment-starter` → `spring-support-common-starter`、`spring-support-mybatis-starter`、`spring-support-datasource-starter`
+- `common-message-starter` → `common-account-starter`（`MailboxService` 凭据）、`common-entity-starter`、socket-starter、dispatcher-starter、email-starter；模板、发送编排、站内消息与日志全部在本模块，system 只提供 `UserQuery` 用户/角色数据
+- `common-ai-starter` → `common-account-starter`（渠道能力经契约消费）、cache / mybatis / filesystem / oauth / datasearch 与一组 `utils-support-deeplearning-*` / provider 客户端；AI 诊断端点内置于本模块
+- `common-monitor-starter` → `common-server-starter`、`common-ai-starter`、`spring-support-datapool-starter`、`spring-support-sync-starter`、prometheus / metrics / tshark / ssh 等
+- `common-server-starter` → `spring-support-job-starter`、`spring-support-mcp-starter`、`spring-support-discovery-starter`、socket / filesystem / acme / ssh / winrm / guacamole / git / maven 等；MCP 工具适配（`com.chua.starter.server.mcp.*`）在本模块，通用传输由 parent 的 `spring-support-mcp-starter` 提供
+- `common-payment-starter` 的渠道实现全部在 `utils-support-pay-*`（微信/支付宝/银联/京东/PayPal/QQ/钱包），本模块只保留 `PaymentChannelBridge` 桥接与订单编排
 - `spring-support-docker-starter`（位于 parent）**不依赖本层任何模块**；本层以 **`provided`** 引用它（工作台 Docker 页签 + 上下文签发是必要功能）：主机地址/端口/凭据由本层主机台账签发短时加密上下文（`POST /ms/server/host/{id}/docker-context`），Docker 接口经 `X-Docker-Host-Token` 携带；签发器与命令面在 `DockerHostSupportConfiguration` 里按 `@ConditionalOnClass` 注册，宿主未装配 Docker 时整体跳过
-- `common-ai-starter` → `spring-api-support-common-account-starter`，渠道能力经契约消费；AI 诊断端点已内置，不另装桥接模块
-- `common-account-starter` → `spring-support-socket-starter`，新邮件 Socket 推送已内置，宿主未开启 Socket 时保留 SSE
-- `common-server-starter` → `spring-support-job-starter`，发布排期适配已内置；MCP 工具适配（`com.chua.starter.server.mcp.*`）已并入本模块，通用传输由 parent 的 `spring-support-mcp-starter` 提供
-- `spring-support-oauth-third-starter` → `spring-support-oauth-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`、Nimbus/JustAuth（不反向依赖 API）
-- `common-tenant-starter` → `spring-support-mybatis-starter`、`spring-support-sync-starter`、`spring-support-datasource-starter`
+- `spring-support-oauth-third-starter`（parent 仓）→ `spring-support-oauth-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`、Nimbus/JustAuth（不反向依赖 API 业务）
+
+### 模块依赖图（pom 编译期，2026-12-18）
+
+边全部来自各模块 `pom.xml` 的 `<dependencies>`（compile/runtime）。每个模块自己的上游/下游与外部 starter 清单见其 README 末尾「依赖关系（pom 编译期）」一节。
+
+**common 内部依赖（只画 `spring-api-support-*` 之间的真实边）**
+
+```mermaid
+graph TB
+    SYSTEM["common-system"] --> ACCOUNT["common-account"]
+    SYSTEM --> SERVICE["common-service"]
+    SYSTEM --> MESSAGE["common-message"]
+    SYSTEM --> ENTITY["common-entity"]
+    SYSTEM --> CONFIG["common-configuration"]
+    SERVICE --> ENTITY
+    SERVICE --> CONFIG
+    TENANT["common-tenant"] --> SYSTEM
+    MESSAGE --> ACCOUNT
+    MESSAGE --> ENTITY
+    AI["common-ai"] --> ACCOUNT
+    EDUAI["common-eduai"] --> AI
+    EDUAI --> ACCOUNT
+    EDUAI --> MESSAGE
+    MONITOR["common-monitor"] --> SERVER["common-server"]
+    MONITOR --> AI
+```
+
+> `signin` / `attendance` / `software` / `device` / `payment` / `server` / `colabbook` 之间没有内部依赖边；它们只依赖外部基础 starter。
+
+**部署壳装配（应用层 → 核心层）**
+
+```mermaid
+graph LR
+    SYSTEMAPP["system-starter"] --> SYSTEM
+    SYSTEMAPP --> ACCOUNT
+    SYSTEMAPP --> SERVICE
+    SYSTEMAPP --> TENANT
+    SYSTEMAPP --> SIGNIN["common-signin"]
+    SYSTEMAPP --> ATTENDANCE["common-attendance"]
+    SYSTEMAPP --> MESSAGE
+    OAUTHAPP["oauth-starter"] --> SYSTEM
+    OAUTHAPP --> ACCOUNT
+    OAUTHAPP --> SERVICE
+    TENANTED["tenanted-starter"] --> SYSTEM
+    TENANTED --> TENANT
+    MONITORAPP["monitor-starter"] --> MONITOR
+    MONITORAPP --> SYSTEM
+    MONITORAPP --> DEVICE["common-device"]
+    MONITORAPP --> SOFTWARE["common-software"]
+    MONITORAPP --> COLAP["common-colabbook"]
+    EDUAIAPP["eduai-starter"] --> EDUAI
+    EDUAIAPP --> SYSTEM
+    PAYAPP["payment-starter"] --> PAYMENT["common-payment"]
+    PAYAPP --> SYSTEM
+```
+
+> `scheduler-starter`（采集调度）与 `geo-starter`（地理服务）不装配任何 `common-*`，只依赖 parent 仓的 collect / job / datalake / swagger 等 starter；`datalake-starter` 同理（`spring-support-datalake-starter` 部署壳）。
 
 ## 快速开始
 

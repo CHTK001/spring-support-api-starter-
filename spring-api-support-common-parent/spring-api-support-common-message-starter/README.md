@@ -364,3 +364,22 @@ POST /v2/message/send/content    {"sysMessageProviderId":<短信提供商>,"targ
 |---|---|---|
 | `plugin.account.sms-directory.enable` | `@ConditionalOnProperty(prefix="plugin.account.sms-directory", name="enable", havingValue="true")`（`SmsDirectoryPoller`，无 matchIfMissing；Boot Bean 层与类内双防御） | 关闭（短信目录轮询不跑） |
 | `plugin.account.mail-notify.enable` | `@ConditionalOnProperty(prefix="plugin.account.mail-notify", name="enable", havingValue="true")`（`MailNewMessagePoller`，无 matchIfMissing；另需 socket-starter 提供推送通道） | 关闭（邮件新消息轮询不跑） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["message"]
+  UP0["account"] --> CUR
+  UP1["entity"] --> CUR
+  CUR --> DOWN0["eduai"]
+  CUR --> DOWN1["system"]
+  CUR --> DOWN2["system"]
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-account-starter`、`spring-api-support-common-entity-starter`
+- **下游（依赖本模块）**：`spring-api-support-common-eduai-starter`、`spring-api-support-common-system-starter`、`spring-api-support-system-starter`
+- **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-dispatcher-starter`、`spring-support-email-starter`、`spring-support-socket-starter`、`utils-support-email-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

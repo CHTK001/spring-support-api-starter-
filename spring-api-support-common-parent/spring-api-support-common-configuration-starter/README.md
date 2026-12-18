@@ -204,3 +204,19 @@ Maven 坐标（父 POM `spring-api-support-common-parent`，版本随体系 `4.0
 | 开关 | 装配条件 | 不配置时 |
 |---|---|---|
 | （无总开关） | 自动配置类无条件装配（类级无 `@ConditionalOnProperty`）；响应式追踪另需 reactor 类与 Servlet Web 条件 | 随宿主装配生效；追踪存储按 `database`→`redis`→`memory` 逐级回退（见 §9 Q2） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["configuration"]
+  CUR --> DOWN0["service"]
+  CUR --> DOWN1["system"]
+```
+
+- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **下游（依赖本模块）**：`spring-api-support-common-service-starter`、`spring-api-support-common-system-starter`
+- **外部基础 starter（编译期）**：`spring-support-common-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

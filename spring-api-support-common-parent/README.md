@@ -2,60 +2,86 @@
 
 API 公共业务模块聚合器。本模块是 `spring-support-api-starter` 仓库 API 反应堆的**核心层聚合**：`packaging=pom`，自身不含代码，继承根 POM `com.chua:spring-support-api-parent:4.0.0.51`，统一管理被应用层复用的 `common-*` 业务/契约模块。
 
-当前在构建子模块共 **15** 个，见下文清单。
+当前在构建子模块共 **17** 个，见下文清单。
 
 ## 分层依赖关系
 
-应用层 starter 依赖 `common-*` 基础层；`common-*` 之间同样保持单向分层（`entity` / `configuration` 最底层，`service` 居中；`system` 依赖 `service`，`tenant` 依赖 `system`；`signin` 只依赖基础层与 `spring-support-*`，不反向依赖其它 `common-*`）。依赖边均来自各模块 `pom.xml` 的真实声明：
+`entity` / `configuration` 是最底层，`service` 居中，`system` 在它们之上并承载登录与角色；`account` 只放账号与凭据（登录账号、三方绑定、AK/SK、AppKey），被 `system`、`message`、`ai`、`eduai` 反向依赖时保持零依赖上游；`tenant` 依赖 `system`。**依赖边均来自各模块 `pom.xml` 的真实声明（compile/runtime）**，应用层 starter 只做装配。
 
 ```mermaid
 graph TB
-    subgraph APP["应用层 starter"]
-        SYSTEM_APP["spring-api-support-system-starter"]
-        OAUTH["spring-api-support-oauth-starter"]
-        TENANTED["spring-api-support-tenanted-starter"]
-        MONITOR_APP["spring-api-support-monitor-starter"]
-        SCHEDULER["spring-api-support-scheduler-starter"]
-        EDUAI_APP["spring-api-support-eduai-starter"]
-        PAYMENT_APP["spring-api-support-payment-starter"]
+    subgraph APP["应用层 starter（部署壳）"]
+        SYSTEM_APP["system-starter"]
+        OAUTH_APP["oauth-starter"]
+        TENANTED["tenanted-starter"]
+        MONITOR_APP["monitor-starter"]
+        SCHEDULER["scheduler-starter"]
+        EDUAI_APP["eduai-starter"]
+        PAYMENT_APP["payment-starter"]
+        DATALAKE_APP["datalake-starter"]
     end
 
     subgraph COMMON["common-* 核心层"]
         SYSTEM["common-system"]
-        TENANT["common-tenant"]
-        SIGNIN["common-signin"]
+        ACCOUNT["common-account"]
+        AI["common-ai"]
+        MESSAGE["common-message"]
         SERVICE["common-service"]
         ENTITY["common-entity"]
         CONFIG["common-configuration"]
+        TENANT["common-tenant"]
+        SIGNIN["common-signin"]
+        ATTENDANCE["common-attendance"]
+        SOFTWARE["common-software"]
+        DEVICE["common-device"]
         EDUAI["common-eduai"]
         MONITOR["common-monitor"]
-        DEVICE["common-device"]
-        MESSAGE["common-message"]
+        SERVER["common-server"]
         PAYMENT["common-payment"]
+        COLAP["common-colabbook"]
     end
 
     SYSTEM_APP --> SYSTEM
+    SYSTEM_APP --> ACCOUNT
     SYSTEM_APP --> SERVICE
     SYSTEM_APP --> TENANT
-    OAUTH --> SYSTEM
-    OAUTH --> SERVICE
+    SYSTEM_APP --> SIGNIN
+    SYSTEM_APP --> ATTENDANCE
+    SYSTEM_APP --> MESSAGE
+    OAUTH_APP --> SYSTEM
+    OAUTH_APP --> ACCOUNT
+    OAUTH_APP --> SERVICE
     TENANTED --> SYSTEM
     TENANTED --> TENANT
     MONITOR_APP --> MONITOR
     MONITOR_APP --> SYSTEM
-    SCHEDULER --> TENANT
+    MONITOR_APP --> DEVICE
+    MONITOR_APP --> SOFTWARE
+    MONITOR_APP --> COLAP
     EDUAI_APP --> EDUAI
     EDUAI_APP --> SYSTEM
     PAYMENT_APP --> PAYMENT
+    PAYMENT_APP --> SYSTEM
 
+    SYSTEM --> ACCOUNT
     SYSTEM --> SERVICE
+    SYSTEM --> MESSAGE
     SYSTEM --> ENTITY
     SYSTEM --> CONFIG
-    SYSTEM --> MESSAGE
-    TENANT --> SYSTEM
     SERVICE --> ENTITY
     SERVICE --> CONFIG
+    TENANT --> SYSTEM
+    MESSAGE --> ACCOUNT
+    MESSAGE --> ENTITY
+    AI --> ACCOUNT
+    EDUAI --> AI
+    EDUAI --> ACCOUNT
+    EDUAI --> MESSAGE
+    MONITOR --> SERVER
+    MONITOR --> AI
 ```
+
+> 说明：`signin` / `attendance` / `software` / `device` / `payment` / `server` / `colabbook` 只依赖外部基础 starter（mybatis / redis / socket / job 等），彼此之间没有内部依赖边；图中只画真实存在的边。各模块的完整上游/下游清单见其自身 README 的「依赖关系（pom 编译期）」一节。
 
 ## 子模块清单
 

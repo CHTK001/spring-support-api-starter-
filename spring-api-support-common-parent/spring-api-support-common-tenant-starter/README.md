@@ -241,3 +241,20 @@ Maven 坐标（随 `spring-api-support-common-parent` 版本管理，当前 `4.0
 | `plugin.mybatis-plus.tenant.client.enable` | `@ConditionalOnProperty(prefix="plugin.mybatis-plus.tenant.client", name="enable", havingValue="true")`（客户端同步处理器与定制器多类共用，无 matchIfMissing） | 关闭（无租户同步客户端） |
 | `plugin.mybatis-plus.tenant.{server,client}.tenant-line-enable` | 同前缀 `tenant-line-enable` 键（`TenantMybatisConfiguration` 两 Bean 级，无 matchIfMissing） | 关闭（不装租户行级拦截） |
 | `plugin.mybatis-plus.tenant.client.auto-add-column` | `@ConditionalOnProperty(prefix="plugin.mybatis-plus.tenant.client", name="auto-add-column", havingValue="true")`（`TenantAutoAddColumnInitializer`，无 matchIfMissing） | 关闭（不自动补列） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["tenant"]
+  UP0["system"] --> CUR
+  CUR --> DOWN0["system"]
+  CUR --> DOWN1["tenanted"]
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-system-starter`
+- **下游（依赖本模块）**：`spring-api-support-system-starter`、`spring-api-support-tenanted-starter`
+- **外部基础 starter（编译期）**：`spring-support-datasource-starter`、`spring-support-mybatis-starter`、`spring-support-socket-starter`、`spring-support-sync-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

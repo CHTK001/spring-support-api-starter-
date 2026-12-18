@@ -224,3 +224,18 @@ sequenceDiagram
 | 开关 | 装配条件 | 不配置时 |
 |---|---|---|
 | （无装配总开关） | 签到自动配置无条件装配（类级无 `@ConditionalOnProperty`）；推送协议由 `plugin.signin.push.protocol`（缺省 `none`；`socket` 经 `ObjectProvider<SocketSessionTemplate>` 延迟取用）决定是否实时推送 | 签到与积分照常；等级展示由表内 `XP_ENABLED` 决定（关时 `enabled=false` 仅隐藏展示） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["signin"]
+  CUR --> DOWN0["system"]
+```
+
+- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **下游（依赖本模块）**：`spring-api-support-system-starter`
+- **外部基础 starter（编译期）**：`spring-support-common-starter`、`spring-support-mybatis-starter`、`spring-support-socket-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

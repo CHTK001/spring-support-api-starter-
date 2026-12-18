@@ -216,3 +216,19 @@ Maven 坐标：
 | `plugin.mybatis-plus.tenant.server.enable` | `TenantProperties.ServerConfig.enable` 字段门控（缺省 false；开启才装配平台端管理接口与切库过滤器） | 关闭（非平台端角色） |
 | `plugin.mybatis-plus.tenant.client.enable` | `TenantProperties.ClientConfig.enable` 字段门控（缺省 false；本壳按客户端模式开启同步） | 关闭（无租户同步客户端） |
 | `plugin.socket.protocol` | 部署选择项（`socketio`/`sse` 等协议实现须与已引入实现匹配，见 FAQ 2） | 按 yml 现行 `socketio`（本壳只引 socket-io 实现） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["tenanted"]
+  UP0["system"] --> CUR
+  UP1["tenant"] --> CUR
+```
+
+- **上游（本模块依赖）**：`spring-api-support-common-system-starter`、`spring-api-support-common-tenant-starter`
+- **下游（依赖本模块）**：无
+- **外部基础 starter（编译期）**：`spring-support-socket-io-starter`、`spring-support-swagger-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

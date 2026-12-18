@@ -162,3 +162,19 @@ Maven 坐标（版本由父 POM `spring-api-support-common-parent` 管理，当�
 |---|---|
 | （无） | 无自有控制器 |
 
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["entity"]
+  CUR --> DOWN0["message"]
+  CUR --> DOWN1["service"]
+  CUR --> DOWN2["system"]
+```
+
+- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **下游（依赖本模块）**：`spring-api-support-common-message-starter`、`spring-api-support-common-service-starter`、`spring-api-support-common-system-starter`
+- **外部基础 starter（编译期）**：`spring-support-mybatis-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

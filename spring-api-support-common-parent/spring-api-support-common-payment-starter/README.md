@@ -655,3 +655,18 @@ spring-api-support-sdk-parent
 - SDK 不依赖 Spring Boot Web、数据库驱动、任何业务实现；版本跟随根 POM 单源管理。
 - 迁移步骤（按业务逐个做）：抽接口/DTO 到该业务 SDK（包名不变，仅换坐标）→ 实现模块依赖 SDK → 消费方切换依赖 → 文档同步。
 - **未实现**：该结构目前只是规划，仓库中尚无 `sdk-parent` 与任何 `*-sdk` 模块，不得据此声称可用的 SDK 已发布。
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["payment"]
+  CUR --> DOWN0["payment"]
+```
+
+- **上游（本模块依赖）**：无（只依赖父 POM 与外部基础）
+- **下游（依赖本模块）**：`spring-api-support-payment-starter`
+- **外部基础 starter（编译期）**：`spring-support-aliyun-starter`、`spring-support-common-starter`、`spring-support-job-starter`、`spring-support-mybatis-starter`、`spring-support-redis-starter`、`spring-support-socket-sse-starter`、`spring-support-tencent-starter`、`utils-support-pay-alipay-starter`、`utils-support-pay-jdpay-starter`、`utils-support-pay-paypal-starter`、`utils-support-pay-qq-starter`、`utils-support-pay-starter`、`utils-support-pay-unionpay-starter`、`utils-support-pay-wallet-starter`、`utils-support-pay-wechat-starter`、`utils-support-zxing-starter`
+- 说明：本图由各模块 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节；跨仓（`spring-support-parent-starter` / `utils-support-*`）只列 starter 名，不再展开。
+<!-- api-deps-graph:end -->

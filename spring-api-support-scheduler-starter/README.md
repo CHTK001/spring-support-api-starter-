@@ -237,3 +237,22 @@ java -DCOLLECT_DB_URL=jdbc:mysql://host:3306/collect \
 | `plugin.job.enable` | `@ConditionalOnProperty(prefix="plugin.job", name="enable", havingValue="true", matchIfMissing=true)`（job 类级总开关） | 开启 |
 | `plugin.job.role` | 按值分流：`SCHEDULER`/`EXECUTOR` 无 matchIfMissing，`SINGLE` 带 `matchIfMissing=true`（本壳 yml 显式 `SINGLE` 单机自调度+自执行） | `SINGLE` |
 | `plugin.job.manage.enable` | `@ConditionalOnProperty(prefix="plugin.job", name="manage.enable", havingValue="true")`（治理服务与控制器两 Bean，无 matchIfMissing + Servlet Web 双条件；本壳 yml 已置 true） | 关闭（无 `/v2/job/**` 治理端点） |
+
+## 依赖关系（pom 编译期，2026-12-18）
+
+<!-- api-deps-graph:start -->
+```mermaid
+graph LR
+  CUR["scheduler-starter"]
+  EXT0["spring-support-collect-starter"] --> CUR
+  EXT1["spring-support-datalake-starter"] --> CUR
+  EXT2["spring-support-job-starter"] --> CUR
+  EXT3["spring-support-osgi-starter"] --> CUR
+  EXT4["spring-support-swagger-starter"] --> CUR
+```
+
+- **上游（本模块依赖）**：无内部 `spring-api-support-*` 模块（本宿主只装配外部基础 starter 与自身业务）。
+- **下游（依赖本模块）**：无。
+- **外部基础 starter（编译期）**：`spring-support-collect-starter`、`spring-support-datalake-starter`、`spring-support-job-starter`、`spring-support-osgi-starter`、`spring-support-swagger-starter`
+- 说明：本图由 `pom.xml` 的 `<dependencies>` 段（compile/runtime）生成，改依赖后请同步本节。
+<!-- api-deps-graph:end -->
