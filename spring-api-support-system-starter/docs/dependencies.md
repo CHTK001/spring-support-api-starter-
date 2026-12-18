@@ -41,7 +41,7 @@ graph LR
 ## 归类
 
 - 同仓内部：`spring-api-support-common-system-starter`、`spring-api-support-common-signin-starter`、`spring-api-support-common-attendance-starter`、`spring-api-support-common-message-starter`、`spring-api-support-common-service-starter`、`spring-api-support-oauth-starter`、`spring-api-support-common-tenant-starter`
-- 外部基础 starter：`spring-support-job-starter`、`utils-support-geoip2-starter`、`utils-support-resource-geolite2`、`spring-support-filesystem-starter`、`spring-support-socket-io-starter`、`spring-support-swagger-starter`
+- 外部基础 starter：`spring-support-job-starter`、`utils-support-geoip2-starter`、`spring-support-filesystem-starter`、`spring-support-socket-io-starter`、`spring-support-swagger-starter`
 - 第三方：`com.mysql:mysql-connector-j`、`org.springframework.boot:spring-boot-starter-web`、`org.springframework.boot:spring-boot-health`
 
 > 依赖方向铁律：只能向下依赖（`spring-api-support-*` → `spring-support-*` → `utils-support-*`）；跨仓不得反向。改动依赖后请重跑生成器。
