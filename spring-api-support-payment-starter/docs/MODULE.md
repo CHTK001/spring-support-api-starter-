@@ -40,7 +40,7 @@
 
 - 多实例部署时 RPC 限流需改共享存储（当前为单实例内存窗口）
 - 20980 端口绑 0.0.0.0、无 TLS：对外发布需前置网关（原样转发 `X-RPC-*` 头）
-- **AppKey 调用额度门（`callLimit`）待部署版 account jar 升级后复验**：194 的 `spring-api-support-common-account-starter-4.0.0.51.jar` 为 12-02 构建（914938B），`javap` 实测 `SysAccountAppKey` 无 `callLimit/callCount` 字段且 `authenticate` 只验状态+密钥+touch；`RpcAuthGateway#enforceCallLimit` 已就位（复用 `authenticate`），新 jar 到位即生效。前置：升级 account jar 需与其它会话的凭据推送改动同批，单独升级会因 `CredentialRealtimeService` 等新类缺失打断宿主启动（本轮已实测一次，已回滚）
+- **AppKey 调用额度门（`callLimit`）待部署版 account jar 升级后复验**：194 的 `spring-api-support-common-account-starter-4.0.0.51.jar` 为 12-02 构建（914938B），`javap` 实测 `SysAccountAppKey` 无 `callLimit/callCount` 字段且 `authenticate` 只验状态+密钥+touch；`RpcAuthGateway#enforceCallLimit` 已就位（复用 `authenticate`），新 jar 到位即生效。前置：升级 account jar 需与其它会话的凭据推送改动同批，单独升级会因 `CredentialRealtimeService` 等新类缺失打断宿主启动（本轮已实测一次，已回滚。**2026-12-19 另实测「单类注入 6 class（338→342 条目）」也不可行**：新 `SysAccountAppKeyServiceImpl` 构造需 `CredentialRealtimeService` Bean，而部署版 `AccountAutoConfiguration` 的 `@ComponentScan(useDefaultFilters=false)` 白名单为旧版、不含它 → `No qualifying bean` 起动失败，需回滚 `.bak-calllimit-20261219-145947`（914938B 稳定版，SHA `0DDB7D17…`；`SysAccountAppKeyServiceImpl` 与 `AccountAutoConfiguration` 必须同批同代，见全局 AGENTS.md「194 支付 2026-12-19 并发回滚事故」）。唯一正路是 account jar 整库同批升级并补齐宿主关联依赖
 - AppKey JWT 分支未实测（194 账号 jar 无 `AppKeyJwtService`，运行期明确拒绝；三方接入以 AK/SK 为准）
 - RPC 审计无前端页面（本轮仅后端只读端点 `/rpc/audit/page`，`pages/payment` 未接入）
 
