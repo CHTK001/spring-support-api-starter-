@@ -37,9 +37,14 @@ public class StepUpInterceptor implements HandlerInterceptor {
      */
     private final StepUpService stepUpService;
 
+    /**
+     * 运行时开关（系统配置优先，yml 兜底）。
+     */
+    private final StepUpSettings stepUpSettings;
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        if (!properties.isEnabled() || !(handler instanceof HandlerMethod handlerMethod)) {
+        if (!(handler instanceof HandlerMethod handlerMethod)) {
             return true;
         }
         RequireStepUp required = AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getMethod(), RequireStepUp.class);
@@ -47,6 +52,9 @@ public class StepUpInterceptor implements HandlerInterceptor {
             required = AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getBeanType(), RequireStepUp.class);
         }
         if (required == null) {
+            return true;
+        }
+        if (!stepUpSettings.enabled()) {
             return true;
         }
         String token = request.getHeader(properties.getHeader());

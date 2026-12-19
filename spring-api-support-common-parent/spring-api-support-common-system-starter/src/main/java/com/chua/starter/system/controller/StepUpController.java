@@ -8,6 +8,7 @@ import com.chua.starter.oauth.client.support.annotation.UserValue;
 import com.chua.starter.system.properties.StepUpProperties;
 import com.chua.starter.system.service.SysUserService;
 import com.chua.starter.system.support.stepup.StepUpService;
+import com.chua.starter.system.support.stepup.StepUpSettings;
 import com.chua.starter.system.support.stepup.StepUpSubjects;
 import com.chua.starter.system.support.verify.SecondFactorChannel;
 import io.swagger.v3.oas.annotations.Operation;
@@ -68,6 +69,11 @@ public class StepUpController {
     private final StepUpProperties stepUpProperties;
 
     /**
+     * 运行时开关（系统配置优先，yml 兜底）。
+     */
+    private final StepUpSettings stepUpSettings;
+
+    /**
      * 查询二次验证开关、令牌 TTL 与当前用户可用方式。
      *
      * @param sysUserId 当前用户 id
@@ -78,7 +84,7 @@ public class StepUpController {
     public ReturnResult<Map<String, Object>> status(
             @Parameter(hidden = true) @UserValue("sysUserId") Integer sysUserId) {
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("enabled", stepUpProperties.isEnabled());
+        data.put("enabled", stepUpSettings.enabled());
         data.put("ttlSeconds", stepUpProperties.getTtlSeconds());
         SysUser user = loadUser(sysUserId);
         List<Map<String, Object>> methods = new ArrayList<>();
@@ -106,7 +112,7 @@ public class StepUpController {
             @RequestBody(required = false) StepUpSendRequest request,
             @Parameter(hidden = true) @UserValue("sysUserId") Integer sysUserId,
             HttpServletRequest httpRequest) {
-        if (!stepUpProperties.isEnabled()) {
+        if (!stepUpSettings.enabled()) {
             return ReturnResult.error("二次验证未启用");
         }
         SysUser user = loadUser(sysUserId);
@@ -152,7 +158,7 @@ public class StepUpController {
             @Parameter(hidden = true) @UserValue("sysUserId") Integer sysUserId,
             @Parameter(hidden = true) @UserValue("username") String username,
             HttpServletRequest httpRequest) {
-        if (!stepUpProperties.isEnabled()) {
+        if (!stepUpSettings.enabled()) {
             return ReturnResult.error("二次验证未启用");
         }
         SysUser user = loadUser(sysUserId);

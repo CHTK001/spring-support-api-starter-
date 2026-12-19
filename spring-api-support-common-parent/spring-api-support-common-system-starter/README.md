@@ -202,7 +202,7 @@ plugin:
 
 失败语义：缺少或无效令牌返回 **403** + `X-Step-Up-Required: 1`（不用 401，避免前端当成会话失效踢回登录页）；前端完成验证后带 `X-Step-Up-Token` 重放原请求。
 
-开关与部署：`plugin.security.step-up.enabled` **默认 `false`**（关闭时整体放行，注解保持惰性），需要时显式开启；`plugin.security.step-up.ttl-seconds` 默认 300。令牌签名密钥取 `plugin.security.step-up.secret`，**多实例必须显式配置同一个值**，留空时各节点启动随机生成、互不认对方的令牌。
+开关与部署：运行时开关是「参数配置」里的 `security.step-up.enabled`（启动时自动补，默认 `false`）；未配置时回落 yml `plugin.security.step-up.enabled`（同为 `false`）。关闭时拦截器整体放行、注解保持惰性（`@Permission` 仍照常鉴权）；开启后标注端点必须携带 `X-Step-Up-Token`，普通请求不额外查配置。`plugin.security.step-up.ttl-seconds` 默认 300。令牌签名密钥取 `plugin.security.step-up.secret`，**多实例必须显式配置同一个值**，留空时各节点启动随机生成、互不认对方的令牌。
 
 已标注端点：错误日志清理、用户删除/批删/重置密码、角色数据权限保存/删除、角色菜单授权、菜单删除、限流规则增删改、全局限流应用、账号黑白名单新增/更新/删除。注解清单与源码位置见 `docs/annotations.md`。
 

@@ -79,6 +79,8 @@
 
 ## 4. 任务：已完成
 
+- ~~step-up 运行时开关进参数配置~~（2026-12-19，证据：新增 `StepUpSettings` 读取 `security.step-up.enabled`（参数配置 group=config），未配置回落 `plugin.security.step-up.enabled`；`StepUpInterceptor` 先判注解再读开关，普通请求不查配置；`StepUpController` 的 status/send/step-up 统一用运行时开关；`VerifyCodeDeliverySettingInitializer` 启动补该配置（默认 false）；account+message+system `mvn -o -q compile` EXIT=0）
+
 - ~~验证码模板化投递（短信/邮件）~~（2026-12-18，证据：`VerifyCodeDeliverySettings` 优先读系统配置 `verify-code-delivery.sms-template-code` / `email-template-code` 并按编码解析模板 ID，未配置回落 `plugin.system.verify-code.delivery.sms/email-template-id`；`EmailVerifyCodeChannel` 改为 `SysMessageService.sendVerification` 模板投递、不再硬编码正文；`VerifyCodeTemplateInitializer` 在同渠道有启用 provider 时自动补 `VERIFY_CODE_SMS/EMAIL` 模板，`VerifyCodeDeliverySettingInitializer` 启动时补两条参数配置（默认值即上述编码）；模板类型常量 `VERIFY_CODE` 与默认编码落在 account 的 `TemplateTypes`，`MessageManage` 增加「验证码」类型；account+message+system `mvn -o -q compile` EXIT=0；运行态未实测）
 
 - ~~高危操作二次验证（step-up）~~（2026-12-17，证据：新增 `StepUpProperties`（`plugin.security.step-up`：enabled/ttlSeconds/secret/header/excludePaths）、`@RequireStepUp`、`StepUpService`（HMAC 无状态令牌，5 分钟）、`StepUpInterceptor`（403 + `X-Step-Up-Required: 1`）、`StepUpConfiguration`、`StepUpController`（`GET /v2/security/step-up/status`、`POST /v2/security/step-up`，TOTP 已绑定才校验验证码）；`SysErrorLogController.clean` 已标注 `@RequireStepUp`；`mvn -o -q compile` EXIT=0；编码 BOM=0/U+FFFD=0；运行态未实测）
