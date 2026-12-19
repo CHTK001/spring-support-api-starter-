@@ -16,6 +16,12 @@
 
 
     <dependencies>
+        <!-- 服务器串口终端：ComServer/ComAgent/SerialSession 直接使用 jSerialComm 的串口 API，
+             版本由 API 根 POM 的 dependencyManagement 托管（serialcomm.version） -->
+        <dependency>
+            <groupId>com.fazecast</groupId>
+            <artifactId>jSerialComm</artifactId>
+        </dependency>
         <!-- 发布排期完整能力：复用任务处理器、台账与调度引擎 -->
         <dependency>
             <groupId>com.chua</groupId>
