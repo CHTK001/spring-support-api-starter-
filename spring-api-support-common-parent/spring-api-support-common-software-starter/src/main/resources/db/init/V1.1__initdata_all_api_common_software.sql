@@ -1,6 +1,7 @@
 -- =====================================================================
--- V1.0__initdata_all_api_common_software.sql - spring-api-support-common-software-starter 全量种子
+-- V1.1__initdata_all_api_common_software.sql - spring-api-support-common-software-starter 全量种子
 -- 通道: INITDATA 虚拟线程异步；全部幂等（INSERT IGNORE）。
+-- 版本说明: 2026-12-19 与结构 DDL 同步递进为 V1.1（保持「每目录一对、init 先于 initdata」的两文件制；本文件为注释占位，无实际语句）。
 -- ======================================================================
 
 -- ---------------------------------------------------------------------

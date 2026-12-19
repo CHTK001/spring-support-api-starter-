@@ -2,7 +2,7 @@
 -- V1.1__init_all_api_common_software.sql - spring-api-support-common-software-starter 全量 DDL
 -- 通道: INIT 同步建表；本文件只用通用 SQL，无动态 DDL。
 -- 全部语句保持 CREATE TABLE IF NOT EXISTS / INSERT IGNORE，重复执行安全。
--- 种子数据见 V1.0__initdata_all_api_common_software.sql。
+-- 种子数据见 V1.1__initdata_all_api_common_software.sql。
 -- 版本说明: 2026-12-19 从 V1.0 递进为 V1.1 —— V1.0 同名脚本已在存量库记账，
 --   补列守卫（sw_provider.provider_type 等）不会重跑；换新 script_name 让执行器在存量库重新执行整份（全幂等）。
 -- =====================================================================
