@@ -30,6 +30,8 @@ public class SwProvider {
     private String vendor;
     private String region;
     private String category;
+    /** 提供商类型：software 单软件 / suite 软件集（厂商套件或软件聚合站，如 360软件宝库） */
+    private String providerType;
     private String logoUrl;
     private String note;
     private Boolean builtin;

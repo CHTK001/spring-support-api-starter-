@@ -107,6 +107,7 @@ public class SoftwareProviderService {
         form.setPlatform(SoftwareProviderService.defaultIfBlank(form.getPlatform(), "windows"));
         form.setArchitecture(SoftwareProviderService.defaultIfBlank(form.getArchitecture(), "any"));
         form.setCategory(SoftwareProviderService.defaultIfBlank(form.getCategory(), "software"));
+        form.setProviderType(SoftwareProviderService.normalizeProviderType(form.getProviderType()));
         form.setVendor(SoftwareProviderService.defaultIfBlank(form.getVendor(), "official"));
         form.setRegion(SoftwareProviderService.defaultIfBlank(form.getRegion(), "intl"));
         form.setAliases(this.normalizeArray(form.getAliases()));
@@ -138,6 +139,7 @@ public class SoftwareProviderService {
         exist.setVendor(SoftwareProviderService.defaultIfBlank(SoftwareProviderService.coalesce(form.getVendor(), exist.getVendor()), "official"));
         exist.setRegion(SoftwareProviderService.defaultIfBlank(SoftwareProviderService.coalesce(form.getRegion(), exist.getRegion()), "intl"));
         exist.setCategory(SoftwareProviderService.defaultIfBlank(SoftwareProviderService.coalesce(form.getCategory(), exist.getCategory()), "software"));
+        exist.setProviderType(SoftwareProviderService.normalizeProviderType(SoftwareProviderService.coalesce(form.getProviderType(), exist.getProviderType())));
         exist.setLogoUrl(SoftwareProviderService.coalesce(form.getLogoUrl(), exist.getLogoUrl()));
         exist.setNote(SoftwareProviderService.coalesce(form.getNote(), exist.getNote()));
         if (form.getEnabled() != null) {
@@ -217,6 +219,7 @@ public class SoftwareProviderService {
                 provider.setVendor(SoftwareProviderService.defaultIfBlank(SoftwareProviderService.text(row.get("vendor")), "official"));
                 provider.setRegion(SoftwareProviderService.defaultIfBlank(SoftwareProviderService.text(row.get("region")), "intl"));
                 provider.setCategory(SoftwareProviderService.defaultIfBlank(SoftwareProviderService.text(row.get("category")), "software"));
+                provider.setProviderType(SoftwareProviderService.normalizeProviderType(SoftwareProviderService.text(row.get("providerType"))));
                 provider.setNote(SoftwareProviderService.text(row.get("note")));
                 provider.setBuiltin(Boolean.TRUE);
                 provider.setEnabled(1);
@@ -289,6 +292,18 @@ public class SoftwareProviderService {
 
     private static String defaultIfBlank(String value, String defaultValue) {
         return value == null || value.isBlank() ? defaultValue : value.trim();
+    }
+
+    /** 提供商类型归一：只认 software（单软件）/ suite（软件集），其它值按 software 处理。 */
+    private static String normalizeProviderType(String value) {
+        if (value == null || value.isBlank()) {
+            return "software";
+        }
+        String normalized = value.trim().toLowerCase();
+        if ("suite".equals(normalized) || "collection".equals(normalized) || "\u8f6f\u4ef6\u96c6".equals(normalized)) {
+            return "suite";
+        }
+        return "software";
     }
 
     private void requireNotDuplicated(String name, Long excludeId) {

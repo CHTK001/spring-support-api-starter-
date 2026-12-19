@@ -1,7 +1,6 @@
 package com.chua.starter.ai.support.model;
 
-import com.chua.starter.ai.support.manage.common.ApiErrorCode;
-import com.chua.starter.ai.support.manage.common.ApiException;
+import com.chua.starter.ai.capability.error.AiCapabilityException;
 
 import java.util.Collection;
 import java.util.Map;
@@ -34,7 +33,7 @@ public final class ChatInputCapabilityPolicy {
      */
     public static void requireSupportedTransport(Map<String, Object> body) {
         if (body == null) {
-            throw new ApiException(ApiErrorCode.INVALID_PARAM, "聊天请求不能为空");
+            throw new AiCapabilityException(AiCapabilityException.INVALID_PARAM, "聊天请求不能为空");
         }
         validateFields(body);
         Object userMessage = body.get("userMessage");
@@ -50,7 +49,7 @@ public final class ChatInputCapabilityPolicy {
      */
     public static void requireSupportedRequest(AiChatRequest request) {
         if (request == null) {
-            throw new ApiException(ApiErrorCode.INVALID_PARAM, "聊天请求不能为空");
+            throw new AiCapabilityException(AiCapabilityException.INVALID_PARAM, "聊天请求不能为空");
         }
         validateField("files", request.getFiles());
         validateField("fileIds", request.getFileIds());
@@ -87,10 +86,10 @@ public final class ChatInputCapabilityPolicy {
             return;
         }
         if (!(value instanceof Collection<?> items)) {
-            throw new ApiException(ApiErrorCode.INVALID_PARAM, field + " 必须是数组");
+            throw new AiCapabilityException(AiCapabilityException.INVALID_PARAM, field + " 必须是数组");
         }
         if (!items.isEmpty()) {
-            throw new ApiException(ApiErrorCode.NOT_IMPLEMENTED,
+            throw new AiCapabilityException(AiCapabilityException.NOT_IMPLEMENTED,
                     "当前聊天尚未接通附件内容解析和指定知识库检索，请移除附件及知识库后重试；请求未发送给模型",
                     Map.of("field", field, "capability", "authorized-chat-resources"));
         }

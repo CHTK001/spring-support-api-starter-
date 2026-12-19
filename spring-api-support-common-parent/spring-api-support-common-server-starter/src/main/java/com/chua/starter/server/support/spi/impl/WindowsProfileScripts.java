@@ -294,10 +294,19 @@ final class WindowsProfileScripts {
         return "$ProgressPreference='SilentlyContinue';"
                   + "$out=New-Object System.Collections.ArrayList;"
                   // 取命令首个可执行文件的发布者（VersionInfo.CompanyName）与「文件是否存在」：
-                  // 只对绝对路径判定，相对命令（如 rundll32.exe）无法定位就不下结论。
-                  + "function __si($cmd){$q=[char]34;$s=[string]$cmd;$p='';"
+                  // 带引号的直接取引号内；不带引号且路径含空格（C:\Program Files\...）时从右往左
+                  // 找最长的存在前缀当路径。只对绝对路径判定，相对命令（如 rundll32.exe）无法定位就不下结论。
+                  + "function __si($cmd){$q=[char]34;$sp=[char]32;$s=[string]$cmd;$p='';"
                   + "if($s -match ('^\\s*'+$q+'([^'+$q+']+)'+$q)){$p=$Matches[1]}"
-                  + "elseif($s -match ('^\\s*([^\\s'+$q+']+)')){$p=$Matches[1]};"
+                  + "else{$t=$s.Trim();"
+                  + "if(Test-Path -LiteralPath $t -PathType Leaf -ErrorAction SilentlyContinue){$p=$t}"
+                  + "else{$i=$t.LastIndexOf($sp);"
+                  + "while($i -gt 0){$c=$t.Substring(0,$i);"
+                  + "if(Test-Path -LiteralPath $c -PathType Leaf -ErrorAction SilentlyContinue){$p=$c.Trim();break};"
+                  + "$i=$t.LastIndexOf($sp,$i-1)};"
+                  + "if(-not $p){if($t -match '^(.+?)\\s+[-/]'){$p=$Matches[1]}else{$p=$t}}}};"
+                  // 启动文件夹里是 .lnk：解析快捷方式目标，按目标程序取发布者 / 判断目标是否还在
+                  + "if($p -and $p -match '\\.lnk$'){try{$tp=(New-Object -ComObject WScript.Shell).CreateShortcut($p).TargetPath;if($tp){$p=$tp}}catch{}};"
                   + "$miss=$false;$pub='';"
                   + "if($p -and ($p -match '^[A-Za-z]:\\\\' -or $p.StartsWith('\\\\'))){"
                   + "if(Test-Path -LiteralPath $p -PathType Leaf -ErrorAction SilentlyContinue){"

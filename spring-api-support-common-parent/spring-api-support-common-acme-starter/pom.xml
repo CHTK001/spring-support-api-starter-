@@ -1,0 +1,77 @@
+<?xml version='1.0' encoding='utf-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.chua</groupId>
+    <artifactId>spring-api-support-common-parent</artifactId>
+    <version>4.0.0.51</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+  <artifactId>spring-api-support-common-acme-starter</artifactId>
+  <description>ACME 证书业务：账户 / 证书 / 订单三表、签发与续签、HTTP-01 挑战、到期统计与主机部署（/v1/cert/**）</description>
+  <dependencies>
+    <!-- 基础工具：ReturnResult、StringUtils、ServiceProvider 与网络/SSL 契约 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-common-starter</artifactId>
+    </dependency>
+    <!-- 鉴权与权限契约：@Permission / CurrentUser / PermissionRules -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-common-starter</artifactId>
+    </dependency>
+    <!-- MyBatis-Plus 持久层：monitor_acme_account / monitor_acme_certificate / monitor_acme_order 三表 Mapper -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-mybatis-starter</artifactId>
+    </dependency>
+    <!-- ACME 协议客户端：签发/校验/下载证书（AcmeProvider SPI） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-acme-starter</artifactId>
+    </dependency>
+    <!-- SSH 客户端：签发完成后把证书/私钥部署到目标主机 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-ssh-starter</artifactId>
+    </dependency>
+    <!-- 主机台账契约：ServerHostService 解析登录凭据、MsServerHost 目标主机（部署目的主机） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-api-support-common-server-starter</artifactId>
+    </dependency>
+    <!-- 实时推送：SocketSessionTemplate 广播签发进度（SocketTopics 常量） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-socket-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-socket-io-starter</artifactId>
+    </dependency>
+    <!-- 自动配置内核：@AutoConfiguration / @ConditionalOnClass / @ConfigurationProperties -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-autoconfigure</artifactId>
+    </dependency>
+    <!-- MVC 注解、ResponseEntity 与 jakarta.servlet：编译期需要，容器由部署壳提供 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-webmvc</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- OpenAPI 注解：v3 与 v1 兼容注解（provided，knife4j 由部署壳提供） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+    </resources>
+  </build>
+</project>

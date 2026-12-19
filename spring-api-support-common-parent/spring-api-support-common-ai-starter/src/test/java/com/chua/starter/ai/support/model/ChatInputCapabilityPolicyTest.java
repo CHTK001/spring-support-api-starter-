@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.model;
 
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
-import com.chua.starter.ai.support.manage.common.ApiException;
+import com.chua.starter.ai.capability.error.AiCapabilityException;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -47,7 +47,7 @@ class ChatInputCapabilityPolicyTest {
         body.put("sessionId", "s1");
         body.put("userMessage", Map.of("content", "summarize", "fileIds", List.of("upload/path.txt")));
 
-        ApiException failure = assertThrows(ApiException.class,
+        AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedTransport(body));
         assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
     }
@@ -58,7 +58,7 @@ class ChatInputCapabilityPolicyTest {
         request.setPrompt("search this");
         request.setKnowledgeBaseIds(List.of("kb-1"));
 
-        ApiException failure = assertThrows(ApiException.class,
+        AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedRequest(request));
         assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
     }
@@ -68,7 +68,7 @@ class ChatInputCapabilityPolicyTest {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("filesMeta", "must-be-an-array");
 
-        ApiException failure = assertThrows(ApiException.class,
+        AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedTransport(body));
         assertEquals(ApiErrorCode.INVALID_PARAM, failure.getErrorCode());
     }
@@ -78,7 +78,7 @@ class ChatInputCapabilityPolicyTest {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("userMessage", Map.of("content", "x", "files", List.of("f-1")));
 
-        ApiException failure = assertThrows(ApiException.class,
+        AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedTransport(body));
         assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
     }
@@ -89,7 +89,7 @@ class ChatInputCapabilityPolicyTest {
         request.setMessages(List.of(Map.of("role", "user", "content", "x",
                 "filesMeta", List.of(Map.of("id", "f-1")))));
 
-        ApiException failure = assertThrows(ApiException.class,
+        AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedRequest(request));
         assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
     }

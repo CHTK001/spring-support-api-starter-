@@ -1,6 +1,7 @@
 package com.chua.starter.ai.support.manage.common;
 
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.starter.ai.capability.error.AiCapabilityException;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -50,6 +51,28 @@ public class AiApiExceptionAdvice {
         // 这里用它的子类补上，其余字段与 ReturnResult.error 完全一致。
         return ResponseEntity.status(httpStatus)
                 .body(ApiErrorResult.withDetail(e.getErrorCode().getCode(), e.getMessage(), detail));
+    }
+
+    /**
+     * 处理能力侧校验异常（能力模块不依赖业务异常体系，由这里翻译成信封）。
+     *
+     * <p>{@code INVALID_PARAM} 映射 400、{@code NOT_IMPLEMENTED} 映射 501，
+     * 其余业务码按 400 处理；带明细时沿用 {@link ApiErrorResult}。</p>
+     *
+     * @param e 能力异常
+     * @return 标准失败信封
+     */
+    @ExceptionHandler(AiCapabilityException.class)
+    public ResponseEntity<ReturnResult<Object>> handleCapabilityException(AiCapabilityException e) {
+        int httpStatus = AiCapabilityException.NOT_IMPLEMENTED.equals(e.getCode()) ? 501 : 400;
+        log.warn("[能力校验异常] code={}, http={}, msg={}", e.getCode(), httpStatus, e.getMessage());
+        Map<String, Object> detail = e.getDetail();
+        if (CollectionUtils.isEmpty(detail)) {
+            return ResponseEntity.status(httpStatus)
+                    .body(ReturnResult.error(e.getCode(), e.getMessage()));
+        }
+        return ResponseEntity.status(httpStatus)
+                .body(ApiErrorResult.withDetail(e.getCode(), e.getMessage(), detail));
     }
 
     /**
