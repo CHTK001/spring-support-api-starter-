@@ -113,6 +113,7 @@ public class SysRoleController {
      * @return 更新角色
      */
     @Operation(summary = "给角色添加菜单")
+    @RequireStepUp
     @PutMapping("/update_menu")
     @SysLog
     @Permission(value = "sys:role:menu:update", role = {AuthConstant.ADMIN, AuthConstant.SUPER_ADMIN})
