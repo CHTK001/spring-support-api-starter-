@@ -4,6 +4,6 @@
 
 | Bean 名称 | 返回类型 | 声明类 | 条件 | 位置 |
 | --- | --- | --- | --- | --- |
-| `httpExchangeRepository` | `HttpExchangeRepository` | MonitorActuatorConfiguration | — | spring-api-support-monitor-starter/src/main/java/com/chua/starter/monitor/host/MonitorActuatorConfiguration.java:45 |
+| `httpExchangeRepository` | `HttpExchangeRepository` | MonitorActuatorConfiguration | `@ConditionalOnMissingBean(HttpExchangeRepository.class)` | spring-api-support-monitor-starter/src/main/java/com/chua/starter/monitor/host/MonitorActuatorConfiguration.java:45 |
 
 共 **1** 个 `@Bean`。宿主可用 `ApplicationContext#getBeanNamesForType` 复核实际装配结果。

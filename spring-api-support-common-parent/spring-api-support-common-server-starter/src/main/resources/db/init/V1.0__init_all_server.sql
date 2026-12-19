@@ -171,6 +171,15 @@ CREATE TABLE IF NOT EXISTS server_host (
     server_host_disk_write_kbs  DECIMAL(10,2) NULL                     COMMENT '磁盘写入速率 KB/s(探测结果)',
     server_host_net_rx_kbs      DECIMAL(12,2) NULL                     COMMENT '网络接收速率 KB/s(探测结果)',
     server_host_net_tx_kbs      DECIMAL(12,2) NULL                     COMMENT '网络发送速率 KB/s(探测结果)',
+    server_host_process_count   INT NULL                               COMMENT '进程数(采集产物)',
+    server_host_thread_count    INT NULL                               COMMENT '线程数(采集产物)',
+    server_host_handle_count    BIGINT NULL                            COMMENT '系统句柄总数(采集产物;-1或空表示通道未提供)',
+    server_host_cached_bytes    BIGINT NULL                            COMMENT '系统缓存字节(采集产物)',
+    server_host_pagefile_used_mb BIGINT NULL                           COMMENT '页面文件已用 MB(采集产物)',
+    server_host_pagefile_total_mb BIGINT NULL                          COMMENT '页面文件总量 MB(采集产物)',
+    server_host_gpu_percent     DECIMAL(6,2) NULL                      COMMENT 'GPU 使用率%(采集产物)',
+    server_host_cpu_freq_mhz    DECIMAL(10,2) NULL                     COMMENT 'CPU 当前主频 MHz(采集产物)',
+    server_host_cpu_temp_c      DECIMAL(6,2) NULL                      COMMENT 'CPU 温度℃(采集产物)',
     server_host_software        TEXT NULL                              COMMENT '软件实例(JSON数组,进程识别结果)',
     server_host_remote_protocol VARCHAR(16) NULL DEFAULT NULL          COMMENT '远控协议: SSH/RDP/VNC, 空则按操作系统类型推断',
     server_host_remote_port     INT          NULL DEFAULT NULL         COMMENT '远控端口, 空则取协议默认端口(SSH 22/RDP 3389/VNC 5900)',
@@ -488,78 +497,6 @@ CREATE TABLE IF NOT EXISTS server_release (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '发布管理';
 
 -- =====================================================================
--- 以下并入原 V3.2__init_acme_certificate.sql（ACME 账户、证书与订单）
--- 幂等: 建表 IF NOT EXISTS，可反复执行。
--- =====================================================================
-
-CREATE TABLE IF NOT EXISTS `monitor_acme_account` (
-  `acme_account_id` int NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  `acme_account_email` varchar(255) NULL DEFAULT NULL COMMENT '账号邮箱',
-  `acme_account_server` varchar(255) NULL DEFAULT NULL COMMENT 'ACME 服务端点',
-  `acme_account_provider_type` varchar(32) NOT NULL DEFAULT 'acme' COMMENT '证书服务商类型(acme=ACME协议/acme4j、cas=阿里云CAS)',
-  `acme_account_status` varchar(255) NULL DEFAULT NULL COMMENT '账户状态',
-  `acme_account_private_key_pem` text NULL DEFAULT NULL COMMENT '账户私钥（PEM）',
-  `acme_account_eab_kid` varchar(255) NULL DEFAULT NULL COMMENT 'EAB Key ID (ZeroSSL 等需要)',
-  `acme_account_eab_hmac_key` varchar(512) NULL DEFAULT NULL COMMENT 'EAB HMAC Key (Base64 编码)',
-  `acme_account_timeout_seconds` int NULL DEFAULT 60 COMMENT 'ACME 网络请求超时（秒）',
-  `acme_account_remark` varchar(255) NULL DEFAULT NULL COMMENT '备注',
-  `create_name` varchar(255) NULL DEFAULT NULL COMMENT '创建人姓名',
-  `create_by` int NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime(6) NULL DEFAULT NULL COMMENT '创建时间',
-  `update_time` datetime(6) NULL DEFAULT NULL COMMENT '更新时间',
-  `update_name` varchar(255) NULL DEFAULT NULL COMMENT '更新人姓名',
-  `update_by` int NULL DEFAULT NULL COMMENT '更新人',
-  PRIMARY KEY (`acme_account_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ACME 账户表';
-
-CREATE TABLE IF NOT EXISTS `monitor_acme_certificate` (
-  `acme_cert_id` int NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  `acme_account_id` int NULL DEFAULT NULL COMMENT '账户ID',
-  `acme_cert_primary_domain` varchar(255) NULL DEFAULT NULL COMMENT '主域名',
-  `acme_cert_san` varchar(255) NULL DEFAULT NULL COMMENT '备用域名(SAN)，逗号分隔',
-  `acme_cert_challenge_type` varchar(255) NULL DEFAULT NULL COMMENT '挑战类型（HTTP-01/DNS-01）',
-  `acme_cert_status` varchar(255) NULL DEFAULT NULL COMMENT '证书状态',
-  `acme_cert_not_before` varchar(255) NULL DEFAULT NULL COMMENT '有效期起',
-  `acme_cert_not_after` varchar(255) NULL DEFAULT NULL COMMENT '有效期止',
-  `acme_cert_renew_at` varchar(255) NULL DEFAULT NULL COMMENT '计划续签日期',
-  `acme_cert_chain_pem` text NULL COMMENT '证书PEM（含链）',
-  `acme_cert_key_pem` text NULL COMMENT '私钥PEM',
-  `acme_cert_last_error` varchar(255) NULL DEFAULT NULL COMMENT '最近错误',
-  `acme_cert_deploy_mode` varchar(20) NULL DEFAULT 'manual' COMMENT '部署模式：local(本机自动)/manual(手动)',
-  `acme_cert_webroot_path` varchar(255) NULL DEFAULT NULL COMMENT '本机模式webroot路径',
-  `create_name` varchar(255) NULL DEFAULT NULL COMMENT '创建人姓名',
-  `create_by` int NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime(6) NULL DEFAULT NULL COMMENT '创建时间',
-  `update_time` datetime(6) NULL DEFAULT NULL COMMENT '更新时间',
-  `update_name` varchar(255) NULL DEFAULT NULL COMMENT '更新人姓名',
-  `update_by` int NULL DEFAULT NULL COMMENT '更新人',
-  PRIMARY KEY (`acme_cert_id`),
-  KEY `monitor_acme_certificate_idx_account_id` (`acme_account_id`),
-  KEY `monitor_acme_certificate_idx_domain` (`acme_cert_primary_domain`),
-  KEY `monitor_acme_certificate_idx_status` (`acme_cert_status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ACME 证书表';
-
-CREATE TABLE IF NOT EXISTS `monitor_acme_order` (
-  `acme_order_id` int NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-  `acme_account_id` int NULL DEFAULT NULL COMMENT '账户ID',
-  `acme_cert_id` int NULL DEFAULT NULL COMMENT '证书ID',
-  `acme_order_url` varchar(255) NULL DEFAULT NULL COMMENT '订单URL',
-  `acme_authz_urls` text NULL COMMENT '授权URL列表(JSON)',
-  `acme_order_status` varchar(255) NULL DEFAULT NULL COMMENT '状态',
-  `acme_certificate_url` varchar(255) NULL DEFAULT NULL COMMENT '最终证书URL',
-  `create_name` varchar(255) NULL DEFAULT NULL COMMENT '创建人姓名',
-  `create_by` int NULL DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime(6) NULL DEFAULT NULL COMMENT '创建时间',
-  `update_time` datetime(6) NULL DEFAULT NULL COMMENT '更新时间',
-  `update_name` varchar(255) NULL DEFAULT NULL COMMENT '更新人姓名',
-  `update_by` int NULL DEFAULT NULL COMMENT '更新人',
-  PRIMARY KEY (`acme_order_id`),
-  KEY `monitor_acme_order_idx_account_id` (`acme_account_id`),
-  KEY `monitor_acme_order_idx_cert_id` (`acme_cert_id`),
-  KEY `monitor_acme_order_idx_status` (`acme_order_status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ACME 订单表';
-
--- =====================================================================
 -- 以下并入原 V3.3__init_maintenance_plan.sql（维护计划）
 -- 由 MaintenancePlanService 读写，只保存计划，不负责调度执行。
 -- =====================================================================
@@ -608,11 +545,23 @@ CREATE TABLE IF NOT EXISTS `host_metric_history` (
   `process_count`   int          NULL DEFAULT NULL       COMMENT '进程数',
   `thread_count`    int          NULL DEFAULT NULL       COMMENT '线程数',
   `gpu_percent`     double       NULL DEFAULT NULL       COMMENT 'GPU 使用率(%)，通道不支持时为空',
+  `cpu_freq_mhz`    double       NULL DEFAULT NULL       COMMENT 'CPU 频率(MHz)',
+  `cpu_temp_c`      double       NULL DEFAULT NULL       COMMENT 'CPU 温度(℃)',
+  `cpu_power_w`     double       NULL DEFAULT NULL       COMMENT 'CPU 功耗(W)',
+  `gpu_temp_c`      double       NULL DEFAULT NULL       COMMENT 'GPU 温度(℃)',
+  `gpu_power_w`     double       NULL DEFAULT NULL       COMMENT 'GPU 功耗(W)',
   `created_at`      datetime     NULL DEFAULT NULL       COMMENT '落库时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_host_time` (`host_id`, `collect_time`),
   KEY `idx_host_metric_history_collect_time` (`collect_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='主机画像指标历史';
+
+-- 2026-12-19 补：历史表增 CPU/GPU 扩展字段（存量库幂等加列）
+ALTER TABLE host_metric_history ADD COLUMN IF NOT EXISTS cpu_freq_mhz DOUBLE NULL;
+ALTER TABLE host_metric_history ADD COLUMN IF NOT EXISTS cpu_temp_c DOUBLE NULL;
+ALTER TABLE host_metric_history ADD COLUMN IF NOT EXISTS cpu_power_w DOUBLE NULL;
+ALTER TABLE host_metric_history ADD COLUMN IF NOT EXISTS gpu_temp_c DOUBLE NULL;
+ALTER TABLE host_metric_history ADD COLUMN IF NOT EXISTS gpu_power_w DOUBLE NULL;
 
 -- =====================================================================
 -- 2026-12-17 补齐：实体 MsServerHighlightRule / MsServerPushConfig 有映射，
@@ -648,3 +597,18 @@ CREATE TABLE IF NOT EXISTS ms_server_push_config (
     update_time DATETIME    DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_push_config_host_section UNIQUE (host_id, section)
 );
+
+-- =====================================================================
+-- 2026-12-19 补齐：画像采集产物列（server_host），使台账快照自带线程/句柄/缓存/分页/GPU/主频/温度
+-- 之前只有 live=true 采集才带，普通 GET /ms/server/host/profile/{id}（快照）恒缺，服务/启动/连接页底栏全是「—」
+-- 只用可移植写法：ADD COLUMN IF NOT EXISTS（MySQL 8 侧由转换器剥 IF NOT EXISTS）
+-- =====================================================================
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_process_count INT NULL;
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_thread_count INT NULL;
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_handle_count BIGINT NULL;
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_cached_bytes BIGINT NULL;
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_pagefile_used_mb BIGINT NULL;
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_pagefile_total_mb BIGINT NULL;
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_gpu_percent DOUBLE NULL;
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_cpu_freq_mhz DOUBLE NULL;
+ALTER TABLE server_host ADD COLUMN IF NOT EXISTS server_host_cpu_temp_c DOUBLE NULL;

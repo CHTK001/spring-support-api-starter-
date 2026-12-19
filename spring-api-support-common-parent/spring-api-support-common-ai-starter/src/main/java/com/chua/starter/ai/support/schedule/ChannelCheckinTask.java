@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.schedule;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.channel.service.AccountChannelCheckinService;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import lombok.RequiredArgsConstructor;

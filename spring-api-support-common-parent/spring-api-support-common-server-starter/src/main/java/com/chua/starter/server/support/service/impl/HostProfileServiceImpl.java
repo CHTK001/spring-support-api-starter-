@@ -289,6 +289,40 @@ public class HostProfileServiceImpl implements HostProfileService {
         if (info.getPagefileTotalMb() != null) {
             metrics.setPagefileTotalMb(info.getPagefileTotalMb());
         }
+        // 采集产物列（进程/线程/句柄/缓存/分页/GPU/主频/温度）：快照读取时回填，
+        // 否则只有 live=true 的实时画像才带这些值，服务/启动/连接页底栏恒为空
+        if (h.getServerHostProcessCount() != null && h.getServerHostProcessCount() > 0) {
+            info.setProcessCount(h.getServerHostProcessCount());
+            metrics.setProcessCount(h.getServerHostProcessCount());
+        }
+        if (h.getServerHostThreadCount() != null && h.getServerHostThreadCount() > 0) {
+            info.setThreadCount(h.getServerHostThreadCount());
+            metrics.setThreadCount(h.getServerHostThreadCount());
+        }
+        if (h.getServerHostHandleCount() != null && h.getServerHostHandleCount() > 0) {
+            info.setHandleCount(h.getServerHostHandleCount());
+            metrics.setHandleCount(h.getServerHostHandleCount());
+        }
+        if (h.getServerHostCachedBytes() != null && h.getServerHostCachedBytes() > 0) {
+            info.setCachedBytes(h.getServerHostCachedBytes());
+            metrics.setCachedBytes(h.getServerHostCachedBytes());
+        }
+        if (h.getServerHostPagefileUsedMb() != null && h.getServerHostPagefileUsedMb() > 0) {
+            info.setPagefileUsedMb(h.getServerHostPagefileUsedMb());
+        }
+        if (h.getServerHostPagefileTotalMb() != null && h.getServerHostPagefileTotalMb() > 0) {
+            info.setPagefileTotalMb(h.getServerHostPagefileTotalMb());
+            metrics.setPagefileTotalMb(h.getServerHostPagefileTotalMb());
+        }
+        if (h.getServerHostGpuPercent() != null) {
+            info.setGpuPercent(h.getServerHostGpuPercent());
+        }
+        if (h.getServerHostCpuFreqMhz() != null && h.getServerHostCpuFreqMhz() > 0) {
+            info.setCpuFreqMhz(h.getServerHostCpuFreqMhz());
+        }
+        if (h.getServerHostCpuTempC() != null) {
+            info.setCpuTempC(h.getServerHostCpuTempC());
+        }
 
         HostProfileVO vo = new HostProfileVO(
                 info,
@@ -692,6 +726,13 @@ public class HostProfileServiceImpl implements HostProfileService {
         metrics.setDiskReadKbs(round(value(info.getDiskReadKbs())));
         metrics.setDiskWriteKbs(round(value(info.getDiskWriteKbs())));
         metrics.setCollectTime(LocalDateTime.now().toString());
+        // 硬件扩展字段随画像快照一并透出（历史落库与实时接口共用同一份口径，缺值保持 null）
+        metrics.setGpuPercent(info.getGpuPercent());
+        metrics.setCpuFreqMhz(info.getCpuFreqMhz());
+        metrics.setCpuTempC(info.getCpuTempC());
+        metrics.setCpuPowerW(info.getCpuPowerW());
+        metrics.setGpuTempC(info.getGpuTempC());
+        metrics.setGpuPowerW(info.getGpuPowerW());
 
         double diskTotal = 0.0;
         double diskUsed = 0.0;
@@ -902,6 +943,34 @@ public class HostProfileServiceImpl implements HostProfileService {
         host.setServerHostDiskWriteKbs(metrics.getDiskWriteKbs());
         host.setServerHostNetRxKbs(metrics.getNetworkRxKb());
         host.setServerHostNetTxKbs(metrics.getNetworkTxKb());
+        // 采集产物落库：进程/线程/句柄/缓存/分页/GPU/主频/温度（快照接口据此回填，不再只存在于 live=true）
+        if (metrics.getProcessCount() > 0) {
+            host.setServerHostProcessCount(metrics.getProcessCount());
+        }
+        if (metrics.getThreadCount() > 0) {
+            host.setServerHostThreadCount(metrics.getThreadCount());
+        }
+        if (metrics.getHandleCount() > 0) {
+            host.setServerHostHandleCount(metrics.getHandleCount());
+        }
+        if (metrics.getCachedBytes() != null && metrics.getCachedBytes() > 0) {
+            host.setServerHostCachedBytes(metrics.getCachedBytes());
+        }
+        if (info.getPagefileUsedMb() != null && info.getPagefileUsedMb() > 0) {
+            host.setServerHostPagefileUsedMb(info.getPagefileUsedMb());
+        }
+        if (metrics.getPagefileTotalMb() != null && metrics.getPagefileTotalMb() > 0) {
+            host.setServerHostPagefileTotalMb(metrics.getPagefileTotalMb());
+        }
+        if (info.getGpuPercent() != null) {
+            host.setServerHostGpuPercent(info.getGpuPercent());
+        }
+        if (info.getCpuFreqMhz() != null && info.getCpuFreqMhz() > 0) {
+            host.setServerHostCpuFreqMhz(info.getCpuFreqMhz());
+        }
+        if (info.getCpuTempC() != null) {
+            host.setServerHostCpuTempC(info.getCpuTempC());
+        }
         // 软件实例：由进程列表按软件特征派生（同软件多实例按 PID），JSON 落库
         String softwareJson = deriveSoftware(provider, host);
         if (softwareJson != null) {

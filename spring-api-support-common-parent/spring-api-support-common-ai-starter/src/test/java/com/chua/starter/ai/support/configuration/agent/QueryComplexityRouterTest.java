@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.configuration.agent;
 
-import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
+import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.configuration.usage;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.controller.UsageLiveStreamHub;
 import com.chua.starter.ai.support.interceptor.UsageRecorderInterceptor;
 import com.chua.starter.ai.support.mapper.SysAiPricingMapper;

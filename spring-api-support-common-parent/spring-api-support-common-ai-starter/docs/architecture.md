@@ -1,6 +1,6 @@
 # spring-api-support-common-ai-starter · 架构与使用流程
 
-> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 984 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
+> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 856 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 
 ## 1. 分层与文件分布
 
@@ -11,20 +11,18 @@ graph TD
   L_ServiceImpl["ServiceImpl · 45"]
   L_Mapper["Mapper · 82"]
   L_Entity["Entity · 55"]
-  L_VO["VO · 13"]
-  L_Configuration["Configuration · 17"]
+  L_Configuration["Configuration · 16"]
   L_AutoConfiguration["AutoConfiguration · 8"]
   L_Filter["Filter · 14"]
   L_Interceptor["Interceptor · 2"]
   L_Endpoint["Endpoint · 4"]
-  L_Provider["Provider · 87"]
+  L_Provider["Provider · 43"]
   L_Client["Client · 10"]
   L_Controller -.-> L_Service
   L_Service -.-> L_ServiceImpl
   L_ServiceImpl -.-> L_Mapper
   L_Mapper -.-> L_Entity
-  L_Entity -.-> L_VO
-  L_VO -.-> L_Configuration
+  L_Entity -.-> L_Configuration
   L_Configuration -.-> L_AutoConfiguration
   L_AutoConfiguration -.-> L_Filter
   L_Filter -.-> L_Interceptor
@@ -40,20 +38,19 @@ graph TD
 | ServiceImpl | 45 |
 | Mapper | 82 |
 | Entity | 55 |
-| VO | 13 |
-| Configuration | 17 |
+| Configuration | 16 |
 | AutoConfiguration | 8 |
 | Filter | 14 |
 | Interceptor | 2 |
 | Endpoint | 4 |
-| Provider | 87 |
+| Provider | 43 |
 | Client | 10 |
 
 ## 2. 包结构（Top 12）
 
 ```mermaid
 graph LR
-  P_com_chua_starter_ai_support["com.chua.starter.ai.support · 979"]
+  P_com_chua_starter_ai_support["com.chua.starter.ai.support · 851"]
   P_com_chua_starter_aiactuator["com.chua.starter.aiactuator · 5"]
 ```
 
@@ -224,7 +221,6 @@ graph LR
 | --- | --- | --- | --- |
 | extensions | `com.chua.common.support.ai.chat.ChatClient` | 4 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.common.support.ai.chat.ChatClient |
 | extensions | `com.chua.common.support.ai.image.ImageClient` | 1 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.common.support.ai.image.ImageClient |
-| extensions | `com.chua.common.support.ai.rag.GlobalSettingProvider` | 28 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.common.support.ai.rag.GlobalSettingProvider |
 | extensions | `com.chua.common.support.ai.video.VideoClient` | 1 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.common.support.ai.video.VideoClient |
 | extensions | `com.chua.common.support.vector.VectorStorageProvider` | 2 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.common.support.vector.VectorStorageProvider |
 | extensions | `com.chua.deeplearning.support.engine.ModelRegistrar` | 1 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.deeplearning.support.engine.ModelRegistrar |
@@ -235,7 +231,6 @@ graph LR
 | extensions | `com.chua.starter.ai.support.channel.spi.VideoChannelProvider` | 3 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.ai.support.channel.spi.VideoChannelProvider |
 | extensions | `com.chua.starter.ai.support.manage.api.market.AgentMarketSourceProvider` | 1 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.ai.support.manage.api.market.AgentMarketSourceProvider |
 | extensions | `com.chua.starter.ai.support.manage.api.market.SkillMarketSourceProvider` | 7 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.ai.support.manage.api.market.SkillMarketSourceProvider |
-| extensions | `com.chua.starter.ai.support.spi.PluginMarketSourceProvider` | 5 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.ai.support.spi.PluginMarketSourceProvider |
 | extensions | `com.chua.starter.common.support.channel.AccountChannelAuthManager` | 18 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.common.support.channel.AccountChannelAuthManager |
 | extensions | `com.chua.starter.common.support.channel.ChannelTaskProvider` | 5 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.common.support.channel.ChannelTaskProvider |
 | extensions | `com.chua.starter.common.support.channel.ChannelUpstreamAdmin` | 1 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.common.support.channel.ChannelUpstreamAdmin |
@@ -244,10 +239,7 @@ graph LR
 | extensions | `com.chua.starter.common.support.channel.KeylessChatChannel` | 2 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.common.support.channel.KeylessChatChannel |
 | extensions | `com.chua.starter.common.support.channel.KeylessMediaChannel` | 3 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/extensions/com.chua.starter.common.support.channel.KeylessMediaChannel |
 | services | `com.chua.starter.ai.support.manage.api.market.SkillMarketSourceProvider` | 7 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/services/com.chua.starter.ai.support.manage.api.market.SkillMarketSourceProvider |
-| services | `com.chua.starter.ai.support.market.SkillMarketProvider` | 1 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/services/com.chua.starter.ai.support.market.SkillMarketProvider |
-| services | `com.chua.starter.ai.support.spi.PluginMarketSourceProvider` | 5 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/services/com.chua.starter.ai.support.spi.PluginMarketSourceProvider |
-| services | `com.chua.starter.ai.support.spi.SkillOfflineProvider` | 1 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/services/com.chua.starter.ai.support.spi.SkillOfflineProvider |
-| services | `com.chua.starter.datasearch.credit.spi.CreditQueryProvider` | 16 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/services/com.chua.starter.datasearch.credit.spi.CreditQueryProvider |
+| services | `com.chua.starter.datasearch.credit.spi.CreditQueryProvider` | 14 | spring-api-support-common-parent/spring-api-support-common-ai-starter/src/main/resources/META-INF/services/com.chua.starter.datasearch.credit.spi.CreditQueryProvider |
 
 ## 4. 使用方式
 

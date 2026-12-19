@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.controller.settings;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingDefinitions;
+import com.chua.starter.ai.capability.setting.GlobalSettingDefinitions;
 import com.chua.starter.ai.support.manage.common.ApiResult;
 import com.chua.starter.ai.support.util.AiUserContext;
 import lombok.RequiredArgsConstructor;

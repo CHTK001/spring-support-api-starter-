@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.task.timer.Timer;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.entity.SysAiAppKey;
 import com.chua.starter.ai.support.entity.SysAiServiceAccessLog;
 import com.chua.starter.ai.support.entity.SysAiUsage;

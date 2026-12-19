@@ -70,6 +70,11 @@ final class WindowsProfileScripts {
        */
     static final String DRIVER;
 
+    /**
+     * 设备清单（PNP 设备：Win32_PnPEntity）。
+     */
+    static final String DEVICE;
+
       /**
        * 卷清单（磁盘分区）。
        */
@@ -597,6 +602,11 @@ final class WindowsProfileScripts {
         DRIVER = "Get-WindowsDriver -Online | Select-Object Driver, "
                   + "OriginalFileName, ProviderName, Version, ClassName, BootCritical, "
                   + "@{n='Date';e={[string]$_.Date}} | ConvertTo-Json -Depth 3";
+        DEVICE = "Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID } | Select-Object Name, "
+                  + "Manufacturer, Service, PNPClass, PNPDeviceID, Status, "
+                  + "@{n='Installed';e={ if ($_.InstallDate) { try { "
+                  + "[Management.ManagementDateTimeConverter]::ToDateTime($_.InstallDate).ToString('yyyy-MM-dd HH:mm') "
+                  + "} catch { [string]$_.InstallDate } } else { '' } }} | ConvertTo-Json -Depth 3";
         VOLUMES = "Get-Volume | Select-Object DriveLetter, FileSystemLabel, FileSystem, Size, SizeRemaining "
                   + "| ConvertTo-Json -Depth 3";
         LOGICAL_DISKS = "Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 2 -or $_.DriveType -eq 3 "

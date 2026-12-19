@@ -1,22 +1,22 @@
 # spring-api-support-common-server-starter · 架构与使用流程
 
-> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 443 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
+> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 419 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 
 ## 1. 分层与文件分布
 
 ```mermaid
 graph TD
-  L_Controller["Controller · 36"]
-  L_Service["Service · 42"]
-  L_ServiceImpl["ServiceImpl · 28"]
-  L_Mapper["Mapper · 24"]
-  L_Entity["Entity · 24"]
+  L_Controller["Controller · 34"]
+  L_Service["Service · 36"]
+  L_ServiceImpl["ServiceImpl · 24"]
+  L_Mapper["Mapper · 21"]
+  L_Entity["Entity · 21"]
   L_VO["VO · 35"]
   L_DTO["DTO · 1"]
-  L_Configuration["Configuration · 6"]
-  L_AutoConfiguration["AutoConfiguration · 4"]
+  L_Configuration["Configuration · 5"]
+  L_AutoConfiguration["AutoConfiguration · 3"]
   L_Filter["Filter · 1"]
-  L_Job["Job · 2"]
+  L_Job["Job · 1"]
   L_Provider["Provider · 54"]
   L_Client["Client · 2"]
   L_Controller -.-> L_Service
@@ -35,17 +35,17 @@ graph TD
 
 | 层 | 文件数 |
 | --- | --- |
-| Controller | 36 |
-| Service | 42 |
-| ServiceImpl | 28 |
-| Mapper | 24 |
-| Entity | 24 |
+| Controller | 34 |
+| Service | 36 |
+| ServiceImpl | 24 |
+| Mapper | 21 |
+| Entity | 21 |
 | VO | 35 |
 | DTO | 1 |
-| Configuration | 6 |
-| AutoConfiguration | 4 |
+| Configuration | 5 |
+| AutoConfiguration | 3 |
 | Filter | 1 |
-| Job | 2 |
+| Job | 1 |
 | Provider | 54 |
 | Client | 2 |
 
@@ -53,7 +53,7 @@ graph TD
 
 ```mermaid
 graph LR
-  P_com_chua_starter_server_support["com.chua.starter.server.support · 441"]
+  P_com_chua_starter_server_support["com.chua.starter.server.support · 417"]
   P_com_chua_starter_serverjob["com.chua.starter.serverjob · 2"]
 ```
 
@@ -62,8 +62,6 @@ graph LR
 
 | 控制器 | 基础路径 | 路由数 | 文件 |
 | --- | --- | --- | --- |
-| AcmeCertificateController | `/v1/cert` | 16 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/acme/controller/AcmeCertificateController.java |
-| AcmeChallengeController | `/` | 1 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/acme/controller/AcmeChallengeController.java |
 | ReleaseAiController | `/` | 2 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/ai/ReleaseAiController.java |
 | AgentArtifactController | `/ms/server/agent` | 1 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/AgentArtifactController.java |
 | ArthasController | `/ms/server/arthas` | 6 | spring-api-support-common-parent/spring-api-support-common-server-starter/src/main/java/com/chua/starter/server/support/controller/ArthasController.java |
@@ -101,7 +99,6 @@ graph LR
 **自动配置登记**（`META-INF/spring/...AutoConfiguration.imports`）：
 
 - `com.chua.starter.server.support.config.ServerAutoConfiguration`
-- `com.chua.starter.server.support.acme.config.AcmeAutoConfiguration`
 - `com.chua.starter.server.support.schedule.ReleaseScheduleAutoConfiguration`
 - `com.chua.starter.serverjob.ServerJobAutoConfiguration`
 

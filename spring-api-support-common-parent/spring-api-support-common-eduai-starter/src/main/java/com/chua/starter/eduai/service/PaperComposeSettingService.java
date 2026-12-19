@@ -1,6 +1,6 @@
 package com.chua.starter.eduai.service;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.eduai.configuration.EduAiProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

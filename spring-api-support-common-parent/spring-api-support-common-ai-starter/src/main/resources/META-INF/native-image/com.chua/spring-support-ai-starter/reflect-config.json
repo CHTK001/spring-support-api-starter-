@@ -1,6 +1,6 @@
 [
   {
-    "name": "com.chua.starter.ai.support.configuration.face.FaceGlobalSettingProvider",
+    "name": "com.chua.starter.ai.capability.setting.provider.FaceGlobalSettingProvider",
     "allDeclaredConstructors": true,
     "allPublicConstructors": true,
     "allDeclaredMethods": true,
@@ -9,7 +9,7 @@
     "allPublicFields": true
   },
   {
-    "name": "com.chua.starter.ai.support.configuration.input.InputOptimizeGlobalSettingProvider",
+    "name": "com.chua.starter.ai.capability.setting.provider.InputOptimizeGlobalSettingProvider",
     "allDeclaredConstructors": true,
     "allPublicConstructors": true,
     "allDeclaredMethods": true,
@@ -18,7 +18,7 @@
     "allPublicFields": true
   },
   {
-    "name": "com.chua.starter.ai.support.configuration.rag.RagGlobalSettingProvider",
+    "name": "com.chua.starter.ai.capability.setting.provider.RagGlobalSettingProvider",
     "allDeclaredConstructors": true,
     "allPublicConstructors": true,
     "allDeclaredMethods": true,
@@ -27,7 +27,7 @@
     "allPublicFields": true
   },
   {
-    "name": "com.chua.starter.ai.support.configuration.runtime.RuntimeGlobalSettingProvider",
+    "name": "com.chua.starter.ai.capability.setting.provider.RuntimeGlobalSettingProvider",
     "allDeclaredConstructors": true,
     "allPublicConstructors": true,
     "allDeclaredMethods": true,

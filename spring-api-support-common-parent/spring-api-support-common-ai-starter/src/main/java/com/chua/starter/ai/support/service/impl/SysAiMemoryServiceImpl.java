@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.service.impl;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.configuration.memory.MemoryGlobalSettingProvider;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.provider.MemoryGlobalSettingProvider;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.manage.store.SysAiMemory;

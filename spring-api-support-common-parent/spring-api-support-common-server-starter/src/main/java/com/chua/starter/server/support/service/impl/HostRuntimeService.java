@@ -4,6 +4,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DiskRowVO;
+import com.chua.starter.server.support.model.DeviceRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
 import com.chua.starter.server.support.model.EnvVarInputVO;
@@ -860,6 +861,24 @@ public class HostRuntimeService {
             return ReturnResult.ok(ch.provider().drivers(ch.host()));
         }).subscribeOn(Schedulers.boundedElastic())
           .onErrorResume(e -> Mono.just(ReturnResult.<List<DriverRowVO>>error("获取驱动列表失败: " + e.getMessage())));
+    }
+
+    // ==================== 设备管理 ====================
+
+    /**
+     * 获取设备列表（PNP 设备：名称 / 厂商 / 服务 / 类 / 枚举器 / 安装时间）。
+     *
+     * @param hostId 主机 ID，为空表示管控机本机
+     * @return 设备列表
+     */
+    @Operation(summary = "获取设备列表")
+    @GetMapping("/devices")
+    public Mono<ReturnResult<List<DeviceRowVO>>> listDevices(@RequestParam(required = false) Long hostId) {
+        return Mono.fromCallable(() -> {
+            HostChannel ch = channelOf(hostId);
+            return ReturnResult.ok(ch.provider().devices(ch.host()));
+        }).subscribeOn(Schedulers.boundedElastic())
+          .onErrorResume(e -> Mono.just(ReturnResult.<List<DeviceRowVO>>error("获取设备列表失败: " + e.getMessage())));
     }
 
     // ==================== 文件管理 ====================

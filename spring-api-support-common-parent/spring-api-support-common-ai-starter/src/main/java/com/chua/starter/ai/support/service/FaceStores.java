@@ -5,7 +5,7 @@ import com.chua.common.support.vector.VectorStorage;
 import com.chua.deeplearning.support.face.FaceIdentifyHit;
 import com.chua.deeplearning.support.face.FacePipeline;
 import com.chua.deeplearning.support.face.FaceSearchHit;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.face.FaceClientManager;
 import com.chua.starter.ai.support.configuration.face.FaceSettingsChangedEvent;
 import com.chua.starter.ai.support.manage.service.OnnxModelDirsChangedEvent;

@@ -3,6 +3,7 @@ package com.chua.starter.server.support.spi.impl;
 import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.enums.ShellDialect;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
+import com.chua.starter.server.support.model.DeviceRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.DeletedFilesVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
@@ -247,6 +248,11 @@ public class WindowsHostOperations extends HostOperations {
     @Override
     public List<DriverRowVO> drivers() {
         return WindowsProfileRows.drivers(powershell(WindowsProfileScripts.DRIVER));
+    }
+
+    @Override
+    public List<DeviceRowVO> devices() {
+        return WindowsProfileRows.devices(powershell(WindowsProfileScripts.DEVICE));
     }
 
     @Override

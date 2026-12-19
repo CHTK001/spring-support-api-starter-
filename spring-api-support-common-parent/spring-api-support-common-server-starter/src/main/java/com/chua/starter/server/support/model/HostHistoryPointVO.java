@@ -19,6 +19,11 @@ package com.chua.starter.server.support.model;
  * @param processCount 进程数（可空）
  * @param threadCount  线程数（可空）
  * @param gpuPercent   GPU 使用率（%，可空）
+ * @param cpuFreqMhz   CPU 当前频率（MHz，可空）
+ * @param cpuTempC     CPU 温度（℃，可空）
+ * @param cpuPowerW    CPU 功耗（W，可空）
+ * @param gpuTempC     GPU 温度（℃，可空）
+ * @param gpuPowerW    GPU 功耗（W，可空）
  * @param cpuMax       CPU 峰值（%，仅聚合帧给出，可空）
  * @param memMax       内存使用率峰值（%，仅聚合帧给出，可空）
  * @param diskMax      磁盘使用率峰值（%，仅聚合帧给出，可空）
@@ -37,6 +42,11 @@ public record HostHistoryPointVO(String time,
                                  Integer processCount,
                                  Integer threadCount,
                                  Double gpuPercent,
+                                 Double cpuFreqMhz,
+                                 Double cpuTempC,
+                                 Double cpuPowerW,
+                                 Double gpuTempC,
+                                 Double gpuPowerW,
                                  Double cpuMax,
                                  Double memMax,
                                  Double diskMax) {

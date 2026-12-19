@@ -2,8 +2,8 @@ package com.chua.starter.ai.support.configuration.image;
 
 import com.chua.common.support.utils.StringUtils;
 import com.chua.deeplearning.support.image.ImageEnhancer;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.configuration.client.ModelIds;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.model.ModelIds;
 import com.chua.starter.ai.support.configuration.client.ModelParamBridge;
 import com.chua.starter.ai.support.configuration.face.FaceSettingsChangedEvent;
 import com.chua.starter.ai.support.util.AiUserContext;
@@ -50,6 +50,11 @@ public class ColorizeClientManager {
      * 全局设置读取工具
      */
     private final GlobalSettingReader settingReader;
+
+    /**
+     * 模型级参数桥接器（能力底座 Bean）
+     */
+    private final ModelParamBridge modelParamBridge;
 
     /**
      * 按账号缓存的图像上色实例：账号 → 配置指纹 + 增强器
@@ -149,7 +154,7 @@ public class ColorizeClientManager {
             // 设置页模型选择器保存的是 providerId:model（如 onnx:image-colorize），
             // 而 ModelRegistry / 推理引擎只认裸模型名，带前缀会「配置了却不生效」。
             String bareModel = bareModelId(model);
-            ModelParamBridge.bridgeDevice(bareModel, device);
+            modelParamBridge.bridgeDevice(bareModel, device);
             ImageEnhancer enhancer = ImageEnhancer.create(bareModel);
             enhancerCache.put(key, new CachedEnhancer(fingerprint, enhancer));
             log.info("[Colorize] 图像上色实例已构建 model={} device={}", bareModel,

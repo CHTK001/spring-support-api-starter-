@@ -3,7 +3,7 @@ package com.chua.starter.ai.support.service.impl;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.ai.support.chat.ModelClientResolver;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.model.InputOptimizeRequest;
 import com.chua.starter.ai.support.model.InputOptimizeResponse;
 import com.chua.starter.ai.capability.registry.ChatClientRegistry;

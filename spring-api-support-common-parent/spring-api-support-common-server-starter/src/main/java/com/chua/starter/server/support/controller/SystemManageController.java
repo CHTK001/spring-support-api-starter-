@@ -3,6 +3,7 @@ package com.chua.starter.server.support.controller;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DiskRowVO;
+import com.chua.starter.server.support.model.DeviceRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarInputVO;
 import com.chua.starter.server.support.model.EnvVarVO;
@@ -270,6 +271,13 @@ public class SystemManageController {
     @GetMapping("/drivers")
     public Mono<ReturnResult<List<DriverRowVO>>> listDrivers(@RequestParam(required = false) Long hostId) {
         return runtimeService.listDrivers(hostId);
+    }
+
+    /** 获取设备列表（PNP 设备，画像「设备管理」页）。 */
+    @Operation(summary = "获取设备列表")
+    @GetMapping("/devices")
+    public Mono<ReturnResult<List<DeviceRowVO>>> listDevices(@RequestParam(required = false) Long hostId) {
+        return runtimeService.listDevices(hostId);
     }
 
     /** 列出目录文件。 */

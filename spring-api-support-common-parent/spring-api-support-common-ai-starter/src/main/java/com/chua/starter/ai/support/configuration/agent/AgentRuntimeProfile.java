@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import com.chua.starter.ai.capability.setting.provider.AgentGlobalSettingProvider;
 
 /**
  * 单个 managed Agent 的运行时配置不可变快照。

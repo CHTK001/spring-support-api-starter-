@@ -5,7 +5,8 @@
 ```mermaid
 graph LR
   CUR["common-server"]
-  CUR --> DOWN0["common-monitor"]
+  CUR --> DOWN0["common-acme"]
+  CUR --> DOWN1["common-monitor"]
 ```
 
 ## 上游（本模块直接依赖）
@@ -28,7 +29,6 @@ graph LR
 | `com.chua:spring-support-socket-starter` | compile |  |
 | `com.chua:spring-support-socket-io-starter` | compile |  |
 | `com.chua:spring-support-discovery-starter` | compile |  |
-| `com.chua:utils-support-acme-starter` | compile |  |
 | `com.chua:utils-support-git-starter` | compile |  |
 | `com.chua:utils-support-maven-starter` | compile |  |
 | `org.apache.guacamole:guacamole-common` | compile |  |
@@ -36,12 +36,13 @@ graph LR
 
 ## 下游（同仓反向依赖本模块）
 
+- `spring-api-support-common-acme-starter`
 - `spring-api-support-common-monitor-starter`
 
 ## 归类
 
 - 同仓内部：无
-- 外部基础 starter：`spring-support-job-starter`、`spring-support-common-starter`、`spring-support-docker-starter`、`spring-support-filesystem-starter`、`spring-support-swagger-starter`、`utils-support-guacamole-starter`、`utils-support-ssh-starter`、`utils-support-winrm-starter`、`spring-support-socket-starter`、`spring-support-socket-io-starter`、`spring-support-discovery-starter`、`utils-support-acme-starter`、`utils-support-git-starter`、`utils-support-maven-starter`
+- 外部基础 starter：`spring-support-job-starter`、`spring-support-common-starter`、`spring-support-docker-starter`、`spring-support-filesystem-starter`、`spring-support-swagger-starter`、`utils-support-guacamole-starter`、`utils-support-ssh-starter`、`utils-support-winrm-starter`、`spring-support-socket-starter`、`spring-support-socket-io-starter`、`spring-support-discovery-starter`、`utils-support-git-starter`、`utils-support-maven-starter`
 - 第三方：`org.springframework.boot:spring-boot-autoconfigure`、`org.springframework.boot:spring-boot-webmvc`、`org.springframework.boot:spring-boot-websocket`、`io.projectreactor:reactor-core`、`com.github.oshi:oshi-core`、`org.apache.guacamole:guacamole-common`、`org.junit.jupiter:junit-jupiter`
 
 > 依赖方向铁律：只能向下依赖（`spring-api-support-*` → `spring-support-*` → `utils-support-*`）；跨仓不得反向。改动依赖后请重跑生成器。

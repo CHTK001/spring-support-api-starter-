@@ -3,8 +3,9 @@ package com.chua.starter.ai.support.configuration.ocr;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.deeplearning.support.ocr.OcrPipeline;
 import com.chua.deeplearning.support.ocr.OcrResult;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.configuration.client.ModelIds;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.model.ModelIds;
+import com.chua.starter.ai.support.configuration.client.ModelParamBridge;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -41,6 +42,11 @@ public class OcrClientManager {
      * 全局设置读取工具
      */
     private final GlobalSettingReader settingReader;
+
+    /**
+     * 模型级参数桥接器（能力底座 Bean）
+     */
+    private final ModelParamBridge modelParamBridge;
 
     /**
      * 当前生效的 OCR 管线（懒构建，热更新时替换）
@@ -439,8 +445,7 @@ public class OcrClientManager {
         String device = settingReader.getStr(GROUP, "device");
         Float thresholdValue = detectorThreshold == null ? null : detectorThreshold.floatValue();
         for (String modelId : new String[]{detector, recognizer, direction, restorer, corrector}) {
-            com.chua.starter.ai.support.configuration.client.ModelParamBridge
-                    .bridge(modelId, device, thresholdValue);
+            modelParamBridge.bridge(modelId, device, thresholdValue);
         }
         return builder.build();
     }

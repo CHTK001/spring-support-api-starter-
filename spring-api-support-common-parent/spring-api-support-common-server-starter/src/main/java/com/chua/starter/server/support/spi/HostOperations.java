@@ -5,6 +5,7 @@ import com.chua.starter.server.support.enums.ProcessAction;
 import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.enums.ShellDialect;
 import com.chua.starter.server.support.model.DeletedFilesVO;
+import com.chua.starter.server.support.model.DeviceRowVO;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
@@ -344,6 +345,13 @@ public abstract class HostOperations {
      * @return 驱动列表，采集失败时抛出带目标机原因的异常
      */
     public abstract List<DriverRowVO> drivers();
+
+    /**
+     * 设备清单（PNP 设备：名称 / 厂商 / 服务 / 类 / 枚举器 / 安装时间）。
+     *
+     * @return 设备列表
+     */
+    public abstract List<DeviceRowVO> devices();
 
     /**
      * 进程的线程列表。

@@ -22,7 +22,7 @@ import com.chua.starter.ai.support.service.SessionGoalService;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.chua.starter.ai.support.service.SysAiPricingService;
 import com.chua.starter.ai.support.service.SysAiRolePromptResolver;
-import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
+import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
 import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
@@ -100,7 +100,7 @@ public class ChatStreamOrchestrator {
     /**
      * 全局设置读取器：读取会话分组里的重试/超时策略（按用户覆盖生效）
      */
-    private final com.chua.starter.ai.support.configuration.client.GlobalSettingReader settingReader;
+    private final com.chua.starter.ai.capability.setting.GlobalSettingReader settingReader;
 
     /**
      * 会话执行轨迹服务：把 Agent 执行轨迹异步落库，供会话顶部「轨迹」页签回放
@@ -1020,7 +1020,7 @@ public class ChatStreamOrchestrator {
          * @return 策略
          */
         private static StreamRetryPolicy from(
-                com.chua.starter.ai.support.configuration.client.GlobalSettingReader reader,
+                com.chua.starter.ai.capability.setting.GlobalSettingReader reader,
                 String userId) {
             int maxRetries = readSessionInt(reader, userId, "stream_retry_max", 2, 0, 10);
             int intervalSeconds = readSessionInt(reader, userId,
@@ -1070,7 +1070,7 @@ public class ChatStreamOrchestrator {
      * @return 生效值
      */
     private static int readSessionInt(
-            com.chua.starter.ai.support.configuration.client.GlobalSettingReader reader,
+            com.chua.starter.ai.capability.setting.GlobalSettingReader reader,
             String userId, String field, int def, int min, int max) {
         String raw = reader.getStrAs(userId, "session", field);
         if (raw == null || raw.isBlank()) {
@@ -1095,7 +1095,7 @@ public class ChatStreamOrchestrator {
      * @return 生效值
      */
     private static boolean readSessionBool(
-            com.chua.starter.ai.support.configuration.client.GlobalSettingReader reader,
+            com.chua.starter.ai.capability.setting.GlobalSettingReader reader,
             String userId, String field, boolean def) {
         String raw = reader.getStrAs(userId, "session", field);
         if (raw == null || raw.isBlank()) {

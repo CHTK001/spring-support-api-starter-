@@ -1,15 +1,14 @@
 package com.chua.starter.ai.support.configuration.rag;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.chat.ChatClientResolver;
+import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.ocr.OcrClientManager;
 import com.chua.starter.ai.support.configuration.ocr.OcrPipelineTextExtractor;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.ai.chat.ChatClientSetting;
 import com.chua.common.support.ai.chat.MemoryChatClient;
-import com.chua.common.support.ai.chat.aggregate.AggregateChatClient;
-import com.chua.common.support.ai.chat.aggregate.AggregateChatClientSetting;
 import com.chua.common.support.ai.embedding.EmbeddingClient;
 import com.chua.common.support.ai.rerank.RerankClient;
 import com.chua.common.support.ai.rerank.RerankClientSetting;
@@ -34,15 +33,8 @@ import com.chua.common.support.vector.VectorStorageDescriptor;
 import com.chua.common.support.vector.VectorStorageField;
 import com.chua.common.support.vector.VectorStorageProvider;
 import com.chua.jvector.support.spi.JVectorVectorStorageProvider;
-import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
-import com.chua.starter.ai.support.channel.service.AccountChannelService;
-import com.chua.starter.ai.support.channel.store.SysAccountChannel;
-import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.util.AiUserContext;
-import com.chua.common.support.ai.chat.route.RouteTarget;
-import com.chua.starter.ai.support.chat.ModelClientResolver;
-import com.chua.starter.ai.support.util.ProviderRouteTargets;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +57,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import com.chua.common.support.utils.CollectionUtils;
 
 /**
  * RAG 客户端管理器（<b>按账号隔离</b>）。
@@ -377,27 +368,17 @@ public class RagClientManager implements RagClientProvider {
     private final ObjectProvider<DataSource> dataSourceProvider;
 
     /**
-     * LLM 供应商表 Mapper：按供应商ID解析 base_url 与 API Key。
+     * 模型 → ChatClient 解析契约（渠道台账、凭据、路由组与多 Key failover 由 api 业务侧实现）。
      *
-     * <p>模型引用形如 {@code 供应商ID:模型名}（如 {@code 1789547286889:agnes-3.0-flash}），
-     * 其凭据权威来源是 {@code sys_account_channel}，而非 {@code runtime} 分组的
-     * provider/provider_api_key —— 后者由 {@code RuntimeGlobalSettingProvider} 以
-     * {@code openai}/{@code gpt-4o} 作为首次种子默认值，供应商接入信息并不落在那里。</p>
+     * <p>模型引用形如 {@code 供应商ID:模型名} 或裸模型名，统一由该契约解析，
+     * RAG 不再直接读取渠道表。</p>
      */
-    private final AccountChannelService channelService;
+    private final ChatClientResolver chatClientResolver;
 
     /**
      * 生效对话模型解析器：为 RAG 提供「当前用户默认模型 → Bot → 全局默认」的兜底链。
      */
     private final EffectiveChatModelResolver effectiveChatModelResolver;
-
-    /**
-     * 供应商模型表 Mapper：把「裸模型名」定位到其供应商，再按供应商凭据构建 ChatClient。
-     */
-    private final AccountChannelModelService channelModelService;
-    private final ModelClientResolver modelClientResolver; // 渠道路由解析器（多账号 429 failover）
-
-
     /**
      * 每个账号一个 RAG 客户端：索引 / 分块缓存 / embedding 都按账号独立。
      *
@@ -817,32 +798,6 @@ public class RagClientManager implements RagClientProvider {
     }
 
     /**
-     * 把「裸模型名」定位到供应商并按供应商凭据构建 ChatClient。
-     *
-     * <p>模型引用形如 {@code 供应商ID:模型名} 时由 {@link #buildProviderChatClient} 直接构建；
-     * 而默认模型链（{@link EffectiveChatModelResolver}）返回的是<b>裸模型名</b>，
-     * 需要先查 {@code sys_account_channel_model} 找到 providerId 再构建。</p>
-     *
-     * @param modelName 裸模型名
-     * @return 对话客户端；查不到或构建失败时返回 空
-     */
-    private ChatClient buildChatClientByModelName(String modelName) {
-        if (StringUtils.isBlank(modelName)) {
-            return null;
-        }
-        try {
-            SysAccountChannelModel model = channelModelService.findEnabledByModel(modelName);
-            if (model == null || StringUtils.isBlank(model.getProviderId())) {
-                return null;
-            }
-            return buildProviderChatClient(model.getProviderId() + ":" + modelName);
-        } catch (Exception e) {
-            log.warn("[RagClientManager] 按模型名定位供应商失败 model={}: {}", modelName, e.getMessage());
-            return null;
-        }
-    }
-
-    /**
      * 「按账号解析模型」的对话客户端代理。
      *
      * <p>RAG 管线在生成阶段调用 {@link #chatSync(String)}。这里每次调用都重新解析模型：
@@ -928,11 +883,8 @@ public class RagClientManager implements RagClientProvider {
             if (client != null) {
                 return client;
             }
-            // 形如 供应商ID:模型名 直接构建；裸模型名先定位供应商
+            // 形如 供应商ID:模型名 或裸模型名，统一经 ChatClientResolver 解析
             client = buildProviderChatClient(model);
-            if (client == null) {
-                client = buildChatClientByModelName(model);
-            }
             if (client == null && chatClientRegistry != null) {
                 client = chatClientRegistry.getByModel(model);
             }
@@ -946,12 +898,10 @@ public class RagClientManager implements RagClientProvider {
     }
 
     /**
-     * 按「供应商ID:模型名」引用从 {@code sys_account_channel} 构建 ChatClient。
+     * 按模型引用（{@code 供应商ID:模型名} 或裸模型名）解析可调用的 ChatClient。
      *
-     * <p>模型引用支持两种形态：{@code 供应商ID:模型名} 与裸模型名。凭据取自供应商表的
-     * {@code credentials} JSON，同时兼容两种键形态：{@code api_keys}（列表，取第一个非空）
-     * 与 {@code api_key}（单值）。因此不会退化到 {@code runtime} 分组的
-     * {@code openai}/{@code gpt-4o} 首次种子默认值。</p>
+     * <p>解析委托给 {@link ChatClientResolver}（api 业务侧实现：渠道台账、凭据、
+     * 路由组与多 Key failover）。引用为空或不可用时返回 null。</p>
      *
      * @param modelRef 模型引用，允许为 空
      * @return Chat客户端 对象；引用为空、供应商缺失或凭据不完整时返回 空
@@ -960,113 +910,11 @@ public class RagClientManager implements RagClientProvider {
         if (StringUtils.isBlank(modelRef)) {
             return null;
         }
-        String providerId = null;
-        String modelName = modelRef.trim();
-        int idx = modelName.indexOf(':');
-        if (idx > 0) {
-            providerId = modelName.substring(0, idx).trim();
-            modelName = modelName.substring(idx + 1).trim();
+        ChatClient client = chatClientResolver.resolveByModel(modelRef);
+        if (client == null) {
+            log.warn("[RagClientManager] 模型引用 {} 未解析到可用的 ChatClient", modelRef);
         }
-        if (StringUtils.isBlank(modelName)) {
-            return null;
-        }
-        try {
-            SysAccountChannel provider = providerId != null
-                    ? channelService.find(providerId)
-                    : null;
-            if (provider == null) {
-                log.warn("[RagClientManager] 模型引用 {} 未定位到供应商", modelRef);
-                return null;
-            }
-            if (!Boolean.TRUE.equals(provider.getEnabled())) {
-                log.warn("[RagClientManager] 供应商 {} 已禁用，无法构建 ChatClient", provider.getName());
-                return null;
-            }
-            List<String> apiKeys = extractApiKeys(provider.getCredentials());
-            if (apiKeys.isEmpty()) {
-                log.warn("[RagClientManager] 供应商 {} 未配置 API Key，无法构建 ChatClient",
-                        provider.getName());
-                return null;
-            }
-            String platform = StringUtils.isBlank(provider.getPlatform())
-                    ? "openai" : provider.getPlatform().trim();
-            String baseUrl = StringUtils.hasText(provider.getBaseUrl())
-                    ? provider.getBaseUrl().trim() : null;
-            String authScheme = StringUtils.hasText(provider.getAuthScheme())
-                    ? provider.getAuthScheme().trim() : null;
-            Map<String, RouteTarget> channelRoutes = modelClientResolver.mergedRoutes(
-                    provider, ModelClientResolver.ownerScopeOf(provider));
-            List<ChatClient> keyClients = new ArrayList<>();
-            for (String apiKey : apiKeys) {
-                ChatClientSetting setting = ChatClientSetting.builder()
-                        .provider(platform)
-                        .appKey(apiKey)
-                        .baseUrl(baseUrl)
-                        .model(modelName)
-                        .authScheme(authScheme)
-                        .routes(channelRoutes)
-                        .build();
-                ChatClient c = ChatClient.create(setting);
-                if (c != null) {
-                    keyClients.add(c);
-                }
-            }
-            if (keyClients.isEmpty()) {
-                return null;
-            }
-            if (keyClients.size() == 1) {
-                log.info("[RagClientManager] 按供应商表创建真实 ChatClient: provider={}, model={}",
-                        provider.getName(), modelName);
-                return keyClients.get(0);
-            }
-            // 多 Key failover：单个 Key 被上游限流(429)或失败时自动切到下一个。
-            // 否则「供应商配了多个 Key 却只用第一个」会在该 Key 限流时直接让 /ask 失败。
-            AggregateChatClientSetting aggregateSetting = new AggregateChatClientSetting();
-            aggregateSetting.setStrategy("failover");
-            AggregateChatClient aggregate = new AggregateChatClient(aggregateSetting);
-            for (int i = 0; i < keyClients.size(); i++) {
-                aggregate.addClient("key-" + i, null, 1, keyClients.get(i));
-            }
-            log.info("[RagClientManager] 按供应商表创建 {}-Key failover ChatClient 组: provider={}, model={}",
-                    keyClients.size(), provider.getName(), modelName);
-            return aggregate;
-        } catch (Exception e) {
-            log.warn("[RagClientManager] 供应商表 ChatClient 创建失败({}): {}", modelRef, e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * 从供应商 credentials 中提取全部可用 API Key（用于多 Key failover）。
-     *
-     * <p>兼容两种存储形态：{@code api_keys} 为字符串列表（多 Key 轮换），
-     * {@code api_key} 为单值；按出现顺序去重返回。</p>
-     *
-     * @param credentials 凭证 JSON，允许为 空
-     * @return API Key 列表；不存在时返回空列表
-     */
-    private List<String> extractApiKeys(Map<String, Object> credentials) {
-        List<String> keys = new ArrayList<>();
-        if (CollectionUtils.isEmpty(credentials)) {
-            return keys;
-        }
-        Object multi = credentials.get("api_keys");
-        if (multi instanceof List<?> list) {
-            for (Object item : list) {
-                String key = item == null ? null : String.valueOf(item).trim();
-                if (StringUtils.hasText(key) && !keys.contains(key)) {
-                    keys.add(key);
-                }
-            }
-        }
-        Object single = credentials.get("api_key");
-        if (single != null) {
-            String key = String.valueOf(single).trim();
-            if (StringUtils.hasText(key) && !keys.contains(key)) {
-                keys.add(key);
-            }
-        }
-        return keys;
+        return client;
     }
 
     /**
@@ -1207,15 +1055,11 @@ public class RagClientManager implements RagClientProvider {
         }
         // ② 云端模型：按模型名定位供应商，取其 platform 作为引擎
         try {
-            SysAccountChannelModel row = channelModelService.findEnabledByModel(bareModel);
-            if (row == null || StringUtils.isBlank(row.getProviderId())) {
+            ChatClientResolver.ProviderRef provider = chatClientResolver.providerOf(bareModel);
+            if (provider == null || !provider.enabled()) {
                 return null;
             }
-            SysAccountChannel provider = channelService.find(row.getProviderId());
-            if (provider == null || !Boolean.TRUE.equals(provider.getEnabled())) {
-                return null;
-            }
-            String platform = StringUtils.isBlank(provider.getPlatform()) ? null : provider.getPlatform().trim();
+            String platform = StringUtils.isBlank(provider.platform()) ? null : provider.platform().trim();
             if (platform == null) {
                 return null;
             }
@@ -1226,7 +1070,7 @@ public class RagClientManager implements RagClientProvider {
                 }
             }
             log.warn("[RagClientManager] 供应商 {} 的 platform '{}' 没有注册 EmbeddingClient SPI，无法作为引擎",
-                    provider.getName(), platform);
+                    provider.providerName(), platform);
         } catch (Exception e) {
             log.warn("[RagClientManager] 按模型 {} 反查引擎失败: {}", bareModel, e.getMessage());
         }

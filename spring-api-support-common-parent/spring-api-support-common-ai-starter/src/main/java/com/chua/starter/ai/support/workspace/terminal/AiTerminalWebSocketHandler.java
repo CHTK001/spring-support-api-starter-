@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.workspace.terminal;
 
 import com.chua.starter.ai.support.util.AiUserContext;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.workspace.SessionWorkspaceResolver;
 import com.chua.starter.ai.support.workspace.WorkspacePathResolver;
 import com.chua.starter.oauth.client.support.user.UserResume;

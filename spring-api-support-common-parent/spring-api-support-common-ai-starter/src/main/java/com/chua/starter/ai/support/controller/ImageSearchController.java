@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.service.ImageSearchStore;
 import com.chua.starter.ai.support.service.ImageSearchStores;
 import com.chua.starter.ai.support.util.AiLibraryGroups;

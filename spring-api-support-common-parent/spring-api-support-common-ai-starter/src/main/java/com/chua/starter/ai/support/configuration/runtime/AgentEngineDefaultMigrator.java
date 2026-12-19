@@ -10,6 +10,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import com.chua.starter.ai.capability.setting.provider.RuntimeGlobalSettingProvider;
 
 /**
  * Agent 引擎默认值迁移：把历史版本种下的「系统默认 agentscope」升级为当前默认 opencode-server。

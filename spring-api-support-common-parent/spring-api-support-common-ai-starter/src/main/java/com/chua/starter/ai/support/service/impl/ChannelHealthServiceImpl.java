@@ -5,7 +5,7 @@ import com.chua.common.support.network.client.HttpClientBuilder;
 import com.chua.common.support.network.client.HttpClientFactory;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.common.support.spi.ServiceProvider;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.event.ChannelHealthProbeEvent;
 import com.chua.starter.ai.support.channel.service.AccountChannelConnectionService;
 import com.chua.starter.ai.support.channel.service.AccountChannelHealthService;

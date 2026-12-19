@@ -8,6 +8,7 @@ import com.chua.starter.server.support.enums.ShellDialect;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DiskRowVO;
 import com.chua.starter.server.support.model.DiskUsageNodeVO;
+import com.chua.starter.server.support.model.DeviceRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.DeletedFilesVO;
 import com.chua.starter.server.support.model.EnvVarVO;
@@ -565,6 +566,16 @@ public interface SystemInfoProvider {
      */
     default List<DriverRowVO> drivers(MsServerHost host) {
         return HostOperations.of(this, host).drivers();
+    }
+
+    /**
+     * 设备清单（主机画像「设备管理」页）。
+     *
+     * @param host 主机
+     * @return 设备行列表（Windows：Win32_PnPEntity；POSIX：lspci -nn）
+     */
+    default List<DeviceRowVO> devices(MsServerHost host) {
+        return HostOperations.of(this, host).devices();
     }
 
     /**

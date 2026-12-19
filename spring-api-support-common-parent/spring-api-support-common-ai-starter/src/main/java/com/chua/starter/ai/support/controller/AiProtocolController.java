@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.controller;
 
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
+import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
 import com.chua.starter.ai.support.model.AiChatRequest;
 import com.chua.starter.ai.support.service.AiChatFacadeService;
 import com.chua.starter.ai.support.service.AppKeyModelScope;

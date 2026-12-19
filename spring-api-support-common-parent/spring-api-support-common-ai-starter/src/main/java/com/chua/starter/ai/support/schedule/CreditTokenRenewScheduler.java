@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.schedule;
 
 import com.chua.common.support.task.timer.Timer;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.channel.service.AccountChannelCreditRenewalService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;

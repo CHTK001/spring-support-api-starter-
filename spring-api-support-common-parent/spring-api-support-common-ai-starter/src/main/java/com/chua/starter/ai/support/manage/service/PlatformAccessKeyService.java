@@ -1,8 +1,8 @@
 package com.chua.starter.ai.support.manage.service;
 
 import com.chua.starter.ai.support.channel.service.AccountChannelPlatformAccess;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.configuration.platform.PlatformAccessGlobalSettingProvider;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.provider.PlatformAccessGlobalSettingProvider;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.util.AiUserContext;

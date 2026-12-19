@@ -22,7 +22,7 @@ import com.chua.common.support.utils.StringUtils;
  * 映射为不同分组的键值行并持久化：LLM 运行时相关字段落到 {@code runtime} 分组，
  * RAG 字段落到 {@code rag} 分组，OCR 模型字段落到 {@code ocr} 分组；
  * DTO 中无 SPI 默认项对应的字段（用量分析/缓存/流式等）落到 {@code global} 分组兜底，
- * 保证读-写往返一致，并可供 {@link com.chua.starter.ai.support.configuration.client.GlobalSettingReader}
+ * 保证读-写往返一致，并可供 {@link com.chua.starter.ai.capability.setting.GlobalSettingReader}
  * 类型安全消费。</p>
  *
  * @author CH

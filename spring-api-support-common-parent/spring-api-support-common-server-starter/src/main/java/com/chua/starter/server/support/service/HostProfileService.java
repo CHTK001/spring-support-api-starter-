@@ -88,6 +88,11 @@ public interface HostProfileService {
     String SECTION_STARTUP = "startup";
 
     /**
+     * 画像分区：性能扩展快照（CPU 规格 / 内存构成 / 物理磁盘 / GPU 引擎 / 电池详情）
+     */
+    String SECTION_PERF = "perf";
+
+    /**
      * 拉取概览 + 实时指标并回写主机台账。
      *
      * @param hostId  主机标识

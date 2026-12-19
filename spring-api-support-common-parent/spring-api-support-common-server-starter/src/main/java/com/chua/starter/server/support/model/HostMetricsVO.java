@@ -87,6 +87,24 @@ public class HostMetricsVO {
      */
     private long uptimeSec;
 
+    /** GPU 使用率（%，通道未提供为 null） */
+    private Double gpuPercent;
+
+    /** CPU 当前频率（MHz，通道未提供为 null） */
+    private Double cpuFreqMhz;
+
+    /** CPU 温度（℃，通道未提供为 null） */
+    private Double cpuTempC;
+
+    /** CPU 功耗（W，通道未提供为 null） */
+    private Double cpuPowerW;
+
+    /** GPU 温度（℃，通道未提供为 null） */
+    private Double gpuTempC;
+
+    /** GPU 功耗（W，通道未提供为 null） */
+    private Double gpuPowerW;
+
     /**
      * 网络接收速率，单位 KB/s
      */

@@ -45,7 +45,8 @@
 
 ## 5. 任务：进行中
 
-- 暂无
+- 提供商「类型」区分 software（单软件）/ suite（软件集）：链路（实体 `providerType`、DDL `provider_type` 补列、`normalizeProviderType` 透传、前端徽标/表单 `ReSegmented`/`display.ts` 中文映射）已具备，待把 360/腾讯等套装存量行置为 `suite` 并回读，验证界面徽标与表单（2026-12-19）
+- lap 提供商接入并真实检查更新：官网 `https://julyx10.github.io/lap`（VitePress，站内 v0.4.1；Download 直指 `https://github.com/julyx10/lap/releases/latest`），按 GitHub 口径 `githubRepo=julyx10/lap` + `vendor=github`，建行后 `POST /ms/software/providers/{id}/check?download=false` 轮询 DONE 并回读版本（2026-12-19）
 
 
 

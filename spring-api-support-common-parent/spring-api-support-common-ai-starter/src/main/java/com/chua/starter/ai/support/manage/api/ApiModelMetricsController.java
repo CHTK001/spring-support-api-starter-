@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.manage.api;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.entity.SysAiPricing;
 import com.chua.starter.ai.support.manage.common.ApiResult;
 import com.chua.starter.ai.support.manage.service.ModelMetricsSnapshotService;

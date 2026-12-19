@@ -13,7 +13,8 @@ import com.chua.deeplearning.support.image.ImageClassifier;
 import com.chua.deeplearning.support.image.ImageEnhancer;
 import com.chua.deeplearning.support.liveness.LivenessDetector;
 import com.chua.jvector.support.spi.JVectorVectorStorageProvider;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.support.configuration.client.ModelParamBridge;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
@@ -85,6 +86,11 @@ public class FaceClientManager {
      * 全局设置读取工具
      */
     private final GlobalSettingReader settingReader;
+
+    /**
+     * 模型级参数桥接器（能力底座 Bean）
+     */
+    private final ModelParamBridge modelParamBridge;
 
     /**
      * Spring Bean工厂（预留动态注册 Bean）
@@ -285,7 +291,7 @@ public class FaceClientManager {
         d.minFaceSize(minSize);
         // 桥接为模型级参数：使 device / 阈值在引擎侧生效（人脸链路原先只调用门面 setter，
         // device 从未参与推理设备决策）
-        com.chua.starter.ai.support.configuration.client.ModelParamBridge.bridge(
+        modelParamBridge.bridge(
                 modelId,
                 settingReader.getStr(GROUP, "device"),
                 detTh == null ? null : detTh.floatValue());

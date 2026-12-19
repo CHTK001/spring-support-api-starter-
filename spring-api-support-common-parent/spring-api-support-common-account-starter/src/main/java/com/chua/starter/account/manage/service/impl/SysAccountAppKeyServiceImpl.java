@@ -477,14 +477,28 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
     }
 
     /**
-     * 解析归属：显式指定优先，否则归属当前登录用户；未登录时视为部署级共享。
+     * 解析归属：显式指定必须等于当前登录用户，否则拒绝；未指定时归属当前登录用户；
+     * 未登录（部署级调用）时显式归属按值保留、缺省为共享。
+     *
+     * <p>不能把显式归属原样落库：列表（{@code applyOwnership}）与写操作（{@code assertWritable}）
+     * 都按「owner 等于当前登录用户标识」判定归属，手填一个与当前用户标识不一致的 owner
+     * （例如用用户名 {@code admin} 而不是数字 userId）会让密钥创建成功后立刻从列表里消失、
+     * 也删不掉。</p>
      *
      * @param requested 请求体中的归属
      * @return 最终归属
      */
     private String resolveOwner(String requested) {
         String owner = trimToNull(requested);
-        return owner != null ? owner : AccountUserContext.currentUserId();
+        String currentUserId = AccountUserContext.currentUserId();
+        if (StringUtils.isBlank(currentUserId)) {
+            return owner;
+        }
+        if (owner != null && !owner.equals(currentUserId)) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM,
+                    "归属只能为当前登录用户，不能指定其他用户");
+        }
+        return currentUserId;
     }
 
     /**

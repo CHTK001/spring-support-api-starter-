@@ -4,6 +4,7 @@ import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.model.DeletedFileRowVO;
 import com.chua.starter.server.support.model.DeletedFilesVO;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
+import com.chua.starter.server.support.model.DeviceRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
@@ -243,6 +244,37 @@ public class PosixHostOperations extends HostOperations {
     @Override
     public List<DriverRowVO> drivers() {
         return parseLsmod(output("lsmod"));
+    }
+
+    /**
+     * 设备清单（POSIX 通道）：{@code lspci -nn} 逐行解析；没有 lspci 时返回空列表。
+     * 字段口径对齐 Windows 侧：枚举器固定 PCI，服务/安装时间/状态留空，不编造。
+     */
+    @Override
+    public List<DeviceRowVO> devices() {
+        List<DeviceRowVO> list = new ArrayList<>();
+        String text = output("lspci -nn 2>/dev/null");
+        if (text == null || text.isBlank()) {
+            return list;
+        }
+        for (String line : text.split("\\r?\\n")) {
+            String s = line.trim();
+            if (s.isEmpty()) {
+                continue;
+            }
+            int sp = s.indexOf(' ');
+            String bus = sp > 0 ? s.substring(0, sp) : "";
+            String rest = sp > 0 ? s.substring(sp + 1).trim() : s;
+            int colon = rest.indexOf(": ");
+            String cls = colon > 0 ? rest.substring(0, colon) : "";
+            int bracket = cls.lastIndexOf(" [");
+            if (bracket > 0) {
+                cls = cls.substring(0, bracket).trim();
+            }
+            String name = colon > 0 ? rest.substring(colon + 2).trim() : rest;
+            list.add(new DeviceRowVO(name, "", "", cls, "PCI", "", "", bus));
+        }
+        return list;
     }
 
     @Override

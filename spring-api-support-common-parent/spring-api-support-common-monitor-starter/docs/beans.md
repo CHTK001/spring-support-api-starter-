@@ -4,12 +4,12 @@
 
 | Bean 名称 | 返回类型 | 声明类 | 条件 | 位置 |
 | --- | --- | --- | --- | --- |
-| `monitorMetricPushClient` | `MetricPushClient` | MonitorClientAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/core/client/MonitorClientAutoConfiguration.java:39 |
+| `monitorMetricPushClient` | `MetricPushClient` | MonitorClientAutoConfiguration | `@ConditionalOnMissingBean` | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/core/client/MonitorClientAutoConfiguration.java:39 |
 | `agentTcpSyncServer` | `SyncServer` | AgentTcpServerConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/AgentTcpServerConfiguration.java:39 |
 | `hostRealtimePushBinder` | `ApplicationRunner` | HostRealtimePushConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/HostRealtimePushConfiguration.java:92 |
 | `monitorSchemaInitializer` | `ApplicationDataSourceScriptDatabaseInitializer` | MonitorAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorAutoConfiguration.java:53 |
 | `monitorServiceInfoContributor` | `ServiceInfoContributor` | MonitorAutoConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorAutoConfiguration.java:65 |
-| `monitorSocketPushPayloadMode` | `SocketQueueBridge.PayloadMode` | MonitorSocketQueueConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorSocketQueueConfiguration.java:20 |
+| `monitorSocketPushPayloadMode` | `SocketQueueBridge.PayloadMode` | MonitorSocketQueueConfiguration | `@ConditionalOnMissingBean(SocketQueueBridge.PayloadMode.class)` | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorSocketQueueConfiguration.java:20 |
 | `sseSocketSessionTemplate` | `SseSocketSessionTemplate` | MonitorSseCompatibilityConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/MonitorSseCompatibilityConfiguration.java:32 |
 | `seriesEngine` | `SeriesEngine` | SeriesEngineConfiguration | — | spring-api-support-common-parent/spring-api-support-common-monitor-starter/src/main/java/com/chua/starter/monitor/support/config/SeriesEngineConfiguration.java:62 |
 

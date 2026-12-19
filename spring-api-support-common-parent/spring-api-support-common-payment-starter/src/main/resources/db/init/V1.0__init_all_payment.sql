@@ -1078,3 +1078,25 @@ CREATE TABLE IF NOT EXISTS pay_product_stock (
     pay_product_stock_updated_at    DATETIME      DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_pay_product_stock_product UNIQUE (pay_product_stock_product_id)
 );
+
+-- =====================================================================
+-- 2026-12-19 RPC 调用审计落库（pay_rpc_audit_log）
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS pay_rpc_audit_log (
+    pay_rpc_audit_log_id            BIGINT PRIMARY KEY AUTO_INCREMENT,
+    pay_rpc_audit_log_subject       VARCHAR(128) NOT NULL,
+    pay_rpc_audit_log_user_id       BIGINT       DEFAULT NULL,
+    pay_rpc_audit_log_token_kind    VARCHAR(32)  DEFAULT NULL,
+    pay_rpc_audit_log_method        VARCHAR(64)  NOT NULL,
+    pay_rpc_audit_log_outcome       VARCHAR(32)  NOT NULL,
+    pay_rpc_audit_log_cost_ms       INT          DEFAULT 0,
+    pay_rpc_audit_log_remote_address VARCHAR(64) DEFAULT NULL,
+    pay_rpc_audit_log_created_at    DATETIME     DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pay_rpc_audit_log_created
+    ON pay_rpc_audit_log (pay_rpc_audit_log_created_at);
+
+CREATE INDEX IF NOT EXISTS idx_pay_rpc_audit_log_subject
+    ON pay_rpc_audit_log (pay_rpc_audit_log_subject);
+

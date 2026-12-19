@@ -7,7 +7,7 @@ import com.chua.deeplearning.support.feature.FeatureExtractor;
 import com.chua.deeplearning.support.reid.DefaultPersonTrack;
 import com.chua.deeplearning.support.reid.FaceReidPipeline;
 import com.chua.deeplearning.support.reid.PersonTrack;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.face.FaceClientManager;
 import com.chua.starter.ai.support.configuration.face.FaceSettingsChangedEvent;
 import com.chua.starter.ai.support.util.AiUserContext;

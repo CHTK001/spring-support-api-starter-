@@ -4,7 +4,7 @@ import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.deeplearning.support.face.FacePipeline;
 import com.chua.deeplearning.support.image.ImageClassifier;
 import com.chua.deeplearning.support.ocr.OcrPipeline;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.face.FaceClientManager;
 import com.chua.starter.ai.support.configuration.ocr.OcrClientManager;
 import com.chua.starter.ai.support.service.GlobalModelService;

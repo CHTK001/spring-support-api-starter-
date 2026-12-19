@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.configuration.agent;
 
-import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
+import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import com.chua.starter.ai.capability.setting.provider.AgentGlobalSettingProvider;
 
 /**
  * 按问题复杂度选择简单模型或复杂模型。

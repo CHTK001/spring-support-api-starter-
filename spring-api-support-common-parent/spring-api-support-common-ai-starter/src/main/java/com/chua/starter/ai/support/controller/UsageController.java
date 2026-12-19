@@ -129,7 +129,7 @@ public class UsageController {
             @RequestParam(defaultValue = "20") int size) {
         Page<SysAiUsage> p = usageService.list(groupName, provider, model, status, startTime, endTime,
                 currentScopeUserId(), page, size);
-        return ReturnResult.ok(AiUsagePageVO.of(p));
+        return ReturnResult.ok(AiUsagePageVO.of(p.getRecords(), p.getTotal(), p.getCurrent(), p.getSize()));
     }
 
       /**
@@ -639,7 +639,7 @@ public class UsageController {
         wrapper.eq(level != null && !level.isBlank(), SysAiUsageSyncLog::getLevel, level)
                 .orderByDesc(SysAiUsageSyncLog::getCreateTime);
         Page<SysAiUsageSyncLog> result = syncLogMapper.selectPage(p, wrapper);
-        return ReturnResult.ok(AiUsagePageVO.of(result));
+        return ReturnResult.ok(AiUsagePageVO.of(result.getRecords(), result.getTotal(), result.getCurrent(), result.getSize()));
     }
 
     /**

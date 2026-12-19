@@ -1,6 +1,7 @@
 package com.chua.starter.payment.rpc;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.chua.common.support.network.rpc.RpcService;
 import com.chua.payment.support.dto.UserOrderQueryRequest;
 import com.chua.payment.support.dto.UserTransactionQueryRequest;
 import com.chua.payment.support.entity.TransactionRecord;
@@ -22,12 +23,18 @@ import java.util.List;
  * （便于发现伪造尝试，而不是静默忽略）。业务查询仍由模块内的
  * {@code userPaymentRpcServiceImpl} 执行，本类不复制任何查询规则。</p>
  *
+ * <p><b>{@code @RpcService} 注解必须带在本类上</b>：{@code JsonRpcServer} 的治理头校验
+ * （{@code X-RPC-Version} / {@code X-RPC-Group} / {@code X-RPC-Token}）是读「被注册进
+ * serviceMap 的那个 bean」的类注解——导出 {@code @Primary} 的本类后，若这里没有注解，
+ * 版本头校验会被整体跳过（2026-12-19 实测复现）。</p>
+ *
  * @author CH
  * @since 4.0.0.51
  */
 @Slf4j
 @Primary
 @Service
+@RpcService(interfaceClass = UserPaymentRpcService.class, version = "1.0.0")
 public class GuardedUserPaymentRpcServiceImpl implements UserPaymentRpcService {
 
     private final RpcAuthGateway gateway;
@@ -57,10 +64,10 @@ public class GuardedUserPaymentRpcServiceImpl implements UserPaymentRpcService {
                     request == null ? null : request.orderNo(),
                     request == null ? null : request.status());
             Page<OrderVO> page = delegate.pageOrders(scoped);
-            gateway.audit("pageOrders", principal.subject(), "OK", millis(start));
+            gateway.audit(principal, "pageOrders", "OK", millis(start));
             return page;
         } catch (RuntimeException error) {
-            gateway.audit("pageOrders", principal.subject(), "ERROR", millis(start));
+            gateway.audit(principal, "pageOrders", "ERROR", millis(start));
             throw error;
         }
     }
@@ -72,10 +79,10 @@ public class GuardedUserPaymentRpcServiceImpl implements UserPaymentRpcService {
         try {
             requireSameUser(userId, principal);
             OrderVO order = delegate.getOrder(principal.userId(), orderId);
-            gateway.audit("getOrder", principal.subject(), "OK", millis(start));
+            gateway.audit(principal, "getOrder", "OK", millis(start));
             return order;
         } catch (RuntimeException error) {
-            gateway.audit("getOrder", principal.subject(), "ERROR", millis(start));
+            gateway.audit(principal, "getOrder", "ERROR", millis(start));
             throw error;
         }
     }
@@ -87,10 +94,10 @@ public class GuardedUserPaymentRpcServiceImpl implements UserPaymentRpcService {
         try {
             requireSameUser(userId, principal);
             List<OrderStateLogVO> logs = delegate.listOrderLogs(principal.userId(), orderId);
-            gateway.audit("listOrderLogs", principal.subject(), "OK", millis(start));
+            gateway.audit(principal, "listOrderLogs", "OK", millis(start));
             return logs;
         } catch (RuntimeException error) {
-            gateway.audit("listOrderLogs", principal.subject(), "ERROR", millis(start));
+            gateway.audit(principal, "listOrderLogs", "ERROR", millis(start));
             throw error;
         }
     }
@@ -108,10 +115,10 @@ public class GuardedUserPaymentRpcServiceImpl implements UserPaymentRpcService {
                     request == null ? null : request.transactionType(),
                     request == null ? null : request.status());
             Page<TransactionRecord> page = delegate.pageTransactions(scoped);
-            gateway.audit("pageTransactions", principal.subject(), "OK", millis(start));
+            gateway.audit(principal, "pageTransactions", "OK", millis(start));
             return page;
         } catch (RuntimeException error) {
-            gateway.audit("pageTransactions", principal.subject(), "ERROR", millis(start));
+            gateway.audit(principal, "pageTransactions", "ERROR", millis(start));
             throw error;
         }
     }

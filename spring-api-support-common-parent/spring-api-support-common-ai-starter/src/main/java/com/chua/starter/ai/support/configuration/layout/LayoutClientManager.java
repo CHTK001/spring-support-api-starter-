@@ -4,8 +4,9 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.deeplearning.support.layout.LayoutDetector;
 import com.chua.deeplearning.support.model.PredictRectangle;
 import com.chua.deeplearning.support.ocr.OcrResult;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.configuration.client.ModelIds;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.model.ModelIds;
+import com.chua.starter.ai.support.configuration.client.ModelParamBridge;
 import com.chua.starter.ai.support.configuration.ocr.OcrClientManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +54,11 @@ public class LayoutClientManager {
      * 全局设置读取工具
      */
     private final GlobalSettingReader settingReader;
+
+    /**
+     * 模型级参数桥接器（能力底座 Bean）
+     */
+    private final ModelParamBridge modelParamBridge;
 
     /**
      * OCR 客户端管理器（可选依赖：OCR 未启用时版面联动自动降级）
@@ -244,7 +250,7 @@ public class LayoutClientManager {
         // 桥接为模型级参数：使 device / threshold 能在引擎侧被 DJL 与裸 ORT 两条链路共同读取，
         // 并允许同一进程内不同模型使用不同设备
         Float thresholdValue = threshold == null ? null : threshold.floatValue();
-        com.chua.starter.ai.support.configuration.client.ModelParamBridge.bridge(model, device, thresholdValue);
+        modelParamBridge.bridge(model, device, thresholdValue);
         return detector;
     }
 }

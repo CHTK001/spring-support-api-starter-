@@ -2,8 +2,8 @@ package com.chua.starter.ai.support.schedule;
 
 import com.chua.common.support.task.timer.Timer;
 import com.chua.common.support.task.timer.TimerTask;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.configuration.timewheel.TimeWheelGlobalSettingProvider;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.provider.TimeWheelGlobalSettingProvider;
 import com.chua.starter.ai.support.manage.service.SysAiModelMetricsService;
 import com.chua.starter.ai.support.manage.service.SysAiNewsService;
 import lombok.RequiredArgsConstructor;

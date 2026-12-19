@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS `sw_provider` (
     `vendor` VARCHAR(32) NULL DEFAULT 'official' COMMENT '厂商属性：official / third-party',
     `region` VARCHAR(32) NULL DEFAULT 'intl' COMMENT '区域：cn / intl',
     `category` VARCHAR(32) NULL DEFAULT 'software' COMMENT '分类：software / library',
+    `provider_type` VARCHAR(16) NOT NULL DEFAULT 'software' COMMENT '提供商类型：software 单软件 / suite 软件集（如 360软件宝库、聚合下载站）',
     `logo_url` VARCHAR(1024) NULL DEFAULT NULL COMMENT '官网图标地址（可空，由 SPI 解析）',
     `note` VARCHAR(1024) NULL DEFAULT NULL COMMENT '备注',
     `builtin` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否内置模板',
@@ -193,5 +194,17 @@ SET @sw_job_retry_round_sql = IF(@sw_job_retry_round_exists = 0,
 PREPARE sw_job_retry_round_stmt FROM @sw_job_retry_round_sql;
 EXECUTE sw_job_retry_round_stmt;
 DEALLOCATE PREPARE sw_job_retry_round_stmt;
+
+-- 存量库增量：提供商类型（单软件 / 软件集），information_schema 守卫，可重复执行
+SET @sw_provider_type_exists = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sw_provider' AND COLUMN_NAME = 'provider_type'
+);
+SET @sw_provider_type_sql = IF(@sw_provider_type_exists = 0,
+    'ALTER TABLE `sw_provider` ADD COLUMN `provider_type` VARCHAR(16) NOT NULL DEFAULT ''software'' COMMENT ''提供商类型：software 单软件 / suite 软件集''',
+    'SELECT 1');
+PREPARE sw_provider_type_stmt FROM @sw_provider_type_sql;
+EXECUTE sw_provider_type_stmt;
+DEALLOCATE PREPARE sw_provider_type_stmt;
 
 SET FOREIGN_KEY_CHECKS = 1;

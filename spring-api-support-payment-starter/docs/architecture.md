@@ -1,26 +1,29 @@
 # spring-api-support-payment-starter · 架构与使用流程
 
-> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 6 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
+> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 7 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 
 ## 1. 分层与文件分布
 
 ```mermaid
 graph TD
   L_ServiceImpl["ServiceImpl · 1"]
+  L_Client["Client · 1"]
   L_Application["Application · 1"]
-  L_ServiceImpl -.-> L_Application
+  L_ServiceImpl -.-> L_Client
+  L_Client -.-> L_Application
 ```
 
 | 层 | 文件数 |
 | --- | --- |
 | ServiceImpl | 1 |
+| Client | 1 |
 | Application | 1 |
 
 ## 2. 包结构（Top 12）
 
 ```mermaid
 graph LR
-  P_com_chua_starter_payment_rpc["com.chua.starter.payment.rpc · 4"]
+  P_com_chua_starter_payment_rpc["com.chua.starter.payment.rpc · 5"]
   P_com_chua_starter_payment["com.chua.starter.payment · 2"]
 ```
 

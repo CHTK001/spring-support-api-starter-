@@ -3,7 +3,7 @@ package com.chua.starter.ai.support.service;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.ai.support.chat.ModelClientResolver;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.ocr.OcrClientManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -117,7 +117,12 @@ public class HostHistoryServiceImpl implements HostHistoryService {
         row.setNetTxKb(metrics.getNetworkTxKb());
         row.setProcessCount(metrics.getProcessCount());
         row.setThreadCount(metrics.getThreadCount());
-        row.setGpuPercent(null);
+        row.setGpuPercent(metrics.getGpuPercent());
+        row.setCpuFreqMhz(metrics.getCpuFreqMhz());
+        row.setCpuTempC(metrics.getCpuTempC());
+        row.setCpuPowerW(metrics.getCpuPowerW());
+        row.setGpuTempC(metrics.getGpuTempC());
+        row.setGpuPowerW(metrics.getGpuPowerW());
         row.setCreatedAt(LocalDateTime.now());
 
         HostMetricHistory existing = findOne(hostId, collectTime);
@@ -296,6 +301,11 @@ public class HostHistoryServiceImpl implements HostHistoryService {
         avg.setProcessCount(avgOfInt(rows, HostMetricHistory::getProcessCount));
         avg.setThreadCount(avgOfInt(rows, HostMetricHistory::getThreadCount));
         avg.setGpuPercent(avgOf(rows, HostMetricHistory::getGpuPercent));
+        avg.setCpuFreqMhz(avgOf(rows, HostMetricHistory::getCpuFreqMhz));
+        avg.setCpuTempC(avgOf(rows, HostMetricHistory::getCpuTempC));
+        avg.setCpuPowerW(avgOf(rows, HostMetricHistory::getCpuPowerW));
+        avg.setGpuTempC(avgOf(rows, HostMetricHistory::getGpuTempC));
+        avg.setGpuPowerW(avgOf(rows, HostMetricHistory::getGpuPowerW));
         avg.setCreatedAt(rows.get(0).getCreatedAt());
         return avg;
     }
@@ -380,6 +390,11 @@ public class HostHistoryServiceImpl implements HostHistoryService {
                 row.getProcessCount(),
                 row.getThreadCount(),
                 row.getGpuPercent(),
+                row.getCpuFreqMhz(),
+                row.getCpuTempC(),
+                row.getCpuPowerW(),
+                row.getGpuTempC(),
+                row.getGpuPowerW(),
                 cpuMax,
                 memMax,
                 diskMax);

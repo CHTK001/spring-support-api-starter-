@@ -76,7 +76,7 @@ graph LR
 | extensions | `com.chua.starter.account.spi.AccountInboxProvider` | 2 | spring-api-support-common-parent/spring-api-support-common-account-starter/src/main/resources/META-INF/extensions/com.chua.starter.account.spi.AccountInboxProvider |
 | extensions | `com.chua.starter.account.spi.AccountKindProvider` | 2 | spring-api-support-common-parent/spring-api-support-common-account-starter/src/main/resources/META-INF/extensions/com.chua.starter.account.spi.AccountKindProvider |
 | extensions | `com.chua.starter.account.spi.AccountVerifier` | 1 | spring-api-support-common-parent/spring-api-support-common-account-starter/src/main/resources/META-INF/extensions/com.chua.starter.account.spi.AccountVerifier |
-| services | `com.chua.starter.datasearch.credit.spi.CreditQueryProvider` | 16 | spring-api-support-common-parent/spring-api-support-common-account-starter/src/main/resources/META-INF/services/com.chua.starter.datasearch.credit.spi.CreditQueryProvider |
+| services | `com.chua.starter.datasearch.credit.spi.CreditQueryProvider` | 14 | spring-api-support-common-parent/spring-api-support-common-account-starter/src/main/resources/META-INF/services/com.chua.starter.datasearch.credit.spi.CreditQueryProvider |
 
 ## 4. 使用方式
 

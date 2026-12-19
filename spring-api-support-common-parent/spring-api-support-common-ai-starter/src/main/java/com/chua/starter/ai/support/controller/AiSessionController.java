@@ -63,7 +63,7 @@ public class AiSessionController {
       /**
        * 生效对话模型解析器（压缩时选模型，不写死）
        */
-    private final com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver effectiveChatModelResolver;
+    private final com.chua.starter.ai.capability.model.EffectiveChatModelResolver effectiveChatModelResolver;
 
       /**
        * 全局设置服务（取"系统/工作目录基路径" system.workspaceBaseDir）
@@ -1680,7 +1680,7 @@ public class AiSessionController {
        * {@code 资源不存在（未映射路径）: No static resource v2/sessions/135/generate-title}，
        * 前端只能弹「AI 重命名失败」。属于「注释描述了一个不存在的实现」。</p>
        *
-       * <p>模型走 {@link com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver}
+       * <p>模型走 {@link com.chua.starter.ai.capability.model.EffectiveChatModelResolver}
        * 的既有回退链（会话模型 → bot 默认 → 用户默认 → 全局默认），与「AI 联想下一步任务」
        * 同一口径，不在此处写死模型名。</p>
        *

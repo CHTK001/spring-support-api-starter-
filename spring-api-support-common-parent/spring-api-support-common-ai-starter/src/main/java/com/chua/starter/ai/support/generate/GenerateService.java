@@ -7,7 +7,7 @@ import com.chua.common.support.ai.image.ImageClient;
 import com.chua.common.support.ai.image.ImageResponse;
 import com.chua.common.support.ai.video.VideoClient;
 import com.chua.common.support.ai.video.VideoResponse;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.manage.mapper.SysAiGenerateTaskMapper;
 import com.chua.starter.ai.support.manage.store.SysAiGenerateTask;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;

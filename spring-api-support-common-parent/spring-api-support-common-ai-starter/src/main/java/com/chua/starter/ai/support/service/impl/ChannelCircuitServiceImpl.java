@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.service.impl;
 
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.model.ChannelCircuitSnapshot;
 import com.chua.starter.ai.support.service.ChannelCircuitService;
 import lombok.RequiredArgsConstructor;

@@ -123,6 +123,31 @@ public class HostMetricHistory {
     @Schema(description = "GPU使用率%(可空)")
     private Double gpuPercent;
 
+    /** CPU 频率（MHz，可空） */
+    @TableField("cpu_freq_mhz")
+    @Schema(description = "CPU频率MHz(可空)")
+    private Double cpuFreqMhz;
+
+    /** CPU 温度（℃，可空） */
+    @TableField("cpu_temp_c")
+    @Schema(description = "CPU温度℃(可空)")
+    private Double cpuTempC;
+
+    /** CPU 功耗（W，可空） */
+    @TableField("cpu_power_w")
+    @Schema(description = "CPU功耗W(可空)")
+    private Double cpuPowerW;
+
+    /** GPU 温度（℃，可空） */
+    @TableField("gpu_temp_c")
+    @Schema(description = "GPU温度℃(可空)")
+    private Double gpuTempC;
+
+    /** GPU 功耗（W，可空） */
+    @TableField("gpu_power_w")
+    @Schema(description = "GPU功耗W(可空)")
+    private Double gpuPowerW;
+
     /**
      * 落库时间
      */

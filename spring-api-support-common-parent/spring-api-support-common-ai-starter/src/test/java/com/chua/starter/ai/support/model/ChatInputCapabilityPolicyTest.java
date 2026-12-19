@@ -1,6 +1,5 @@
 package com.chua.starter.ai.support.model;
 
-import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.capability.error.AiCapabilityException;
 import org.junit.jupiter.api.Test;
 
@@ -49,7 +48,7 @@ class ChatInputCapabilityPolicyTest {
 
         AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedTransport(body));
-        assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
+        assertEquals(AiCapabilityException.NOT_IMPLEMENTED, failure.getCode());
     }
 
     @Test
@@ -60,7 +59,7 @@ class ChatInputCapabilityPolicyTest {
 
         AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedRequest(request));
-        assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
+        assertEquals(AiCapabilityException.NOT_IMPLEMENTED, failure.getCode());
     }
 
     @Test
@@ -70,7 +69,7 @@ class ChatInputCapabilityPolicyTest {
 
         AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedTransport(body));
-        assertEquals(ApiErrorCode.INVALID_PARAM, failure.getErrorCode());
+        assertEquals(AiCapabilityException.INVALID_PARAM, failure.getCode());
     }
 
     @Test
@@ -80,7 +79,7 @@ class ChatInputCapabilityPolicyTest {
 
         AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedTransport(body));
-        assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
+        assertEquals(AiCapabilityException.NOT_IMPLEMENTED, failure.getCode());
     }
 
     @Test
@@ -91,6 +90,6 @@ class ChatInputCapabilityPolicyTest {
 
         AiCapabilityException failure = assertThrows(AiCapabilityException.class,
                 () -> ChatInputCapabilityPolicy.requireSupportedRequest(request));
-        assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
+        assertEquals(AiCapabilityException.NOT_IMPLEMENTED, failure.getCode());
     }
 }

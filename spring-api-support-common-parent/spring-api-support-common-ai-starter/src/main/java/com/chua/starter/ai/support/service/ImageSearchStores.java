@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.service;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.util.AiUserContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;

@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.generate;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.manage.store.SysAiGenerateTask;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

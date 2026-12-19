@@ -1023,6 +1023,15 @@ public class ServerHostServiceImpl implements ServerHostService {
         any |= setIfPresent(write, MsServerHost::getServerHostDiskWriteKbs, host.getServerHostDiskWriteKbs());
         any |= setIfPresent(write, MsServerHost::getServerHostNetRxKbs, host.getServerHostNetRxKbs());
         any |= setIfPresent(write, MsServerHost::getServerHostNetTxKbs, host.getServerHostNetTxKbs());
+        any |= setIfPresent(write, MsServerHost::getServerHostProcessCount, host.getServerHostProcessCount());
+        any |= setIfPresent(write, MsServerHost::getServerHostThreadCount, host.getServerHostThreadCount());
+        any |= setIfPresent(write, MsServerHost::getServerHostHandleCount, host.getServerHostHandleCount());
+        any |= setIfPresent(write, MsServerHost::getServerHostCachedBytes, host.getServerHostCachedBytes());
+        any |= setIfPresent(write, MsServerHost::getServerHostPagefileUsedMb, host.getServerHostPagefileUsedMb());
+        any |= setIfPresent(write, MsServerHost::getServerHostPagefileTotalMb, host.getServerHostPagefileTotalMb());
+        any |= setIfPresent(write, MsServerHost::getServerHostGpuPercent, host.getServerHostGpuPercent());
+        any |= setIfPresent(write, MsServerHost::getServerHostCpuFreqMhz, host.getServerHostCpuFreqMhz());
+        any |= setIfPresent(write, MsServerHost::getServerHostCpuTempC, host.getServerHostCpuTempC());
         any |= setIfPresent(write, MsServerHost::getServerHostSoftware, host.getServerHostSoftware());
         any |= setIfPresent(write, MsServerHost::getServerHostOnline, host.getServerHostOnline());
         any |= setIfPresent(write, MsServerHost::getServerHostOnlineTime, host.getServerHostOnlineTime());

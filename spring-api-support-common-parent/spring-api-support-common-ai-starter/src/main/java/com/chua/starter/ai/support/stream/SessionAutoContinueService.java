@@ -3,7 +3,7 @@ package com.chua.starter.ai.support.stream;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.ai.agent.AgentTrace;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.entity.SysAiMessage;
 import com.chua.starter.ai.support.entity.SysAiSession;
 import com.chua.starter.ai.support.mapper.SysAiMessageMapper;

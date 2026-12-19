@@ -6,7 +6,8 @@ import com.chua.deeplearning.support.image.ImageClassifier;
 import com.chua.deeplearning.support.image.ImageDetector;
 import com.chua.deeplearning.support.image.ImageEnhancer;
 import com.chua.deeplearning.support.model.DetectionInfo;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.support.configuration.client.ModelParamBridge;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -40,6 +41,11 @@ public class ImageRecognitionClientManager {
      * 全局设置读取工具
      */
     private final GlobalSettingReader settingReader;
+
+    /**
+     * 模型级参数桥接器（能力底座 Bean）
+     */
+    private final ModelParamBridge modelParamBridge;
 
     /**
      * 当前生效的图像分类器（可为 空）
@@ -179,7 +185,7 @@ public class ImageRecognitionClientManager {
                     if (StringUtils.isNotBlank(device)) {
                         c.device(device);
                     }
-                    com.chua.starter.ai.support.configuration.client.ModelParamBridge.bridge(
+                    modelParamBridge.bridge(
                             model, device, threshold == null ? null : threshold.floatValue());
                     this.classifier = c;
                 }
@@ -216,7 +222,7 @@ public class ImageRecognitionClientManager {
                     if (StringUtils.isNotBlank(device)) {
                         d.device(device);
                     }
-                    com.chua.starter.ai.support.configuration.client.ModelParamBridge.bridge(
+                    modelParamBridge.bridge(
                             model, device, threshold == null ? null : threshold.floatValue());
                     this.detector = d;
                 }
@@ -240,8 +246,7 @@ public class ImageRecognitionClientManager {
             if (!fp.equals(captioningFp)) {
                 this.captioning = fp.isBlank() ? null : ImageCaptioning.create(fp);
                 if (!fp.isBlank()) {
-                    com.chua.starter.ai.support.configuration.client.ModelParamBridge
-                            .bridgeDevice(fp, settingReader.getStr(GROUP, "device"));
+                    modelParamBridge.bridgeDevice(fp, settingReader.getStr(GROUP, "device"));
                 }
                 this.captioningFp = fp;
             }

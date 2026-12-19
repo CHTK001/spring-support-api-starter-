@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.configuration.security;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.security.GatewayBodySizeFilter;
 import com.chua.starter.ai.support.security.GatewayConnectionBudgetFilter;
 import com.chua.starter.ai.support.security.GatewayHealthCheckFilter;

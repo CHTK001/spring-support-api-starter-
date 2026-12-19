@@ -58,6 +58,11 @@ public class PerfSnapshotVO {
     private List<Battery> batteries = new ArrayList<>();
 
     /**
+     * 每个网络接口的实时吞吐（Win32_PerfFormattedData_Tcpip_NetworkInterface，按接口名对齐）
+     */
+    private List<Net> nets = new ArrayList<>();
+
+    /**
      * 取首块 GPU（没有返回 null）。
      *
      * @return 首块 GPU
@@ -103,6 +108,8 @@ public class PerfSnapshotVO {
         private List<Double> coreUsage = new ArrayList<>();
         /** 每逻辑核内核时间占比（%） */
         private List<Double> coreKernel = new ArrayList<>();
+        /** 温度上限（℃，ACPI 热区 CriticalTripPoint；固件不提供为 null） */
+        private Double temperatureLimitC;
     }
 
     /**
@@ -175,12 +182,31 @@ public class PerfSnapshotVO {
         private Long readTotalBytes;
         /** 累计写入字节 */
         private Long writeTotalBytes;
-        /** 温度（℃；读取存储可靠性计数器需要管理员权限，取不到为 null） */
+        /** 温度（℃；由 SYSTEM 级特权采集器写入 priv-snapshot.json 后合并，取不到为 null） */
         private Double temperatureC;
-        /** 寿命消耗（%；同上，取不到为 null） */
+        /** 警告温度（℃，存储可靠性计数器 TemperatureMax） */
+        private Double temperatureMaxC;
+        /** 寿命消耗（%，存储可靠性计数器 Wear） */
         private Double wearPercent;
-        /** 通电小时数（同上，取不到为 null） */
+        /** 通电小时数（存储可靠性计数器 PowerOnHours；固件不报为 null） */
         private Long powerOnHours;
+        /** 不可纠正读错误（存储可靠性计数器 ReadErrorsUncorrected） */
+        private Double readErrorsUncorrected;
+        /** 不可纠正写错误（存储可靠性计数器 WriteErrorsUncorrected） */
+        private Double writeErrorsUncorrected;
+    }
+
+    /**
+     * 网络接口实时吞吐
+     */
+    @Data
+    public static class Net {
+        /** 接口名（与 network 分区的 displayName 对齐，如 Realtek 8822CE Wireless LAN 802.11ac PCI-E NIC） */
+        private String name;
+        /** 接收速率（KB/s） */
+        private Double rxKbps;
+        /** 发送速率（KB/s） */
+        private Double txKbps;
     }
 
     /**

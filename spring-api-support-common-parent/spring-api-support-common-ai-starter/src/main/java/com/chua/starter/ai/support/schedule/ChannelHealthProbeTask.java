@@ -39,7 +39,7 @@ public class ChannelHealthProbeTask implements SchedulingConfigurer {
     /**
      * 全局设置读取器（判断按渠道时间轮是否接管探针）
      */
-    private final com.chua.starter.ai.support.configuration.client.GlobalSettingReader settingReader;
+    private final com.chua.starter.ai.capability.setting.GlobalSettingReader settingReader;
 
     /**
      * 按渠道时间轮开关所在分组

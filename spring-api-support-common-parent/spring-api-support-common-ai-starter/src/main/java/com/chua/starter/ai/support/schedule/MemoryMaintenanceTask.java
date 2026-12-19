@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.schedule;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
-import com.chua.starter.ai.support.configuration.memory.MemoryGlobalSettingProvider;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.provider.MemoryGlobalSettingProvider;
 import com.chua.starter.ai.support.model.AiMemoryMaintenanceDTO;
 import com.chua.starter.ai.support.service.SysAiMemoryService;
 import lombok.RequiredArgsConstructor;

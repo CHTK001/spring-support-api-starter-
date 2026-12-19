@@ -3,7 +3,7 @@ package com.chua.starter.ai.support.toolmetrics;
 import com.chua.common.support.ai.AiUsage;
 import com.chua.common.support.datasearch.usage.spi.UsageParser;
 import com.chua.common.support.spi.ServiceProvider;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.entity.SysAiUsage;
 import com.chua.starter.ai.support.mapper.SysAiUsageMapper;
 import lombok.RequiredArgsConstructor;

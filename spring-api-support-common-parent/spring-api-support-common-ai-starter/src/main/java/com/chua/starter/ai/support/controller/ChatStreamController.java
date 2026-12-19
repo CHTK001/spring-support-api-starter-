@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.controller;
 
 import com.chua.common.support.ai.agent.AgentTrace;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.manage.service.PlatformAccessKeyService;
 import com.chua.starter.ai.support.service.AiSessionEventBroadcaster;
 import com.chua.starter.ai.support.service.ChatStopService;

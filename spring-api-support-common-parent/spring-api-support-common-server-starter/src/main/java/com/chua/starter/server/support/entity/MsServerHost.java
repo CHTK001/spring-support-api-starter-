@@ -260,6 +260,69 @@ public class MsServerHost extends SysBase {
     /**
      * 主机上运行的软件实例（JSON 数组，探测结果）
      */
+    /**
+     * 进程数（采集产物，画像快照持久化；空/0 表示未采集）。
+     */
+    @TableField("server_host_process_count")
+    @Schema(description = "进程数(采集产物)")
+    private Integer serverHostProcessCount;
+
+    /**
+     * 线程数（采集产物）。
+     */
+    @TableField("server_host_thread_count")
+    @Schema(description = "线程数(采集产物)")
+    private Integer serverHostThreadCount;
+
+    /**
+     * 系统句柄总数（采集产物；-1/null 表示通道未提供）。
+     */
+    @TableField("server_host_handle_count")
+    @Schema(description = "系统句柄总数(采集产物)")
+    private Long serverHostHandleCount;
+
+    /**
+     * 系统缓存字节（采集产物）。
+     */
+    @TableField("server_host_cached_bytes")
+    @Schema(description = "系统缓存字节(采集产物)")
+    private Long serverHostCachedBytes;
+
+    /**
+     * 页面文件已用（MB，采集产物）。
+     */
+    @TableField("server_host_pagefile_used_mb")
+    @Schema(description = "页面文件已用MB(采集产物)")
+    private Long serverHostPagefileUsedMb;
+
+    /**
+     * 页面文件总量（MB，采集产物）。
+     */
+    @TableField("server_host_pagefile_total_mb")
+    @Schema(description = "页面文件总量MB(采集产物)")
+    private Long serverHostPagefileTotalMb;
+
+    /**
+     * GPU 使用率（%，采集产物）。
+     */
+    @TableField("server_host_gpu_percent")
+    @Schema(description = "GPU使用率%(采集产物)")
+    private Double serverHostGpuPercent;
+
+    /**
+     * CPU 当前主频（MHz，采集产物）。
+     */
+    @TableField("server_host_cpu_freq_mhz")
+    @Schema(description = "CPU当前主频MHz(采集产物)")
+    private Double serverHostCpuFreqMhz;
+
+    /**
+     * CPU 温度（℃，采集产物）。
+     */
+    @TableField("server_host_cpu_temp_c")
+    @Schema(description = "CPU温度℃(采集产物)")
+    private Double serverHostCpuTempC;
+
     @TableField("server_host_software")
     @Schema(description = "运行软件实例JSON(探测结果)")
     private String serverHostSoftware; // 服务端主机软件实例

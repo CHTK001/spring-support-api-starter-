@@ -69,6 +69,13 @@ public class HostSummarySseService {
     private static final int SECTION_PUSH_PAGE_SIZE = 50;
 
     /**
+     * 连接分区推送条数：连接页一次展示全量（上限同 HostProfileService.MAX_SECTION_SIZE），
+     * 推送若只带首页 50 条会把页面上的全量连接表越推越少，故与画像页取数口径保持一致。
+     */
+    private static final int PORTS_PUSH_PAGE_SIZE = 500;
+
+
+    /**
      * 磁盘 IO 分区的有效推送间隔下限（毫秒）。
      *
      * <p>该分区走 WMI {@code Win32_PerfRawData}，冷启动实测 37 秒；按配置的 3 秒最小间隔
@@ -349,7 +356,7 @@ public class HostSummarySseService {
     private Object collectSection(Long hostId, String section) {
         com.chua.common.support.lang.code.ReturnResult<?> result = switch (section) {
             case "processes" -> profileService.processes(hostId, 1, SECTION_PUSH_PAGE_SIZE, null);
-            case "ports" -> profileService.ports(hostId, 1, SECTION_PUSH_PAGE_SIZE, null);
+            case "ports" -> profileService.ports(hostId, 1, PORTS_PUSH_PAGE_SIZE, null);
             case "services" -> profileService.services(hostId, 1, SECTION_PUSH_PAGE_SIZE, null);
             case "disks" -> profileService.disks(hostId);
             case "network" -> profileService.network(hostId);

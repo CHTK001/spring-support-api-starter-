@@ -308,6 +308,14 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- ACME 证书业务（账户/证书/订单三表、签发续签、HTTP-01 挑战、证书部署），
+                 2026-12-19 从 common-server 独立；部署壳按需装配 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-api-support-common-acme-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <!-- 采集与数据中台/OSGi 宿主能力：版本只在父 POM 托管，部署壳不写行内版本 -->
             <dependency>
                 <groupId>com.chua</groupId>
@@ -317,6 +325,12 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-datalake-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+            <!-- 时间回溯装配（/v2/travel/** 与 /v2/delta-history/**）：数据湖部署壳与数据历史/时间回溯页共用 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-travel-starter</artifactId>
                 <version>${module.version}</version>
             </dependency>
             <!-- 低代码页面搭建（schema 存储/草稿发布/渲染取数）：monitor 宿主装配 -->

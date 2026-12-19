@@ -176,6 +176,7 @@ public class HostProfileController {
             case HostProfileService.SECTION_SYSTEM_CONFIGS -> profileService.systemConfigs(hostId);
             case HostProfileService.SECTION_DELETED_FILES -> profileService.deletedFiles(hostId);
             case HostProfileService.SECTION_STARTUP -> profileService.startupItems(hostId);
+            case HostProfileService.SECTION_PERF -> profileService.perf(hostId);
             default -> ReturnResult.error("不支持的画像分区: " + section);
         };
     }

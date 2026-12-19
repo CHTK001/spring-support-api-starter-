@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.interceptor;
 
 import com.chua.common.support.ai.AiUsage;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.service.SysAiUsageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -6,7 +6,7 @@ import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.ai.rag.RagClient;
 import com.chua.common.support.ai.rag.RagClientSetting;
 import com.chua.common.support.utils.StringUtils;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.rag.RagClientManager;
 import com.chua.starter.ai.support.model.KnowledgeGraphEntityDTO;
 import com.chua.starter.ai.support.model.KnowledgeGraphRelationDTO;

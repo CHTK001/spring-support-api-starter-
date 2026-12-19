@@ -1,16 +1,16 @@
 # spring-api-support-common-payment-starter · 架构与使用流程
 
-> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 368 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
+> 由源码与 pom 自动抽取（2026-12-18 快照）：Java 372 个文件；打包方式 `jar`。生成器 `ops/gen-module-arch-docs.mjs`，重跑即可刷新。
 
 ## 1. 分层与文件分布
 
 ```mermaid
 graph TD
-  L_Controller["Controller · 29"]
+  L_Controller["Controller · 30"]
   L_Service["Service · 37"]
   L_ServiceImpl["ServiceImpl · 35"]
-  L_Mapper["Mapper · 35"]
-  L_Entity["Entity · 35"]
+  L_Mapper["Mapper · 36"]
+  L_Entity["Entity · 36"]
   L_VO["VO · 42"]
   L_DTO["DTO · 50"]
   L_Configuration["Configuration · 3"]
@@ -29,11 +29,11 @@ graph TD
 
 | 层 | 文件数 |
 | --- | --- |
-| Controller | 29 |
+| Controller | 30 |
 | Service | 37 |
 | ServiceImpl | 35 |
-| Mapper | 35 |
-| Entity | 35 |
+| Mapper | 36 |
+| Entity | 36 |
 | VO | 42 |
 | DTO | 50 |
 | Configuration | 3 |
@@ -44,12 +44,12 @@ graph TD
 
 ```mermaid
 graph LR
-  P_com_chua_payment_support_dto["com.chua.payment.support.dto · 79"]
+  P_com_chua_payment_support_dto["com.chua.payment.support.dto · 80"]
   P_com_chua_payment_support_service["com.chua.payment.support.service · 66"]
   P_com_chua_payment_support_vo["com.chua.payment.support.vo · 46"]
-  P_com_chua_payment_support_entity["com.chua.payment.support.entity · 35"]
-  P_com_chua_payment_support_mapper["com.chua.payment.support.mapper · 35"]
-  P_com_chua_payment_support_controller["com.chua.payment.support.controller · 28"]
+  P_com_chua_payment_support_entity["com.chua.payment.support.entity · 36"]
+  P_com_chua_payment_support_mapper["com.chua.payment.support.mapper · 36"]
+  P_com_chua_payment_support_controller["com.chua.payment.support.controller · 29"]
   P_com_chua_payment_support_enums["com.chua.payment.support.enums · 15"]
   P_com_chua_payment_support_stat["com.chua.payment.support.stat · 13"]
   P_com_chua_payment_support_task["com.chua.payment.support.task · 11"]
@@ -84,6 +84,7 @@ graph LR
 | ProfitSharingReceiverController | `/profit-sharing/receiver` | 7 | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/ProfitSharingReceiverController.java |
 | ReconciliationController | `/reconciliation` | 5 | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/ReconciliationController.java |
 | RefundOrderController | `/refund` | 5 | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/RefundOrderController.java |
+| RpcAuditController | `/rpc/audit` | 1 | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/RpcAuditController.java |
 | StockController | `/stock` | 7 | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/StockController.java |
 | TransactionController | `/transaction` | 4 | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/TransactionController.java |
 | WalletAccountController | `/wallet` | 4 | spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/WalletAccountController.java |

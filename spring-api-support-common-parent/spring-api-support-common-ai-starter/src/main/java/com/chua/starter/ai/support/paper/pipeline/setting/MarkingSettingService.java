@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.paper.pipeline.setting;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.paper.pipeline.config.PaperPipelineProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

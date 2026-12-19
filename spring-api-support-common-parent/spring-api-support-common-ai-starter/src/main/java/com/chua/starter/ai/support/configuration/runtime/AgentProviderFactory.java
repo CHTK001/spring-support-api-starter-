@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.chua.starter.ai.capability.setting.provider.RuntimeGlobalSettingProvider;
 
 /**
  * Agent 引擎工厂：按管理员「对话路由 - Agent 引擎实现」配置创建 Agent。

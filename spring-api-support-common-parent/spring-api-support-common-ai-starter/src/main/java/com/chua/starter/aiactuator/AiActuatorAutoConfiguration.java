@@ -1,7 +1,7 @@
 package com.chua.starter.aiactuator;
 
-import com.chua.starter.ai.support.configuration.client.GlobalSettingDefinitions;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingDefinitions;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.core.AiConfiguration;
 import com.chua.starter.ai.support.configuration.properties.DefaultModelResolver;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;

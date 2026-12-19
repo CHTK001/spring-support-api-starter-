@@ -40,6 +40,7 @@ graph LR
 | `com.chua:spring-support-filesystem-starter` | compile |  |
 | `com.chua:utils-support-ssh-starter` | compile |  |
 | `com.chua:spring-support-common-starter` | compile |  |
+| `com.chua:spring-support-ai-starter` | compile |  |
 | `com.chua:spring-api-support-common-account-starter` | compile |  |
 | `com.chua:spring-support-oauth-starter` | compile |  |
 | `com.chua:spring-support-rpc-starter` | compile |  |
@@ -65,7 +66,7 @@ graph LR
 ## 归类
 
 - 同仓内部：`spring-api-support-common-account-starter`
-- 外部基础 starter：`utils-support-openai-starter`、`utils-support-claude-starter`、`utils-support-deeplearning-starter`、`utils-support-deeplearning-jitllm-starter`、`utils-support-deeplearning-agentscope-starter`、`utils-support-deeplearning-langchain4j-starter`、`utils-support-oshi-starter`、`utils-support-ilink-starter`、`utils-support-feishu-starter`、`utils-support-qq-starter`、`utils-support-dingding-starter`、`utils-support-deeplearning-onnx-starter`、`utils-support-deeplearning-safetensors-starter`、`utils-support-jvector-starter`、`utils-support-milvus-starter`、`utils-support-pdf-starter`、`utils-support-word-starter`、`utils-support-tika-starter`、`utils-support-datasearch-starter`、`spring-support-filesystem-starter`、`utils-support-ssh-starter`、`spring-support-common-starter`、`spring-support-oauth-starter`、`spring-support-rpc-starter`、`spring-support-datasearch-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`、`spring-support-cache-starter`
+- 外部基础 starter：`utils-support-openai-starter`、`utils-support-claude-starter`、`utils-support-deeplearning-starter`、`utils-support-deeplearning-jitllm-starter`、`utils-support-deeplearning-agentscope-starter`、`utils-support-deeplearning-langchain4j-starter`、`utils-support-oshi-starter`、`utils-support-ilink-starter`、`utils-support-feishu-starter`、`utils-support-qq-starter`、`utils-support-dingding-starter`、`utils-support-deeplearning-onnx-starter`、`utils-support-deeplearning-safetensors-starter`、`utils-support-jvector-starter`、`utils-support-milvus-starter`、`utils-support-pdf-starter`、`utils-support-word-starter`、`utils-support-tika-starter`、`utils-support-datasearch-starter`、`spring-support-filesystem-starter`、`utils-support-ssh-starter`、`spring-support-common-starter`、`spring-support-ai-starter`、`spring-support-oauth-starter`、`spring-support-rpc-starter`、`spring-support-datasearch-starter`、`spring-support-mybatis-starter`、`spring-support-swagger-starter`、`spring-support-cache-starter`
 - 第三方：`org.springframework.boot:spring-boot-starter-actuator`、`org.eclipse.jgit:org.eclipse.jgit`、`org.jetbrains.pty4j:pty4j`、`org.jsoup:jsoup`、`org.springframework.boot:spring-boot-autoconfigure`、`org.springframework.boot:spring-boot-webmvc`、`org.springframework.boot:spring-boot-websocket`、`io.modelcontextprotocol.sdk:mcp`、`io.projectreactor:reactor-core`、`com.github.ben-manes.caffeine:caffeine`、`org.springframework.boot:spring-boot-starter-data-redis`、`org.junit.jupiter:junit-jupiter`、`com.h2database:h2`
 
 > 依赖方向铁律：只能向下依赖（`spring-api-support-*` → `spring-support-*` → `utils-support-*`）；跨仓不得反向。改动依赖后请重跑生成器。

@@ -11,7 +11,7 @@ import com.chua.deeplearning.support.model.PredictRectangle;
 import com.chua.deeplearning.support.reid.FaceReidPipeline;
 import com.chua.deeplearning.support.reid.PersonTrack;
 import com.chua.deeplearning.support.utils.ImageCropUtils;
-import com.chua.starter.ai.support.configuration.client.GlobalSettingReader;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.face.FaceSettingsChangedEvent;
 import com.chua.starter.ai.support.configuration.reid.ReidClientManager;
 import com.chua.starter.ai.support.entity.SysAiFaceLibrary;

@@ -22,6 +22,12 @@
             <artifactId>spring-support-datalake-starter</artifactId>
         </dependency>
 
+        <!-- 时间回溯装配：/v2/travel/**（时间回溯页）与 /v2/delta-history/**（数据历史页）共用同一引擎 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-travel-starter</artifactId>
+        </dependency>
+
         <!-- 平台响应封装、CORS 白名单与公共 Web 契约（plugin.api.*） -->
         <dependency>
             <groupId>com.chua</groupId>

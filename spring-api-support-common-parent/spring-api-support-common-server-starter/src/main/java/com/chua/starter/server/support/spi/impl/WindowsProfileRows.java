@@ -1,5 +1,6 @@
 package com.chua.starter.server.support.spi.impl;
 
+import com.chua.starter.server.support.model.DeviceRowVO;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
@@ -88,6 +89,35 @@ final class WindowsProfileRows {
                     text(node, "Date"),
                     text(node, "ClassName"),
                     "true".equalsIgnoreCase(text(node, "BootCritical")));
+        });
+    }
+
+    /**
+     * {@code Win32_PnPEntity} → 设备视图（主机画像「设备管理」页）。
+     *
+     * <p>枚举器取 {@code PNPDeviceID} 反斜杠前的前缀（ROOT / SWD / PCI / USB / NET …）；
+     * 缺失字段一律空串，不编造。</p>
+     *
+     * @param json 命令输出
+     * @return 设备列表，解析失败为空列表
+     */
+    static List<DeviceRowVO> devices(String json) {
+        return rows(json, node -> {
+            String instanceId = text(node, "PNPDeviceID");
+            String enumerator = "";
+            if (!instanceId.isEmpty()) {
+                int cut = instanceId.indexOf('\\');
+                enumerator = (cut > 0 ? instanceId.substring(0, cut) : instanceId).toUpperCase(Locale.ROOT);
+            }
+            return new DeviceRowVO(
+                    text(node, "Name"),
+                    text(node, "Manufacturer"),
+                    text(node, "Service"),
+                    text(node, "PNPClass"),
+                    enumerator,
+                    text(node, "Installed"),
+                    text(node, "Status"),
+                    instanceId);
         });
     }
 

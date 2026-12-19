@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.service.impl;
 
-import com.chua.starter.ai.support.configuration.client.EffectiveChatModelResolver;
+import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
 import com.chua.starter.ai.support.model.AiChatRequest;
 import com.chua.starter.ai.support.model.AiChatResult;
 import com.chua.starter.ai.support.model.AiClientProbe;
