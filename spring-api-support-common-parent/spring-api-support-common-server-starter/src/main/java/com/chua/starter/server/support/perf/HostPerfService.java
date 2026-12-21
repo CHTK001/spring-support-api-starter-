@@ -1,44 +1,42 @@
 package com.chua.starter.server.support.perf;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.server.support.connection.PowerShellCommand;
 import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.enums.ShellDialect;
 import com.chua.starter.server.support.model.PerfSnapshotVO;
+import com.chua.starter.server.support.perf.spi.HostPerfCollector;
+import com.chua.starter.server.support.perf.spi.HostPerfCollectorRegistry;
+import com.chua.starter.server.support.perf.spi.HostPerfContext;
 import com.chua.starter.server.support.spi.SystemInfoProvider;
-import com.chua.starter.server.support.spi.impl.AgentProvider;
 import com.chua.starter.server.support.spi.impl.LocalOshiProvider;
 import com.chua.starter.server.support.util.HostPlatforms;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.HexFormat;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 主机性能扩展快照服务（跨平台、跨通道）。
+ * 主机性能扩展快照服务（perf 门户，跨平台、跨通道）。
  *
- * <p>路由口径：</p>
+ * <p>门户本身不实现采集，只做「平台判定 → 选采集器 → 缓存 / 单飞合并」：</p>
  * <ul>
- *   <li>本机 Windows：读 {@link WindowsPerfAgent} 内存最新快照；</li>
- *   <li>本机 Linux：读 {@link LinuxPerfAgent} 内存最新快照；</li>
- *   <li>远程 Linux（SSH / Agent）：经通道 {@code exec} 跑 {@link LinuxPerfScript}，
- *       由 {@link LinuxPerfParser} 解析（与本地同一份解析器）；</li>
- *   <li>远程 Windows（SSH / WinRM / Agent）：上传并执行 {@link RemoteWinPerfProbe} 脚本，读一行 JSON；</li>
- *   <li>macOS / 平台未知：返回明确失败原因，不返回空壳快照。</li>
+ *   <li>本机 Windows / Linux / macOS：优先 SPI {@link HostPerfCollector} 的 {@code native}
+ *       实现（原生动态库 {@code SysInformerSpi.call("perf.snapshot")}，Rust cdylib 三平台同一套契约）；
+ *       不可用时回落常驻代理（Windows {@code WindowsPerfAgent} / Linux {@code LinuxPerfAgent}）
+ *       或本机 macOS 脚本探针；</li>
+ *   <li>远程 Windows：{@code windows-probe}（上传并执行 PowerShell 探针，缓存下限 15s）；</li>
+ *   <li>远程 Linux：{@code linux-shell}（经通道执行 POSIX 探针脚本并由 Java 解析）；</li>
+ *   <li>远程 macOS：{@code macos-shell}（经通道执行 macOS 探针脚本并由 Java 解析）；</li>
+ *   <li>平台未知：返回明确失败原因，不返回空壳快照。</li>
  * </ul>
  *
  * <p>远程通道每次采集需要一次远端命令往返（约 1~3 秒），按 {@code plugin.server.perf.interval-ms}
- * 做每主机短 TTL 缓存并合并并发请求，避免 REST 与 SSE 推送在同一窗口重复打到目标机。</p>
+ * 做每主机短 TTL 缓存并合并并发请求；本机原生采集同理（Windows WMI 查询在繁忙机器上可达数秒）。</p>
  *
  * @author CH
  * @since 4.0.0.51
@@ -53,21 +51,6 @@ public class HostPerfService {
     private static final long LOCAL_WAIT_MS = 4500L;
 
     /**
-     * 远程 Windows 探针执行预算（秒）
-     */
-    private static final long REMOTE_WIN_TIMEOUT_SEC = 30L;
-
-    /**
-     * 远程 Linux 探针执行预算（秒）
-     */
-    private static final long REMOTE_LINUX_TIMEOUT_SEC = 25L;
-
-    /**
-     * 远程 Windows 探针脚本暂存目录（与通道已有 execViaFile 同口径）
-     */
-    private static final String WIN_TEMP_DIR = "C:\\Windows\\Temp";
-
-    /**
      * 远程缓存最小 TTL（毫秒）
      */
     private static final long MIN_TTL_MS = 1500L;
@@ -78,23 +61,27 @@ public class HostPerfService {
     private static final long REMOTE_WIN_MIN_TTL_MS = 15_000L;
 
     /**
-     * 解析探针输出（忽略脚本新增的未知字段）
+     * 本机采集缓存下限（毫秒）：原生 Windows 采集走多次 WMI 查询，避免每次请求都现采
      */
-    private final ObjectMapper mapper = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private static final long LOCAL_MIN_TTL_MS = 3000L;
 
     /**
-     * 本机 Windows 常驻采集代理
+     * 本机 Windows 常驻采集代理（native 采集器不可用时的回落）
      */
     private final WindowsPerfAgent windowsPerfAgent;
 
     /**
-     * 本机 Linux 常驻采集代理
+     * 本机 Linux 常驻采集代理（native 采集器不可用时的回落）
      */
     private final LinuxPerfAgent linuxPerfAgent;
 
     /**
-     * 采集间隔（毫秒），同时作为远程快照缓存 TTL 的基准
+     * 性能扩展采集器 SPI 注册表
+     */
+    private final HostPerfCollectorRegistry collectors;
+
+    /**
+     * 采集间隔（毫秒），同时作为快照缓存 TTL 的基准
      */
     private final long intervalMs;
 
@@ -104,27 +91,28 @@ public class HostPerfService {
     private final Map<Long, Cached> cache = new ConcurrentHashMap<>();
 
     /**
-     * 每主机采集锁（合并并发请求）
+     * 远程每主机采集锁（合并并发请求）
      */
     private final Map<Long, Object> locks = new ConcurrentHashMap<>();
 
     /**
-     * 已上传过探针脚本的主机（hostId:摘要）；目标机临时目录被清理时执行失败会自动重传一次
+     * 本机快照缓存：平台 → 缓存项
      */
-    private final Set<String> uploaded = ConcurrentHashMap.newKeySet();
+    private final Map<String, Cached> localCache = new ConcurrentHashMap<>();
 
     /**
-     * 远程探针脚本的 SHA-1 摘要（前 12 位）
+     * 本机采集锁（合并并发请求）
      */
-    private final String scriptDigest;
+    private final Map<String, Object> localLocks = new ConcurrentHashMap<>();
 
     public HostPerfService(WindowsPerfAgent windowsPerfAgent,
                            LinuxPerfAgent linuxPerfAgent,
+                           HostPerfCollectorRegistry collectors,
                            @Value("${plugin.server.perf.interval-ms:2500}") long intervalMs) {
         this.windowsPerfAgent = windowsPerfAgent;
         this.linuxPerfAgent = linuxPerfAgent;
+        this.collectors = collectors;
         this.intervalMs = Math.max(800L, intervalMs);
-        this.scriptDigest = sha1Hex(RemoteWinPerfProbe.SCRIPT.getBytes(StandardCharsets.UTF_8)).substring(0, 12);
     }
 
     /**
@@ -143,35 +131,140 @@ public class HostPerfService {
         }
         String platform = resolvePlatform(host, provider);
         if (HostPlatforms.WINDOWS.equals(platform)) {
-            return cached(host, Math.max(REMOTE_WIN_MIN_TTL_MS, intervalMs), () -> collectRemoteWindows(provider, host));
+            HostPerfContext ctx = HostPerfContext.remote(host, provider, platform);
+            return cached(host, Math.max(REMOTE_WIN_MIN_TTL_MS, intervalMs), () -> collectRemote(ctx));
         }
-        if (HostPlatforms.LINUX.equals(platform)) {
-            return cached(host, Math.max(MIN_TTL_MS, intervalMs), () -> collectRemoteLinux(provider, host));
-        }
-        if (HostPlatforms.MACOS.equals(platform)) {
-            return ReturnResult.error("性能扩展采集暂不支持 macOS 主机（当前通道："
-                    + provider.getClass().getSimpleName() + "），该主机保持已有字段与「—」");
+        if (HostPlatforms.LINUX.equals(platform) || HostPlatforms.MACOS.equals(platform)) {
+            HostPerfContext ctx = HostPerfContext.remote(host, provider, platform);
+            return cached(host, Math.max(MIN_TTL_MS, intervalMs), () -> collectRemote(ctx));
         }
         return ReturnResult.error("无法识别目标主机操作系统平台（当前通道："
                 + provider.getClass().getSimpleName() + "），暂不能采集性能扩展快照");
     }
 
+    /* ==================== 本机 ==================== */
+
     /**
-     * 本机快照：按宿主操作系统分派到常驻代理。
+     * 本机快照：按宿主操作系统分派到 SPI 采集器（native 优先），失败回落常驻代理。
      *
      * @return 快照
      */
     private ReturnResult<PerfSnapshotVO> localSnapshot() {
+        String platform = currentOsPlatform();
+        if (platform.isEmpty()) {
+            return ReturnResult.error("性能扩展采集仅支持 Windows / Linux / macOS（当前宿主："
+                    + System.getProperty("os.name") + "）");
+        }
+        long ttl = Math.max(LOCAL_MIN_TTL_MS, intervalMs);
+        Cached hit = localCache.get(platform);
+        if (hit != null && System.currentTimeMillis() - hit.at() < ttl) {
+            return toResult(hit);
+        }
+        Object lock = localLocks.computeIfAbsent(platform, k -> new Object());
+        synchronized (lock) {
+            hit = localCache.get(platform);
+            long now = System.currentTimeMillis();
+            if (hit != null && now - hit.at() < ttl) {
+                return toResult(hit);
+            }
+            ReturnResult<PerfSnapshotVO> result = collectLocal(platform);
+            if (result != null && result.isOk() && result.getData() != null) {
+                localCache.put(platform, new Cached(result.getData(), null, now));
+            } else {
+                String msg = result == null ? "采集失败" : (result.getMsg() == null ? "采集失败" : result.getMsg());
+                localCache.put(platform, new Cached(null, msg, now));
+            }
+            return result;
+        }
+    }
+
+    /**
+     * 当前宿主操作系统平台标识。
+     *
+     * @return WINDOWS / LINUX / MACOS；其它系统返回空串
+     */
+    static String currentOsPlatform() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (os.contains("win")) {
-            PerfSnapshotVO snap = windowsPerfAgent.snapshot(LOCAL_WAIT_MS);
-            return snap == null ? ReturnResult.error(windowsPerfAgent.unavailableReason()) : ReturnResult.ok(snap);
+            return HostPlatforms.WINDOWS;
         }
         if (os.contains("linux")) {
-            PerfSnapshotVO snap = linuxPerfAgent.snapshot(LOCAL_WAIT_MS);
-            return snap == null ? ReturnResult.error(linuxPerfAgent.unavailableReason()) : ReturnResult.ok(snap);
+            return HostPlatforms.LINUX;
         }
-        return ReturnResult.error("性能扩展采集仅支持本机 Windows / Linux 通道（当前宿主：" + System.getProperty("os.name") + "）");
+        if (os.contains("mac") || os.contains("darwin")) {
+            return HostPlatforms.MACOS;
+        }
+        return "";
+    }
+
+    /**
+     * 本机采集：依次尝试支持本机的 SPI 采集器，全部失败后回落常驻代理。
+     *
+     * @param platform 平台标识
+     * @return 采集结果
+     */
+    private ReturnResult<PerfSnapshotVO> collectLocal(String platform) {
+        HostPerfContext ctx = HostPerfContext.local(platform);
+        List<String> tried = new ArrayList<>();
+        for (HostPerfCollector collector : collectors.ordered()) {
+            try {
+                if (!collector.supports(ctx)) {
+                    continue;
+                }
+                PerfSnapshotVO snap = collector.collect(ctx);
+                if (snap != null) {
+                    return ReturnResult.ok(snap);
+                }
+                tried.add(collector.name() + ": 空结果");
+            } catch (Exception e) {
+                String msg = brief(e);
+                tried.add(collector.name() + ": " + msg);
+                log.debug("本机性能采集器 {} 失败: {}", collector.name(), msg);
+            }
+        }
+        if (HostPlatforms.WINDOWS.equals(platform)) {
+            PerfSnapshotVO snap = windowsPerfAgent.snapshot(LOCAL_WAIT_MS);
+            if (snap != null) {
+                return ReturnResult.ok(snap);
+            }
+            tried.add("windows-agent: " + windowsPerfAgent.unavailableReason());
+        } else if (HostPlatforms.LINUX.equals(platform)) {
+            PerfSnapshotVO snap = linuxPerfAgent.snapshot(LOCAL_WAIT_MS);
+            if (snap != null) {
+                return ReturnResult.ok(snap);
+            }
+            tried.add("linux-agent: " + linuxPerfAgent.unavailableReason());
+        }
+        return ReturnResult.error("本机性能扩展采集失败（" + String.join("；", tried) + "）");
+    }
+
+    /* ==================== 远程 ==================== */
+
+    /**
+     * 远程采集：依次尝试支持该平台的 SPI 采集器，全部失败时抛出带明细的异常。
+     *
+     * @param ctx 上下文
+     * @return 快照
+     */
+    private PerfSnapshotVO collectRemote(HostPerfContext ctx) {
+        List<String> tried = new ArrayList<>();
+        for (HostPerfCollector collector : collectors.ordered()) {
+            try {
+                if (!collector.supports(ctx)) {
+                    continue;
+                }
+                PerfSnapshotVO snap = collector.collect(ctx);
+                if (snap != null) {
+                    return snap;
+                }
+                tried.add(collector.name() + ": 空结果");
+            } catch (Exception e) {
+                String msg = brief(e);
+                tried.add(collector.name() + ": " + msg);
+                log.debug("远程性能采集器 {} 失败（host={}）: {}", collector.name(), ctx.host() == null ? null : ctx.host().getId(), msg);
+            }
+        }
+        throw new IllegalStateException("没有可用的性能采集器（" + ctx.platform() + "）: " + String.join("；", tried));
     }
 
     /**
@@ -212,7 +305,7 @@ public class HostPerfService {
     /* ==================== 缓存 ==================== */
 
     /**
-     * 一次远程采集结果缓存。
+     * 一次采集结果缓存。
      *
      * @param snapshot 成功快照（失败为 null）
      * @param error    失败原因（成功为 null）
@@ -221,11 +314,15 @@ public class HostPerfService {
     private record Cached(PerfSnapshotVO snapshot, String error, long at) {
     }
 
+    private static ReturnResult<PerfSnapshotVO> toResult(Cached hit) {
+        return hit.snapshot() != null ? ReturnResult.ok(hit.snapshot()) : ReturnResult.error(hit.error());
+    }
+
     /**
      * 远程采集：命中未过期缓存直接返回；并发请求在同一主机锁上合并。
      *
      * @param host   主机
-     * @param source 来源标识
+     * @param ttl    缓存时长（毫秒）
      * @param probe  采集动作
      * @return 快照
      */
@@ -236,14 +333,14 @@ public class HostPerfService {
         }
         Cached hit = cache.get(hostId);
         if (hit != null && System.currentTimeMillis() - hit.at() < ttl) {
-            return hit.snapshot() != null ? ReturnResult.ok(hit.snapshot()) : ReturnResult.error(hit.error());
+            return toResult(hit);
         }
         Object lock = locks.computeIfAbsent(hostId, k -> new Object());
         synchronized (lock) {
             hit = cache.get(hostId);
             long now = System.currentTimeMillis();
             if (hit != null && now - hit.at() < ttl) {
-                return hit.snapshot() != null ? ReturnResult.ok(hit.snapshot()) : ReturnResult.error(hit.error());
+                return toResult(hit);
             }
             ReturnResult<PerfSnapshotVO> result = runProbe(probe);
             if (result != null && result.isOk() && result.getData() != null) {
@@ -264,14 +361,7 @@ public class HostPerfService {
             }
             return ReturnResult.ok(snap);
         } catch (Exception e) {
-            String msg = e.getMessage();
-            if (msg == null || msg.isBlank()) {
-                msg = e.getClass().getSimpleName();
-            }
-            if (msg.length() > 220) {
-                msg = msg.substring(0, 220) + "…";
-            }
-            return ReturnResult.error(msg);
+            return ReturnResult.error(brief(e));
         }
     }
 
@@ -289,115 +379,10 @@ public class HostPerfService {
         PerfSnapshotVO call() throws Exception;
     }
 
-    /* ==================== 远程 Linux ==================== */
-
-    /**
-     * 远程 Linux：经通道执行 POSIX 探针脚本并解析。
-     *
-     * @param provider 通道
-     * @param host     主机
-     * @return 快照
-     */
-    private PerfSnapshotVO collectRemoteLinux(SystemInfoProvider provider, MsServerHost host) {
-        String cmd = "sh -c " + shQuote(LinuxPerfScript.SCRIPT);
-        String out;
-        try {
-            out = provider.exec(host, cmd, REMOTE_LINUX_TIMEOUT_SEC);
-        } catch (Exception e) {
-            throw new IllegalStateException("Linux 性能探针执行失败: " + brief(e), e);
-        }
-        if (out == null || !out.contains("@@END")) {
-            throw new IllegalStateException("Linux 性能探针未返回完整分区（目标机可能缺少 sh / procfs）"
-                    + (out == null || out.isBlank() ? "" : "：" + firstLine(out)));
-        }
-        PerfSnapshotVO snap = LinuxPerfParser.parse(out, "remote-linux");
-        if (snap.getCpu() == null && snap.getMemory() == null && snap.getDisks().isEmpty()) {
-            throw new IllegalStateException("Linux 性能探针返回空快照");
-        }
-        return snap;
-    }
-
-    /* ==================== 远程 Windows ==================== */
-
-    /**
-     * 远程 Windows：上传探针脚本并执行，解析输出 JSON。
-     *
-     * @param provider 通道
-     * @param host     主机
-     * @return 快照
-     */
-    private PerfSnapshotVO collectRemoteWindows(SystemInfoProvider provider, MsServerHost host) {
-        String fileName = "ms-perf-" + scriptDigest + ".ps1";
-        String winPath = WIN_TEMP_DIR + "\\" + fileName;
-        String uploadPath = "C:/Windows/Temp/" + fileName;
-        byte[] bytes = RemoteWinPerfProbe.SCRIPT.getBytes(StandardCharsets.UTF_8);
-        Long hostId = host.getId();
-        String key = hostId == null ? "" : hostId + ":" + scriptDigest;
-        boolean firstAttempt = !uploaded.contains(key);
-        try {
-            return runRemoteWindows(provider, host, winPath, uploadPath, bytes, key);
-        } catch (Exception first) {
-            if (firstAttempt) {
-                throw first instanceof IllegalStateException ise ? ise : new IllegalStateException(brief(first), first);
-            }
-            // 之前上传过但执行失败：可能是目标机临时目录被清理，重传一次再试
-            uploaded.remove(key);
-            try {
-                return runRemoteWindows(provider, host, winPath, uploadPath, bytes, key);
-            } catch (Exception second) {
-                throw new IllegalStateException("Windows 性能探针执行失败: " + brief(second), second);
-            }
-        }
-    }
-
-    private PerfSnapshotVO runRemoteWindows(SystemInfoProvider provider, MsServerHost host, String winPath,
-                                           String uploadPath, byte[] bytes, String key) {
-        if (!uploaded.contains(key)) {
-            boolean ok;
-            try {
-                ok = provider.uploadFile(host, uploadPath, new ByteArrayInputStream(bytes), bytes.length);
-            } catch (Exception e) {
-                throw new IllegalStateException("上传性能探针脚本失败（需目标机可写 " + WIN_TEMP_DIR + "）: " + brief(e), e);
-            }
-            if (!ok) {
-                throw new IllegalStateException("上传性能探针脚本失败（需目标机可写 " + WIN_TEMP_DIR + "）");
-            }
-            uploaded.add(key);
-        }
-        String runPs = "& '" + winPath + "'";
-        // Agent 通道的 exec 走目标机命令解释器（cmd 语义），显式包一层 PowerShell；SSH / WinRM 通道自行包装
-        String cmd = provider instanceof AgentProvider ? PowerShellCommand.encoded(runPs) : runPs;
-        String out = provider.exec(host, cmd, REMOTE_WIN_TIMEOUT_SEC);
-        if (out == null || out.isBlank()) {
-            throw new IllegalStateException("Windows 性能探针无输出");
-        }
-        if (out.contains("__MS_FAIL__")) {
-            throw new IllegalStateException("Windows 性能探针执行失败: " + firstLine(out));
-        }
-        int start = out.indexOf('{');
-        int end = out.lastIndexOf('}');
-        if (start < 0 || end <= start) {
-            throw new IllegalStateException("Windows 性能探针输出无法解析: " + firstLine(out));
-        }
-        String json = out.substring(start, end + 1);
-        try {
-            PerfSnapshotVO snap = mapper.readValue(json, PerfSnapshotVO.class);
-            if (snap == null || (snap.getCpu() == null && snap.getMemory() == null && snap.getDisks().isEmpty())) {
-                throw new IllegalStateException("Windows 性能探针返回空快照");
-            }
-            snap.setSource("remote-windows");
-            return snap;
-        } catch (IllegalStateException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException("Windows 性能探针 JSON 解析失败: " + brief(e));
-        }
-    }
-
     /* ==================== 工具 ==================== */
 
     /**
-     * POSIX 单引号转义。
+     * POSIX 单引号转义（保留给既有测试与调用方）。
      *
      * @param text 原文
      * @return 可安全拼进 sh 命令的片段（含外层单引号）
@@ -407,32 +392,11 @@ public class HostPerfService {
         return "'" + s.replace("'", "'\\''") + "'";
     }
 
-    private static String sha1Hex(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(bytes));
-        } catch (Exception e) {
-            return "000000000000";
-        }
-    }
-
     private static String brief(Exception e) {
         String msg = e.getMessage();
         if (msg == null || msg.isBlank()) {
             return e.getClass().getSimpleName();
         }
-        return msg.length() > 180 ? msg.substring(0, 180) + "…" : msg;
-    }
-
-    private static String firstLine(String text) {
-        if (text == null) {
-            return "";
-        }
-        for (String line : text.split("\\r?\\n")) {
-            if (!line.isBlank()) {
-                String t = line.trim();
-                return t.length() > 160 ? t.substring(0, 160) + "…" : t;
-            }
-        }
-        return "";
+        return msg.length() > 220 ? msg.substring(0, 220) + "…" : msg;
     }
 }

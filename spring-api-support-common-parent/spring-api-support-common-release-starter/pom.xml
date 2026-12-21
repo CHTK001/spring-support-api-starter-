@@ -32,6 +32,11 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-api-support-common-server-starter</artifactId>
         </dependency>
+        <!-- 发布进度复用全局 Socket 会话模板；具体实现由宿主选择 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-socket-starter</artifactId>
+        </dependency>
         <!-- 发布依赖的 Git / Maven 客户端 -->
         <dependency>
             <groupId>com.chua</groupId>
