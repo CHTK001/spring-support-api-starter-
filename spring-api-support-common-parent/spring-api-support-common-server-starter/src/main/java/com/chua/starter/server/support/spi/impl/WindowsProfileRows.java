@@ -44,7 +44,10 @@ final class WindowsProfileRows {
     }
 
     /**
-     * {@code Get-NetFirewallRule} → 规则视图。
+     * {@code Get-NetFirewallRule} + {@code Get-NetFirewallPortFilter} → 规则视图。
+     *
+     * <p>协议 / 本地端口 / 远端端口取自关联的端口筛选器；端口值为 {@code Any}（不限定端口）时归一为空串，
+     * 多端口已由脚本以英文逗号连接（如 {@code 80,443}），动态端口关键字（{@code RPC} / {@code RPC-EPMap} 等）原样保留。</p>
      *
      * @param json 命令输出
      * @return 规则列表，解析失败为空列表
@@ -60,14 +63,44 @@ final class WindowsProfileRows {
                     text(node, "Enabled"),
                     text(node, "Profile"),
                     null,
-                    null,
-                    null,
-                    null,
+                    text(node, "Protocol"),
+                    portValue(node, "LocalPort"),
+                    portValue(node, "RemotePort"),
                     null,
                     null,
                     null,
                     null);
         });
+    }
+
+    /**
+     * 取端口字段；{@code Any}（不限定）视为没有端口约束，返回空串；数组按英文逗号连接并剔除 {@code Any}。
+     *
+     * @param node  JSON 节点
+     * @param field 字段名
+     * @return 端口文本，取不到或为 Any 返回空串
+     */
+    private static String portValue(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return "";
+        }
+        if (value.isArray()) {
+            StringBuilder sb = new StringBuilder();
+            for (JsonNode item : value) {
+                String part = item.asText("").trim();
+                if (part.isEmpty() || "any".equalsIgnoreCase(part)) {
+                    continue;
+                }
+                if (sb.length() > 0) {
+                    sb.append(',');
+                }
+                sb.append(part);
+            }
+            return sb.toString();
+        }
+        String text = value.asText("").trim();
+        return "any".equalsIgnoreCase(text) ? "" : text;
     }
 
     /**

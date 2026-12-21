@@ -5,6 +5,7 @@ import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
+import com.chua.starter.server.support.model.FirewallRuleUpdateVO;
 import com.chua.starter.server.support.model.HostActionVO;
 import com.chua.starter.server.support.model.InodeUsageVO;
 import com.chua.starter.server.support.model.NetworkConfigVO;
@@ -400,6 +401,49 @@ public class MacHostOperations extends PosixHostOperations {
         return result.failed()
                 ? HostActionVO.fail("pf 规则添加失败" + detail(result))
                 : HostActionVO.ok("pf 规则已写入锚点 " + PF_ANCHOR + "（" + text + "）并已重载" + detail(result));
+    }
+
+    /**
+     * 修改防火墙规则：按锚点内序号原地替换规则行并重载 pf。
+     *
+     * @param rule 修改入参（num 必填；direction / action 必填）
+     * @return 动作结果
+     */
+    @Override
+    public HostActionVO updateFirewallRule(FirewallRuleUpdateVO rule) {
+        if (rule == null || rule.num() == null || rule.num() < 1) {
+            return HostActionVO.fail("缺少规则序号");
+        }
+        String dir = trim(rule.direction()).toLowerCase(Locale.ROOT);
+        if (!"in".equals(dir) && !"out".equals(dir)) {
+            return HostActionVO.fail("缺少方向：in 或 out");
+        }
+        String act = trim(rule.action()).toLowerCase(Locale.ROOT);
+        if (!"allow".equals(act) && !"block".equals(act)) {
+            return HostActionVO.fail("缺少动作：allow 或 block");
+        }
+        String pfAction = "block".equals(act) ? "block" : "pass";
+        String proto = trim(rule.protocol()).toLowerCase(Locale.ROOT);
+        boolean useProto = "tcp".equals(proto) || "udp".equals(proto);
+        String port = pfPort(trim(rule.localPort()));
+        StringBuilder text = new StringBuilder(pfAction).append(' ').append(dir);
+        if (useProto) {
+            text.append(" proto ").append(proto);
+        }
+        text.append(" from any to any");
+        if (!port.isEmpty()) {
+            text.append(" port ").append(port);
+        }
+        String script = "F=" + PF_ANCHOR_FILE + "; [ -f $F ] || { echo " + q("锚点文件不存在: " + PF_ANCHOR_FILE)
+                + "; exit 2; }; L=$(wc -l < $F 2>/dev/null || echo 0); [ \"$L\" -ge " + rule.num()
+                + " ] || { echo " + q("规则序号超出锚点行数") + "; exit 2; }; "
+                + "awk -v n=" + rule.num() + " -v r=" + q(text.toString())
+                + " 'NR==n{print r; next}{print}' $F > $F.tmp && mv $F.tmp $F; "
+                + "pfctl -f " + PF_CONF + " && pfctl -E";
+        ShellSupport.ProbeResult result = run(script);
+        return result.failed()
+                ? HostActionVO.fail("pf 规则修改失败" + detail(result))
+                : HostActionVO.ok("pf 锚点第 " + rule.num() + " 条规则已更新（" + text + "）并已重载" + detail(result));
     }
 
     /**

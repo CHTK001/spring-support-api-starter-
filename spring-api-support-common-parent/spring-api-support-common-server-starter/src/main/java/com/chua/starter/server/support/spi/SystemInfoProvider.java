@@ -16,6 +16,7 @@ import com.chua.starter.server.support.model.FileEntryVO;
 import com.chua.starter.server.support.model.RemoteFileStatVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
+import com.chua.starter.server.support.model.FirewallRuleUpdateVO;
 import com.chua.starter.server.support.model.HostActionVO;
 import com.chua.starter.server.support.model.HostInfoVO;
 import com.chua.starter.server.support.model.InodeUsageVO;
@@ -533,6 +534,17 @@ public interface SystemInfoProvider {
      */
     default HostActionVO addFirewallRule(MsServerHost host, FirewallRuleInputVO rule) {
         return HostOperations.of(this, host).addFirewallRule(rule);
+    }
+
+    /**
+     * 修改防火墙规则。
+     *
+     * @param host 目标主机
+     * @param rule 修改入参（定位 + 目标值）
+     * @return 动作结果
+     */
+    default HostActionVO updateFirewallRule(MsServerHost host, FirewallRuleUpdateVO rule) {
+        return HostOperations.of(this, host).updateFirewallRule(rule);
     }
 
     /**

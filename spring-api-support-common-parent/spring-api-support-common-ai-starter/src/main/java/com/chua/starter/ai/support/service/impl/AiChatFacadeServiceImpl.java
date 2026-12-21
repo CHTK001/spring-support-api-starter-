@@ -19,12 +19,13 @@ import com.chua.common.support.ai.chat.ModelDefinition;
 import com.chua.common.support.lang.json.Json;
 import com.chua.common.support.ai.chat.aggregate.AggregateChatClient;
 import com.chua.starter.ai.support.chat.ChatSkillSupport;
-import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfile;
-import com.chua.starter.ai.support.configuration.agent.RoleAgentSettings;
+import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfiles;
+import com.chua.starter.ai.capability.agent.RoleAgentSettings;
 import com.chua.starter.ai.support.configuration.agent.RoleAgentConfigurationValidator;
-import com.chua.starter.ai.support.configuration.agent.AgentExecutionSettings;
+import com.chua.starter.ai.capability.agent.AgentExecutionSettings;
 import com.chua.starter.ai.support.configuration.agent.AgentExecutionConfigurer;
-import com.chua.starter.ai.support.configuration.agent.QueryComplexityRouter;
+import com.chua.starter.ai.capability.agent.QueryComplexityRouter;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
 import com.chua.starter.ai.support.chat.AgentChatClient;
 import com.chua.starter.ai.support.controller.AiSessionController;
@@ -1575,7 +1576,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
         // 平台级运行时基线（配置中心 → Agent 配置）。会话底层就是 Agent，
         // 这一组决定 MCP/子代理/默认技能/记忆体/规划/工具轮数/Token 预算的基线；
         // 默认值全部为「不接管」，因此不配置时行为与改造前完全一致。
-        AgentRuntimeProfile profile = AgentRuntimeProfile.resolve(globalSettingService);
+        AgentRuntimeProfile profile = AgentRuntimeProfiles.resolve(globalSettingService);
         Map<String, Object> roleSettings = request.getRoleSettings();
         RoleAgentSettings roleAgent = RoleAgentSettings.from(roleSettings);
         if (roleAgent.name() != null) {
@@ -1587,7 +1588,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
             if (!Boolean.TRUE.equals(selectedManaged.getEnabled())) {
                 throw new IllegalArgumentException("所选 Agent 已停用: " + selectedManaged.getName());
             }
-            profile = AgentRuntimeProfile.fromManaged(selectedManaged);
+            profile = AgentRuntimeProfiles.fromManaged(selectedManaged);
         } else if (request.getDecisionProviderId() != null && !request.getDecisionProviderId().isBlank()) {
             AgentExecutionSettings settings = profile.execution();
             AgentExecutionSettings withDecision = new AgentExecutionSettings(settings.runtimeProvider(),

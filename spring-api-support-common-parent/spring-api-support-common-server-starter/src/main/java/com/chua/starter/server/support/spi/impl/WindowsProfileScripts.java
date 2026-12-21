@@ -595,10 +595,16 @@ final class WindowsProfileScripts {
                   + "ReadTransferCount,WriteTransferCount "
                   + "| ConvertTo-Csv -NoTypeInformation";
         NETSTAT = "netstat -ano";
-        FIREWALL = "Get-NetFirewallRule | Select-Object DisplayName, "
-                  + "@{n='Direction';e={[string]$_.Direction}}, @{n='Action';e={[string]$_.Action}}, "
-                  + "@{n='Enabled';e={[string]$_.Enabled}}, @{n='Profile';e={[string]$_.Profile}} "
-                  + "| ConvertTo-Json -Depth 3";
+        // 规则与端口筛选器（MSFT_NetFirewallPortFilter）共用 InstanceID：先按 InstanceID 建哈希表再逐条关联，
+        // 一次性取回协议 / 本地端口 / 远端端口（逐条管道 Get-NetFirewallPortFilter 会慢一个量级）；Any 由行解析归一为空串
+        FIREWALL = "$ProgressPreference='SilentlyContinue'; $ports=@{}; "
+                  + "Get-NetFirewallPortFilter | ForEach-Object { $ports[$_.InstanceID]=$_ }; "
+                  + "Get-NetFirewallRule | ForEach-Object { $p=$ports[$_.InstanceID]; [pscustomobject]@{ "
+                  + "DisplayName=$_.DisplayName; Direction=[string]$_.Direction; Action=[string]$_.Action; "
+                  + "Enabled=[string]$_.Enabled; Profile=[string]$_.Profile; "
+                  + "Protocol=if($p){[string]$p.Protocol}else{''}; "
+                  + "LocalPort=if($p){@($p.LocalPort) -join ','}else{''}; "
+                  + "RemotePort=if($p){@($p.RemotePort) -join ','}else{''} } } | ConvertTo-Json -Depth 3";
         DRIVER = "Get-WindowsDriver -Online | Select-Object Driver, "
                   + "OriginalFileName, ProviderName, Version, ClassName, BootCritical, "
                   + "@{n='Date';e={[string]$_.Date}} | ConvertTo-Json -Depth 3";

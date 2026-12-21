@@ -19,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * 再通过普通 HTTP 接口声明「当前关注哪台主机 / 哪个邮箱身份」，推送内容由服务端决定。</p>
  *
  * <p>本类只负责连接生命周期与事件下发，不关心事件含义；具体推送方见
- * {@code HostSummarySseService}（monitor-starter）与 {@code MailboxSseService}（server-starter）。</p>
+ * {@code HostSummarySseService}（monitor-starter）。原 {@code MailboxSseService}
+ * 已随邮箱工作台删除（2026-12-18）。</p>
  *
  * @author CH
  * @since 4.0.0.51

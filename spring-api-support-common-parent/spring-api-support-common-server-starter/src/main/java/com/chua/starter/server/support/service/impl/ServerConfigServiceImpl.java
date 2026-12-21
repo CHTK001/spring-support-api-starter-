@@ -187,6 +187,57 @@ public class ServerConfigServiceImpl implements ServerConfigService {
     }
 
     @Override
+    public java.util.Map<String, String> listRawByPrefix(String prefix) {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        if (prefix == null || prefix.isBlank()) {
+            return out;
+        }
+        List<MsServerConfig> rows = configMapper.selectList(
+                new LambdaQueryWrapper<MsServerConfig>()
+                        .likeRight(MsServerConfig::getConfigKey, prefix)
+                        .orderByAsc(MsServerConfig::getConfigKey));
+        for (MsServerConfig row : rows) {
+            out.put(row.getConfigKey(), row.getConfigValue());
+        }
+        return out;
+    }
+
+    @Override
+    public String getRawString(String key, String defValue) {
+        if (key == null || key.isBlank()) {
+            return defValue;
+        }
+        MsServerConfig cfg = configMapper.selectOne(
+                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));
+        if (cfg == null || cfg.getConfigValue() == null || cfg.getConfigValue().isBlank()) {
+            return defValue;
+        }
+        return cfg.getConfigValue();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ReturnResult<Void> putRaw(String key, String value, String desc) {
+        if (key == null || key.isBlank()) {
+            return ReturnResult.error("配置键不能为空");
+        }
+        MsServerConfig exists = configMapper.selectOne(
+                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));
+        if (exists == null) {
+            MsServerConfig cfg = new MsServerConfig();
+            cfg.setConfigKey(key);
+            cfg.setConfigValue(value);
+            cfg.setConfigDesc(desc);
+            configMapper.insert(cfg);
+        } else {
+            exists.setConfigValue(value);
+            configMapper.updateById(exists);
+        }
+        publishChanged(Set.of(key));
+        return ReturnResult.success();
+    }
+
+    @Override
     public String getString(String key, String defValue) {
         MsServerConfig cfg = configMapper.selectOne(
                 new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));

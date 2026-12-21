@@ -10,6 +10,7 @@ import com.chua.starter.server.support.model.EnvVarVO;
 import com.chua.starter.server.support.model.FileEntryVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
+import com.chua.starter.server.support.model.FirewallRuleUpdateVO;
 import com.chua.starter.server.support.model.HostInfoVO;
 import com.chua.starter.server.support.model.NetProcessRowVO;
 import com.chua.starter.server.support.model.NetworkConfigVO;
@@ -254,6 +255,14 @@ public class SystemManageController {
     public Mono<ReturnResult<String>> addFirewallRule(@RequestParam(required = false) Long hostId,
                                                       @RequestBody FirewallRuleInputVO rule) {
         return runtimeService.addFirewallRule(hostId, rule);
+    }
+
+    /** 修改防火墙规则。 */
+    @Operation(summary = "修改防火墙规则")
+    @PostMapping("/firewall/update")
+    public Mono<ReturnResult<String>> updateFirewallRule(@RequestParam(required = false) Long hostId,
+                                                         @RequestBody FirewallRuleUpdateVO rule) {
+        return runtimeService.updateFirewallRule(hostId, rule);
     }
 
     /** 删除防火墙规则。 */

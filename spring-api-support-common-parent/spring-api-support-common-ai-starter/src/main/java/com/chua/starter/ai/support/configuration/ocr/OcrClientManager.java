@@ -3,6 +3,7 @@ package com.chua.starter.ai.support.configuration.ocr;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.deeplearning.support.ocr.OcrPipeline;
 import com.chua.deeplearning.support.ocr.OcrResult;
+import com.chua.starter.ai.capability.ocr.OcrImagePreprocessor;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.capability.model.ModelIds;
 import com.chua.starter.ai.support.configuration.client.ModelParamBridge;

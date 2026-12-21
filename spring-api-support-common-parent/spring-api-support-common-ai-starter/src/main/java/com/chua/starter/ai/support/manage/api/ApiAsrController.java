@@ -2,7 +2,7 @@ package com.chua.starter.ai.support.manage.api;
 
 import com.chua.common.support.ai.audio.AudioClientSetting;
 import com.chua.common.support.ai.audio.VirtualClient;
-import com.chua.starter.ai.support.configuration.audio.AudioTextRefineService;
+import com.chua.starter.ai.capability.audio.AudioTextRefineService;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.manage.common.ApiResult;

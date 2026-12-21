@@ -1,5 +1,11 @@
 package com.chua.starter.ai.support.configuration.agent;
 
+import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.capability.agent.AgentExecutionSettings;
+import com.chua.starter.ai.capability.agent.AgentMemoryConfigurer;
+import com.chua.starter.ai.capability.agent.AgentRuntimeResourceRegistry;
+import com.chua.starter.ai.capability.agent.AgentRuntimeStateConfigurer;
+
 import com.chua.common.support.ai.agent.Agent;
 import com.chua.common.support.ai.agent.AgentDecisionConfig;
 import com.chua.common.support.ai.agent.AgentMode;

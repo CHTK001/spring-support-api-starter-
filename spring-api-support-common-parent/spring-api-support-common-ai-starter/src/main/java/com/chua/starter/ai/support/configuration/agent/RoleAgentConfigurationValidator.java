@@ -1,5 +1,7 @@
 package com.chua.starter.ai.support.configuration.agent;
 
+import com.chua.starter.ai.capability.agent.RoleAgentSettings;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.ai.support.entity.SysAiRole;
 import com.chua.starter.ai.support.mapper.SysAiRoleMapper;

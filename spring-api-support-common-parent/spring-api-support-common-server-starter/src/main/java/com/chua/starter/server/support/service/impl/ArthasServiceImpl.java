@@ -6,9 +6,9 @@ import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.entity.MsServerProject;
 import com.chua.starter.server.support.entity.MsServerRelease;
 import com.chua.starter.server.support.entity.MsExecLog;
-import com.chua.starter.server.support.mapper.MsServerHostMapper;
 import com.chua.starter.server.support.mapper.MsServerProjectMapper;
 import com.chua.starter.server.support.mapper.MsServerReleaseMapper;
+import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.server.support.service.ArthasService;
 import com.chua.starter.server.support.service.ExecService;
 import com.chua.starter.server.support.spi.ProjectTypeProviderRegistry;
@@ -48,7 +48,7 @@ public class ArthasServiceImpl implements ArthasService {
 
     private final MsServerProjectMapper projectMapper;
     private final MsServerReleaseMapper releaseMapper;
-    private final MsServerHostMapper hostMapper;
+    private final ServerHostService serverHostService;
     private final ExecService execService;
 
       /**
@@ -300,7 +300,7 @@ public class ArthasServiceImpl implements ArthasService {
         if (release == null) {
             return null;
         }
-        MsServerHost host = hostMapper.selectById(release.getHostId());
+        MsServerHost host = serverHostService.findById(release.getHostId());
         if (host == null) {
             return null;
         }

@@ -18,7 +18,7 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.vector.VectorStorage;
 import com.chua.starter.ai.support.configuration.rag.RagClientManager;
-import com.chua.starter.ai.support.configuration.rag.RagProperties;
+import com.chua.starter.ai.capability.rag.RagProperties;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.chua.starter.ai.support.model.WebPageContent;
 import com.chua.starter.ai.support.model.KnowledgeGraphExtractionDTO;

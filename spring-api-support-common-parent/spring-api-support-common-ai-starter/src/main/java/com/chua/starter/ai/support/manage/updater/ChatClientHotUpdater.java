@@ -8,7 +8,7 @@ import com.chua.starter.ai.support.chat.ModelClientResolver;
 import com.chua.starter.ai.support.entity.SysAiGlobalSetting;
 import com.chua.starter.ai.support.entity.SysAiManufacturer;
 import com.chua.starter.ai.support.entity.SysAiManufacturerKey;
-import com.chua.starter.ai.support.manage.event.SettingChangedEvent;
+import com.chua.starter.ai.capability.setting.SettingChangedEvent;
 import com.chua.starter.ai.support.mapper.SysAiGlobalSettingMapper;
 import com.chua.starter.ai.support.mapper.SysAiManufacturerKeyMapper;
 import com.chua.starter.ai.support.mapper.SysAiManufacturerMapper;

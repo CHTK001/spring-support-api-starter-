@@ -8,6 +8,7 @@ import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.DeletedFilesVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
+import com.chua.starter.server.support.model.FirewallRuleUpdateVO;
 import com.chua.starter.server.support.model.HostActionVO;
 import com.chua.starter.server.support.model.HostInfoVO;
 import com.chua.starter.server.support.model.MountRowVO;
@@ -1022,6 +1023,90 @@ public class WindowsHostOperations extends HostOperations {
         return firewallNameExists(nm)
                 ? HostActionVO.ok("防火墙规则 " + nm + " 已添加（运行时生效）" + detail(result))
                 : HostActionVO.fail("防火墙规则 " + nm + " 添加后未查询到" + detail(result));
+    }
+
+    @Override
+    public HostActionVO updateFirewallRule(FirewallRuleUpdateVO rule) {
+        if (rule == null) {
+            return HostActionVO.fail("缺少修改参数");
+        }
+        String orig = safeName(rule.name());
+        if (orig.isBlank()) {
+            return HostActionVO.fail("缺少原规则名");
+        }
+        String target = safeName(trim(rule.newName()));
+        if (target.isBlank()) {
+            target = orig;
+        }
+        String cmd = firewallUpdateCommand(rule, orig, target);
+        if (cmd.isEmpty()) {
+            return HostActionVO.fail("没有需要修改的字段");
+        }
+        ShellSupport.ProbeResult result = run(cmd);
+        if (result.failed()) {
+            return HostActionVO.fail("防火墙规则 " + orig + " 修改失败" + detail(result));
+        }
+        String okText = target.equals(orig)
+                ? "防火墙规则 " + orig + " 已更新（运行时生效）"
+                : "防火墙规则 " + orig + " 已重命名为 " + target + " 并更新（运行时生效）";
+        return firewallNameExists(target)
+                ? HostActionVO.ok(okText + detail(result))
+                : HostActionVO.fail("防火墙规则修改后未查询到 " + target + detail(result));
+    }
+
+    /**
+     * 组装 netsh 修改规则命令：{@code set rule name="原规则名" new ...}。
+     *
+     * <p>{@code new} 之后只写需要修改的属性；协议为空时不写 {@code protocol / localport}，
+     * 保持规则原有五元组不被清空；启用状态空表示不改。无任何可改字段时返回空串。</p>
+     *
+     * @param rule   修改入参
+     * @param orig   已净化的原规则名
+     * @param target 已净化的目标规则名（不改名时等于 orig）
+     * @return netsh 命令；无可改字段时为空串
+     */
+    private static String firewallUpdateCommand(FirewallRuleUpdateVO rule, String orig, String target) {
+        StringBuilder cmd = new StringBuilder("netsh advfirewall firewall set rule name=\"").append(orig).append("\" new");
+        boolean changed = false;
+        if (!target.equals(orig)) {
+            cmd.append(" name=\"").append(target).append("\"");
+            changed = true;
+        }
+        String dir = trim(rule.direction()).toLowerCase(Locale.ROOT);
+        if ("in".equals(dir) || "out".equals(dir)) {
+            cmd.append(" dir=").append("out".equals(dir) ? "OUT" : "IN");
+            changed = true;
+        }
+        String act = trim(rule.action()).toLowerCase(Locale.ROOT);
+        if ("allow".equals(act) || "block".equals(act)) {
+            cmd.append(" action=").append("block".equals(act) ? "BLOCK" : "ALLOW");
+            changed = true;
+        }
+        String proto = trim(rule.protocol()).toUpperCase(Locale.ROOT);
+        boolean useProto = "TCP".equals(proto) || "UDP".equals(proto);
+        if (useProto) {
+            cmd.append(" protocol=").append(proto);
+            changed = true;
+        }
+        String port = trim(rule.localPort()).replaceAll("[^0-9,\\-]", "");
+        if (useProto && !port.isEmpty()) {
+            cmd.append(" localport=").append(port);
+            changed = true;
+        }
+        String program = trim(rule.program());
+        if (!program.isEmpty()) {
+            cmd.append(" program=\"").append(program.replace("\"", "")).append("\"");
+            changed = true;
+        }
+        String en = trim(rule.enabled()).toLowerCase(Locale.ROOT);
+        if ("true".equals(en) || "1".equals(en) || "yes".equals(en) || "on".equals(en) || "enable".equals(en)) {
+            cmd.append(" enable=yes");
+            changed = true;
+        } else if ("false".equals(en) || "0".equals(en) || "no".equals(en) || "off".equals(en) || "disable".equals(en)) {
+            cmd.append(" enable=no");
+            changed = true;
+        }
+        return changed ? cmd.toString() : "";
     }
 
     @Override

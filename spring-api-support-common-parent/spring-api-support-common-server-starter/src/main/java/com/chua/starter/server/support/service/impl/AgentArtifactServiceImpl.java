@@ -6,9 +6,9 @@ import com.chua.common.support.network.download.extractor.ExtractorFactory;
 import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.entity.MsServerProject;
 import com.chua.starter.server.support.entity.MsServerRelease;
-import com.chua.starter.server.support.mapper.MsServerHostMapper;
 import com.chua.starter.server.support.mapper.MsServerProjectMapper;
 import com.chua.starter.server.support.mapper.MsServerReleaseMapper;
+import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.server.support.service.AgentArtifactService;
 import com.chua.starter.server.support.service.SftpService;
 import lombok.RequiredArgsConstructor;
@@ -84,7 +84,7 @@ public class AgentArtifactServiceImpl implements AgentArtifactService {
 
     private final MsServerProjectMapper projectMapper;
     private final MsServerReleaseMapper releaseMapper;
-    private final MsServerHostMapper hostMapper;
+    private final ServerHostService serverHostService;
     private final SftpService sftpService;
 
     @Override
@@ -111,7 +111,7 @@ public class AgentArtifactServiceImpl implements AgentArtifactService {
         if (release.getHostId() == null) {
             return ReturnResult.error("发布单未关联目标主机");
         }
-        MsServerHost host = hostMapper.selectById(release.getHostId());
+        MsServerHost host = serverHostService.findById(release.getHostId());
         if (host == null) {
             return ReturnResult.error("目标主机不存在");
         }

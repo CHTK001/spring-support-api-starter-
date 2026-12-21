@@ -9,6 +9,7 @@ import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
+import com.chua.starter.server.support.model.FirewallRuleUpdateVO;
 import com.chua.starter.server.support.model.HostActionVO;
 import com.chua.starter.server.support.model.InodeUsageVO;
 import com.chua.starter.server.support.model.MountRowVO;
@@ -1496,6 +1497,56 @@ public class PosixHostOperations extends HostOperations {
                 ? HostActionVO.fail("iptables 规则添加失败" + detail(result))
                 : HostActionVO.ok("iptables 规则已下发到 " + chain + "（运行时生效，重启后不保留；"
                         + "如需持久化请执行 iptables-save / netfilter-persistent）" + detail(result));
+    }
+
+    @Override
+    public HostActionVO updateFirewallRule(FirewallRuleUpdateVO rule) {
+        if (rule == null) {
+            return HostActionVO.fail("缺少修改参数");
+        }
+        String chain = trim(rule.chain()).toUpperCase(Locale.ROOT);
+        Integer num = rule.num();
+        if (chain.isEmpty() || !chain.matches("^[A-Za-z0-9_]+$") || num == null || num <= 0) {
+            return HostActionVO.fail("Linux 防火墙需按「链 + 序号」修改，缺少合法的 chain/num");
+        }
+        String dir = trim(rule.direction()).toLowerCase(Locale.ROOT);
+        if (!"in".equals(dir) && !"out".equals(dir)) {
+            return HostActionVO.fail("缺少方向：in 或 out");
+        }
+        String act = trim(rule.action()).toLowerCase(Locale.ROOT);
+        if (!"allow".equals(act) && !"block".equals(act)) {
+            return HostActionVO.fail("缺少动作：allow 或 block");
+        }
+        String newChain = "out".equals(dir) ? "OUTPUT" : "INPUT";
+        String target = "block".equals(act) ? "DROP" : "ACCEPT";
+        StringBuilder spec = new StringBuilder();
+        String proto = trim(rule.protocol()).toLowerCase(Locale.ROOT);
+        boolean useProto = "tcp".equals(proto) || "udp".equals(proto);
+        String port = trim(rule.localPort()).replaceAll("[^0-9,\\-:]", "");
+        if (useProto) {
+            spec.append(" -p ").append(proto);
+            if (!port.isEmpty()) {
+                spec.append(" --dport ").append(port);
+            }
+        }
+        spec.append(" -j ").append(target);
+        if (newChain.equals(chain)) {
+            ShellSupport.ProbeResult result = run("iptables -R " + chain + " " + num + spec);
+            return result.failed()
+                    ? HostActionVO.fail("iptables 规则修改失败" + detail(result))
+                    : HostActionVO.ok("iptables 规则 " + chain + " #" + num + " 已更新（运行时生效，重启后不保留）" + detail(result));
+        }
+        // 跨链修改：先在目标链顶部插入新规则，成功后再按原序号删除旧链规则；删除失败则回滚刚插入的规则
+        ShellSupport.ProbeResult insert = run("iptables -I " + newChain + " 1" + spec);
+        if (insert.failed()) {
+            return HostActionVO.fail("iptables 规则修改失败（写入 " + newChain + " 失败）" + detail(insert));
+        }
+        ShellSupport.ProbeResult remove = run("iptables -D " + chain + " " + num);
+        if (remove.failed()) {
+            run("iptables -D " + newChain + " 1");
+            return HostActionVO.fail("iptables 规则修改失败（删除原规则 " + chain + " #" + num + " 失败，已回滚）" + detail(remove));
+        }
+        return HostActionVO.ok("iptables 规则已从 " + chain + " #" + num + " 移动到 " + newChain + " #1 并更新（运行时生效，重启后不保留）" + detail(insert));
     }
 
     @Override

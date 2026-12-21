@@ -3,7 +3,8 @@ package com.chua.starter.ai.support.manage.api;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.manage.common.ApiResult;
-import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfiles;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
 import com.chua.starter.ai.support.registry.AgentManager;
 import com.chua.starter.ai.support.registry.AgentRegistry;
@@ -118,7 +119,7 @@ public class ApiAgentRuntimeController {
     public ApiResult<Map<String, Object>> configured(
             @RequestParam(value = "name", required = false) String name) {
         SysAiAgent record = requireManaged(name);
-        AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(record);
+        AgentRuntimeProfile profile = AgentRuntimeProfiles.fromManaged(record);
         String resolvedName = record.getName();
         Agent agent = Boolean.TRUE.equals(record.getEnabled()) ? agentManager.get(record.getAgentId()) : null;
         if (agent == null) {
@@ -150,7 +151,7 @@ public class ApiAgentRuntimeController {
     @Permission("admin")
     @GetMapping("/baseline")
     public ApiResult<Map<String, Object>> baseline(@RequestParam(value = "name", required = false) String name) {
-        return ApiResult.ok(profileOf(AgentRuntimeProfile.fromManaged(requireManaged(name))));
+        return ApiResult.ok(profileOf(AgentRuntimeProfiles.fromManaged(requireManaged(name))));
     }
 
     /**

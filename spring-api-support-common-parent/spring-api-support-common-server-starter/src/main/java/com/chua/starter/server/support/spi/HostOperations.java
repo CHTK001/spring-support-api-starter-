@@ -11,6 +11,7 @@ import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
+import com.chua.starter.server.support.model.FirewallRuleUpdateVO;
 import com.chua.starter.server.support.model.HostActionVO;
 import com.chua.starter.server.support.model.InodeUsageVO;
 import com.chua.starter.server.support.model.MountRowVO;
@@ -274,6 +275,19 @@ public abstract class HostOperations {
      * @return 动作结果
      */
     public abstract HostActionVO addFirewallRule(FirewallRuleInputVO rule);
+
+    /**
+     * 修改防火墙规则（改）。
+     *
+     * <p>与新增 / 删除同属 SPI 平台能力集：定位字段与可改字段见 {@link FirewallRuleUpdateVO}。
+     * Windows 走 {@code netsh advfirewall firewall set rule ... new ...}；Linux iptables 按
+     * {@code chain + num} 用 {@code iptables -R} 原地替换（跨链时先插后删、删失败回滚）；
+     * macOS pf 按锚点内序号重写锚点规则行并重载。</p>
+     *
+     * @param rule 修改入参
+     * @return 动作结果
+     */
+    public abstract HostActionVO updateFirewallRule(FirewallRuleUpdateVO rule);
 
     /**
      * 删除防火墙规则。

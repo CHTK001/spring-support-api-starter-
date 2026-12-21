@@ -1,5 +1,7 @@
 package com.chua.starter.ai.support.configuration.agent;
 
+import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
+
 import com.chua.common.support.ai.agent.Agent;
 import com.chua.common.support.ai.agent.AgentApprovalGate;
 import com.chua.common.support.ai.agent.AgentBudget;
@@ -62,7 +64,7 @@ public class ManagedAgentRuntimeFactory {
         if (!Boolean.TRUE.equals(record.getEnabled())) {
             throw new IllegalArgumentException("子 Agent 已停用");
         }
-        AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(record);
+        AgentRuntimeProfile profile = AgentRuntimeProfiles.fromManaged(record);
         if (profile.execution().mode() != null && profile.execution().mode() != AgentMode.SINGLE) {
             throw new IllegalArgumentException("独立子 Agent 只支持 SINGLE 模式");
         }

@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @ComponentScan(basePackages = "com.chua.starter.server.support", excludeFilters =
         @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = ReleaseScheduleAutoConfiguration.class))
 @MapperScan(basePackages = "com.chua.starter.server.support.mapper")
-@EnableConfigurationProperties({ServerProperties.class, SerialProperties.class})
+@EnableConfigurationProperties({ServerProperties.class})
 @EnableTransactionManagement
 @EnableScheduling
 public class ServerAutoConfiguration {

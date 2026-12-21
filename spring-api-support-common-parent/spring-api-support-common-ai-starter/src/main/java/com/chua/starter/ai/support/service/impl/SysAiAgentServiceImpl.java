@@ -19,7 +19,8 @@ import com.chua.deeplearning.support.agent.opencode.OpencodeServerAgent;
 import com.chua.common.support.utils.IdUtils;
 import com.chua.common.support.lang.json.Json;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
-import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfiles;
 import com.chua.starter.ai.support.configuration.agent.AgentExecutionConfigurer;
 import com.chua.starter.ai.support.configuration.agent.AgentToolAccessPolicy;
 import com.chua.starter.ai.support.configuration.agent.ManagedAgentRuntimeFactory;
@@ -120,7 +121,7 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
         try {
             List<SysAiAgent> subs = subAgentsOf(master.getAgentId()).stream()
                     .filter(sub -> Boolean.TRUE.equals(sub.getEnabled())).toList();
-            AgentMode mode = AgentRuntimeProfile.fromManaged(master).execution().mode();
+            AgentMode mode = AgentRuntimeProfiles.fromManaged(master).execution().mode();
             if (com.chua.common.support.ai.agent.AgentTaskOrchestrator.supports(mode)) {
                 subs = orderedSubAgents(master, subs);
                 if (subs.isEmpty()) {
@@ -128,7 +129,7 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                 }
             }
             for (SysAiAgent sub : subs) {
-                AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(sub);
+                AgentRuntimeProfile profile = AgentRuntimeProfiles.fromManaged(sub);
                 ChatClient client;
                 if (runtime instanceof OpencodeServerAgent) {
                     validateNativeSubAgent(sub);
@@ -513,7 +514,7 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
         if (!Boolean.TRUE.equals(master.getEnabled())) {
             throw new IllegalStateException("主 Agent 已停用");
         }
-        AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(master);
+        AgentRuntimeProfile profile = AgentRuntimeProfiles.fromManaged(master);
         AgentMode configuredMode = profile.execution().mode();
         String mode = configuredMode != null ? configuredMode.name()
                 : AgentRuntimeProfile.resolve(profile.subAgent(), false, false) ? "AUTO" : "SINGLE";
@@ -916,7 +917,7 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
      * @return 独立运行时及其私有资源
      */
     private PreparedAgent stageManagedAgent(SysAiAgent agent) {
-        AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(agent);
+        AgentRuntimeProfile profile = AgentRuntimeProfiles.fromManaged(agent);
         boolean mcpEnabled = AgentRuntimeProfile.resolve(profile.mcp(), false, false);
         boolean delegation = AgentRuntimeProfile.resolve(profile.subAgent(), false, false);
         Agent instance = null;
@@ -976,7 +977,7 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
                 if (!Boolean.TRUE.equals(sub.getEnabled())) {
                     continue;
                 }
-                AgentRuntimeProfile subProfile = AgentRuntimeProfile.fromManaged(sub);
+                AgentRuntimeProfile subProfile = AgentRuntimeProfiles.fromManaged(sub);
                 AgentDefinition.Builder subBuilder = AgentDefinition.builder()
                         .id(sub.getAgentId())
                         .name(sub.getName())
@@ -1290,7 +1291,7 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
      * @param sub 子 Agent 记录
      */
     private static void validateNativeSubAgent(SysAiAgent sub) {
-        AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(sub);
+        AgentRuntimeProfile profile = AgentRuntimeProfiles.fromManaged(sub);
         var settings = profile.execution();
         if (settings.runtimeProvider() != null || settings.decision().config().enabled()
                 || settings.retry().maxRetries() > 0 || settings.compression().enabled()
@@ -1352,7 +1353,7 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
         // 配置项解析失败属于调用方参数问题（例如预算超出 Long 范围），按 400 返回具体原因，
         // 不要落到兜底处理器变成 500「系统繁忙」。
         try {
-            AgentRuntimeProfile.fromManaged(entity);
+            AgentRuntimeProfiles.fromManaged(entity);
         } catch (IllegalArgumentException e) {
             throw new com.chua.starter.ai.support.manage.common.ApiException(
                     com.chua.starter.ai.support.manage.common.ApiErrorCode.INVALID_PARAM,

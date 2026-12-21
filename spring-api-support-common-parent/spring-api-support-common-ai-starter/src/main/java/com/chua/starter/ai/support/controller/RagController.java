@@ -12,7 +12,7 @@ import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.ai.support.configuration.rag.RagClientManager;
 import com.chua.common.support.vector.VectorStorage;
-import com.chua.starter.ai.support.configuration.rag.RagProperties;
+import com.chua.starter.ai.capability.rag.RagProperties;
 import com.chua.starter.common.support.annotations.Permission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

@@ -27,7 +27,6 @@ import com.chua.starter.server.support.service.HostProfileService;
 import com.chua.starter.server.support.spi.SectionUnavailableException;
 import com.chua.starter.server.support.spi.SystemInfoProvider;
 import com.chua.starter.server.support.spi.SystemInfoProviderRouter;
-import com.chua.starter.server.support.perf.WindowsPerfAgent;
 import com.chua.starter.server.support.spi.impl.AgentProvider;
 import com.chua.starter.server.support.spi.impl.LocalOshiProvider;
 import com.chua.starter.server.support.entity.MsServerHost;
@@ -121,9 +120,9 @@ public class HostProfileServiceImpl implements HostProfileService {
             new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
 
     /**
-     * 本机 Windows 性能扩展采集代理（常驻 PowerShell 快照，接口只读内存最新值）
+     * 性能扩展快照服务（跨平台跨通道：本机 Windows/Linux 常驻快照 + 远程 Windows/Linux 探针）
      */
-    private final WindowsPerfAgent windowsPerfAgent;
+    private final com.chua.starter.server.support.perf.HostPerfService hostPerfService;
 
     @Override
     public ReturnResult<HostProfileVO> refresh(Long hostId, boolean persist) {
@@ -215,16 +214,8 @@ public class HostProfileServiceImpl implements HostProfileService {
         } catch (Exception e) {
             return ReturnResult.error("通道不可达: " + cut(e.getMessage()));
         }
-        if (!(provider instanceof LocalOshiProvider)) {
-            return ReturnResult.error("性能扩展采集仅支持本机 Windows 通道（当前通道："
-                    + provider.getClass().getSimpleName() + "），该主机保持已有字段与「—」");
-        }
-        // 常驻代理每约 2.5 秒刷新一次快照；冷启动（脚本首次收集静态规格）约 4–6 秒，允许短暂等待
-        PerfSnapshotVO snap = windowsPerfAgent.snapshot(4500L);
-        if (snap == null) {
-            return ReturnResult.error(windowsPerfAgent.unavailableReason());
-        }
-        return ReturnResult.ok(snap);
+        // 跨平台跨通道：本机 Windows/Linux 读常驻快照；远程 Linux/Windows 经通道探针采集（带短 TTL 缓存）
+        return hostPerfService.snapshot(host, provider);
     }
 
     /**

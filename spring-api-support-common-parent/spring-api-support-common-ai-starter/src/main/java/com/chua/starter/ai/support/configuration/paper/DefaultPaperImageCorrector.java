@@ -1,5 +1,6 @@
 package com.chua.starter.ai.support.configuration.paper;
 
+import com.chua.starter.ai.capability.paper.PaperImageCorrector;
 import com.chua.deeplearning.support.onnx.classification.CardCorrectionTranslator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

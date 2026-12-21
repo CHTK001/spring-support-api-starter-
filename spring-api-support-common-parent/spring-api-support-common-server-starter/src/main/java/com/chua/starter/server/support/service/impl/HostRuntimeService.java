@@ -11,6 +11,7 @@ import com.chua.starter.server.support.model.EnvVarInputVO;
 import com.chua.starter.server.support.model.FileEntryVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
+import com.chua.starter.server.support.model.FirewallRuleUpdateVO;
 import com.chua.starter.server.support.model.HostActionVO;
 import com.chua.starter.server.support.model.HostInfoVO;
 import com.chua.starter.server.support.model.NetProcessRowVO;
@@ -821,6 +822,24 @@ public class HostRuntimeService {
             return toResult(ch.provider().addFirewallRule(ch.host(), rule));
         }).subscribeOn(Schedulers.boundedElastic())
           .onErrorResume(e -> Mono.just(ReturnResult.<String>error("新增防火墙规则失败: " + e.getMessage())));
+    }
+
+    /**
+     * 修改防火墙规则（跨平台：Windows netsh set rule / Linux iptables -R / macOS pf 锚点重写）。
+     *
+     * @param hostId 主机 ID，为空表示管控机本机
+     * @param rule   修改入参（定位字段 + 目标值）
+     * @return 操作结果
+     */
+    @Operation(summary = "修改防火墙规则")
+    @PostMapping("/firewall/update")
+    public Mono<ReturnResult<String>> updateFirewallRule(@RequestParam(required = false) Long hostId,
+                                                         @RequestBody FirewallRuleUpdateVO rule) {
+        return Mono.fromCallable(() -> {
+            HostChannel ch = channelOf(hostId);
+            return toResult(ch.provider().updateFirewallRule(ch.host(), rule));
+        }).subscribeOn(Schedulers.boundedElastic())
+          .onErrorResume(e -> Mono.just(ReturnResult.<String>error("修改防火墙规则失败: " + e.getMessage())));
     }
 
     /**

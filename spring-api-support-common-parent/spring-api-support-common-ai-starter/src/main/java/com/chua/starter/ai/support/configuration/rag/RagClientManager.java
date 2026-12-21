@@ -2,6 +2,7 @@ package com.chua.starter.ai.support.configuration.rag;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chua.starter.ai.capability.chat.ChatClientResolver;
+import com.chua.starter.ai.capability.rag.RagProperties;
 import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.ocr.OcrClientManager;

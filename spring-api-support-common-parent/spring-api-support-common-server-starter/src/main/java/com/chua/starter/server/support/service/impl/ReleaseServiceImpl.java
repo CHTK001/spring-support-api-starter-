@@ -18,8 +18,8 @@ import com.chua.starter.server.support.entity.MsServerProject;
 import com.chua.starter.server.support.entity.MsServerRelease;
 import com.chua.starter.server.support.constants.ServerConstants;
 import com.chua.starter.server.support.entity.SoftwarePackage;
-import com.chua.starter.server.support.mapper.MsServerConfigMapper;
-import com.chua.starter.server.support.mapper.MsServerHostMapper;
+import com.chua.starter.server.support.service.ServerHostService;
+import com.chua.starter.server.support.service.ServerConfigService;
 import com.chua.starter.server.support.mapper.MsServerProjectMapper;
 import com.chua.starter.server.support.mapper.MsServerReleaseMapper;
 import com.chua.starter.server.support.model.ApmGlobalConfig;
@@ -97,7 +97,7 @@ public class ReleaseServiceImpl implements ReleaseService {
 
     private final MsServerReleaseMapper releaseMapper;
     private final MsServerProjectMapper projectMapper;
-    private final MsServerHostMapper hostMapper;
+    private final ServerHostService serverHostService;
     private final ExecService execService;
     private final ProjectTaskService projectTaskService;
       /**
@@ -160,7 +160,7 @@ public class ReleaseServiceImpl implements ReleaseService {
       /**
        * 系统配置 Mapper（读写升级全局/最近配置的原始 JSON）
        */
-    private final MsServerConfigMapper serverConfigMapper;
+    private final ServerConfigService serverConfigService;
 
       /**
        * 主机文件存储（从本机文件升级时用；宿主未装文件存储时为空）
@@ -518,17 +518,10 @@ public class ReleaseServiceImpl implements ReleaseService {
         } catch (Exception e) {
             return ReturnResult.error("全局 APM 配置序列化失败");
         }
-        MsServerConfig exists = serverConfigMapper.selectOne(
-                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, CFG_APM_GLOBAL_KEY));
-        if (exists == null) {
-            MsServerConfig cfg = new MsServerConfig();
-            cfg.setConfigKey(CFG_APM_GLOBAL_KEY);
-            cfg.setConfigValue(value);
-            cfg.setConfigDesc("全局 APM 兜底配置（OAP 上报地址 / agent / 服务名前缀）");
-            serverConfigMapper.insert(cfg);
-        } else {
-            exists.setConfigValue(value);
-            serverConfigMapper.updateById(exists);
+        ReturnResult<Void> cfgSaved = serverConfigService.putRaw(CFG_APM_GLOBAL_KEY, value,
+                "全局 APM 兜底配置（OAP 上报地址 / agent / 服务名前缀）");
+        if (cfgSaved != null && !cfgSaved.isOk()) {
+            return ReturnResult.error(cfgSaved.getMsg());
         }
         // 全局值变化会影响所有发布下的项目，保存后立即重算；项目自身 APM 由标记保护。
         syncAllApm(normalized);
@@ -542,11 +535,10 @@ public class ReleaseServiceImpl implements ReleaseService {
      */
     private ApmGlobalConfig loadGlobalApmConfig() {
         ApmGlobalConfig out = new ApmGlobalConfig();
-        MsServerConfig cfg = serverConfigMapper.selectOne(
-                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, CFG_APM_GLOBAL_KEY));
-        if (cfg != null && !isBlank(cfg.getConfigValue())) {
+        String rawApm = serverConfigService.getRawString(CFG_APM_GLOBAL_KEY, null);
+        if (!isBlank(rawApm)) {
             try {
-                ApmGlobalConfig parsed = JSON.readValue(cfg.getConfigValue(), ApmGlobalConfig.class);
+                ApmGlobalConfig parsed = JSON.readValue(rawApm, ApmGlobalConfig.class);
                 if (parsed != null) {
                     out = parsed;
                 }
@@ -796,7 +788,7 @@ public class ReleaseServiceImpl implements ReleaseService {
     public ReturnResult<Map<String, String>> generateScripts(Long hostId, String projectType, String mainEntry,
             String projectPath, String logPath, String appName,
             String envVars, String jvmArgs, String cmdArgs, String jdkHome) {
-        MsServerHost host = hostId == null ? null : hostMapper.selectById(hostId);
+        MsServerHost host = hostId == null ? null : serverHostService.findById(hostId);
         if (host == null) {
             return ReturnResult.error("主机不存在: " + hostId);
         }
@@ -1241,19 +1233,7 @@ public class ReleaseServiceImpl implements ReleaseService {
         } catch (Exception e) {
             return ReturnResult.error("配置序列化失败");
         }
-        MsServerConfig exists = serverConfigMapper.selectOne(
-                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));
-        if (exists == null) {
-            MsServerConfig cfg = new MsServerConfig();
-            cfg.setConfigKey(key);
-            cfg.setConfigValue(value);
-            cfg.setConfigDesc("项目 " + projectId + " 日志读取行数");
-            serverConfigMapper.insert(cfg);
-        } else {
-            exists.setConfigValue(value);
-            serverConfigMapper.updateById(exists);
-        }
-        return ReturnResult.success();
+        return serverConfigService.putRaw(key, value, "项目 " + projectId + " 日志读取行数");
     }
 
     /**
@@ -1305,7 +1285,7 @@ public class ReleaseServiceImpl implements ReleaseService {
 
     @Override
     public ReturnResult<List<SoftwarePackage>> searchSoftware(Long hostId, String keyword) {
-        MsServerHost host = hostMapper.selectById(hostId);
+        MsServerHost host = serverHostService.findById(hostId);
         if (host == null) {
             return ReturnResult.error("主机不存在: " + hostId);
         }
@@ -1346,7 +1326,7 @@ public class ReleaseServiceImpl implements ReleaseService {
        */
     @Override
     public ReturnResult<String> installSoftware(Long hostId, String name) {
-        MsServerHost host = hostMapper.selectById(hostId);
+        MsServerHost host = serverHostService.findById(hostId);
         if (host == null) {
             return ReturnResult.error("主机不存在: " + hostId);
         }
@@ -1372,7 +1352,7 @@ public class ReleaseServiceImpl implements ReleaseService {
        */
     @Override
     public ReturnResult<List<SoftwarePackage>> listInstalledSoftware(Long hostId) {
-        MsServerHost host = hostMapper.selectById(hostId);
+        MsServerHost host = serverHostService.findById(hostId);
         if (host == null) {
             return ReturnResult.error("主机不存在: " + hostId);
         }
@@ -1420,7 +1400,7 @@ public class ReleaseServiceImpl implements ReleaseService {
        */
     @Override
     public ReturnResult<String> uninstallSoftware(Long hostId, String name) {
-        MsServerHost host = hostMapper.selectById(hostId);
+        MsServerHost host = serverHostService.findById(hostId);
         if (host == null) {
             return ReturnResult.error("主机不存在: " + hostId);
         }
@@ -1446,7 +1426,7 @@ public class ReleaseServiceImpl implements ReleaseService {
        */
     @Override
     public ReturnResult<String> upgradeSoftware(Long hostId, String name) {
-        MsServerHost host = hostMapper.selectById(hostId);
+        MsServerHost host = serverHostService.findById(hostId);
         if (host == null) {
             return ReturnResult.error("主机不存在: " + hostId);
         }
@@ -1477,7 +1457,7 @@ public class ReleaseServiceImpl implements ReleaseService {
        */
     @Override
     public ReturnResult<List<SoftwareUpgradeVO>> listUpgradableSoftware(Long hostId) {
-        MsServerHost host = hostMapper.selectById(hostId);
+        MsServerHost host = serverHostService.findById(hostId);
         if (host == null) {
             return ReturnResult.error("主机不存在: " + hostId);
         }
@@ -1554,7 +1534,7 @@ public class ReleaseServiceImpl implements ReleaseService {
        */
     @Override
     public ReturnResult<List<String>> softwareDependencies(Long hostId, String name) {
-        MsServerHost host = hostMapper.selectById(hostId);
+        MsServerHost host = serverHostService.findById(hostId);
         if (host == null) {
             return ReturnResult.error("主机不存在: " + hostId);
         }
@@ -1771,19 +1751,7 @@ public class ReleaseServiceImpl implements ReleaseService {
         } catch (Exception e) {
             return ReturnResult.error("配置序列化失败");
         }
-        MsServerConfig exists = serverConfigMapper.selectOne(
-                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));
-        if (exists == null) {
-            MsServerConfig cfg = new MsServerConfig();
-            cfg.setConfigKey(key);
-            cfg.setConfigValue(value);
-            cfg.setConfigDesc(desc);
-            serverConfigMapper.insert(cfg);
-        } else {
-            exists.setConfigValue(value);
-            serverConfigMapper.updateById(exists);
-        }
-        return ReturnResult.success();
+        return serverConfigService.putRaw(key, value, desc);
     }
 
     @Override
@@ -2823,7 +2791,7 @@ public class ReleaseServiceImpl implements ReleaseService {
         if (release == null || release.getHostId() == null) {
             return ReturnResult.error("发布或主机不存在");
         }
-        MsServerHost targetHost = hostMapper.selectById(release.getHostId());
+        MsServerHost targetHost = serverHostService.findById(release.getHostId());
         if (targetHost == null) {
             return ReturnResult.error("目标主机不存在: " + release.getHostId());
         }
@@ -2855,7 +2823,7 @@ public class ReleaseServiceImpl implements ReleaseService {
     private void applyDefaultScripts(MsServerProject project) {
         MsServerRelease release = project.getReleaseId() == null ? null : releaseMapper.selectById(project.getReleaseId());
         MsServerHost host = (release != null && release.getHostId() != null)
-                ? hostMapper.selectById(release.getHostId()) : null;
+                ? serverHostService.findById(release.getHostId()) : null;
         boolean windows = host != null && "WINDOWS".equalsIgnoreCase(host.getServerHostOsType());
         ProjectScripts.Scripts def = projectTypeRouter
                 .resolveOrGeneric(project.getProjectType())
@@ -2913,7 +2881,7 @@ public class ReleaseServiceImpl implements ReleaseService {
     private String osTypeOfProject(MsServerProject project) {
         MsServerRelease release = project.getReleaseId() == null ? null : releaseMapper.selectById(project.getReleaseId());
         MsServerHost host = (release != null && release.getHostId() != null)
-                ? hostMapper.selectById(release.getHostId()) : null;
+                ? serverHostService.findById(release.getHostId()) : null;
         return host == null ? "" : HostPlatforms.normalize(host.getServerHostOsType());
     }
 
@@ -2987,7 +2955,7 @@ public class ReleaseServiceImpl implements ReleaseService {
         if (release == null || release.getHostId() == null) {
             return;
         }
-        MsServerHost host = hostMapper.selectById(release.getHostId());
+        MsServerHost host = serverHostService.findById(release.getHostId());
         if (host != null) {
             release.setHostIp(host.getServerHostAddress());
         }
@@ -3239,13 +3207,12 @@ public class ReleaseServiceImpl implements ReleaseService {
        * @return 返回值
       */
     private Object readCfg(String key, Object defValue) {
-        MsServerConfig cfg = serverConfigMapper.selectOne(
-                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));
-        if (cfg == null || isBlank(cfg.getConfigValue())) {
+        String raw = serverConfigService.getRawString(key, null);
+        if (isBlank(raw)) {
             return defValue;
         }
         try {
-            return JSON.readValue(cfg.getConfigValue(), Object.class);
+            return JSON.readValue(raw, Object.class);
         } catch (Exception e) {
             return defValue;
         }
@@ -4012,19 +3979,7 @@ public class ReleaseServiceImpl implements ReleaseService {
         } catch (Exception e) {
             return ReturnResult.error("配置序列化失败");
         }
-        MsServerConfig exists = serverConfigMapper.selectOne(
-                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));
-        if (exists == null) {
-            MsServerConfig cfg = new MsServerConfig();
-            cfg.setConfigKey(key);
-            cfg.setConfigValue(value);
-            cfg.setConfigDesc("项目 " + projectId + " 健康检测配置");
-            serverConfigMapper.insert(cfg);
-        } else {
-            exists.setConfigValue(value);
-            serverConfigMapper.updateById(exists);
-        }
-        return ReturnResult.success();
+        return serverConfigService.putRaw(key, value, "项目 " + projectId + " 健康检测配置");
     }
 
     /**
@@ -4149,19 +4104,7 @@ public class ReleaseServiceImpl implements ReleaseService {
             return ReturnResult.error("配置序列化失败");
         }
         String key = CFG_ACTUATOR_MONITOR_PREFIX + id;
-        MsServerConfig exists = serverConfigMapper.selectOne(
-                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));
-        if (exists == null) {
-            MsServerConfig cfg = new MsServerConfig();
-            cfg.setConfigKey(key);
-            cfg.setConfigValue(json);
-            cfg.setConfigDesc("项目 " + id + " Actuator 定时采集配置");
-            serverConfigMapper.insert(cfg);
-        } else {
-            exists.setConfigValue(json);
-            serverConfigMapper.updateById(exists);
-        }
-        return ReturnResult.success();
+        return serverConfigService.putRaw(key, json, "项目 " + id + " Actuator 定时采集配置");
     }
 
     @Override
@@ -4516,17 +4459,15 @@ public class ReleaseServiceImpl implements ReleaseService {
     @Override
     public List<Map<String, Object>> listActuatorMonitors() {
         List<Map<String, Object>> out = new ArrayList<>();
-        List<MsServerConfig> rows = serverConfigMapper.selectList(
-                new LambdaQueryWrapper<MsServerConfig>()
-                        .likeRight(MsServerConfig::getConfigKey, CFG_ACTUATOR_MONITOR_PREFIX));
-        for (MsServerConfig row : rows) {
-            Long projectId = parseMonitorProjectId(row.getConfigKey());
-            if (projectId == null || isBlank(row.getConfigValue())) {
+        Map<String, String> rows = serverConfigService.listRawByPrefix(CFG_ACTUATOR_MONITOR_PREFIX);
+        for (Map.Entry<String, String> row : rows.entrySet()) {
+            Long projectId = parseMonitorProjectId(row.getKey());
+            if (projectId == null || isBlank(row.getValue())) {
                 continue;
             }
             Object parsed;
             try {
-                parsed = JSON.readValue(row.getConfigValue(), Object.class);
+                parsed = JSON.readValue(row.getValue(), Object.class);
             } catch (Exception e) {
                 continue;
             }
@@ -4794,20 +4735,7 @@ public class ReleaseServiceImpl implements ReleaseService {
             return ReturnResult.error("页面标识不能为空");
         }
         String key = CFG_LAYOUT_PREFIX + pageKey;
-        List<MsServerConfig> rows = serverConfigMapper.selectList(
-                new LambdaQueryWrapper<MsServerConfig>().eq(MsServerConfig::getConfigKey, key));
-        MsServerConfig cfg = rows.isEmpty() ? null : rows.get(0);
-        if (cfg == null) {
-            cfg = new MsServerConfig();
-            cfg.setConfigKey(key);
-            cfg.setConfigValue(layout);
-            cfg.setConfigDesc("页面布局: " + pageKey);
-            serverConfigMapper.insert(cfg);
-        } else {
-            cfg.setConfigValue(layout);
-            serverConfigMapper.updateById(cfg);
-        }
-        return ReturnResult.ok();
+        return serverConfigService.putRaw(key, layout, "页面布局: " + pageKey);
     }
 
     @Override

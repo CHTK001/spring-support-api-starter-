@@ -1,5 +1,6 @@
 package com.chua.starter.ai.support.configuration.rag;
 
+import com.chua.starter.ai.capability.rag.RagProperties;
 import com.chua.starter.ai.capability.setting.GlobalSettingDefinitions;
 import com.chua.starter.ai.capability.setting.GlobalSettingStore;
 import com.chua.starter.ai.support.configuration.client.GlobalSettingInitializer;

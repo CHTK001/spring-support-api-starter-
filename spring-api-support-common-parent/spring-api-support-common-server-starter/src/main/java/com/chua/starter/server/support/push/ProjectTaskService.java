@@ -371,7 +371,7 @@ public class ProjectTaskService {
         SshClients.Handle handle = null;
         try {
             emit(state, PHASE_START, null, null, null, null);
-            MsServerHost host = hostMapper.selectById(hostId);
+            MsServerHost host = serverHostService.findById(hostId);
             if (host == null) {
                 throw new IllegalStateException("主机不存在: " + hostId);
             }
@@ -734,7 +734,7 @@ public class ProjectTaskService {
                 if (logSessions.get(sessionId) != session) {
                     return;
                 }
-                MsServerHost host = hostMapper.selectById(hostId);
+                MsServerHost host = serverHostService.findById(hostId);
                 if (host == null) {
                     throw new IllegalStateException("主机不存在: " + hostId);
                 }

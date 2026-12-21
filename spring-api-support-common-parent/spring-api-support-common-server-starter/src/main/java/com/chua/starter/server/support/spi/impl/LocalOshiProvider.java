@@ -135,10 +135,32 @@ public class LocalOshiProvider implements SystemInfoProvider {
             if (snap.getMemory() != null && snap.getMemory().getCacheBytes() != null) {
                 info.setCachedBytes(snap.getMemory().getCacheBytes());
             }
+            // 处理器静态/计数器：主频、封装温度、功耗（OSHI 取不到时用快照真实值补齐，已有值不覆盖）
+            com.chua.starter.server.support.model.PerfSnapshotVO.Cpu cpu = snap.getCpu();
+            if (cpu != null) {
+                if (info.getCpuPowerW() == null && cpu.getPowerW() != null) {
+                    info.setCpuPowerW(cpu.getPowerW());
+                }
+                if (info.getCpuTempC() == null && cpu.getTemperatureC() != null) {
+                    info.setCpuTempC(cpu.getTemperatureC());
+                }
+                if (info.getCpuFreqMhz() == null) {
+                    Double mhz = cpu.getCurrentMhz() != null ? cpu.getCurrentMhz() : cpu.getAvgFreqMhz();
+                    if (mhz != null && mhz > 0) {
+                        info.setCpuFreqMhz(mhz);
+                    }
+                }
+            }
             com.chua.starter.server.support.model.PerfSnapshotVO.Gpu gpu = snap.firstGpu();
             if (gpu != null) {
                 if (gpu.getUsagePercent() != null) {
                     info.setGpuPercent(gpu.getUsagePercent());
+                }
+                if (info.getGpuTempC() == null && gpu.getTemperatureC() != null) {
+                    info.setGpuTempC(gpu.getTemperatureC());
+                }
+                if (info.getGpuPowerW() == null && gpu.getPowerW() != null) {
+                    info.setGpuPowerW(gpu.getPowerW());
                 }
                 if ((info.getGpu() == null || info.getGpu().isBlank())
                         && gpu.getName() != null && !gpu.getName().isBlank()) {
@@ -170,12 +192,42 @@ public class LocalOshiProvider implements SystemInfoProvider {
     }
 
     /**
-     * 取本机性能扩展快照。
+     * 本机 Linux 性能扩展采集代理（延迟解析，可缺省：非 Linux 宿主不注册为可用）
+     */
+    private volatile com.chua.starter.server.support.perf.LinuxPerfAgent resolvedLinuxPerfAgent;
+
+    /**
+     * 取本机 Linux 性能扩展采集代理（延迟解析 Spring Bean）。
+     *
+     * @return 代理；不可用返回 null
+     */
+    private com.chua.starter.server.support.perf.LinuxPerfAgent linuxPerfAgent() {
+        com.chua.starter.server.support.perf.LinuxPerfAgent cached = resolvedLinuxPerfAgent;
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            com.chua.starter.server.support.perf.LinuxPerfAgent bean =
+                    SpringBeanUtils.getBean(com.chua.starter.server.support.perf.LinuxPerfAgent.class);
+            resolvedLinuxPerfAgent = bean;
+            return bean;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 取本机性能扩展快照（Windows 读常驻 PowerShell 代理，Linux 读常驻 procfs 代理）。
      *
      * @param wait true 时允许等待首次冷启动（最多 4.5 秒）
      * @return 快照；不可用返回 null
      */
     private com.chua.starter.server.support.model.PerfSnapshotVO perfSnapshot(boolean wait) {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        if (os.contains("linux")) {
+            com.chua.starter.server.support.perf.LinuxPerfAgent linux = linuxPerfAgent();
+            return linux == null ? null : linux.snapshot(wait ? 4500L : 0L);
+        }
         com.chua.starter.server.support.perf.WindowsPerfAgent agent = perfAgent();
         if (agent == null) {
             return null;
@@ -469,7 +521,8 @@ public class LocalOshiProvider implements SystemInfoProvider {
         for (com.chua.starter.server.support.model.PerfSnapshotVO.Gpu g : snap.getGpus()) {
             Long used = g.getMemoryUsed() != null && g.getMemoryUsed() > 0 ? g.getMemoryUsed() : null;
             rows.add(new com.chua.starter.server.support.model.GpuRowVO(
-                    g.getVendor(), g.getName(), null, used, g.getUsagePercent(), null, null, g.getDriverVersion()));
+                    g.getVendor(), g.getName(), g.getMemoryTotal(), used, g.getUsagePercent(),
+                    g.getTemperatureC(), g.getPowerW(), g.getDriverVersion()));
         }
         return rows;
     }
