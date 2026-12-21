@@ -24,6 +24,7 @@ import com.chua.starter.software.service.SoftwareDirectoryService;
 import com.chua.starter.software.service.SoftwareDownloadService;
 import com.chua.starter.software.service.SoftwareJobService;
 import com.chua.starter.software.service.SoftwareProviderService;
+import com.chua.starter.software.support.OsLibraryPaths;
 import com.chua.starter.software.support.VersionComparator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,9 +62,10 @@ public class SoftwareCatalogService {
     private final SoftwareJobService jobService;
     private final SoftwareEventService eventService;
     private final SoftwareHttpClient httpClient;
+    private final SoftwareSettingService settingService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public SoftwareCatalogService(SwSoftwareMapper softwareMapper, SwVersionMapper versionMapper, SoftwareProviderService providerService, SoftwareProviderResolver providerResolver, SoftwareDirectoryService directoryService, SoftwareDownloadService downloadService, SoftwareJobService jobService, SoftwareEventService eventService, SoftwareHttpClient httpClient) {
+    public SoftwareCatalogService(SwSoftwareMapper softwareMapper, SwVersionMapper versionMapper, SoftwareProviderService providerService, SoftwareProviderResolver providerResolver, SoftwareDirectoryService directoryService, SoftwareDownloadService downloadService, SoftwareJobService jobService, SoftwareEventService eventService, SoftwareHttpClient httpClient, SoftwareSettingService settingService) {
         this.softwareMapper = softwareMapper;
         this.versionMapper = versionMapper;
         this.providerService = providerService;
@@ -73,6 +75,7 @@ public class SoftwareCatalogService {
         this.jobService = jobService;
         this.eventService = eventService;
         this.httpClient = httpClient;
+        this.settingService = settingService;
         // 重启后内存计划丢失时按 params 重建执行体（重试链与历史任务共用）。
         jobService.setPlanRebuilder(this::rebuildPlanFromParams);
     }

@@ -7,10 +7,10 @@ import com.chua.starter.server.support.entity.MsExecLog;
 import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.release.support.entity.MsServerProject;
 import com.chua.starter.release.support.entity.MsServerRelease;
-import com.chua.starter.release.support.mapper.MsServerHostMapper;
 import com.chua.starter.release.support.mapper.MsServerProjectMapper;
 import com.chua.starter.release.support.mapper.MsServerReleaseMapper;
 import com.chua.starter.server.support.service.ExecService;
+import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.release.support.spi.ProjectTypeProviderRegistry;
 import com.chua.starter.release.support.util.HostPlatforms;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +34,7 @@ public class ArthasMethodDiagnosticProvider implements MethodDiagnosticProvider 
     private final ObjectProvider<AuthService> authServices;
     private final MsServerProjectMapper projects;
     private final MsServerReleaseMapper releases;
-    private final MsServerHostMapper hosts;
+    private final ServerHostService serverHostService;
     private final ProjectTypeProviderRegistry projectTypes;
     private final ExecService execService;
     private final ConcurrentMap<Long, ReentrantLock> hostLocks = new ConcurrentHashMap<>();
@@ -57,7 +57,8 @@ public class ArthasMethodDiagnosticProvider implements MethodDiagnosticProvider 
             return new Result(false, "目标不是可诊断的 JVM 项目", "");
         }
         MsServerRelease release = project.getReleaseId() == null ? null : releases.selectById(project.getReleaseId());
-        MsServerHost host = release == null || release.getHostId() == null ? null : hosts.selectById(release.getHostId());
+        MsServerHost host = release == null || release.getHostId() == null
+                ? null : serverHostService.findById(release.getHostId());
         if (host == null || project.getProjectPath() == null || project.getProjectPath().isBlank()) {
             return new Result(false, "项目缺少主机或项目目录，无法核对目标进程", "");
         }

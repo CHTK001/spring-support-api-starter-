@@ -964,6 +964,27 @@ public final class LinuxPerfParser {
             String mp = f[1];
             mountsByDev.computeIfAbsent(dev, k -> new ArrayList<>()).add(mp);
         }
+        // lsblk 兜底（BLOCK 段的 L| 行）：设备名 → [L, 名称, SERIAL, MODEL, REV, PTTYPE]
+        Map<String, String[]> lsInfo = new LinkedHashMap<>();
+        // lsblk 设备树（NAME PKNAME MOUNTPOINT）：整盘 → 分区 → LVM / dm / md 后代的挂载点
+        Map<String, String> treeParent = new LinkedHashMap<>();
+        Map<String, String> treeMount = new LinkedHashMap<>();
+        for (String line : lines(sections, "LSBLK")) {
+            String t = line.trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            String[] f = t.split("\\s+", 3);
+            String name = f[0];
+            String parent = f.length > 1 ? f[1] : "";
+            String mp = f.length > 2 ? f[2] : "";
+            if (!parent.isEmpty()) {
+                treeParent.put(name, parent);
+            }
+            if (mp.startsWith("/")) {
+                treeMount.put(name, mp);
+            }
+        }
         // SMART 输出：设备名 → JSON
         Map<String, JsonNode> smart = new LinkedHashMap<>();
         for (String line : lines(sections, "SMART")) {
@@ -989,6 +1010,10 @@ public final class LinuxPerfParser {
         int idx = 0;
         for (String line : lines(sections, "BLOCK")) {
             String[] p = pipe(line, 11);
+            if ("L".equals(p[0])) {
+                lsInfo.put(p[1], pipe(line, 6));
+                continue;
+            }
             if (!"B".equals(p[0])) {
                 continue;
             }
@@ -1001,7 +1026,10 @@ public final class LinuxPerfParser {
                 d.setSizeBytes(size);
             }
             Long rot = lng(p[3]);
-            if (rot != null) {
+            String real = p[10] == null ? "" : p[10].toLowerCase(Locale.ROOT);
+            String bus = inferBus(bn, real);
+            // 虚拟盘（virtio / vd*）的 rotational 标志不可靠，只在能确认 SSD 时给出介质类型
+            if (rot != null && (rot == 0 || !"Virtual".equals(bus))) {
                 d.setMediaType(rot == 0 ? "SSD" : "HDD");
             }
             Long logical = lng(p[4]);
@@ -1015,8 +1043,24 @@ public final class LinuxPerfParser {
             d.setModel(trimToNull(p[6]));
             d.setSerial(trimToNull(p[7]));
             d.setFirmware(trimToNull(p[8]));
-            String real = p[10] == null ? "" : p[10].toLowerCase(Locale.ROOT);
-            d.setBusType(inferBus(bn, real));
+            d.setBusType(bus);
+            // sysfs 缺设备标识（如 virtio-blk / 部分 NVMe）时用 lsblk 兜底；分区表类型只有 lsblk 能给出
+            String[] li = lsInfo.get(bn);
+            if (li != null) {
+                if (d.getModel() == null) {
+                    d.setModel(trimToNull(li[3]));
+                }
+                if (d.getSerial() == null) {
+                    d.setSerial(trimToNull(li[2]));
+                }
+                if (d.getFirmware() == null) {
+                    d.setFirmware(trimToNull(li[4]));
+                }
+                String pt = trimToNull(li[5]);
+                if (pt != null) {
+                    d.setPartitionStyle(pt.toUpperCase(Locale.ROOT));
+                }
+            }
             // 卷 / 挂载点
             List<String> volumes = new ArrayList<>();
             for (Map.Entry<String, String> e : partParent.entrySet()) {
@@ -1039,6 +1083,13 @@ public final class LinuxPerfParser {
                     }
                 }
             }
+            // lsblk 设备树补齐 LVM / dm / md 等间接映射的挂载点（如 /dev/mapper/ubuntu--vg-ubuntu--lv → vda3 → vda）
+            for (Map.Entry<String, String> e : treeMount.entrySet()) {
+                if (descendsFrom(e.getKey(), bn, treeParent) && !volumes.contains(e.getValue())) {
+                    volumes.add(e.getValue());
+                }
+            }
+            Collections.sort(volumes);
             d.setVolumes(volumes);
             // 计数器增量
             long[] a = dsA.get(bn);
@@ -1069,6 +1120,25 @@ public final class LinuxPerfParser {
             disks.add(d);
         }
         return disks;
+    }
+
+    /**
+     * 判断 lsblk 设备树中的节点是否属于指定整盘（自身或沿 PKNAME 向上回溯命中）。
+     *
+     * @param dev    节点名
+     * @param disk   整盘设备名
+     * @param parent 节点 → 父节点（PKNAME）
+     * @return 属于该整盘返回 true
+     */
+    private static boolean descendsFrom(String dev, String disk, Map<String, String> parent) {
+        String cur = dev;
+        for (int depth = 0; depth < 8 && cur != null && !cur.isEmpty(); depth++) {
+            if (cur.equals(disk)) {
+                return true;
+            }
+            cur = parent.get(cur);
+        }
+        return false;
     }
 
     private static String inferBus(String bn, String realpath) {

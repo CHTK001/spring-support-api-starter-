@@ -14,7 +14,6 @@ import com.chua.starter.server.support.connection.ConnectionManager;
 import com.chua.starter.server.support.connection.WindowsSshShell;
 import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.release.support.entity.MsServerProject;
-import com.chua.starter.release.support.mapper.MsServerHostMapper;
 import com.chua.starter.release.support.mapper.MsServerProjectMapper;
 import com.chua.starter.server.support.model.SshCredential;
 import com.chua.starter.release.support.model.vo.LogPushVO;
@@ -124,7 +123,6 @@ public class ProjectTaskService {
      */
     private static final Pattern RUNNING_PID = Pattern.compile("running pid=(\\d+)");
 
-    private final MsServerHostMapper hostMapper;
     private final MsServerProjectMapper projectMapper;
     private final ServerHostService serverHostService;
     private final ConnectionManager connectionManager;

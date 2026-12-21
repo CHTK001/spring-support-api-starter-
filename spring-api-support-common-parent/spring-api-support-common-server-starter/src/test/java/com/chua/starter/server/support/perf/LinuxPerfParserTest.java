@@ -3,6 +3,8 @@ package com.chua.starter.server.support.perf;
 import com.chua.starter.server.support.model.PerfSnapshotVO;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -299,6 +301,59 @@ class LinuxPerfParserTest {
         assertEquals("eth0", net.getName());
         assertEquals(200.0, net.getRxKbps(), 0.01);
         assertEquals(100.0, net.getTxKbps(), 0.01);
+    }
+
+    @Test
+    void parsesLsblkFallbackForVirtioDiskAndLvmVolumes() {
+        String dump = """
+                @@TS_A
+                1000000000
+                @@A_STAT
+                cpu  100 0 100 800 0 0 0 0 0 0
+                @@A_DISKSTATS
+                 253       0 vda 100 0 2000 50 50 0 1000 30 0 100 120 0 0 0 0 0 0
+                @@A_NETDEV
+                @@A_RAPL
+                @@A_CPUFREQ
+                @@TS_B
+                1500000000
+                @@B_STAT
+                cpu  150 0 150 850 0 0 0 0 0 0
+                @@B_DISKSTATS
+                 253       0 vda 110 0 2200 60 55 0 1100 35 0 110 130 0 0 0 0 0 0
+                @@B_NETDEV
+                @@B_RAPL
+                @@B_CPUFREQ
+                @@BLOCK
+                B|vda|85899345920|1|512|512||||0x1af4|/sys/devices/pci0000:00/0000:00:0a.0/virtio3/block/vda
+                L|vda|1a57798688631c9fb20d|||gpt
+                @@PARTS
+                P|vda1|vda|1
+                P|vda2|vda|2
+                P|vda3|vda|3
+                @@MOUNTS
+                /dev/vda2 /boot ext4 rw 0 0
+                /dev/mapper/ubuntu--vg-ubuntu--lv / ext4 rw 0 0
+                @@LSBLK
+                vda
+                vda1 vda
+                vda2 vda /boot
+                vda3 vda
+                ubuntu--vg-ubuntu--lv vda3 /
+                @@END
+                """;
+        PerfSnapshotVO snap = LinuxPerfParser.parse(dump, "remote-linux");
+        assertEquals(1, snap.getDisks().size());
+        PerfSnapshotVO.Disk d = snap.getDisks().get(0);
+        assertEquals("vda", d.getDevice());
+        assertEquals("1a57798688631c9fb20d", d.getSerial());
+        assertNull(d.getModel());
+        assertNull(d.getFirmware());
+        assertEquals("GPT", d.getPartitionStyle());
+        assertEquals("Virtual", d.getBusType());
+        assertNull(d.getMediaType());
+        assertEquals(List.of("/", "/boot"), d.getVolumes());
+        assertEquals(100.0, d.getActivePercent(), 0.5);
     }
 
     @Test

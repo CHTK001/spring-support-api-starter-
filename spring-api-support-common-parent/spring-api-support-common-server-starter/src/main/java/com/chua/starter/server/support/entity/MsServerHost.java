@@ -261,6 +261,20 @@ public class MsServerHost extends SysBase {
      * 主机上运行的软件实例（JSON 数组，探测结果）
      */
     /**
+     * CPU 型号（采集产物，画像信息 info.cpuName）。
+     */
+    @TableField("server_host_cpu_name")
+    @Schema(description = "CPU型号(采集产物)")
+    private String serverHostCpuName;
+
+    /**
+     * 内存类型（采集产物，来自 SMBIOS 内存条 memoryType）。
+     */
+    @TableField("server_host_memory_type")
+    @Schema(description = "内存类型(采集产物)")
+    private String serverHostMemoryType;
+
+    /**
      * 进程数（采集产物，画像快照持久化；空/0 表示未采集）。
      */
     @TableField("server_host_process_count")

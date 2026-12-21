@@ -126,6 +126,9 @@ final class LinuxPerfScript {
                   case "$bn" in loop*|ram*|zram*|sr*|fd*|dm-*) continue;; esac
                   sz=$(g "$b/size")
                   echo "B|$bn|$(( ${sz:-0} * 512 ))|$(g "$b/queue/rotational")|$(g "$b/queue/logical_block_size")|$(g "$b/queue/physical_block_size")|$(g "$b/device/model")|$(g "$b/device/serial")|$(g "$b/device/firmware_rev")$(g "$b/device/rev")|$(g "$b/device/vendor")|$(readlink -f "$b" 2>/dev/null)"
+                  if command -v lsblk >/dev/null 2>&1; then
+                    echo "L|$bn|$(lsblk -dn -o SERIAL "/dev/$bn" 2>/dev/null | trim)|$(lsblk -dn -o MODEL "/dev/$bn" 2>/dev/null | trim)|$(lsblk -dn -o REV "/dev/$bn" 2>/dev/null | trim)|$(lsblk -dn -o PTTYPE "/dev/$bn" 2>/dev/null | trim)"
+                  fi
                 done
                 echo "@@PARTS"
                 for p in /sys/block/*/*/partition; do
@@ -134,6 +137,8 @@ final class LinuxPerfScript {
                   echo "P|$(basename "$pd")|$(basename "$(dirname "$pd")")|$(cat "$p" 2>/dev/null)"
                 done
                 echo "@@MOUNTS"; cat /proc/mounts 2>/dev/null
+                echo "@@LSBLK"
+                command -v lsblk >/dev/null 2>&1 && lsblk -nr -o NAME,PKNAME,MOUNTPOINT 2>/dev/null || true
                 echo "@@SYSFS_NET"
                 for n in /sys/class/net/*; do
                   [ -d "$n" ] || continue
