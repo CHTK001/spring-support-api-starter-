@@ -141,6 +141,10 @@ final class WindowsProfileRows {
             if (!instanceId.isEmpty()) {
                 int cut = instanceId.indexOf('\\');
                 enumerator = (cut > 0 ? instanceId.substring(0, cut) : instanceId).toUpperCase(Locale.ROOT);
+                // 软件设备（SWD）的 PNPDeviceID 以 {GUID} 开头，真实枚举器是 SWD
+                if (enumerator.startsWith("{")) {
+                    enumerator = "SWD";
+                }
             }
             return new DeviceRowVO(
                     text(node, "Name"),
