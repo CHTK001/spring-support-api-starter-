@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.model;
+package com.chua.starter.release.support.model;
 
 /**
  * 已删除文件释放请求。
