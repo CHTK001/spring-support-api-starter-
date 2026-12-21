@@ -39,6 +39,7 @@
 
 ## 4. 任务：已完成
 
+- ~~新邮件 Socket 推送改账号级开关~~（2026-12-21，证据：`MailNewMessagePoller` 轮询总开关 `plugin.account.mail-notify.enable` 缺省开启（`matchIfMissing=true`）；Socket 推送读账号 `config.notifySocket`（默认关），仅开启才经 `SocketNewMailPublisher`（`SocketSessionTemplate.broadcast("message", …)`）推送，SSE 不受影响；提交 `3142dc1ca`。前端账号表单新增「Socket 推送」开关（`02c882de4`）。**已部署 194 并浏览器验收 PASS**：core common-message jar 换入 `D:\monitor\upgrade-20261202\lib`（SHA 校验一致、新 PID 晚于替换），真实浏览器编辑 163 账号 → 高级配置 → 两开关默认关 → 点击后 `aria-checked=true` → 保存 ACC_SAVE 200 → 回读 `config.notifySocket=true` 持久化 → 验后还原关闭。`mvn -o -q package` EXIT=0、前端定向 vue-tsc 0 错误、截图 `120-账号-Socket推送开关.png`）
 - ~~新增签到/打卡成功通知模板与 station 渠道~~（2026-12-17，证据：`db/init/V1.0__initdata_all_message.sql`（V2.4 版本：把签到/打卡模板与 station 渠道并入 initdata，存量库才会重跑） 追加 `sys_message_provider('station','站内事件通知','STATION','station')` 与两条模板 `SIGNIN_SUCCESS`（`{{points}}/{{streak}}/{{totalPoints}}`）、`ATTENDANCE_CHECKIN_SUCCESS`（`{{slotNo}}/{{date}}`），均 `INSERT IGNORE`（`uk_provider_code` / `uk_template_channel_code` 去重），可用 `POST /v2/message/send/by-code` 按 `target=userId` 发送；SQL 仅入库未在库执行；BOM=0/UTF8/U+FFFD=0）
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
@@ -48,7 +49,6 @@
 
 ## 5. 任务：进行中
 
-- 新邮件 Socket 推送改账号级开关（2026-12-18，提交 `3142dc1ca`）：`MailNewMessagePoller` 的轮询总开关 `plugin.account.mail-notify.enable` 改为**缺省开启**（`matchIfMissing=true`，无需配全局开关）；Socket 推送不再无条件遍历 `NewMailNotifier`，改为读账号 `config.notifySocket`（默认关闭），只有该账号开启时才经 `SocketNewMailPublisher`（`SocketSessionTemplate.broadcast("message", …)`）推送；SSE 公共事件不受影响。前端账号表单在「新邮件通知」旁新增「Socket 推送」开关（`config.notifySocket`，依附 notifyNew），提交 `02c882de4`（sync 带走）。`mvn -o -q compile -pl ...message-starter` EXIT=0；前端定向 vue-tsc 0 错误。后端 194 部署需换 common-message jar 才生效。
 - ~~socket 渠道实现迁出：`SocketMessagePush` 移入 spring-support-socket-starter 的 `socket-bean`，本模块索引只留 station/dispatcher/hook~~（2026-12-15，证据：clean compile EXIT=0、18170 渠道列表含 SOCKET-BEAN，提交 `5a16ca263`）
 
 ## 6. 任务：未完成
