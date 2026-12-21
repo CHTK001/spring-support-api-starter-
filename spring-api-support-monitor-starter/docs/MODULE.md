@@ -31,6 +31,7 @@
 
 ## 5. 任务：进行中
 
+- 194 Monitor 宿主迁移后启动修复与项目管理真实验收（2026-12-21）：重建宿主薄 jar 及 common-server/release/acme 迁移依赖，清除旧 server/ACME/release 类残留后复用 8848 验收 `/projects` 全功能并留截图。
 ## 6. 任务：未完成
 
 - 暂无
