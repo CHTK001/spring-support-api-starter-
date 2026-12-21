@@ -37,7 +37,7 @@ final class RemoteWinPerfProbe {
                   $lim=$null
                   foreach($z in @(Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue)){
                     $ct=0; if($null -ne $z.CriticalTripPoint){ $ct=[double]$z.CriticalTripPoint }
-                    if($ct -gt 2731){ $c=[math]::Round($ct/10.0-273.15,1); if($null -eq $lim -or $c -lt $lim){ $lim=$c } }
+                    if($ct -gt 2731){ $c=[math]::Round($ct/10.0-273.15,1); if($c -ge 40 -and $c -le 130 -and ($null -eq $lim -or $c -lt $lim)){ $lim=$c } }
                     if($cpu.temperatureC -eq $null -and $null -ne $z.CurrentTemperature -and [double]$z.CurrentTemperature -gt 2731){ $cpu.temperatureC=[math]::Round([double]$z.CurrentTemperature/10.0-273.15,1) }
                   }
                   $cpu.temperatureLimitC=$lim
