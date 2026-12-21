@@ -1,0 +1,116 @@
+CREATE TABLE IF NOT EXISTS server_project (
+    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    release_id     BIGINT       NULL                    COMMENT '发布ID',
+    project_name   VARCHAR(128) NOT NULL                COMMENT '项目名称',
+    project_type   VARCHAR(32)  NULL                    COMMENT '项目类型: springboot/fatjar/static/nginx等',
+    main_entry     VARCHAR(255) NULL                    COMMENT '主入口名称: 如 jar 文件名/二进制名/静态目录',
+    start_script   TEXT         NULL                    COMMENT '启动脚本',
+    stop_script    TEXT         NULL                    COMMENT '停止脚本',
+    restart_script TEXT         NULL                    COMMENT '重启脚本',
+    status         VARCHAR(16)  NULL DEFAULT 'unknown'   COMMENT '项目状态: running/stopped/unknown',
+    project_path   VARCHAR(512) NULL                    COMMENT '项目地址',
+    log_path       VARCHAR(512) NULL                    COMMENT '日志地址',
+    log_mode       VARCHAR(16)  NULL DEFAULT 'append'   COMMENT '重启日志: append追加/truncate清空',
+    description    VARCHAR(255) NULL                    COMMENT '描述',
+    icon           VARCHAR(64)  NULL                    COMMENT '项目图标: 如 ep:cpu/ri:java-line',
+    env_vars       TEXT         NULL                    COMMENT '环境变量JSON: [{"key":"K","value":"V"}]',
+    cmd_args       TEXT         NULL                    COMMENT '命令参数JSON: ["--profile=prod"]',
+    jvm_args       TEXT         NULL                    COMMENT 'JVM参数JSON: ["-Xmx512m"]',
+    status_script  TEXT         NULL                    COMMENT '状态检测脚本',
+    service_name   VARCHAR(128) NULL                    COMMENT '系统服务名(非空=已挂载)',
+    autostart      TINYINT      NULL DEFAULT 0          COMMENT '开机自启',
+    guardian       TINYINT      NULL DEFAULT 0          COMMENT '守护进程',
+    enabled        TINYINT      NULL DEFAULT 1          COMMENT '是否启用(0=禁用)',
+    pid            VARCHAR(32)  NULL                    COMMENT '运行时PID',
+    app_config     TEXT         NULL                    COMMENT 'SpringBoot专属配置JSON',
+    config_dir     VARCHAR(512) NULL                    COMMENT '分离式配置目录',
+    lib_dir        VARCHAR(512) NULL                    COMMENT '分离式依赖(lib)目录',
+    nginx_dir      VARCHAR(512) NULL                    COMMENT 'Nginx安装/配置目录',
+    git_url        VARCHAR(512) NULL                    COMMENT 'Git仓库地址',
+    git_branch     VARCHAR(128) NULL DEFAULT 'main'     COMMENT 'Git分支',
+    git_auth_type  VARCHAR(16)  NULL DEFAULT 'none'     COMMENT 'Git认证: none/token',
+    git_token      VARCHAR(512) NULL                    COMMENT 'Git访问令牌',
+    git_build_goals VARCHAR(255) NULL DEFAULT 'clean,package' COMMENT 'Maven构建目标',
+    git_skip_tests TINYINT      NULL DEFAULT 1          COMMENT '是否跳过测试',
+    maven_home     VARCHAR(512) NULL                    COMMENT 'Maven安装路径(留空则自动检测/下载)',
+    maven_version  VARCHAR(32)  NULL DEFAULT '3.9.9'    COMMENT 'Maven版本(自动下载时使用)',
+    jdk_home       VARCHAR(512) NULL                    COMMENT 'JDK安装路径(留空则用PATH上的java)',
+    upload_extract TINYINT      NULL DEFAULT 1          COMMENT '上传时是否自动解压(jar不解压;zip/tar解压;模型上传设0保留原文件)',
+    upload_target_dir VARCHAR(255) NULL                 COMMENT '上传目标目录(相对项目地址,如models/onnx;jar类留空则投放到主入口)',
+    deploy_type    VARCHAR(16)  NULL DEFAULT 'main'     COMMENT '分离式部署类型: main=仅主包; lib=仅依赖; both=全部',
+    schedule_enabled TINYINT    NULL DEFAULT 0          COMMENT '是否启用定时发布(一次性)',
+    schedule_time  DATETIME     NULL                    COMMENT '定时发布时间(一次性)',
+    schedule_status VARCHAR(16) NULL DEFAULT 'NONE'     COMMENT '定时发布状态: NONE/PENDING/DONE/FAILED/CANCELED',
+    git_poll_enabled TINYINT    NULL DEFAULT 0          COMMENT '是否启用Git定时拉取自动发布',
+    git_poll_cron  VARCHAR(64)  NULL DEFAULT '0 */5 * * * ?' COMMENT 'Git轮询cron表达式',
+    git_last_commit VARCHAR(64) NULL                    COMMENT '最近一次检测到的远端Git提交',
+    running_since  DATETIME     NULL                    COMMENT '本次启动时间(运行时长基准)',
+    create_by      INT          NULL                    COMMENT '创建人',
+    create_name    VARCHAR(64)  NULL                    COMMENT '创建人名称',
+    create_time    DATETIME     NULL                    COMMENT '创建时间',
+    update_name    VARCHAR(64)  NULL                    COMMENT '更新人名称',
+    update_by      INT          NULL                    COMMENT '更新人',
+    update_time    DATETIME     NULL                    COMMENT '更新时间',
+    PRIMARY KEY (id),
+    KEY idx_server_project_release (release_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '项目管理';
+
+-- ---------------------------------------------------------------------
+-- 14. 项目操作日志（原 V2.3__add_project_op_log.sql，已并入本文件）
+-- 所有项目操作（创建/修改/删除/启动/停止/重启/升级/备份/回滚/Git发布/
+-- 挂载系统服务等）都落一条记录，供「日志管理」按项目/操作/状态检索。
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS server_project_op_log
+(
+    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    project_id      BIGINT       NULL                    COMMENT '项目ID',
+    project_name    VARCHAR(128) NULL                    COMMENT '项目名称(冗余,项目删除后仍可读)',
+    release_id      BIGINT       NULL                    COMMENT '发布ID',
+    operation       VARCHAR(64)  NOT NULL                COMMENT '操作类型: create/update/delete/start/stop/restart/upgrade/backup/rollback/deploy/install-service 等',
+    operation_label VARCHAR(64)  NULL                    COMMENT '操作中文名(展示用)',
+    status          VARCHAR(16)  NOT NULL                COMMENT '状态: RUNNING/SUCCESS/FAILED',
+    message         VARCHAR(2000) NULL                   COMMENT '结果说明或失败原因',
+    task_id         VARCHAR(64)  NULL                    COMMENT '异步任务标识(同步操作为空)',
+    operator_name   VARCHAR(64)  NULL                    COMMENT '触发人',
+    start_time      DATETIME     NULL                    COMMENT '开始时间',
+    end_time        DATETIME     NULL                    COMMENT '结束时间(RUNNING时为空)',
+    duration_ms     BIGINT       NULL                    COMMENT '耗时(毫秒)',
+    create_by       INT          NULL                    COMMENT '创建人',
+    create_name     VARCHAR(64)  NULL                    COMMENT '创建人名称',
+    create_time     DATETIME     NULL                    COMMENT '创建时间',
+    update_name     VARCHAR(64)  NULL                    COMMENT '更新人名称',
+    update_by       INT          NULL                    COMMENT '更新人',
+    update_time     DATETIME     NULL                    COMMENT '更新时间',
+    PRIMARY KEY (id),
+    KEY idx_op_log_project (project_id),
+    KEY idx_op_log_release (release_id),
+    KEY idx_op_log_task (task_id),
+    KEY idx_op_log_time (start_time),
+    KEY idx_op_log_status (status)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='发布管理-项目操作日志';
+
+-- ---------------------------------------------------------------------
+-- 15. 发布管理（原 V2.6 的 SkyWalking 列已内联）
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS server_release (
+    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    release_name VARCHAR(128) NOT NULL                COMMENT '发布名称',
+    host_id      BIGINT       NULL                    COMMENT '主机ID',
+    host_ip      VARCHAR(64)  NULL                    COMMENT '主机IP',
+    description  VARCHAR(255) NULL                    COMMENT '描述',
+    background_image VARCHAR(1000) NULL               COMMENT '背景图URL',
+    sw_enabled   TINYINT      NULL                    COMMENT '是否启用 SkyWalking（0/1）',
+    sw_jar_path   VARCHAR(512) NULL                   COMMENT 'agent jar 路径（目标主机）',
+    sw_service_name_prefix VARCHAR(128) NULL           COMMENT 'service_name 前缀',
+    sw_backend_service VARCHAR(128) NULL               COMMENT 'OAP 地址（collector.backend_service）',
+    create_by    INT          NULL                    COMMENT '创建人',
+    create_name  VARCHAR(64)  NULL                    COMMENT '创建人名称',
+    create_time  DATETIME     NULL                    COMMENT '创建时间',
+    update_name  VARCHAR(64)  NULL                    COMMENT '更新人名称',
+    update_by    INT          NULL                    COMMENT '更新人',
+    update_time  DATETIME     NULL                    COMMENT '更新时间',
+    PRIMARY KEY (id),
+    KEY idx_server_release_host (host_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '发布管理';
+
