@@ -1,8 +1,13 @@
 package com.chua.starter.server.support.spi.impl;
 
 import com.chua.starter.server.support.enums.ServiceAction;
+import com.chua.starter.server.support.model.DeviceRowVO;
+import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
 import com.chua.starter.server.support.model.FirewallRuleUpdateVO;
@@ -16,8 +21,10 @@ import com.chua.starter.server.support.support.ShellSupport;
 import com.chua.starter.server.support.entity.MsServerHost;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -41,6 +48,316 @@ import java.util.regex.Pattern;
  * @since 4.0.0.51
  */
 public class MacHostOperations extends PosixHostOperations {
+
+    /** system_profiler -json 解析器 */
+    private static final ObjectMapper MAC_MAPPER = new ObjectMapper();
+
+    /**
+     * 设备清单（macOS）：{@code system_profiler -json} 的 USB / PCI / 显示 / 音频 / 网络 / 蓝牙 / 存储 七棵子树。
+     *
+     * <p>system_profiler 原生按父子嵌套（{@code _items}），直接把节点层级翻译成 {@code parentId}：
+     * 纯容器节点（无名称或名称就是 {@code Devices}）不单独出行，其子项挂到容器父级上。
+     * macOS 没有安装时间/设备状态概念，留空串；厂商取 {@code manufacturer/device_vendor/spdisplays_vendor}。</p>
+     */
+    @Override
+    public List<DeviceRowVO> devices() {
+        return parseMacDevices(output("system_profiler -json SPUSBDataType SPPCIDataType SPDisplaysDataType SPAudioDataType SPNetworkDataType SPBluetoothDataType SPStorageDataType 2>/dev/null"));
+    }
+
+    /** {@code system_profiler -json} 文本 → 设备行（拆出来便于无 macOS 环境时用样本输出做单测） */
+    static List<DeviceRowVO> parseMacDevices(String text) {
+        List<DeviceRowVO> list = new ArrayList<>();
+        if (text == null || text.isBlank()) {
+            return list;
+        }
+        try {
+            JsonNode root = MAC_MAPPER.readTree(text);
+            String[][] sections = {
+                    {"SPUSBDataType", "USB", "USB 设备"},
+                    {"SPPCIDataType", "PCI", "PCI 设备"},
+                    {"SPDisplaysDataType", "Display", "显示适配器"},
+                    {"SPAudioDataType", "Audio", "音频设备"},
+                    {"SPNetworkDataType", "Net", "网络适配器"},
+                    {"SPBluetoothDataType", "Bluetooth", "蓝牙"},
+                    {"SPStorageDataType", "Storage", "存储设备"}
+            };
+            for (String[] sec : sections) {
+                JsonNode arr = root.get(sec[0]);
+                if (arr == null || arr.isNull()) {
+                    continue;
+                }
+                if (arr.isArray()) {
+                    for (int i = 0; i < arr.size(); i++) {
+                        appendMacDevice(arr.get(i), sec[0] + "/" + i, "", sec[1], sec[2], list);
+                    }
+                } else if (arr.isObject()) {
+                    appendMacDevice(arr, sec[0] + "/0", "", sec[1], sec[2], list);
+                }
+            }
+        } catch (Exception ignored) {
+            // system_profiler 输出异常（旧系统缺少某类数据 / 被截断）时返回已解析部分，不抛断整页
+        }
+        return list;
+    }
+
+    /** 递归翻译 system_profiler 节点：有名称的节点出行，容器节点（无名称 / Devices）的子项提升到其父级下 */
+    private static void appendMacDevice(JsonNode node, String id, String parentId, String enumerator, String deviceClass, List<DeviceRowVO> list) {
+        if (node == null || !node.isObject()) {
+            return;
+        }
+        String name = macDeviceName(node);
+        JsonNode items = node.get("_items");
+        boolean container = name.isEmpty() || "Devices".equalsIgnoreCase(name);
+        String selfId = id;
+        if (!container) {
+            String manufacturer = macFirst(node, "manufacturer", "device_vendor", "vendor", "spdisplays_vendor", "_spdisplays_vendor");
+            String service = macFirst(node, "driver_name", "driver", "service");
+            String cls = macFirst(node, "type", "device_type");
+            String deviceClassText = "Net".equals(enumerator) && !cls.isEmpty() ? "Net · " + cls : deviceClass;
+            list.add(new DeviceRowVO(name, manufacturer, service, deviceClassText, enumerator, "", "", id, parentId));
+        } else {
+            selfId = parentId;
+        }
+        if (items != null && items.isArray()) {
+            for (int i = 0; i < items.size(); i++) {
+                appendMacDevice(items.get(i), id + "/" + i, selfId, enumerator, deviceClass, list);
+            }
+        }
+    }
+
+    /** 取 system_profiler 节点的展示名 */
+    private static String macDeviceName(JsonNode node) {
+        return macFirst(node, "_name", "sppci_name", "device_name", "_device_name");
+    }
+
+    /** 依次取第一个非空文本字段 */
+    private static String macFirst(JsonNode node, String... fields) {
+        for (String f : fields) {
+            JsonNode v = node.get(f);
+            if (v != null && !v.isNull() && !v.isContainerNode()) {
+                String s = v.asText("").trim();
+                if (!s.isEmpty()) {
+                    return s;
+                }
+            }
+        }
+        return "";
+    }
+
+    /** macOS 统一日志时间行：{@code 2026-12-21 10:00:00.123456+0800 <线程/类型/PID/…> Sender: message} */
+    private static final Pattern MAC_EVENT_TIME = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})(?:\\.\\d+)?(?:[+-]\\d{4})?\\s+(.*)$");
+
+    /** 从 compact 列里拆出发送方与消息（前导列以「数字 数字 」结尾，再跟 {@code Sender[pid]: message}） */
+    private static final Pattern MAC_EVENT_SENDER = Pattern.compile("^(?:.*?\\s)?\\d+\\s+\\d+\\s+([^:]+?):\\s?(.*)$");
+
+    /**
+     * 系统事件 / 日志（macOS，只读）：{@code log show --last 1h --style compact --info}，取最近 300 行。
+     *
+     * <p>compact 行首是时间与「线程 类型 PID TTL 发送方: 消息」列；类型列里的 Fault/Error/Debug 归一为
+     * critical/error/verbose，其余为 info；拆不出结构时整行作为消息、发送方记 macOS。</p>
+     */
+    @Override
+    public List<SystemEventRowVO> systemEvents() {
+        return parseMacEvents(output("log show --last 1h --style compact --info 2>/dev/null | tail -n 300"));
+    }
+
+    /** macOS 统一日志文本 → 事件行（拆出来便于无 macOS 环境时用样本输出单测） */
+    static List<SystemEventRowVO> parseMacEvents(String text) {
+        List<SystemEventRowVO> rows = new ArrayList<>();
+        if (text == null || text.isBlank()) {
+            return rows;
+        }
+        for (String raw : text.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith("Timestamp")) {
+                continue;
+            }
+            rows.add(macEvent(line));
+        }
+        return rows;
+    }
+
+    /** 单行 macOS 统一日志 → 事件行 */
+    private static SystemEventRowVO macEvent(String line) {
+        Matcher m = MAC_EVENT_TIME.matcher(line);
+        if (!m.matches()) {
+            return new SystemEventRowVO("", PosixHostOperations.guessLevel(line), "macOS", "unified log", "", line);
+        }
+        String time = m.group(1);
+        String rest = m.group(2);
+        String level = "info";
+        if (Pattern.compile("\\bFault\\b").matcher(rest).find()) {
+            level = "critical";
+        } else if (Pattern.compile("\\bError\\b").matcher(rest).find()) {
+            level = "error";
+        } else if (Pattern.compile("\\bDebug\\b").matcher(rest).find()) {
+            level = "verbose";
+        }
+        String source = "macOS";
+        String msg = rest;
+        Matcher sm = MAC_EVENT_SENDER.matcher(rest);
+        if (sm.matches()) {
+            String s = sm.group(1).trim();
+            if (!s.isEmpty()) {
+                source = s;
+            }
+            msg = sm.group(2).trim();
+        }
+        return new SystemEventRowVO(time, level, source, "unified log", "", msg);
+    }
+
+    /**
+     * 主机计划任务（macOS）：{@code /Library/LaunchDaemons}、{@code /Library/LaunchAgents}、{@code ~/Library/LaunchAgents}
+     * 下的 launchd plist（{@code plutil -convert json} 转 JSON）＋ {@code launchctl list} 的装载状态。
+     */
+    @Override
+    public List<ScheduledTaskRowVO> scheduledTasks() {
+        Map<String, String> loaded = new HashMap<>();
+        String list = output("launchctl list 2>/dev/null");
+        if (list != null) {
+            for (String line : list.split("\\r?\\n")) {
+                String s = line.trim();
+                if (s.isEmpty() || s.startsWith("PID")) {
+                    continue;
+                }
+                String[] p = s.split("\\s+", 3);
+                if (p.length < 3) {
+                    continue;
+                }
+                loaded.put(p[2], "-".equals(p[0]) ? "" : p[0]);
+            }
+        }
+        String text = output("for f in /Library/LaunchDaemons/*.plist /Library/LaunchAgents/*.plist \"$HOME/Library/LaunchAgents/\"*.plist; do [ -f \"$f\" ] || continue; echo \"@@P:$f\"; plutil -convert json -o - \"$f\" 2>/dev/null; echo; done");
+        return parseLaunchdOutput(text, loaded);
+    }
+
+    /** launchd 采集文本 → 计划任务行（拆出来便于无 macOS 环境时用样本输出单测） */
+    static List<ScheduledTaskRowVO> parseLaunchdOutput(String text, Map<String, String> loaded) {
+        List<ScheduledTaskRowVO> rows = new ArrayList<>();
+        if (text == null || text.isBlank()) {
+            return rows;
+        }
+        String path = "";
+        StringBuilder buf = new StringBuilder();
+        String[] lines = (text + "\n@@P:").split("\\r?\\n", -1);
+        for (String line : lines) {
+            if (line.startsWith("@@P:")) {
+                if (!path.isEmpty() && buf.length() > 0) {
+                    ScheduledTaskRowVO row = launchdRow(path, buf.toString(), loaded);
+                    if (row != null) {
+                        rows.add(row);
+                    }
+                }
+                path = line.substring(4).trim();
+                buf.setLength(0);
+                continue;
+            }
+            buf.append(line).append('\n');
+        }
+        return rows;
+    }
+
+    /** 单个 launchd plist（JSON）→ 计划任务行 */
+    private static ScheduledTaskRowVO launchdRow(String path, String json, Map<String, String> loaded) {
+        try {
+            JsonNode n = MAC_MAPPER.readTree(json);
+            if (n == null || !n.isObject()) {
+                return null;
+            }
+            String base = path.substring(path.lastIndexOf('/') + 1);
+            String label = macFirst(n, "Label");
+            if (label.isEmpty()) {
+                label = base.endsWith(".plist") ? base.substring(0, base.length() - 6) : base;
+            }
+            String action = "";
+            JsonNode args = n.get("ProgramArguments");
+            if (args != null && args.isArray()) {
+                List<String> parts = new ArrayList<>();
+                for (JsonNode a : args) {
+                    if (a != null && !a.isNull()) {
+                        parts.add(a.asText(""));
+                    }
+                }
+                action = String.join(" ", parts).trim();
+            }
+            if (action.isEmpty()) {
+                action = macFirst(n, "Program");
+            }
+            boolean disabled = n.has("Disabled") && n.get("Disabled").asBoolean(false);
+            boolean loadedNow = loaded != null && loaded.containsKey(label);
+            String pid = loaded == null ? null : loaded.get(label);
+            String state = loadedNow ? (pid != null && !pid.isEmpty() ? "运行中" : "已加载") : "未加载";
+            Boolean enabled = disabled ? Boolean.FALSE : (loadedNow ? Boolean.TRUE : null);
+            String user = macFirst(n, "UserName");
+            String schedule = launchdSchedule(n);
+            return new ScheduledTaskRowVO(label, path, "launchd 作业", schedule, action, user, state, enabled, "", "", "launchd plist（" + (path.contains("/LaunchDaemons/") ? "系统守护进程" : "用户代理") + "）");
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /** launchd 触发条件 → 可读文本：StartCalendarInterval（支持对象或数组）、StartInterval、RunAtLoad、KeepAlive */
+    private static String launchdSchedule(JsonNode n) {
+        List<String> parts = new ArrayList<>();
+        JsonNode cal = n.get("StartCalendarInterval");
+        if (cal != null && !cal.isNull()) {
+            if (cal.isArray()) {
+                for (JsonNode c : cal) {
+                    parts.add(calendarText(c));
+                }
+            } else if (cal.isObject()) {
+                parts.add(calendarText(cal));
+            }
+        }
+        JsonNode si = n.get("StartInterval");
+        if (si != null && si.isNumber()) {
+            long sec = si.asLong();
+            if (sec > 0 && sec % 3600 == 0) {
+                parts.add("每 " + (sec / 3600) + " 小时");
+            } else if (sec > 0 && sec % 60 == 0) {
+                parts.add("每 " + (sec / 60) + " 分钟");
+            } else {
+                parts.add("每 " + sec + " 秒");
+            }
+        }
+        JsonNode ral = n.get("RunAtLoad");
+        if (ral != null && ral.asBoolean(false)) {
+            parts.add("加载时运行");
+        }
+        JsonNode ka = n.get("KeepAlive");
+        if (ka != null && ka.asBoolean(false)) {
+            parts.add("常驻保活");
+        }
+        return String.join("，", parts);
+    }
+
+    /** StartCalendarInterval 对象 → 「每周一 03:00」/「每月 1 日 04:00」/「每日 02:30」/「每小时 :15」 */
+    private static String calendarText(JsonNode c) {
+        if (c == null || !c.isObject()) {
+            return "";
+        }
+        String[] wd = {"周日", "周一", "周二", "周三", "周四", "周五", "周六", "周日"};
+        StringBuilder sb = new StringBuilder();
+        if (c.has("Month")) {
+            sb.append(c.get("Month").asInt()).append(" 月 ");
+        }
+        if (c.has("Day")) {
+            sb.append(c.get("Day").asInt()).append(" 日 ");
+        }
+        if (c.has("Weekday")) {
+            int w = c.get("Weekday").asInt();
+            sb.append(wd[Math.max(0, Math.min(7, w))]).append(' ');
+        }
+        if (c.has("Hour")) {
+            int h = c.get("Hour").asInt();
+            int m = c.has("Minute") ? c.get("Minute").asInt() : 0;
+            sb.append(String.format(Locale.ROOT, "%02d:%02d", h, m));
+        } else if (c.has("Minute")) {
+            sb.append("每小时第 ").append(c.get("Minute").asInt()).append(" 分");
+        }
+        String s = sb.toString().trim();
+        return s.isEmpty() ? "" : ("日历 " + s);
+    }
 
     /**
      * 本系统在目标机上存放辅助脚本的目录

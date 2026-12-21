@@ -4,6 +4,7 @@ import com.chua.common.support.ai.agent.AgentApprovalGate;
 import com.chua.common.support.ai.agent.AgentRiskDecision;
 import com.chua.common.support.ai.agent.AgentRiskRequest;
 import com.chua.common.support.ai.agent.ToolRiskPolicy;
+import com.chua.starter.ai.capability.agent.BypassableRiskAdjudicator;
 import com.chua.starter.ai.support.util.AiUserContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,7 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
-public class RuntimeApprovalGate implements AgentApprovalGate {
+public class RuntimeApprovalGate implements AgentApprovalGate, BypassableRiskAdjudicator {
 
     /**
      * 裁决一次工具调用是否转人工审批。

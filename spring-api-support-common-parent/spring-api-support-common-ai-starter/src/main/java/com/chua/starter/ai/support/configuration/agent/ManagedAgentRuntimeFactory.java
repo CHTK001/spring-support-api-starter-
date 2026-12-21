@@ -1,6 +1,7 @@
 package com.chua.starter.ai.support.configuration.agent;
 
 import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.capability.agent.AgentExecutionConfigurer;
 
 import com.chua.common.support.ai.agent.Agent;
 import com.chua.common.support.ai.agent.AgentApprovalGate;
@@ -8,7 +9,7 @@ import com.chua.common.support.ai.agent.AgentBudget;
 import com.chua.common.support.ai.agent.AgentDefinition;
 import com.chua.common.support.ai.agent.AgentMode;
 import com.chua.common.support.ai.chat.ChatClient;
-import com.chua.starter.ai.support.chat.AgentChatClient;
+import com.chua.starter.ai.capability.chat.AgentChatClient;
 import com.chua.starter.ai.support.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.chat.ModelClientResolver;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;

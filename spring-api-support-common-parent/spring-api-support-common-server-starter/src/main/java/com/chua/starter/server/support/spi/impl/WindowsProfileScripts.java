@@ -608,8 +608,14 @@ final class WindowsProfileScripts {
         DRIVER = "Get-WindowsDriver -Online | Select-Object Driver, "
                   + "OriginalFileName, ProviderName, Version, ClassName, BootCritical, "
                   + "@{n='Date';e={[string]$_.Date}} | ConvertTo-Json -Depth 3";
-        DEVICE = "Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID } | Select-Object Name, "
-                  + "Manufacturer, Service, PNPClass, PNPDeviceID, Status, "
+        // 设备树：Win32_PnPEntity 给出名称/厂商/服务/类/状态，父设备取 DEVPKEY_Device_Parent。
+        // 逐台 Get-PnpDeviceProperty 要 0.6s/台（160 台 50s+），改为把全部实例标识一次传给 -InstanceId 批量取（约 2s）
+        DEVICE = "$ProgressPreference='SilentlyContinue'; "
+                  + "$d=@(Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID }); "
+                  + "$ids=[string[]]@($d | ForEach-Object { [string]$_.PNPDeviceID }); "
+                  + "$pm=@{}; if($ids.Count -gt 0){ foreach($x in @(Get-PnpDeviceProperty -InstanceId $ids -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue)){ if($x -and $x.Data){ $pm[[string]$x.InstanceId]=[string]$x.Data } } }; "
+                  + "$d | Select-Object Name, Manufacturer, Service, PNPClass, PNPDeviceID, Status, "
+                  + "@{n='Parent';e={ $v=''; if($pm.ContainsKey([string]$_.PNPDeviceID)){ $v=[string]$pm[[string]$_.PNPDeviceID] }; $v }}, "
                   + "@{n='Installed';e={ if ($_.InstallDate) { try { "
                   + "[Management.ManagementDateTimeConverter]::ToDateTime($_.InstallDate).ToString('yyyy-MM-dd HH:mm') "
                   + "} catch { [string]$_.InstallDate } } else { '' } }} | ConvertTo-Json -Depth 3";
@@ -618,6 +624,49 @@ final class WindowsProfileScripts {
         LOGICAL_DISKS = "Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 2 -or $_.DriveType -eq 3 "
                   + "-or $_.DriveType -eq 4 } | Select-Object DeviceID, VolumeName, FileSystem, Size, FreeSpace, DriveType "
                   + "| ConvertTo-Json -Depth 3";
+    }
+
+    /**
+     * 系统事件（事件查看器通道 System / Application / Security 各取最近 80 条）：{@code Get-WinEvent}。
+     *
+     * <p>消息里的控制字符必须洗掉：PowerShell 5.1 的 {@code ConvertTo-Json} 会把部分控制字符原样写进字符串，
+     * 严格 JSON 解析直接失败（实测 System 第 30 条左右 Message 处报 unexpected character）；
+     * 同时截断到 1000 字符控制体积。Security 通道普通用户无权读取时静默跳过该通道（无系统事件）。
+     * 本机实测三通道合计 240 条约 18s（Security 单通道 13s+）。脚本内不得出现双引号。</p>
+     *
+     * @return PowerShell 脚本，输出 JSON 数组
+     */
+    static String systemEvents() {
+        return "$ProgressPreference='SilentlyContinue'; $out=New-Object System.Collections.ArrayList; "
+                  + "foreach($log in @('System','Application','Security')){ "
+                  + "try{ foreach($e in @(Get-WinEvent -LogName $log -MaxEvents 80 -ErrorAction Stop)){ "
+                  + "$msg=[string]$e.Message; if($msg.Length -gt 1000){ $msg=$msg.Substring(0,1000) }; "
+                  + "$msg=$msg -replace '[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]', ' '; "
+                  + "[void]$out.Add([pscustomobject]@{ Time=([datetime]$e.TimeCreated).ToString('yyyy-MM-dd HH:mm:ss'); "
+                  + "Level=[string]$e.LevelDisplayName; LevelNum=[int]$e.Level; Source=[string]$e.ProviderName; "
+                  + "Channel=[string]$e.LogName; Id=[string]$e.Id; Message=$msg }) } }catch{} }; "
+                  + "ConvertTo-Json -InputObject @($out) -Depth 3";
+    }
+
+    /**
+     * 计划任务（任务计划程序全部任务）：{@code Get-ScheduledTask} 一次取回，触发器与动作压成可读文本。
+     *
+     * <p>不逐台调 {@code Get-ScheduledTaskInfo}：258 个任务要多花 ~20s，且个别任务会让它的管道输出把
+     * JSON 流冲坏（实测第 45 条 Description 处解析失败）；下次 / 上次运行时间留空由界面显示「—」。
+     * 本机实测全量 258 条约 11s。脚本内不得出现双引号（会被塞进 {@code powershell -Command "..."}）。</p>
+     *
+     * @return PowerShell 脚本，输出 JSON 数组
+     */
+    static String scheduledTasks() {
+        return "$ProgressPreference='SilentlyContinue'; $out=New-Object System.Collections.ArrayList; "
+                  + "foreach($t in @(Get-ScheduledTask -ErrorAction SilentlyContinue)){ "
+                  + "$tr=@(); foreach($x in @($t.Triggers)){ if($x){ $c=[string]$x.CimClass.CimClassName; $c=$c -replace '^MSFT_Task',''; $c=$c -replace 'Trigger$',''; "
+                  + "if($x.StartBoundary){$c=$c+'@'+[string]$x.StartBoundary}; if($x.DaysInterval){$c=$c+'/'+[string]$x.DaysInterval+'d'}; "
+                  + "if($x.Repetition -and $x.Repetition.Interval){$c=$c+'/'+[string]$x.Repetition.Interval}; $tr+=$c } }; "
+                  + "$ac=@(); foreach($a in @($t.Actions)){ if($a){ $ex=[string]$a.Execute; $ar=[string]$a.Arguments; if($ex){ if($ar){ $ac+=($ex+' '+$ar) } else { $ac+=$ex } } } }; "
+                  + "[void]$out.Add([pscustomobject]@{ Name=[string]$t.TaskName; Path=[string]$t.TaskPath; State=[string]$t.State; Author=[string]$t.Author; "
+                  + "Description=[string]$t.Description; UserId=[string]$t.Principal.UserId; Trigger=($tr -join ', '); Action=($ac -join ' ; ') }) }; "
+                  + "ConvertTo-Json -InputObject @($out) -Depth 3";
     }
 
       /**

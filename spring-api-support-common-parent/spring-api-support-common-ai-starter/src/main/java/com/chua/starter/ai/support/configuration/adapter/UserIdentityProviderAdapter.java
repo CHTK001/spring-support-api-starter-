@@ -24,4 +24,9 @@ public class UserIdentityProviderAdapter implements UserIdentityProvider {
     public String requireUserId() {
         return AiUserContext.requireUserId();
     }
+
+    @Override
+    public boolean isAdmin() {
+        return AiUserContext.isAdmin();
+    }
 }

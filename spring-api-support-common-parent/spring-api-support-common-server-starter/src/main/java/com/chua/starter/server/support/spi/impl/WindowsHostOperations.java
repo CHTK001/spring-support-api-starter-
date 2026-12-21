@@ -14,6 +14,8 @@ import com.chua.starter.server.support.model.HostInfoVO;
 import com.chua.starter.server.support.model.MountRowVO;
 import com.chua.starter.server.support.model.NetworkConfigVO;
 import com.chua.starter.server.support.model.ProcessThreadRowVO;
+import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemConfigItemVO;
 import com.chua.starter.server.support.spi.HostOperations;
@@ -254,6 +256,16 @@ public class WindowsHostOperations extends HostOperations {
     @Override
     public List<DeviceRowVO> devices() {
         return WindowsProfileRows.devices(powershell(WindowsProfileScripts.DEVICE));
+    }
+
+    @Override
+    public List<ScheduledTaskRowVO> scheduledTasks() {
+        return WindowsProfileRows.scheduledTasks(powershell(WindowsProfileScripts.scheduledTasks()));
+    }
+
+    @Override
+    public List<SystemEventRowVO> systemEvents() {
+        return WindowsProfileRows.systemEvents(powershell(WindowsProfileScripts.systemEvents()));
     }
 
     @Override

@@ -21,6 +21,8 @@
 | 控制器 SoftwareProviderLogoController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareProviderLogoController.java；端点 /{id}/logo、/ms/software/providers |
 | 控制器 SoftwareSettingController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareSettingController.java；端点 /ms/software/settings |
 | 控制器 SoftwareVersionController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareVersionController.java；端点 /{id}、/{id}/file、/batch-delete 等 7 项 |
+| 控制器 SoftwareLibraryController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/controller/SoftwareLibraryController.java；端点 /ms/software/libraries（配置视图）、/local（本机扫描）、/online（在线库列表）、/{providerId}/versions（提供商版本清单）、/download（下载到库目录）等 5 项 |
+| 服务 SoftwareLibraryService / OsLibraryPaths | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter/src/main/java/com/chua/starter/software/service/SoftwareLibraryService.java；库目录配置（设置键 software.library.dir，默认按 OsLibraryPaths 推导当前 OS lib）+ 本机 .dll/.so/.dylib 扫描 + 在线库列表 + 下载委托 |
 
 ## 3. SPI 支持矩阵
 
@@ -47,7 +49,7 @@
 
 ## 5. 任务：进行中
 
-- （无）
+- 动态库管理（前后端，2026-12-21 开始）：软件资源模块新增「动态库管理」菜单页（/software/libraries）与后端 /ms/software/libraries/** 端点——库目录配置（设置键 software.library.dir，默认按 OsLibraryPaths 推导当前操作系统的 lib：Windows SystemRoot\System32/SysWOW64/java.home\bin，Linux /usr/lib、macOS /usr/lib）+ 本机动态库扫描（.dll/.so/.dylib，关键字过滤）+ 在线库列表（category=library 的已启用提供商）+ 提供商版本清单 + 下载到库目录（复用 SoftwareDownloadService 下载链路，JobPlan 类型 library-download，可重放 params）。当前阻塞/下一步：保持进行中直至 194 部署 + 浏览器真链路验收完成（编译 EXIT=0、定向 vue-tsc EXIT=0、BOM=False/FFFD=0 已过）。
 
 ## 6. 任务：未完成
 

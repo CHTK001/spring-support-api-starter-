@@ -6,6 +6,8 @@ import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.enums.ShellDialect;
 import com.chua.starter.server.support.model.DeletedFilesVO;
 import com.chua.starter.server.support.model.DeviceRowVO;
+import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
@@ -366,6 +368,20 @@ public abstract class HostOperations {
      * @return 设备列表
      */
     public abstract List<DeviceRowVO> devices();
+
+    /**
+     * 主机计划任务清单（Windows 任务计划程序 / Linux systemd timers + cron / macOS launchd）。
+     *
+     * @return 计划任务列表
+     */
+    public abstract List<ScheduledTaskRowVO> scheduledTasks();
+
+    /**
+     * 主机系统事件 / 日志（只读）：Windows 事件通道 / Linux journald（回退 syslog、dmesg）/ macOS 统一日志。
+     *
+     * @return 事件行列表（近期条目）
+     */
+    public abstract List<SystemEventRowVO> systemEvents();
 
     /**
      * 进程的线程列表。

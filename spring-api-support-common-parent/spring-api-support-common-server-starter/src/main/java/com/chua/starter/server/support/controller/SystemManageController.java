@@ -4,6 +4,8 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DiskRowVO;
 import com.chua.starter.server.support.model.DeviceRowVO;
+import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarInputVO;
 import com.chua.starter.server.support.model.EnvVarVO;
@@ -287,6 +289,20 @@ public class SystemManageController {
     @GetMapping("/devices")
     public Mono<ReturnResult<List<DeviceRowVO>>> listDevices(@RequestParam(required = false) Long hostId) {
         return runtimeService.listDevices(hostId);
+    }
+
+    /** 获取主机计划任务列表（Windows 任务计划 / Linux systemd timers + cron / macOS launchd）。 */
+    @Operation(summary = "获取主机计划任务")
+    @GetMapping("/scheduled-tasks")
+    public Mono<ReturnResult<List<ScheduledTaskRowVO>>> listScheduledTasks(@RequestParam(required = false) Long hostId) {
+        return runtimeService.listScheduledTasks(hostId);
+    }
+
+    /** 获取主机系统事件 / 日志（只读：Windows 事件通道 / Linux journald 或 syslog / macOS 统一日志）。 */
+    @Operation(summary = "获取主机系统事件")
+    @GetMapping("/system-events")
+    public Mono<ReturnResult<List<SystemEventRowVO>>> listSystemEvents(@RequestParam(required = false) Long hostId) {
+        return runtimeService.listSystemEvents(hostId);
     }
 
     /** 列出目录文件。 */

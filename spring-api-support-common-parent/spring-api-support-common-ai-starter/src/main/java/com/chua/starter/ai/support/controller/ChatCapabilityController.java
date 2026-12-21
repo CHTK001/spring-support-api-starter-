@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.ai.support.chat.AiChatGateway;
+import com.chua.starter.ai.capability.chat.AiChatGateway;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

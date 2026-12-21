@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='utf-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.chua</groupId>
+    <artifactId>spring-api-support-common-parent</artifactId>
+    <version>4.0.0.51</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+  <artifactId>spring-api-support-common-album-starter</artifactId>
+  <description>通用相册模块：用户图片相册（按日期分组、标签与 AI 标注），独立业务，复用 filesystem 存储</description>
+  <dependencies>
+    <!-- 鉴权与权限契约：@Permission、AuthService、CurrentUser、PermissionRules -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-common-starter</artifactId>
+    </dependency>
+    <!-- MyBatis-Plus 持久层：相册 / 照片元数据两张表 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-mybatis-starter</artifactId>
+    </dependency>
+    <!-- ChatClient 契约（utils 底层）：AI 标注只消费接口 + ObjectProvider<ChatClientCatalog>，编译期不依赖 ai-starter -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-common-starter</artifactId>
+    </dependency>
+    <!-- OpenAPI 注解：控制器与 DTO 的 @Tag / @Operation / @Schema（provided，knife4j 由部署壳提供） -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- Web MVC 契约：控制器 / ResponseStatusException，容器由部署壳提供 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-webmvc</artifactId>
+    </dependency>
+  </dependencies>
+  <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+    </resources>
+  </build>
+</project>

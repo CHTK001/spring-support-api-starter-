@@ -24,10 +24,11 @@ import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfiles;
 import com.chua.starter.ai.capability.agent.RoleAgentSettings;
 import com.chua.starter.ai.support.configuration.agent.RoleAgentConfigurationValidator;
 import com.chua.starter.ai.capability.agent.AgentExecutionSettings;
-import com.chua.starter.ai.support.configuration.agent.AgentExecutionConfigurer;
+import com.chua.starter.ai.capability.agent.AgentExecutionConfigurer;
+import com.chua.starter.ai.capability.agent.AgentToolAccessPolicy;
 import com.chua.starter.ai.capability.agent.QueryComplexityRouter;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
-import com.chua.starter.ai.support.chat.AgentChatClient;
+import com.chua.starter.ai.capability.chat.AgentChatClient;
 import com.chua.starter.ai.support.controller.AiSessionController;
 import com.chua.starter.ai.support.npm.NpmMiddlewareChatClient;
 import com.chua.starter.ai.support.npm.NpmPluginHostService;
@@ -76,7 +77,7 @@ import com.chua.starter.ai.support.workspace.WorkspacePathResolver;
 import com.chua.starter.ai.support.util.ProviderCredentials;
 import com.chua.common.support.ai.chat.route.RouteTarget;
 import com.chua.starter.ai.support.chat.ModelClientResolver;
-import com.chua.starter.ai.support.chat.ProviderThrottle;
+import com.chua.starter.ai.capability.chat.ProviderThrottle;
 import com.chua.starter.ai.support.stream.ChatStreamRegistry;
 import com.chua.starter.ai.support.util.ProviderRouteTargets;
 import lombok.RequiredArgsConstructor;
@@ -151,6 +152,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
     /** 保存与执行使用同一套角色图归属、循环与可用性校验。 */
     private final RoleAgentConfigurationValidator roleAgentConfigurations;
     private final AgentExecutionConfigurer executionConfigurer; // 所有 Agent 共用决策与执行配置
+    private final AgentToolAccessPolicy agentToolAccessPolicy; // 工具访问策略（普通账号工具开关与登录/管理员校验）
     private final SysAiAgentService managedAgentService; // 只读取托管配置，不借用可变运行时
     private final AiSessionTodoService sessionTodoService; // 会话待办镜像（opencode todowrite → sys_ai_session_todo）
     private final SessionGoalService sessionGoalService; // 会话目标（settings.goal.tokenBudget = 会话令牌预算）
@@ -2125,8 +2127,7 @@ public class AiChatFacadeServiceImpl implements AiChatFacadeService {
      * @return true 表示普通账号可用工具
      */
     private boolean isUserToolAccessAllowed() {
-        return com.chua.starter.ai.support.configuration.agent.AgentToolAccessPolicy
-                .userToolsEnabled(globalSettingService);
+        return agentToolAccessPolicy.userToolsEnabled();
     }
 
     /**

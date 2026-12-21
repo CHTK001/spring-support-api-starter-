@@ -24,4 +24,15 @@ public class UserContextRunnerAdapter implements UserContextRunner {
         }
         AiUserContext.runWith(new UserResume().setUserId(userId), task);
     }
+
+    @Override
+    public Object capture() {
+        return AiUserContext.currentUser();
+    }
+
+    @Override
+    public Runnable wrap(Object context, Runnable task) {
+        UserResume user = context instanceof UserResume resume ? resume : null;
+        return () -> AiUserContext.runWith(user, task);
+    }
 }

@@ -1374,7 +1374,7 @@ public class ChatStreamOrchestrator {
         try {
         CompletableFuture.runAsync(MdcWrap.wrap(AiUserContext.capturing(() -> {
             java.util.concurrent.atomic.AtomicBoolean terminal = new java.util.concurrent.atomic.AtomicBoolean();
-            java.util.concurrent.atomic.AtomicReference<com.chua.starter.ai.support.chat.AgentChatClient> clientRef =
+            java.util.concurrent.atomic.AtomicReference<com.chua.starter.ai.capability.chat.AgentChatClient> clientRef =
                     new java.util.concurrent.atomic.AtomicReference<>();
             java.util.concurrent.atomic.AtomicReference<Runnable> cancellationRef = new java.util.concurrent.atomic.AtomicReference<>();
             Runnable cleanup = () -> {
@@ -1392,7 +1392,7 @@ public class ChatStreamOrchestrator {
             try {
                 com.chua.common.support.ai.chat.ChatClient configured =
                         aiChatFacadeService.prepareConfigured(request);
-                if (!(configured instanceof com.chua.starter.ai.support.chat.AgentChatClient agentClient)) {
+                if (!(configured instanceof com.chua.starter.ai.capability.chat.AgentChatClient agentClient)) {
                     throw new IllegalStateException("当前会话不是 Agent 运行时，无法恢复人工确认");
                 }
                 clientRef.set(agentClient);

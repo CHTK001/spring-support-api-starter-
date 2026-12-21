@@ -12,7 +12,7 @@ import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.release.support.service.ArthasService;
 import com.chua.starter.server.support.service.ExecService;
 import com.chua.starter.release.support.spi.ProjectTypeProviderRegistry;
-import com.chua.starter.release.support.util.HostPlatforms;
+import com.chua.starter.server.support.util.HostPlatforms;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

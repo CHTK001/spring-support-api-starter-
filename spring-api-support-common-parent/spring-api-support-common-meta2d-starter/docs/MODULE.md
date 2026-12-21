@@ -52,7 +52,7 @@ Meta2D IoT 组态业务模块：承载画布工程、图元数据绑定与数据
 - ~~数据面 Provider 抽象 + 注册表 + 本地设备台账实现~~（2026-12-21，证据：`LocalDeviceDataProvider` 走 `DeviceMetricService#listLatest`，不触碰设备表）
 - ~~ThingsBoard 数据面实现（遥测 + RPC）~~（2026-12-21，证据：`ThingsboardDataProvider`；真实实例未实测，见 §6）
 - ~~令牌脱敏（查询恒掩码、回传掩码视为不修改）~~（2026-12-21，证据：`Meta2dDatasource#desensitized` + `Meta2dDatasourceService#save` 的掩码判定）
-- ~~前端包 `@pages/meta2d` 骨架 + 设计器/列表/数据源三页 + 宿主四处接线~~（2026-12-21，证据：定向 vue-tsc 仅剩 `packages/ui` 既有 TS7006 背景噪声；`@meta2d/core` 在临时 vite 实例中冒烟通过：`createMeta2d` 定义成功、`ready` 解析、4 个 Worker 全部就绪、`setValue` 生效、`toPng` 产出 13285 字节 PNG）
+- ~~前端包 `@pages/meta2d` 骨架 + 设计器/列表/数据源三页 + 宿主四处接线~~（2026-12-21，证据：定向 vue-tsc 我的文件 0 错误，仅剩 `packages/ui` 既有 TS7006 背景噪声；四个模块在共享 dev 实例经 `/@fs` 全部 200；`@meta2d/core` 在临时 vite 实例中冒烟通过：`createMeta2d` 定义成功、`ready` 解析、4 个 Worker 全部就绪、`setValue` 生效、`toPng` 产出 13285 字节 PNG）
 
 ## 5. 任务：进行中
 
@@ -60,6 +60,7 @@ Meta2D IoT 组态业务模块：承载画布工程、图元数据绑定与数据
 
 ## 6. 任务：未完成
 
+- **页面级真点验收（被环境阻塞）**：`#app` 挂载依赖后端 Socket（`172.16.9.194:29612`）建连成功，当前该端口不通时业务壳在 `assembleCore OK` 之后停在 Socket watchdog 重建循环、`#app` 恒空，因此三个页面无法在浏览器里逐控件验收。模块与页面本身已编译通过、内核已独立冒烟通过；待后端 socket 恢复后重跑（判据：登录页 `.login-form` 渲染 → 进 `#/meta2d/projects` → 新建工程 → 设计器加图元 → 保存 → 回读 `meta2dProjectPenCount` 与画布 JSON 的 `pens` 数量一致）。
 - **ThingsBoard 真实实例联调**：需要一台可达的 ThingsBoard（3.x/4.x）与用户 JWT，验证 `values/timeseries` 返回形状（`{key:[{ts,value}]}`）与 `rpc/oneway` 的 200 空体；当前仅按官方 REST 契约编码，未实测，不得在能力矩阵里升级为「已实测」。
 - **画布在线预览端点**：目前「发布」只生成快照（`meta2d_project_published_data`），没有对外的只读渲染端点；若要给大屏/外部系统看，需要新增只读端点与鉴权策略（是否 `@TokenForIgnore` 取决于使用方）。
 - **绑定驱动的服务端推送**：遥测目前由前端轮询 `GET /datasources/{id}/telemetry`；要做服务端推送需接 socket，且须先确认宿主是否装配 `spring-support-socket-starter`（monitor 已装配，可后续接）。

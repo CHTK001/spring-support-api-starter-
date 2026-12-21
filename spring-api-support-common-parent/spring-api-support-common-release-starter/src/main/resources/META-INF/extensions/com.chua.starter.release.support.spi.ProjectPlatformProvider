@@ -1,0 +1,3 @@
+com.chua.starter.release.support.provider.project.PosixProjectPlatformProvider
+com.chua.starter.release.support.provider.project.MacosProjectPlatformProvider
+com.chua.starter.release.support.provider.project.WindowsProjectPlatformProvider

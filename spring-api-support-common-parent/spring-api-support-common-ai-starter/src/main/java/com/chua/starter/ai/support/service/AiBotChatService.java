@@ -25,7 +25,7 @@ import com.chua.starter.ai.support.mapper.SysAiRoleMapper;
 import com.chua.starter.ai.support.model.BotConversation;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
-import com.chua.starter.ai.support.chat.AgentChatClient;
+import com.chua.starter.ai.capability.chat.AgentChatClient;
 import com.chua.starter.ai.support.interceptor.UsageRecorderInterceptor;
 import com.chua.starter.ai.support.manage.api.AgentMcpRuntimeService;
 import com.chua.starter.ai.support.channel.service.AccountChannelModelService;

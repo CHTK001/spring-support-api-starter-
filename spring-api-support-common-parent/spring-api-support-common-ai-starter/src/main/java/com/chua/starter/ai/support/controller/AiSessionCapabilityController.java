@@ -8,14 +8,13 @@ import com.chua.oshi.support.Oshi;
 import com.chua.oshi.support.Sys;
 import com.chua.starter.ai.support.entity.SysAiSession;
 import com.chua.starter.ai.support.entity.SysAiSessionSubAgent;
-import com.chua.starter.ai.support.configuration.agent.AgentToolAccessPolicy;
+import com.chua.starter.ai.capability.agent.AgentToolAccessPolicy;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.mapper.SysAiSessionMapper;
 import com.chua.starter.ai.support.service.AgentRunService;
 import com.chua.starter.ai.support.service.AiSessionSubAgentService;
 import com.chua.starter.ai.support.service.SysAiAgentService;
-import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.ai.support.workspace.SessionWorkspaceResolver;
 import lombok.RequiredArgsConstructor;
@@ -85,8 +84,8 @@ public class AiSessionCapabilityController {
      */
     private final AgentRunService agentRunService;
 
-    /** 普通账号工具权限的唯一设置来源。 */
-    private final SysAiGlobalSettingService globalSettingService;
+    /** 普通账号工具权限策略（能力侧 Bean，读全局设置并校验登录/管理员）。 */
+    private final AgentToolAccessPolicy agentToolAccessPolicy;
 
     /** 与聊天运行时相同的会话工作目录解析器。 */
     private final SessionWorkspaceResolver sessionWorkspaceResolver;
@@ -233,7 +232,7 @@ public class AiSessionCapabilityController {
         if (input.isBlank()) {
             throw new ApiException(ApiErrorCode.INVALID_PARAM, "input 不能为空");
         }
-        AgentToolAccessPolicy.requireToolsAllowed(globalSettingService);
+        agentToolAccessPolicy.requireToolsAllowed();
         String workspace = sessionWorkspaceResolver.sessionRoot(id).toString();
         String userId = AiUserContext.requireUserId();
         SysAiSessionSubAgent binding = sessionSubAgentService.beginInvoke(id, agentId, input, userId);

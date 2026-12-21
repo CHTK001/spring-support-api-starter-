@@ -9,6 +9,8 @@ import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DiskRowVO;
 import com.chua.starter.server.support.model.DiskUsageNodeVO;
 import com.chua.starter.server.support.model.DeviceRowVO;
+import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.DeletedFilesVO;
 import com.chua.starter.server.support.model.EnvVarVO;
@@ -588,6 +590,26 @@ public interface SystemInfoProvider {
      */
     default List<DeviceRowVO> devices(MsServerHost host) {
         return HostOperations.of(this, host).devices();
+    }
+
+    /**
+     * 主机计划任务清单（主机资产「任务计划」页签）。
+     *
+     * @param host 主机
+     * @return 计划任务行列表（Windows：Get-ScheduledTask；Linux：systemd timers + cron；macOS：launchd）
+     */
+    default List<ScheduledTaskRowVO> scheduledTasks(MsServerHost host) {
+        return HostOperations.of(this, host).scheduledTasks();
+    }
+
+    /**
+     * 主机系统事件 / 日志（只读，主机资产「系统事件」页签）。
+     *
+     * @param host 主机
+     * @return 事件行列表（Windows 事件通道 / Linux journald 或 syslog / macOS 统一日志）
+     */
+    default List<SystemEventRowVO> systemEvents(MsServerHost host) {
+        return HostOperations.of(this, host).systemEvents();
     }
 
     /**

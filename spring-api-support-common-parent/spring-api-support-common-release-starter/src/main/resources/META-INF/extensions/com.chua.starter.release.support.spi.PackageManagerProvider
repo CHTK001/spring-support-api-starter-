@@ -1,0 +1,5 @@
+com.chua.starter.release.support.spi.AptPackageManagerProvider
+com.chua.starter.release.support.spi.YumPackageManagerProvider
+com.chua.starter.release.support.spi.DnfPackageManagerProvider
+com.chua.starter.release.support.spi.WingetPackageManagerProvider
+com.chua.starter.release.support.spi.ChocolateyPackageManagerProvider

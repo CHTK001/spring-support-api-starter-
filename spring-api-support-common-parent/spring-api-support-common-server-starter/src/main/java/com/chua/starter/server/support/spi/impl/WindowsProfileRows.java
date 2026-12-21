@@ -1,6 +1,8 @@
 package com.chua.starter.server.support.spi.impl;
 
 import com.chua.starter.server.support.model.DeviceRowVO;
+import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.FirewallRuleRowVO;
@@ -154,8 +156,89 @@ final class WindowsProfileRows {
                     enumerator,
                     text(node, "Installed"),
                     text(node, "Status"),
-                    instanceId);
+                    instanceId,
+                    text(node, "Parent"));
         });
+    }
+
+    /**
+     * {@code Get-ScheduledTask} → 计划任务视图。
+     *
+     * <p>State 为 {@code Disabled} 视为停用，其余（Ready / Running / Queued / Unknown）视为启用；
+     * 下次 / 上次运行时间当前通道不取，留空串由界面显示「—」。</p>
+     *
+     * @param json 命令输出
+     * @return 计划任务列表，解析失败为空列表
+     */
+    static List<ScheduledTaskRowVO> scheduledTasks(String json) {
+        return rows(json, node -> {
+            String state = text(node, "State");
+            Boolean enabled = state.isEmpty() ? null : !"Disabled".equalsIgnoreCase(state);
+            return new ScheduledTaskRowVO(
+                    text(node, "Name"),
+                    text(node, "Path"),
+                    "Windows 任务计划",
+                    text(node, "Trigger"),
+                    text(node, "Action"),
+                    text(node, "UserId"),
+                    state,
+                    enabled,
+                    "",
+                    "",
+                    text(node, "Description"));
+        });
+    }
+
+    /**
+     * Windows 事件通道（{@code Get-WinEvent}）→ 系统事件视图。
+     *
+     * <p>级别按 {@code Level} 数值归一（1 关键 / 2 错误 / 3 警告 / 4 信息 / 0 信息 / 5 详细），
+     * 数值缺失时按 {@code LevelDisplayName} 中英文关键字兜底。</p>
+     *
+     * @param json 命令输出
+     * @return 事件列表，解析失败为空列表
+     */
+    static List<SystemEventRowVO> systemEvents(String json) {
+        return rows(json, node -> new SystemEventRowVO(
+                text(node, "Time"),
+                eventLevel((int) number(node, "LevelNum"), text(node, "Level")),
+                text(node, "Source"),
+                text(node, "Channel"),
+                text(node, "Id"),
+                text(node, "Message")));
+    }
+
+    /** 事件级别归一：critical / error / warning / info / verbose */
+    static String eventLevel(int levelNum, String display) {
+        switch (levelNum) {
+            case 1:
+                return "critical";
+            case 2:
+                return "error";
+            case 3:
+                return "warning";
+            case 4:
+            case 0:
+                return "info";
+            case 5:
+                return "verbose";
+            default:
+                break;
+        }
+        String d = display == null ? "" : display.trim().toLowerCase(Locale.ROOT);
+        if (d.contains("critical") || d.contains("关键")) {
+            return "critical";
+        }
+        if (d.contains("error") || d.contains("错误")) {
+            return "error";
+        }
+        if (d.contains("warning") || d.contains("警告")) {
+            return "warning";
+        }
+        if (d.contains("verbose") || d.contains("详细")) {
+            return "verbose";
+        }
+        return "info";
     }
 
     /**

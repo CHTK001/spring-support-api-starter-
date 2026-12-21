@@ -157,9 +157,11 @@
 - ~~协议子类全量启动矩阵（30 个子类）~~（2026-12-17，证据：`matrix-protocols.mjs` 对 `protocols` 全 30 个别名逐个「建→启→探活→停→删」：29 个 `RUNNING`、25 个 TCP 端口可连（kcp/webrtc/jdk-udp/udp 非 TCP 不作判据）、`com` 按设计报「缺少串口设备 config.device」；停止/删除全部 200，清理后基线 0；结果 `matrix-protocols.json`）
 
 ## 5. 任务：进行中
+
+- 194 Monitor 后端启动修复与项目管理真实验收（2026-12-21）：重建并部署迁移后的 common-server/release 运行包，先排除旧串口类残留与后续装配冲突，再复用 8848 完成项目管理全控件验收并留截图。
 - **server 瘦身：删除重建已通过编译（第二轮收口完成）**：2026-12-18 的删除被他会话 `9ccc55d98 fix(server): 恢复被 sync 误删的 server/support/server 包`（08:21，58 个文件 / 13,228 行）按「缺类→误删」判定整批回滚；本轮按同一清单重建删除：服务节点网关（`server/` + `ServerManage/ServerOperLog` 全套 + `NodeLog*`）、邮箱（`Mailbox*`）、SIP、串口（`terminal/com|agent` + `Serial*` 全链）、MCP、nmap 端口扫描。同时收口：① `ServerDiscoveryController` 去掉 `ServerNodeRegistry` 依赖（实例来源只走 `DiscoveryService`）；② `ServerAutoConfiguration` 去掉 `SerialProperties`；③ `pom.xml` 去掉 `jSerialComm`/`mcp-starter`/`email-starter`/`datasearch-starter`/`socket-websocket-starter`/`socket-sse-starter`。**R2 收口**：`ServerConfigService` 新增 `getRawString/putRaw/listRawByPrefix` 三个契约与实现，`ReleaseServiceImpl` 的 6 处 `MsServerConfigMapper` 直连全部改走契约；`ReleaseServiceImpl`/`ArthasServiceImpl`/`ProjectTaskService`/`AgentArtifactServiceImpl` 的 `MsServerHostMapper.selectById` 全部改走 `ServerHostService.findById` 并删除字段与 import。**证据**：`mvn -o compile` server `EXIT=0`、`[ERROR]=0`；monitor `EXIT=0`、`[ERROR]=0`；acme 模块 `EXIT=0`、`[ERROR]=0`；剩 **417 个 Java 文件 / 83,547 行**；`rg 'ServerNodeRegistry|SipServiceManager|MailboxService|SerialPort|NmapScanner|SipTunnel|ComServer|ServerManageService' src/main/java` 命中 **0**；`rg 'AcmeProvider|AcmeCertificate|MonitorAcme' src/main/java` 命中 0。**防再冲突**：`D:\ch\project\AGENTS.md` 已登记「server 瘦身删除清单是用户明确需求，不是 sync 事故，遇到编译报错不得按缺类逻辑恢复」。
 
-**未做**：194 重建 server 与 acme 两个 jar 的真链路复验（ACME `/v1/cert/**` 与前端逐控件）；发布/项目 + Arthas 迁出 `common-release`（跨模块 mapper 直连已按 R2 改完，搬迁时只剩包名与 POM 两件事）。
+**未做**：194 重建 server/acme/release 三个 jar 的真链路复验（ACME `/v1/cert/**`、发布 `/ms/server/release/**` 与 Arthas）。前端发布页面已迁为 `@pages/release`。
 
 ## 6. 任务：未完成
 

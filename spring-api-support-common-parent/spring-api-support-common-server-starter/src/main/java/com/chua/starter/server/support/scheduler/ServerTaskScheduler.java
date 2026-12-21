@@ -51,11 +51,6 @@ public class ServerTaskScheduler {
     private static final int HOST_SCAN_INTERVAL_SECONDS = 5;
 
     /**
-     * Actuator 定时采集扫描粒度（秒）：各项目按自身开关/间隔决定是否采集
-     */
-    private static final int ACTUATOR_SCAN_INTERVAL_SECONDS = 5;
-
-    /**
      * 采集扫描粒度（秒）：采集间隔可小至 {@code MIN_INTERVAL=5s}，若与在离线检测共用 5s 扫描，
      * 因扫描相位与采集完成相位错开，配置 5s/10s 会被量化成约 10s/15s。采集单独用 1s 细粒度扫描，
      * 把触发延迟压到 ≤1s（5s 配置实际约 5-6s，10s 配置约 10-11s；剩余约 0.5-1s 为采集本身耗时）。
@@ -92,14 +87,6 @@ public class ServerTaskScheduler {
     private final ConnectionManager connectionManager;
 
     /**
-     * 时间轮实例
-    */
-    /**
-     * Actuator 定时采集调度器（项目级开关，全局时间轮统一驱动）
-     */
-    private final ActuatorMonitorScheduler actuatorMonitorScheduler;
-
-    /**
      * 统一时间轮（{@link HostPushWheelService} 提供的全进程唯一实例，与 SSE 推送共用）
      */
     private final HostPushWheelService wheel;
@@ -130,11 +117,6 @@ public class ServerTaskScheduler {
     private volatile TimerTask delayTask;
 
     /**
-     * Actuator 定时采集任务
-     */
-    private volatile TimerTask actuatorMonitorTask;
-
-    /**
      * 启动：注册全部周期任务到统一时间轮
      */
     @PostConstruct
@@ -142,7 +124,6 @@ public class ServerTaskScheduler {
         rescheduleOnline();
         rescheduleCollect();
         rescheduleDelay();
-        rescheduleActuatorMonitor();
         rescheduleSession();
         rescheduleConnection();
         log.info("[task-scheduler] 统一时间轮已注册周期任务: 在离线/采集/延迟检测/会话清理/连接健康检查"
@@ -157,7 +138,6 @@ public class ServerTaskScheduler {
         cancelTask(onlineTask);
         cancelTask(collectTask);
         cancelTask(delayTask);
-        cancelTask(actuatorMonitorTask);
         cancelTask(sessionTask);
         cancelTask(connectionTask);
     }
@@ -223,15 +203,6 @@ public class ServerTaskScheduler {
         cancelTask(delayTask);
         delayTask = wheel.scheduleAtFixedRate(onlineScheduler::delayTick,
                 HOST_SCAN_INTERVAL_SECONDS, HOST_SCAN_INTERVAL_SECONDS, TimeUnit.SECONDS);
-    }
-
-    /**
-     * 重排 Actuator 定时采集：全局时间轮固定扫描，各项目按自身开关/间隔决定是否采集
-     */
-    private void rescheduleActuatorMonitor() {
-        cancelTask(actuatorMonitorTask);
-        actuatorMonitorTask = wheel.scheduleAtFixedRate(actuatorMonitorScheduler::tick,
-                ACTUATOR_SCAN_INTERVAL_SECONDS, ACTUATOR_SCAN_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
     /**

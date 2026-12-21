@@ -42,10 +42,10 @@ import com.chua.starter.release.support.spi.ProjectTypeProviderRegistry;
 import com.chua.starter.release.support.spi.SystemServiceContext;
 import com.chua.starter.release.support.spi.SystemServiceProvider;
 import com.chua.starter.release.support.spi.SystemServiceProviderRegistry;
-import com.chua.starter.release.support.util.ActuatorHttpTrace;
-import com.chua.starter.release.support.util.ActuatorLoggers;
+import com.chua.starter.server.support.util.ActuatorHttpTrace;
+import com.chua.starter.server.support.util.ActuatorLoggers;
 import com.chua.starter.release.support.util.DockerProjectSettings;
-import com.chua.starter.release.support.util.HostPlatforms;
+import com.chua.starter.server.support.util.HostPlatforms;
 import com.chua.starter.release.support.util.ProjectScripts;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -1938,8 +1938,8 @@ public class ReleaseServiceImpl implements ReleaseService {
         // 本机主机（collectMode=LOCAL）没有 SSH/SFTP 通道：直接在本地拷到 uploads/，
         // 否则会去连本机 22 端口，Windows 本机根本没开 SSH，直接报「连接被拒绝」。
         boolean localHost = ctx.host != null
-                && com.chua.starter.release.support.enums.HostCollectType.LOCAL
-                == com.chua.starter.release.support.enums.HostCollectType.of(ctx.host.getServerHostCollectMode());
+                && com.chua.starter.server.support.enums.HostCollectType.LOCAL
+                == com.chua.starter.server.support.enums.HostCollectType.of(ctx.host.getServerHostCollectMode());
         if (localHost) {
             Path targetDir = Paths.get(uploadDir);
             Path target = targetDir.resolve(localFile.getFileName().toString());

@@ -1,6 +1,7 @@
 package com.chua.starter.ai.support.chat;
 
 import com.chua.common.support.ai.chat.DecisionsClient;
+import com.chua.starter.ai.capability.chat.DecisionClientResolver;
 import com.chua.starter.ai.support.channel.service.AccountChannelDecisionClientService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,7 +15,7 @@ import java.util.Map;
  */
 @Service
 @RequiredArgsConstructor
-public class DecisionClientRegistry {
+public class DecisionClientRegistry implements DecisionClientResolver {
     /** 渠道供给契约。 */
     private final AccountChannelDecisionClientService clients;
 

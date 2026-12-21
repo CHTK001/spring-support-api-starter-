@@ -12,7 +12,7 @@ import com.chua.common.support.ai.agent.run.AgentStepStatus;
 import com.chua.common.support.ai.agent.run.AgentStepType;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.starter.ai.support.service.AgentOrchestrationGraph;
-import com.chua.starter.ai.support.chat.AgentChatClient;
+import com.chua.starter.ai.capability.chat.AgentChatClient;
 import com.chua.starter.ai.support.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.manage.api.AgentMcpRuntimeService;
 import com.chua.deeplearning.support.agent.opencode.OpencodeServerAgent;
@@ -21,8 +21,8 @@ import com.chua.common.support.lang.json.Json;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
 import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
 import com.chua.starter.ai.support.configuration.agent.AgentRuntimeProfiles;
-import com.chua.starter.ai.support.configuration.agent.AgentExecutionConfigurer;
-import com.chua.starter.ai.support.configuration.agent.AgentToolAccessPolicy;
+import com.chua.starter.ai.capability.agent.AgentExecutionConfigurer;
+import com.chua.starter.ai.capability.agent.AgentToolAccessPolicy;
 import com.chua.starter.ai.support.configuration.agent.ManagedAgentRuntimeFactory;
 import com.chua.starter.ai.support.workspace.WorkspacePathResolver;
 import com.chua.starter.ai.support.manage.mapper.SysAiAgentMapper;
@@ -87,6 +87,8 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
     private final AgentExecutionConfigurer executionConfigurer;
     /** 独立子运行时使用与托管实例一致的配置。 */
     private final ManagedAgentRuntimeFactory runtimeFactory;
+    /** 工具访问策略（普通账号工具开关与登录/管理员校验）。 */
+    private final AgentToolAccessPolicy agentToolAccessPolicy;
     /** 托管目录不依赖启动线程的登录上下文。 */
     private final WorkspacePathResolver workspacePathResolver;
 
@@ -646,14 +648,14 @@ public class SysAiAgentServiceImpl implements SysAiAgentService {
 
     @Override
     public Map<String, Object> invokeSubAgent(String subAgentId, String input) {
-        AgentToolAccessPolicy.requireToolsAllowed(globalSettingService);
+        agentToolAccessPolicy.requireToolsAllowed();
         return invokeSubAgent(subAgentId, input, workspacePathResolver.agentWorkspace().toString(),
                 AiUserContext.isAdmin());
     }
 
     @Override
     public Map<String, Object> invokeSubAgent(String subAgentId, String input, String workspace, boolean shellAllowed) {
-        AgentToolAccessPolicy.requireToolsAllowed(globalSettingService);
+        agentToolAccessPolicy.requireToolsAllowed();
         if (workspace == null || workspace.isBlank()) {
             throw new IllegalArgumentException("调用子 Agent 前必须确定会话工作目录");
         }

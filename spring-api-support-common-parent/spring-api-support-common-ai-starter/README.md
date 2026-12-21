@@ -115,7 +115,7 @@ Claude Code CLI、Codex CLI、OpenCode、AgentScope、LangChain4j 都是可选�
 | `globalSettingInitializer` | `GlobalSettingInitializer` | `RagAutoConfiguration` 的 `@ConditionalOnWebApplication(SERVLET)` + `@ConditionalOnMissingBean` | 可覆盖 | 启动期预热设置分组定义 |
 | `PaperPipelineProperties` | 试卷管线参数（普通 `@Data` 类） | 宿主可自行 `@Bean` 提供；未提供时由 AI 模块给默认值 | 可覆盖 | 试卷识别 / 批改链路的超时、重试、策略参数 |
 
-> 自动装配入口：`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 共登记 8 个类（模块内无 `spring.factories`）——`AiConfiguration`、`AiGatewaySecurityAutoConfiguration`、`AiGenerateAutoConfiguration`、`AiProtocolServerConfiguration`、`UsageAutoConfiguration`、`AiCacheAutoConfiguration`、`AiActuatorAutoConfiguration`、`ProviderLimitAutoConfiguration`。
+> 自动装配入口：`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 共登记 9 个类（模块内无 `spring.factories`）——`AiConfiguration`、`AiGatewaySecurityAutoConfiguration`、`AiGenerateAutoConfiguration`、`UsageAutoConfiguration`、`AiCacheAutoConfiguration`、`ProviderLimitAutoConfiguration`、`AiActuatorAutoConfiguration`、`AccountChannelCacheConfiguration`、`AccountChannelAutoConfiguration`。原 `AiProtocolServerConfiguration` 已迁入 parent `spring-support-ai-starter` 并在该模块 imports 登记。
 
 > 另有组件扫描的支撑配置类：`RagAutoConfiguration`、`CacheResilienceConfiguration`（缓存读写异常降级 WARN）、`AiTransactionConfiguration`（共享 `TransactionTemplate`）、`AiWebMvcConverterConfiguration`、`AiAsyncConfiguration`、`AiCacheKeyGeneratorAliasConfiguration`。
 

@@ -5,6 +5,8 @@ import com.chua.starter.server.support.model.DeletedFileRowVO;
 import com.chua.starter.server.support.model.DeletedFilesVO;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DeviceRowVO;
+import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
 import com.chua.starter.server.support.model.FirewallRuleInputVO;
@@ -247,35 +249,593 @@ public class PosixHostOperations extends HostOperations {
         return parseLsmod(output("lsmod"));
     }
 
+    /** PCI 厂商 ID → 厂商名（lspci 的设备串里厂商名不总好拆，常见厂商用 ID 兜底；未知厂商留空不编造） */
+    private static final Map<String, String> PCI_VENDORS = Map.ofEntries(
+            Map.entry("8086", "Intel"), Map.entry("10de", "NVIDIA"), Map.entry("1002", "AMD"),
+            Map.entry("1022", "AMD"), Map.entry("1af4", "Red Hat"), Map.entry("1b36", "Red Hat"),
+            Map.entry("15ad", "VMware"), Map.entry("80ee", "Oracle VirtualBox"), Map.entry("1234", "QEMU"),
+            Map.entry("14e4", "Broadcom"), Map.entry("10ec", "Realtek"), Map.entry("168c", "Qualcomm"),
+            Map.entry("1a2c", "China Mobile"), Map.entry("144d", "Samsung"), Map.entry("1c5c", "SK hynix"),
+            Map.entry("1344", "Micron"), Map.entry("15b7", "SanDisk"), Map.entry("1cc1", "ADATA"),
+            Map.entry("1987", "Phison"), Map.entry("1d0f", "Amazon"), Map.entry("1ae0", "Google"),
+            Map.entry("1414", "Microsoft"), Map.entry("1014", "IBM"), Map.entry("19a2", "Emulex"),
+            Map.entry("1077", "QLogic"), Map.entry("1fc1", "QLogic"), Map.entry("1000", "Broadcom/LSI"));
+
+    /** USB bDeviceClass → 可读设备类（00 表示由接口定义；未知原样标注） */
+    private static final Map<String, String> USB_CLASS = Map.ofEntries(
+            Map.entry("02", "CDC Communications"), Map.entry("03", "HID"), Map.entry("05", "Physical"),
+            Map.entry("06", "Imaging"), Map.entry("07", "Printer"), Map.entry("08", "Mass Storage"),
+            Map.entry("09", "Hub"), Map.entry("0a", "CDC Data"), Map.entry("0b", "Smart Card"),
+            Map.entry("0d", "Content Security"), Map.entry("0e", "Video"), Map.entry("0f", "Personal Healthcare"),
+            Map.entry("dc", "Diagnostic"), Map.entry("e0", "Wireless Controller"), Map.entry("ef", "Miscellaneous"),
+            Map.entry("fe", "Application Specific"), Map.entry("ff", "Vendor Specific"));
+
     /**
-     * 设备清单（POSIX 通道）：{@code lspci -nn} 逐行解析；没有 lspci 时返回空列表。
-     * 字段口径对齐 Windows 侧：枚举器固定 PCI，服务/安装时间/状态留空，不编造。
+     * 设备清单（POSIX 通道，Linux）：PCI（{@code lspci -Dknn}，含内核驱动）＋ USB（{@code /sys/bus/usb/devices}），
+     * 用 sysfs 拓扑（{@code readlink -f} 的父目录）还原父子关系，前端按 parentId 组树。
+     *
+     * <p>没有 lspci / sysfs 时对应部分为空列表；字段拿不到留空串，不编造。</p>
      */
     @Override
     public List<DeviceRowVO> devices() {
         List<DeviceRowVO> list = new ArrayList<>();
-        String text = output("lspci -nn 2>/dev/null");
-        if (text == null || text.isBlank()) {
-            return list;
+        Map<String, String> pciParent = pciParents();
+        String text = output("LC_ALL=C lspci -Dknn 2>/dev/null");
+        if (text != null && !text.isBlank()) {
+            appendPciDevices(text, pciParent, list);
+        }
+        appendUsbDevices(list);
+        return list;
+    }
+
+    /** PCI 设备的父总线号：sysfs 真实路径里父目录名仍是 PCI 地址（如 {@code 0000:00:1c.0}）时即为父设备 */
+    private Map<String, String> pciParents() {
+        Map<String, String> map = new java.util.HashMap<>();
+        String text = output("for d in /sys/bus/pci/devices/*; do p=$(readlink -f $d 2>/dev/null); [ -n $p ] && echo \"P|${d##*/}|${p%/*}\"; done");
+        if (text == null) {
+            return map;
         }
         for (String line : text.split("\\r?\\n")) {
+            if (!line.startsWith("P|")) {
+                continue;
+            }
+            String[] parts = line.split("\\|");
+            if (parts.length < 3) {
+                continue;
+            }
+            String parentPath = parts[2];
+            int slash = parentPath.lastIndexOf('/');
+            String parent = slash >= 0 ? parentPath.substring(slash + 1) : parentPath;
+            if (parent.matches("[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\\.[0-7]")) {
+                map.put(parts[1], parent);
+            }
+        }
+        return map;
+    }
+
+    /**
+     * {@code lspci -Dknn} 文本 → 设备行：设备行给出总线号/类/名称，紧随的
+     * {@code Kernel driver in use: xxx} 续行回填服务名（驱动），{@code (rev xx)} 与 {@code [vvvv:dddd]} 从名称里剥掉。
+     */
+    static void appendPciDevices(String text, Map<String, String> parentMap, List<DeviceRowVO> list) {
+        List<String[]> rows = new ArrayList<>();
+        int index = -1;
+        for (String raw : text.split("\\r?\\n")) {
+            if (raw.isEmpty()) {
+                continue;
+            }
+            if (Character.isWhitespace(raw.charAt(0))) {
+                int k = raw.indexOf("Kernel driver in use:");
+                if (k >= 0 && index >= 0) {
+                    rows.get(index)[4] = raw.substring(k + "Kernel driver in use:".length()).trim();
+                }
+                continue;
+            }
+            int sp = raw.indexOf(' ');
+            if (sp <= 0) {
+                continue;
+            }
+            String busId = raw.substring(0, sp);
+            if (!busId.matches("[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\\.[0-7]")) {
+                continue;
+            }
+            String rest = raw.substring(sp + 1).trim();
+            int colon = rest.indexOf(": ");
+            String cls = colon > 0 ? rest.substring(0, colon) : rest;
+            int cb = cls.lastIndexOf(" [");
+            if (cb > 0) {
+                cls = cls.substring(0, cb).trim();
+            }
+            String name = colon > 0 ? rest.substring(colon + 2).trim() : "";
+            String vendorId = "";
+            int nb = name.lastIndexOf(" [");
+            if (nb > 0) {
+                int ne = name.indexOf(']', nb);
+                String bracket = ne > nb ? name.substring(nb + 2, ne).trim() : "";
+                int bc = bracket.indexOf(':');
+                if (bc == 4) {
+                    vendorId = bracket.substring(0, 4).toLowerCase(Locale.ROOT);
+                    name = name.substring(0, nb).trim();
+                }
+            }
+            name = name.replaceAll("\\s*\\(rev [0-9a-fA-F]+\\)\\s*$", "").trim();
+            String manufacturer = PCI_VENDORS.getOrDefault(vendorId, vendorFromName(name));
+            // [0]总线号 [1]设备类 [2]名称 [3]厂商ID [4]驱动服务 [5]厂商
+            rows.add(new String[]{busId, cls, name, vendorId, "", manufacturer});
+            index = rows.size() - 1;
+        }
+        for (String[] r : rows) {
+            list.add(new DeviceRowVO(r[2], r[5], r[4], r[1], "PCI", "", "", r[0], parentMap.getOrDefault(r[0], "")));
+        }
+    }
+
+    /** 从 lspci 设备名里识别常见厂商（厂商 ID 不在映射表时的兜底；认不出返回空串） */
+    private static String vendorFromName(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        if (n.contains("intel")) return "Intel";
+        if (n.contains("nvidia")) return "NVIDIA";
+        if (n.contains("advanced micro devices") || n.equals("amd") || n.startsWith("amd ")) return "AMD";
+        if (n.contains("broadcom")) return "Broadcom";
+        if (n.contains("realtek")) return "Realtek";
+        if (n.contains("qualcomm")) return "Qualcomm";
+        if (n.contains("vmware")) return "VMware";
+        if (n.contains("red hat")) return "Red Hat";
+        if (n.contains("huawei")) return "Huawei";
+        if (n.contains("mellanox")) return "Mellanox";
+        if (n.contains("samsung")) return "Samsung";
+        if (n.contains("marvell")) return "Marvell";
+        if (n.contains("toshiba")) return "Toshiba";
+        if (n.contains("lite-on")) return "Lite-On";
+        return "";
+    }
+
+    /**
+     * USB 设备：遍历 {@code /sys/bus/usb/devices/*} 逐台拼一行（{@code USB|id|vid|pid|厂商|产品|bDeviceClass|驱动|真实路径}），
+     * 根集线器（{@code usbN}）挂到其 PCI 控制器（真实路径父目录就是 PCI 地址），子设备按端口号推导父端口（{@code 1-1.2} → {@code 1-1}）。
+     */
+    private void appendUsbDevices(List<DeviceRowVO> list) {
+        String text = output("for d in /sys/bus/usb/devices/*; do [ -r $d/idVendor ] || continue; r=$(readlink -f $d); drv=$(readlink -f $d/driver 2>/dev/null); echo \"USB|${d##*/}|$(cat $d/idVendor 2>/dev/null)|$(cat $d/idProduct 2>/dev/null)|$(cat $d/manufacturer 2>/dev/null)|$(cat $d/product 2>/dev/null)|$(cat $d/bDeviceClass 2>/dev/null)|${drv##*/}|$r\"; done");
+        parseUsbDevices(text, list);
+    }
+
+    /** {@code /sys/bus/usb/devices} 采集文本 → USB 设备行（拆出来便于无 Linux 环境时用样本输出做单测） */
+    static void parseUsbDevices(String text, List<DeviceRowVO> list) {
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        List<String[]> rows = new ArrayList<>();
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (String line : text.split("\\r?\\n")) {
+            if (!line.startsWith("USB|")) {
+                continue;
+            }
+            String[] p = line.split("\\|", -1);
+            if (p.length < 9) {
+                continue;
+            }
+            rows.add(new String[]{p[1].trim(), p[2].trim(), p[3].trim(), p[4].trim(), p[5].trim(), p[6].trim(), p[7].trim(), p[8].trim()});
+            ids.add(p[1].trim());
+        }
+        for (String[] r : rows) {
+            String id = r[0];
+            String vid = r[1];
+            String pid = r[2];
+            String mfr = r[3];
+            String product = r[4];
+            String cls = r[5].toLowerCase(Locale.ROOT);
+            String drv = r[6];
+            String path = r[7];
+            boolean rootHub = id.startsWith("usb");
+            String deviceClass = USB_CLASS.getOrDefault(cls, cls.isEmpty() ? (rootHub ? "Hub" : "USB") : ("USB " + cls));
+            String name = !product.isEmpty() ? product : (rootHub ? "USB 根集线器 " + id : "USB 设备 " + vid + ":" + pid);
+            String parent = "";
+            if (id.contains(".")) {
+                parent = id.substring(0, id.lastIndexOf('.'));
+            } else if (id.contains("-")) {
+                parent = "usb" + id.substring(0, id.indexOf('-'));
+            } else {
+                int slash = path.lastIndexOf('/');
+                String pp = slash > 0 ? path.substring(0, slash) : "";
+                int s2 = pp.lastIndexOf('/');
+                String cand = s2 >= 0 ? pp.substring(s2 + 1) : "";
+                if (cand.matches("[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\\.[0-7]")) {
+                    parent = cand;
+                }
+            }
+            String parentId = "";
+            if (!parent.isEmpty()) {
+                if (parent.matches("[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\\.[0-7]")) {
+                    // 根集线器的父级是 PCI 控制器（PCI 设备的实例标识就是总线号，不加前缀）
+                    parentId = parent;
+                } else {
+                    // USB 端口号（usbN / 1-1 / 1-1.2）→ 对应 USB 设备行
+                    parentId = ids.contains(parent) ? "USB/" + parent : "";
+                }
+            }
+            list.add(new DeviceRowVO(name, mfr, drv, deviceClass, "USB", "", "", "USB/" + id, parentId));
+        }
+    }
+
+    /* ---------------- 任务计划（systemd timers + cron） ---------------- */
+
+    /**
+     * 主机计划任务（Linux）：systemd 定时器（{@code systemctl list-timers} + {@code systemctl show '*.timer'}）
+     * ＋ cron（{@code /etc/crontab}、{@code /etc/cron.d/*}、当前用户与 root 的 {@code crontab -l}、
+     * {@code /etc/cron.{hourly,daily,weekly,monthly}} 脚本）。
+     */
+    @Override
+    public List<ScheduledTaskRowVO> scheduledTasks() {
+        List<ScheduledTaskRowVO> rows = new ArrayList<>();
+        appendSystemdTimers(rows);
+        appendCronTasks(rows);
+        return rows;
+    }
+
+    /** systemd 定时器：list-timers 给单元与激活目标（行尾两列），systemctl show 一次取全部 timer 的描述/调度/启用态 */
+    private void appendSystemdTimers(List<ScheduledTaskRowVO> rows) {
+        String timers = output("systemctl list-timers --all --no-legend --no-pager 2>/dev/null");
+        if (timers == null || timers.isBlank()) {
+            return;
+        }
+        Map<String, String> activates = new java.util.LinkedHashMap<>();
+        for (String line : timers.split("\\r?\\n")) {
             String s = line.trim();
             if (s.isEmpty()) {
                 continue;
             }
-            int sp = s.indexOf(' ');
-            String bus = sp > 0 ? s.substring(0, sp) : "";
-            String rest = sp > 0 ? s.substring(sp + 1).trim() : s;
-            int colon = rest.indexOf(": ");
-            String cls = colon > 0 ? rest.substring(0, colon) : "";
-            int bracket = cls.lastIndexOf(" [");
-            if (bracket > 0) {
-                cls = cls.substring(0, bracket).trim();
+            String[] p = s.split("\\s+");
+            if (p.length < 2) {
+                continue;
             }
-            String name = colon > 0 ? rest.substring(colon + 2).trim() : rest;
-            list.add(new DeviceRowVO(name, "", "", cls, "PCI", "", "", bus));
+            String unit = p[p.length - 2];
+            if (unit.endsWith(".timer")) {
+                activates.putIfAbsent(unit, p[p.length - 1]);
+            }
         }
-        return list;
+        if (activates.isEmpty()) {
+            return;
+        }
+        String show = output("systemctl show -p Id,Description,ActiveState,UnitFileState,TimersCalendar,TimersMonotonic,FragmentPath -- '*.timer' 2>/dev/null");
+        if (show == null || show.isBlank()) {
+            return;
+        }
+        String id = "";
+        String desc = "";
+        String active = "";
+        String fileState = "";
+        String cal = "";
+        String mono = "";
+        String frag = "";
+        String[] lines = (show + "\n\n").split("\\r?\\n", -1);
+        for (String raw : lines) {
+            String line = raw.trim();
+            if (line.isEmpty()) {
+                if (!id.isEmpty()) {
+                    rows.add(timerRow(id, activates.getOrDefault(id, ""), desc, active, fileState, cal, mono, frag));
+                }
+                id = "";
+                desc = "";
+                active = "";
+                fileState = "";
+                cal = "";
+                mono = "";
+                frag = "";
+                continue;
+            }
+            int eq = line.indexOf('=');
+            if (eq <= 0) {
+                continue;
+            }
+            String k = line.substring(0, eq);
+            String v = line.substring(eq + 1).trim();
+            if ("Id".equals(k)) {
+                id = v;
+            } else if ("Description".equals(k)) {
+                desc = v;
+            } else if ("ActiveState".equals(k)) {
+                active = v;
+            } else if ("UnitFileState".equals(k)) {
+                fileState = v;
+            } else if ("TimersCalendar".equals(k)) {
+                cal = v;
+            } else if ("TimersMonotonic".equals(k)) {
+                mono = v;
+            } else if ("FragmentPath".equals(k)) {
+                frag = v;
+            }
+        }
+    }
+
+    /** 组装 systemd 定时器行：调度取 TimersCalendar / TimersMonotonic 里的 On* 表达式；UnitFileState=disabled/masked 视为停用 */
+    static ScheduledTaskRowVO timerRow(String unit, String activates, String desc, String active, String fileState, String cal, String mono, String frag) {
+        String schedule = timerScheduleText(cal, mono);
+        Boolean enabled = null;
+        if (!fileState.isEmpty()) {
+            String fs = fileState.toLowerCase(Locale.ROOT);
+            enabled = !("disabled".equals(fs) || "masked".equals(fs) || "masked-runtime".equals(fs));
+        }
+        String state = !active.isEmpty() ? active : fileState;
+        return new ScheduledTaskRowVO(unit, frag, "systemd 定时器", schedule, activates, "", state, enabled, "", "", desc);
+    }
+
+    /** {@code TimersCalendar={ OnCalendar=*-*-* 06:00:00 ; next_elapse=... }} → {@code OnCalendar=*-*-* 06:00:00}（多个用「，」连接） */
+    static String timerScheduleText(String cal, String mono) {
+        List<String> parts = new ArrayList<>();
+        for (String src : new String[]{cal, mono}) {
+            if (src == null || src.isBlank()) {
+                continue;
+            }
+            String body = src.trim();
+            if (body.startsWith("{")) {
+                body = body.substring(1);
+            }
+            if (body.endsWith("}")) {
+                body = body.substring(0, body.length() - 1);
+            }
+            for (String seg : body.split(";")) {
+                String t = seg.trim();
+                if (t.startsWith("On") && !parts.contains(t)) {
+                    parts.add(t);
+                }
+            }
+        }
+        return String.join("，", parts);
+    }
+
+    /** cron：一次 shell 调用带出系统 crontab 文件、周期脚本目录、当前用户与 root 的 crontab，再由 Java 解析 */
+    private void appendCronTasks(List<ScheduledTaskRowVO> rows) {
+        String text = output("for f in /etc/crontab /etc/cron.d/*; do [ -f $f ] && echo \"@@F:$f\" && cat $f 2>/dev/null; done; "
+                + "for d in hourly daily weekly monthly; do for f in /etc/cron.$d/*; do [ -f $f ] && echo \"@@S:$d|$f\"; done; done; "
+                + "echo \"@@U:$(id -un 2>/dev/null)\"; crontab -l 2>/dev/null; "
+                + "echo \"@@R:root\"; crontab -l -u root 2>/dev/null");
+        parseCronOutput(text, rows);
+    }
+
+    /**
+     * cron 采集文本 → 计划任务行（拆出来便于无 Linux 环境时用样本输出单测）。
+     *
+     * <p>段标记：{@code @@F:<文件>} 系统文件（含用户列）、{@code @@U:<用户>} 当前用户 crontab、{@code @@R:root} root crontab、
+     * {@code @@S:<周期>|<脚本>} /etc/cron.* 脚本。cron 行：5 个时间字段 +（系统文件多一列用户）+ 命令；{@code @reboot/@daily}
+     * 等宏只占一个字段；注释、空行、{@code KEY=VALUE} 环境行跳过。</p>
+     */
+    static void parseCronOutput(String text, List<ScheduledTaskRowVO> rows) {
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        String mode = ""; // F / U / R
+        String arg = "";
+        int lineNo = 0;
+        for (String raw : text.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.startsWith("@@F:")) {
+                mode = "F";
+                arg = line.substring(4).trim();
+                lineNo = 0;
+                continue;
+            }
+            if (line.startsWith("@@U:")) {
+                mode = "U";
+                arg = line.substring(4).trim();
+                lineNo = 0;
+                continue;
+            }
+            if (line.startsWith("@@R:")) {
+                mode = "R";
+                arg = "root";
+                lineNo = 0;
+                continue;
+            }
+            if (line.startsWith("@@S:")) {
+                String body = line.substring(4);
+                int bar = body.indexOf('|');
+                String period = bar > 0 ? body.substring(0, bar).trim() : "";
+                String script = bar > 0 ? body.substring(bar + 1).trim() : body.trim();
+                if (!script.isEmpty()) {
+                    String base = script.substring(script.lastIndexOf('/') + 1);
+                    rows.add(new ScheduledTaskRowVO(base, script, "cron." + period, "@" + period, script, "root", "", null, "", "", "/etc/cron." + period + " 周期脚本"));
+                }
+                mode = "";
+                continue;
+            }
+            lineNo++;
+            if (line.isEmpty() || line.startsWith("#")) {
+                continue;
+            }
+            if (line.matches("^[A-Za-z_][A-Za-z0-9_]*\\s*=.*")) {
+                continue; // 环境变量行（PATH=... / SHELL=... / MAILTO=...）
+            }
+            List<String> tok = new ArrayList<>();
+            List<Integer> ends = new ArrayList<>();
+            int idx = 0;
+            while (idx < line.length() && tok.size() < 6) {
+                while (idx < line.length() && Character.isWhitespace(line.charAt(idx))) {
+                    idx++;
+                }
+                if (idx >= line.length()) {
+                    break;
+                }
+                int st = idx;
+                while (idx < line.length() && !Character.isWhitespace(line.charAt(idx))) {
+                    idx++;
+                }
+                String t = line.substring(st, idx);
+                tok.add(t);
+                ends.add(idx);
+            }
+            if (tok.isEmpty()) {
+                continue;
+            }
+            boolean systemFile = "F".equals(mode);
+            int schedFields = tok.get(0).startsWith("@") ? 1 : 5;
+            if (tok.size() < schedFields) {
+                continue;
+            }
+            int consumed = schedFields + (systemFile ? 1 : 0);
+            if (tok.size() < consumed) {
+                continue;
+            }
+            String schedule = String.join(" ", tok.subList(0, schedFields));
+            String user = systemFile ? tok.get(schedFields) : arg;
+            String cmd = ends.get(consumed - 1) < line.length() ? line.substring(ends.get(consumed - 1)).trim() : "";
+            if (cmd.isEmpty()) {
+                continue;
+            }
+            String source;
+            if (systemFile) {
+                source = arg.startsWith("/etc/cron.d/") ? "cron.d" : "crontab 文件";
+            } else {
+                source = "crontab";
+            }
+            String name = systemFile
+                    ? arg.substring(arg.lastIndexOf('/') + 1) + " #" + lineNo
+                    : "crontab(" + user + ") #" + lineNo;
+            String path = systemFile ? arg : "crontab -l" + ("R".equals(mode) ? " -u root" : "");
+            rows.add(new ScheduledTaskRowVO(name, path, source, schedule, cmd, user, "", null, "", "", ""));
+        }
+    }
+
+    /* ---------------- 系统事件 / 日志（journald，回退 syslog / messages / dmesg） ---------------- */
+
+    /** journald JSON 行解析器（避免每行新建 ObjectMapper） */
+    private static final com.fasterxml.jackson.databind.ObjectMapper POSIX_EVENT_MAPPER = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    /** syslog 文本行：{@code Dec 21 10:00:00 host process[123]: message} */
+    private static final java.util.regex.Pattern SYSLOG_LINE = java.util.regex.Pattern.compile(
+            "^([A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2})\\s+(\\S+)\\s+([^:\\s\\[]+)(?:\\[\\d+\\])?:\\s*(.*)$");
+
+    /**
+     * 系统事件 / 日志（Linux，只读）：{@code journalctl -n 300 --no-pager -o json} 优先（结构化：时间 / PRIORITY / 标识 / 消息），
+     * 不可用时按 /var/log/syslog → /var/log/messages → dmesg 顺序回退纯文本（级别按关键字推断，时间保留原始月日）。
+     */
+    @Override
+    public List<SystemEventRowVO> systemEvents() {
+        List<SystemEventRowVO> rows = new ArrayList<>();
+        String text = output("journalctl -n 300 --no-pager -o json 2>/dev/null || tail -n 300 /var/log/syslog 2>/dev/null || tail -n 300 /var/log/messages 2>/dev/null || dmesg 2>/dev/null | tail -n 300");
+        parseLinuxEvents(text, rows);
+        return rows;
+    }
+
+    /** journald JSON / syslog / dmesg 文本 → 事件行（拆出来便于无 Linux 环境时用样本输出单测） */
+    static void parseLinuxEvents(String text, List<SystemEventRowVO> rows) {
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        for (String raw : text.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+            if (line.startsWith("{") && line.contains("__REALTIME_TIMESTAMP")) {
+                SystemEventRowVO row = journalEvent(line);
+                if (row != null) {
+                    rows.add(row);
+                }
+            } else {
+                rows.add(syslogEvent(line));
+            }
+        }
+    }
+
+    /** journald 单行 JSON → 事件行；PRIORITY 0-2 严重 / 3 错误 / 4 警告 / 5-6 信息 / 7 详细 */
+    private static SystemEventRowVO journalEvent(String line) {
+        try {
+            com.fasterxml.jackson.databind.JsonNode n = POSIX_EVENT_MAPPER.readTree(line);
+            String time = "";
+            String ts = n.path("__REALTIME_TIMESTAMP").asText("");
+            if (!ts.isEmpty()) {
+                try {
+                    long micros = Long.parseLong(ts);
+                    time = java.time.Instant.ofEpochSecond(micros / 1_000_000L).atZone(java.time.ZoneId.systemDefault())
+                            .toLocalDateTime().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                } catch (RuntimeException ignored) {
+                    // 时间戳异常留空，不伪造
+                }
+            }
+            String level = journalLevel(n.path("PRIORITY").asText(""));
+            String source = "";
+            for (String f : new String[]{"SYSLOG_IDENTIFIER", "_COMM", "_SYSTEMD_UNIT", "_TRANSPORT", "_HOSTNAME"}) {
+                String v = n.path(f).asText("");
+                if (!v.isEmpty()) {
+                    source = v;
+                    break;
+                }
+            }
+            String msg = journalText(n.get("MESSAGE")).trim();
+            if (msg.isEmpty()) {
+                msg = journalText(n.get("MESSAGE_ID")).trim();
+            }
+            return new SystemEventRowVO(time, level, source, "journald", "", msg);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /** journald 字段值：普通文本直接取；字节数组按 UTF-8 还原（MESSAGE 可能是数组） */
+    private static String journalText(com.fasterxml.jackson.databind.JsonNode v) {
+        if (v == null || v.isNull()) {
+            return "";
+        }
+        if (v.isArray()) {
+            byte[] bytes = new byte[v.size()];
+            for (int i = 0; i < v.size(); i++) {
+                bytes[i] = (byte) v.get(i).asInt(0);
+            }
+            return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return v.asText("");
+    }
+
+    /** syslog PRIORITY（0 emerg … 7 debug）→ 归一化级别 */
+    static String journalLevel(String priority) {
+        int p;
+        try {
+            p = Integer.parseInt(priority.trim());
+        } catch (NumberFormatException e) {
+            return "info";
+        }
+        if (p <= 2) {
+            return "critical";
+        }
+        if (p == 3) {
+            return "error";
+        }
+        if (p == 4) {
+            return "warning";
+        }
+        if (p == 7) {
+            return "verbose";
+        }
+        return "info";
+    }
+
+    /** syslog / dmesg 文本行 → 事件行（认不出 syslog 结构的按 dmesg/纯文本处理，级别由关键字推断） */
+    static SystemEventRowVO syslogEvent(String line) {
+        java.util.regex.Matcher m = SYSLOG_LINE.matcher(line);
+        if (m.matches()) {
+            String content = m.group(4);
+            return new SystemEventRowVO(m.group(1), guessLevel(content), m.group(3), "syslog", "", content);
+        }
+        boolean dmesg = line.startsWith("[");
+        String msg = dmesg ? line.replaceFirst("^\\[\\s*[\\d.]+\\]\\s*", "") : line;
+        return new SystemEventRowVO("", guessLevel(msg), dmesg ? "kernel" : "syslog", dmesg ? "dmesg" : "syslog", "", msg);
+    }
+
+    /** 纯文本日志级别推断（只在拿不到结构化级别的回退路径使用） */
+    static String guessLevel(String msg) {
+        String s = msg == null ? "" : msg.toLowerCase(Locale.ROOT);
+        if (s.contains("panic") || s.contains("fatal") || s.contains("emerg")) {
+            return "critical";
+        }
+        if (s.contains("error") || s.contains("fail") || s.contains("denied") || s.contains("segfault")) {
+            return "error";
+        }
+        if (s.contains("warn")) {
+            return "warning";
+        }
+        if (s.contains("debug") || s.contains("trace")) {
+            return "verbose";
+        }
+        return "info";
     }
 
     @Override

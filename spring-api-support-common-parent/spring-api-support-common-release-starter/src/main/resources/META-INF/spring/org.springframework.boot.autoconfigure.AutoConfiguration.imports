@@ -1,1 +1,3 @@
 com.chua.starter.release.support.config.ReleaseAutoConfiguration
+com.chua.starter.release.support.schedule.ReleaseScheduleAutoConfiguration
+com.chua.starter.releasejob.ServerJobAutoConfiguration

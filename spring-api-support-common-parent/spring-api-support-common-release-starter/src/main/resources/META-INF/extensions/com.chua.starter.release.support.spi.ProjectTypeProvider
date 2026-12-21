@@ -1,0 +1,8 @@
+com.chua.starter.release.support.provider.project.type.SpringbootProjectTypeProvider
+com.chua.starter.release.support.provider.project.type.FatjarProjectTypeProvider
+com.chua.starter.release.support.provider.project.type.GitProjectTypeProvider
+com.chua.starter.release.support.provider.project.type.SeparatedProjectTypeProvider
+com.chua.starter.release.support.provider.project.type.StaticProjectTypeProvider
+com.chua.starter.release.support.provider.project.type.NginxProjectTypeProvider
+com.chua.starter.release.support.provider.project.type.ModelProjectTypeProvider
+com.chua.starter.release.support.provider.project.type.DockerProjectTypeProvider

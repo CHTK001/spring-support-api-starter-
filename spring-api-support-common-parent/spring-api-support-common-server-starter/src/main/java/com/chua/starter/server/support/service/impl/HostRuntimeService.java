@@ -5,6 +5,8 @@ import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DiskRowVO;
 import com.chua.starter.server.support.model.DeviceRowVO;
+import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
 import com.chua.starter.server.support.model.EnvVarVO;
 import com.chua.starter.server.support.model.EnvVarInputVO;
@@ -898,6 +900,42 @@ public class HostRuntimeService {
             return ReturnResult.ok(ch.provider().devices(ch.host()));
         }).subscribeOn(Schedulers.boundedElastic())
           .onErrorResume(e -> Mono.just(ReturnResult.<List<DeviceRowVO>>error("获取设备列表失败: " + e.getMessage())));
+    }
+
+    // ==================== 任务计划（主机自己的计划任务） ====================
+
+    /**
+     * 读取主机计划任务（Windows 任务计划程序 / Linux systemd timers + cron / macOS launchd）。
+     *
+     * @param hostId 主机 ID，为空表示本机
+     * @return 计划任务列表
+     */
+    @Operation(summary = "获取主机计划任务")
+    @GetMapping("/scheduled-tasks")
+    public Mono<ReturnResult<List<ScheduledTaskRowVO>>> listScheduledTasks(@RequestParam(required = false) Long hostId) {
+        return Mono.fromCallable(() -> {
+            HostChannel ch = channelOf(hostId);
+            return ReturnResult.ok(ch.provider().scheduledTasks(ch.host()));
+        }).subscribeOn(Schedulers.boundedElastic())
+          .onErrorResume(e -> Mono.just(ReturnResult.<List<ScheduledTaskRowVO>>error("获取计划任务失败: " + e.getMessage())));
+    }
+
+    // ==================== 系统事件 / 日志（只读） ====================
+
+    /**
+     * 读取主机系统事件 / 日志（Windows 事件通道 / Linux journald 或 syslog / macOS 统一日志）。
+     *
+     * @param hostId 主机 ID，为空表示本机
+     * @return 事件列表
+     */
+    @Operation(summary = "获取主机系统事件")
+    @GetMapping("/system-events")
+    public Mono<ReturnResult<List<SystemEventRowVO>>> listSystemEvents(@RequestParam(required = false) Long hostId) {
+        return Mono.fromCallable(() -> {
+            HostChannel ch = channelOf(hostId);
+            return ReturnResult.ok(ch.provider().systemEvents(ch.host()));
+        }).subscribeOn(Schedulers.boundedElastic())
+          .onErrorResume(e -> Mono.just(ReturnResult.<List<SystemEventRowVO>>error("获取系统事件失败: " + e.getMessage())));
     }
 
     // ==================== 文件管理 ====================
