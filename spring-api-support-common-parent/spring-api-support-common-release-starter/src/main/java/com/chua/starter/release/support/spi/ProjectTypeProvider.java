@@ -1,6 +1,6 @@
-package com.chua.starter.server.support.spi;
+package com.chua.starter.release.support.spi;
 
-import com.chua.starter.server.support.util.ProjectScripts;
+import com.chua.starter.release.support.util.ProjectScripts;
 
 import java.util.List;
 
@@ -13,7 +13,7 @@ import java.util.List;
  * 以及挂载系统服务时的前台常驻命令。</p>
  *
  * <p>新增项目类型只需实现本接口、标注 {@code @Spi} 并登记到
- * {@code META-INF/extensions/com.chua.starter.server.support.spi.ProjectTypeProvider}，
+ * {@code META-INF/extensions/com.chua.starter.release.support.spi.ProjectTypeProvider}，
  * 业务层不再出现 {@code "springboot".equals(type)} 之类的判断。未登记的类型由
  * {@link ProjectTypeProviderRegistry#resolveOrGeneric(String)} 回落到通用实现，
  * 行为与改动前的 {@code default} 分支一致。</p>

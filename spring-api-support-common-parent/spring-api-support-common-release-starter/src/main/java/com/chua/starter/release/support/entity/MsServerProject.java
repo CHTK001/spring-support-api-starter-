@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.entity;
+package com.chua.starter.release.support.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;

@@ -43,5 +43,6 @@
         <module>spring-api-support-common-ai-starter</module>
     <module>spring-api-support-common-software-starter</module>
     <module>spring-api-support-common-colabbook-starter</module>
+    <module>spring-api-support-common-meta2d-starter</module>
     </modules>
 </project>

@@ -1,16 +1,16 @@
-package com.chua.starter.server.support.controller;
+package com.chua.starter.release.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.server.support.entity.MsServerProject;
-import com.chua.starter.server.support.entity.MsServerRelease;
-import com.chua.starter.server.support.entity.SoftwarePackage;
-import com.chua.starter.server.support.model.vo.ProjectTaskSnapshotVO;
-import com.chua.starter.server.support.model.vo.ProjectBackupVO;
-import com.chua.starter.server.support.model.ApmGlobalConfig;
-import com.chua.starter.server.support.push.ProjectTaskService;
-import com.chua.starter.server.support.schedule.ReleaseScheduleService;
-import com.chua.starter.server.support.service.ProjectOpLogService;
-import com.chua.starter.server.support.service.ReleaseService;
+import com.chua.starter.release.support.entity.MsServerProject;
+import com.chua.starter.release.support.entity.MsServerRelease;
+import com.chua.starter.release.support.entity.SoftwarePackage;
+import com.chua.starter.release.support.model.vo.ProjectTaskSnapshotVO;
+import com.chua.starter.release.support.model.vo.ProjectBackupVO;
+import com.chua.starter.release.support.model.ApmGlobalConfig;
+import com.chua.starter.release.support.push.ProjectTaskService;
+import com.chua.starter.release.support.schedule.ReleaseScheduleService;
+import com.chua.starter.release.support.service.ProjectOpLogService;
+import com.chua.starter.release.support.service.ReleaseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -368,7 +368,7 @@ public class ReleaseController {
      */
     @Operation(summary = "检索项目日志（后端检索）")
     @GetMapping("/project/{id}/log/search")
-    public ReturnResult<com.chua.starter.server.support.model.vo.ProjectLogSearchVO> searchProjectLog(
+    public ReturnResult<com.chua.starter.release.support.model.vo.ProjectLogSearchVO> searchProjectLog(
             @PathVariable Long id,
             @RequestParam String keyword,
             @RequestParam(required = false) Integer maxLines,
@@ -498,7 +498,7 @@ public class ReleaseController {
     @Operation(summary = "分页查询项目操作日志")
     @GetMapping("/op-log/page")
     public ReturnResult<com.baomidou.mybatisplus.core.metadata.IPage<
-            com.chua.starter.server.support.entity.MsServerProjectOpLog>> opLogPage(
+            com.chua.starter.release.support.entity.MsServerProjectOpLog>> opLogPage(
             @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) Long releaseId,
             @RequestParam(required = false) String operation,
@@ -593,7 +593,7 @@ public class ReleaseController {
      */
     @Operation(summary = "列出主机可升级软件")
     @GetMapping("/software/upgradable")
-    public ReturnResult<List<com.chua.starter.server.support.model.vo.SoftwareUpgradeVO>> listUpgradableSoftware(
+    public ReturnResult<List<com.chua.starter.release.support.model.vo.SoftwareUpgradeVO>> listUpgradableSoftware(
             @RequestParam Long hostId) {
         return releaseService.listUpgradableSoftware(hostId);
     }

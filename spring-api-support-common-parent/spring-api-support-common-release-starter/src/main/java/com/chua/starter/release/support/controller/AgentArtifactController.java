@@ -1,7 +1,7 @@
-package com.chua.starter.server.support.controller;
+package com.chua.starter.release.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.server.support.service.AgentArtifactService;
+import com.chua.starter.release.support.service.AgentArtifactService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

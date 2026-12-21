@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.service.impl;
+package com.chua.starter.release.support.service.impl;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;

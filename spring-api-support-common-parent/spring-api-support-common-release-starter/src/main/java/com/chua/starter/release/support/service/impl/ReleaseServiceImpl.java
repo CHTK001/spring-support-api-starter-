@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.service.impl;
+package com.chua.starter.release.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
@@ -14,39 +14,39 @@ import com.chua.maven.support.MavenCompileResult;
 import com.chua.starter.server.support.entity.MsServerHost;
 import com.chua.starter.server.support.entity.MsServerConfig;
 import com.chua.starter.server.support.entity.MsExecLog;
-import com.chua.starter.server.support.entity.MsServerProject;
-import com.chua.starter.server.support.entity.MsServerRelease;
+import com.chua.starter.release.support.entity.MsServerProject;
+import com.chua.starter.release.support.entity.MsServerRelease;
 import com.chua.starter.server.support.constants.ServerConstants;
-import com.chua.starter.server.support.entity.SoftwarePackage;
+import com.chua.starter.release.support.entity.SoftwarePackage;
 import com.chua.starter.server.support.service.ServerHostService;
 import com.chua.starter.server.support.service.ServerConfigService;
-import com.chua.starter.server.support.mapper.MsServerProjectMapper;
-import com.chua.starter.server.support.mapper.MsServerReleaseMapper;
-import com.chua.starter.server.support.model.ApmGlobalConfig;
-import com.chua.starter.server.support.model.vo.ProjectBackupVO;
-import com.chua.starter.server.support.model.vo.SoftwareUpgradeVO;
-import com.chua.starter.server.support.push.ProjectTaskService;
-import com.chua.starter.server.support.push.ProjectTaskService.ProjectStep;
+import com.chua.starter.release.support.mapper.MsServerProjectMapper;
+import com.chua.starter.release.support.mapper.MsServerReleaseMapper;
+import com.chua.starter.release.support.model.ApmGlobalConfig;
+import com.chua.starter.release.support.model.vo.ProjectBackupVO;
+import com.chua.starter.release.support.model.vo.SoftwareUpgradeVO;
+import com.chua.starter.release.support.push.ProjectTaskService;
+import com.chua.starter.release.support.push.ProjectTaskService.ProjectStep;
 import com.chua.starter.server.support.service.ExecService;
-import com.chua.starter.server.support.service.ProjectOpLogService;
-import com.chua.starter.server.support.service.ReleaseService;
+import com.chua.starter.release.support.service.ProjectOpLogService;
+import com.chua.starter.release.support.service.ReleaseService;
 import com.chua.starter.server.support.service.SftpService;
-import com.chua.starter.server.support.spi.PackageManagerProvider;
-import com.chua.starter.server.support.spi.PackageManagerRouter;
-import com.chua.starter.server.support.spi.ProjectPlatformProvider;
-import com.chua.starter.server.support.spi.ProjectPlatformProviderRegistry;
-import com.chua.starter.server.support.spi.ProjectPlacement;
-import com.chua.starter.server.support.spi.ProjectPlacementContext;
-import com.chua.starter.server.support.spi.ProjectTypeProvider;
-import com.chua.starter.server.support.spi.ProjectTypeProviderRegistry;
-import com.chua.starter.server.support.spi.SystemServiceContext;
-import com.chua.starter.server.support.spi.SystemServiceProvider;
-import com.chua.starter.server.support.spi.SystemServiceProviderRegistry;
-import com.chua.starter.server.support.util.ActuatorHttpTrace;
-import com.chua.starter.server.support.util.ActuatorLoggers;
-import com.chua.starter.server.support.util.DockerProjectSettings;
-import com.chua.starter.server.support.util.HostPlatforms;
-import com.chua.starter.server.support.util.ProjectScripts;
+import com.chua.starter.release.support.spi.PackageManagerProvider;
+import com.chua.starter.release.support.spi.PackageManagerRouter;
+import com.chua.starter.release.support.spi.ProjectPlatformProvider;
+import com.chua.starter.release.support.spi.ProjectPlatformProviderRegistry;
+import com.chua.starter.release.support.spi.ProjectPlacement;
+import com.chua.starter.release.support.spi.ProjectPlacementContext;
+import com.chua.starter.release.support.spi.ProjectTypeProvider;
+import com.chua.starter.release.support.spi.ProjectTypeProviderRegistry;
+import com.chua.starter.release.support.spi.SystemServiceContext;
+import com.chua.starter.release.support.spi.SystemServiceProvider;
+import com.chua.starter.release.support.spi.SystemServiceProviderRegistry;
+import com.chua.starter.release.support.util.ActuatorHttpTrace;
+import com.chua.starter.release.support.util.ActuatorLoggers;
+import com.chua.starter.release.support.util.DockerProjectSettings;
+import com.chua.starter.release.support.util.HostPlatforms;
+import com.chua.starter.release.support.util.ProjectScripts;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -1142,7 +1142,7 @@ public class ReleaseServiceImpl implements ReleaseService {
     }
 
     @Override
-    public ReturnResult<com.chua.starter.server.support.model.vo.ProjectLogSearchVO> searchProjectLog(
+    public ReturnResult<com.chua.starter.release.support.model.vo.ProjectLogSearchVO> searchProjectLog(
             Long id, String keyword, Integer maxLines, Boolean matchCase) {
         if (isBlank(keyword)) {
             return ReturnResult.error("检索关键字不能为空");
@@ -1185,7 +1185,7 @@ public class ReleaseServiceImpl implements ReleaseService {
             lines.clear();
         }
         boolean truncated = lines.size() >= limit;
-        return ReturnResult.ok(new com.chua.starter.server.support.model.vo.ProjectLogSearchVO(
+        return ReturnResult.ok(new com.chua.starter.release.support.model.vo.ProjectLogSearchVO(
                 keyword, project.getLogPath(), lines, lines.size(), truncated, elapsed, null));
     }
 
@@ -1938,8 +1938,8 @@ public class ReleaseServiceImpl implements ReleaseService {
         // 本机主机（collectMode=LOCAL）没有 SSH/SFTP 通道：直接在本地拷到 uploads/，
         // 否则会去连本机 22 端口，Windows 本机根本没开 SSH，直接报「连接被拒绝」。
         boolean localHost = ctx.host != null
-                && com.chua.starter.server.support.enums.HostCollectType.LOCAL
-                == com.chua.starter.server.support.enums.HostCollectType.of(ctx.host.getServerHostCollectMode());
+                && com.chua.starter.release.support.enums.HostCollectType.LOCAL
+                == com.chua.starter.release.support.enums.HostCollectType.of(ctx.host.getServerHostCollectMode());
         if (localHost) {
             Path targetDir = Paths.get(uploadDir);
             Path target = targetDir.resolve(localFile.getFileName().toString());

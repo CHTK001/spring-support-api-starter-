@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.schedule;
+package com.chua.starter.release.support.schedule;
 
 import java.util.List;
 

@@ -1,9 +1,9 @@
-package com.chua.starter.serverjob;
+package com.chua.starter.releasejob;
 
 import com.chua.starter.job.support.JobAutoConfiguration;
 import com.chua.starter.job.support.operate.JobOperator;
-import com.chua.starter.server.support.schedule.ReleaseScheduleAutoConfiguration;
-import com.chua.starter.server.support.schedule.ReleaseTaskScheduler;
+import com.chua.starter.release.support.schedule.ReleaseScheduleAutoConfiguration;
+import com.chua.starter.release.support.schedule.ReleaseTaskScheduler;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;

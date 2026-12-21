@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.ai;
+package com.chua.starter.release.support.ai;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.server.support.constants.ServerConstants;

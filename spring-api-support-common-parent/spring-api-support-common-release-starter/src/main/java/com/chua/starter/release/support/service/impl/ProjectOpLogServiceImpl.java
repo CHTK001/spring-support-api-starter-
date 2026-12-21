@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.service.impl;
+package com.chua.starter.release.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -6,11 +6,11 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.common.support.text.json.Json;
-import com.chua.starter.server.support.entity.MsServerProjectOpLog;
-import com.chua.starter.server.support.mapper.MsServerProjectOpLogMapper;
-import com.chua.starter.server.support.service.ProjectOpLogService;
-import com.chua.starter.server.support.sse.ReleaseSseHub;
-import com.chua.starter.server.support.util.ProjectOperationLabels;
+import com.chua.starter.release.support.entity.MsServerProjectOpLog;
+import com.chua.starter.release.support.mapper.MsServerProjectOpLogMapper;
+import com.chua.starter.release.support.service.ProjectOpLogService;
+import com.chua.starter.release.support.sse.ReleaseSseHub;
+import com.chua.starter.release.support.util.ProjectOperationLabels;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

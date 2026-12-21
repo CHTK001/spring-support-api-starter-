@@ -1,10 +1,10 @@
-package com.chua.starter.server.support.service;
+package com.chua.starter.release.support.service;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.server.support.entity.MsServerRelease;
-import com.chua.starter.server.support.entity.MsServerProject;
-import com.chua.starter.server.support.entity.SoftwarePackage;
-import com.chua.starter.server.support.model.ApmGlobalConfig;
+import com.chua.starter.release.support.entity.MsServerRelease;
+import com.chua.starter.release.support.entity.MsServerProject;
+import com.chua.starter.release.support.entity.SoftwarePackage;
+import com.chua.starter.release.support.model.ApmGlobalConfig;
 
 import java.util.List;
 import java.util.Map;
@@ -187,7 +187,7 @@ public interface ReleaseService {
      * @param id 项目ID
      * @return 备份记录列表
      */
-    ReturnResult<List<com.chua.starter.server.support.model.vo.ProjectBackupVO>> listBackups(Long id);
+    ReturnResult<List<com.chua.starter.release.support.model.vo.ProjectBackupVO>> listBackups(Long id);
 
     /**
      * 获取项目日志（一次性 tail，用于打开时的初始内容）
@@ -211,7 +211,7 @@ public interface ReleaseService {
      * @param matchCase 是否区分大小写
      * @return 检索结果（命中行 + 耗时 + 是否截断）
      */
-    ReturnResult<com.chua.starter.server.support.model.vo.ProjectLogSearchVO> searchProjectLog(
+    ReturnResult<com.chua.starter.release.support.model.vo.ProjectLogSearchVO> searchProjectLog(
             Long id, String keyword, Integer maxLines, Boolean matchCase);
 
     /**
@@ -325,7 +325,7 @@ public interface ReleaseService {
      * @param hostId 主机ID
      * @return 可升级条目（当前版本 + 候选版本）；包管理器不支持时返回空列表
      */
-    ReturnResult<List<com.chua.starter.server.support.model.vo.SoftwareUpgradeVO>> listUpgradableSoftware(Long hostId);
+    ReturnResult<List<com.chua.starter.release.support.model.vo.SoftwareUpgradeVO>> listUpgradableSoftware(Long hostId);
 
     /**
      * 查询某个软件包的依赖关系（同步执行）

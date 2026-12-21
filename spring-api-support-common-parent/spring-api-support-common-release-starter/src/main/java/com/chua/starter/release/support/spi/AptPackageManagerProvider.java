@@ -1,8 +1,8 @@
-package com.chua.starter.server.support.spi;
+package com.chua.starter.release.support.spi;
 
 import com.chua.common.support.spi.annotations.Spi;
 import com.chua.starter.server.support.entity.MsServerHost;
-import com.chua.starter.server.support.entity.SoftwarePackage;
+import com.chua.starter.release.support.entity.SoftwarePackage;
 
 import java.util.ArrayList;
 import java.util.List;

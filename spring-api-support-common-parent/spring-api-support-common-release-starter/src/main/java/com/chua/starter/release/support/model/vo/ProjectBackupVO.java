@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.model.vo;
+package com.chua.starter.release.support.model.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

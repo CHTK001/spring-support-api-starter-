@@ -1,18 +1,18 @@
-package com.chua.starter.server.support.service.impl;
+package com.chua.starter.release.support.service.impl;
 
 import com.chua.common.support.apm.MethodDiagnosticProvider;
 import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import com.chua.starter.server.support.entity.MsExecLog;
 import com.chua.starter.server.support.entity.MsServerHost;
-import com.chua.starter.server.support.entity.MsServerProject;
-import com.chua.starter.server.support.entity.MsServerRelease;
-import com.chua.starter.server.support.mapper.MsServerHostMapper;
-import com.chua.starter.server.support.mapper.MsServerProjectMapper;
-import com.chua.starter.server.support.mapper.MsServerReleaseMapper;
+import com.chua.starter.release.support.entity.MsServerProject;
+import com.chua.starter.release.support.entity.MsServerRelease;
+import com.chua.starter.release.support.mapper.MsServerHostMapper;
+import com.chua.starter.release.support.mapper.MsServerProjectMapper;
+import com.chua.starter.release.support.mapper.MsServerReleaseMapper;
 import com.chua.starter.server.support.service.ExecService;
-import com.chua.starter.server.support.spi.ProjectTypeProviderRegistry;
-import com.chua.starter.server.support.util.HostPlatforms;
+import com.chua.starter.release.support.spi.ProjectTypeProviderRegistry;
+import com.chua.starter.release.support.util.HostPlatforms;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;

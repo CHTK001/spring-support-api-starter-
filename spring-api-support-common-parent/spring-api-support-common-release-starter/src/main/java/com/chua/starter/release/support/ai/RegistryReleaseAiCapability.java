@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.ai;
+package com.chua.starter.release.support.ai;
 
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.ai.chat.ChatClientCatalog;

@@ -1,6 +1,6 @@
-package com.chua.starter.server.support.controller;
+package com.chua.starter.release.support.controller;
 
-import com.chua.starter.server.support.sse.ReleaseSseHub;
+import com.chua.starter.release.support.sse.ReleaseSseHub;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;

@@ -46,7 +46,14 @@ public class Meta2dDatasource extends SysBase {
     @TableField("meta2d_datasource_device_id")
     private String meta2dDatasourceDeviceId;
 
-    /** 设备访问令牌，仅服务端使用，接口不回传原值 */
+    /**
+     * ThingsBoard 用户 JWT。
+     *
+     * <p>必须用<b>用户令牌</b>：设备 access token 只能向服务端推送/读自身属性，
+     * 既不能经 REST 读 {@code values/timeseries}，也无权调用 {@code /api/rpc/**}。
+     * 读遥测与下发 RPC 共用这一列（{@code X-Authorization: Bearer <token>}），
+     * 默认有效期约 2.5 小时，过期后接口回可读的 401 提示，由使用者重新获取令牌。</p>
+     */
     @TableField("meta2d_datasource_token")
     private String meta2dDatasourceToken;
 

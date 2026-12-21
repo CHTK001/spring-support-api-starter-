@@ -1,18 +1,18 @@
-package com.chua.starter.server.support.service.impl;
+package com.chua.starter.release.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.server.support.entity.MsServerHost;
-import com.chua.starter.server.support.entity.MsServerProject;
-import com.chua.starter.server.support.entity.MsServerRelease;
+import com.chua.starter.release.support.entity.MsServerProject;
+import com.chua.starter.release.support.entity.MsServerRelease;
 import com.chua.starter.server.support.entity.MsExecLog;
-import com.chua.starter.server.support.mapper.MsServerProjectMapper;
-import com.chua.starter.server.support.mapper.MsServerReleaseMapper;
+import com.chua.starter.release.support.mapper.MsServerProjectMapper;
+import com.chua.starter.release.support.mapper.MsServerReleaseMapper;
 import com.chua.starter.server.support.service.ServerHostService;
-import com.chua.starter.server.support.service.ArthasService;
+import com.chua.starter.release.support.service.ArthasService;
 import com.chua.starter.server.support.service.ExecService;
-import com.chua.starter.server.support.spi.ProjectTypeProviderRegistry;
-import com.chua.starter.server.support.util.HostPlatforms;
+import com.chua.starter.release.support.spi.ProjectTypeProviderRegistry;
+import com.chua.starter.release.support.util.HostPlatforms;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

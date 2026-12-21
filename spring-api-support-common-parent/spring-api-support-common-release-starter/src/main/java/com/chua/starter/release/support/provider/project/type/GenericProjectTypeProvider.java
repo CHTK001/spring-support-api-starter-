@@ -1,9 +1,9 @@
-package com.chua.starter.server.support.provider.project.type;
+package com.chua.starter.release.support.provider.project.type;
 
-import com.chua.starter.server.support.spi.ProjectPlacement;
-import com.chua.starter.server.support.spi.ProjectPlacementContext;
-import com.chua.starter.server.support.spi.ProjectTypeProvider;
-import com.chua.starter.server.support.util.ProjectScripts;
+import com.chua.starter.release.support.spi.ProjectPlacement;
+import com.chua.starter.release.support.spi.ProjectPlacementContext;
+import com.chua.starter.release.support.spi.ProjectTypeProvider;
+import com.chua.starter.release.support.util.ProjectScripts;
 
 import java.util.List;
 
@@ -13,7 +13,7 @@ import java.util.List;
  * <p>行为与改造前 {@code ProjectScripts} / {@code runUpgrade} 的 {@code default} 分支一致：
  * 脚本交给用户自带的 {@code start.sh} / {@code start.ps1}，升级包按主入口投放。
  * 刻意<b>不</b>登记到 SPI 扩展点文件：它没有类型标识，只作为
- * {@link com.chua.starter.server.support.spi.ProjectTypeProviderRegistry#resolveOrGeneric(String)}
+ * {@link com.chua.starter.release.support.spi.ProjectTypeProviderRegistry#resolveOrGeneric(String)}
  * 的兜底对象存在。</p>
  *
  * @author CH

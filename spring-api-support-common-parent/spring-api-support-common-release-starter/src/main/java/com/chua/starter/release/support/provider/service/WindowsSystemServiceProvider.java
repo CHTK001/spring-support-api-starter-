@@ -1,8 +1,8 @@
-package com.chua.starter.server.support.provider.service;
+package com.chua.starter.release.support.provider.service;
 
 import com.chua.common.support.spi.annotations.Spi;
-import com.chua.starter.server.support.spi.SystemServiceContext;
-import com.chua.starter.server.support.spi.SystemServiceProvider;
+import com.chua.starter.release.support.spi.SystemServiceContext;
+import com.chua.starter.release.support.spi.SystemServiceProvider;
 import lombok.extern.slf4j.Slf4j;
 
 /**

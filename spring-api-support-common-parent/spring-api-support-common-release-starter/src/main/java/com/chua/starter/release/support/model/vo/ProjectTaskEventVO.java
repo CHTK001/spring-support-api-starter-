@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.model.vo;
+package com.chua.starter.release.support.model.vo;
 
 /**
  * 发布任务进度帧（SSE 推送）

@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.spi;
+package com.chua.starter.release.support.spi;
 
 import java.util.List;
 import java.util.Map;

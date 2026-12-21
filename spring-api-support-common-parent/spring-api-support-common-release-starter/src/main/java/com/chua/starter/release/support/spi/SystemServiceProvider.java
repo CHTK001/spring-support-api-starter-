@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.spi;
+package com.chua.starter.release.support.spi;
 
 /**
  * 目标平台系统服务挂载提供者 SPI（按系统类型扩展）。
@@ -8,7 +8,7 @@ package com.chua.starter.server.support.spi;
  * {@code uninstallService}）只负责按平台取实现并发起异步任务，自身不再含任何平台分支。</p>
  *
  * <p>新增平台只需：实现本接口、标注 {@code @Spi}、登记到
- * {@code META-INF/extensions/com.chua.starter.server.support.spi.SystemServiceProvider}，
+ * {@code META-INF/extensions/com.chua.starter.release.support.spi.SystemServiceProvider}，
  * 挂载入口零改动；未登记的平台会得到明确的「暂不支持」错误，而不是被静默降级成
  * 别的平台命令（在 Linux 上生成 systemd 命令去 macOS 上执行只会失败）。</p>
  *

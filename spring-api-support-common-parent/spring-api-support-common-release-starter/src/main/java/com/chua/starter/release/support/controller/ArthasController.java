@@ -1,7 +1,7 @@
-package com.chua.starter.server.support.controller;
+package com.chua.starter.release.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.server.support.service.ArthasService;
+import com.chua.starter.release.support.service.ArthasService;
 import com.chua.starter.common.support.oauth.AuthService;
 import com.chua.starter.common.support.oauth.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;

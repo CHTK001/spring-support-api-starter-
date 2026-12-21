@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.sse;
+package com.chua.starter.release.support.sse;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;

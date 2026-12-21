@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.spi;
+package com.chua.starter.release.support.spi;
 
 import java.util.List;
 
@@ -12,7 +12,7 @@ import java.util.List;
  * 也不再出现 {@code windows ? A : B} 形式的命令二选一。</p>
  *
  * <p>新增平台只需实现本接口、标注 {@code @Spi} 并登记到
- * {@code META-INF/extensions/com.chua.starter.server.support.spi.ProjectPlatformProvider}；
+ * {@code META-INF/extensions/com.chua.starter.release.support.spi.ProjectPlatformProvider}；
  * 未登记平台会得到明确的「暂不支持」错误，而不是被静默当成 Linux 执行。</p>
  *
  * <p><b>实现约定：</b>返回的命令必须是「可直接交给目标机执行器」的完整片段；

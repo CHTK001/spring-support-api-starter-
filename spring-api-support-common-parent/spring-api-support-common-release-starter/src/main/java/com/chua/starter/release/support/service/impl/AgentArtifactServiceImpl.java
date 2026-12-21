@@ -1,15 +1,15 @@
-package com.chua.starter.server.support.service.impl;
+package com.chua.starter.release.support.service.impl;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.network.download.extractor.Extractor;
 import com.chua.common.support.network.download.extractor.ExtractorFactory;
 import com.chua.starter.server.support.entity.MsServerHost;
-import com.chua.starter.server.support.entity.MsServerProject;
-import com.chua.starter.server.support.entity.MsServerRelease;
-import com.chua.starter.server.support.mapper.MsServerProjectMapper;
-import com.chua.starter.server.support.mapper.MsServerReleaseMapper;
+import com.chua.starter.release.support.entity.MsServerProject;
+import com.chua.starter.release.support.entity.MsServerRelease;
+import com.chua.starter.release.support.mapper.MsServerProjectMapper;
+import com.chua.starter.release.support.mapper.MsServerReleaseMapper;
 import com.chua.starter.server.support.service.ServerHostService;
-import com.chua.starter.server.support.service.AgentArtifactService;
+import com.chua.starter.release.support.service.AgentArtifactService;
 import com.chua.starter.server.support.service.SftpService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

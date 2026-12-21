@@ -1,7 +1,7 @@
-package com.chua.starter.server.support.provider.project;
+package com.chua.starter.release.support.provider.project;
 
 import com.chua.common.support.spi.annotations.Spi;
-import com.chua.starter.server.support.spi.ProjectPlatformProvider;
+import com.chua.starter.release.support.spi.ProjectPlatformProvider;
 
 import java.util.ArrayList;
 import java.util.List;

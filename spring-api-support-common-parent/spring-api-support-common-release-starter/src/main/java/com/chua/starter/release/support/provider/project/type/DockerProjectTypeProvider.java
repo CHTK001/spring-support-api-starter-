@@ -4,13 +4,13 @@
  * Could not load the following classes:
  *  com.chua.common.support.spi.annotations.Spi
  */
-package com.chua.starter.server.support.provider.project.type;
+package com.chua.starter.release.support.provider.project.type;
 
 import com.chua.common.support.spi.annotations.Spi;
-import com.chua.starter.server.support.spi.ProjectPlacement;
-import com.chua.starter.server.support.spi.ProjectPlacementContext;
-import com.chua.starter.server.support.spi.ProjectTypeProvider;
-import com.chua.starter.server.support.util.ProjectScripts;
+import com.chua.starter.release.support.spi.ProjectPlacement;
+import com.chua.starter.release.support.spi.ProjectPlacementContext;
+import com.chua.starter.release.support.spi.ProjectTypeProvider;
+import com.chua.starter.release.support.util.ProjectScripts;
 import java.util.List;
 
 @Spi(value={"docker"}, order=100)

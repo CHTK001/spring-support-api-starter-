@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.provider.project;
+package com.chua.starter.release.support.provider.project;
 
 import com.chua.common.support.spi.annotations.Spi;
 

@@ -1,8 +1,8 @@
-package com.chua.starter.server.support.spi;
+package com.chua.starter.release.support.spi;
 
 import com.chua.common.support.spi.ServiceProvider;
 import com.chua.common.support.spi.definition.ServiceDefinition;
-import com.chua.starter.server.support.provider.project.type.GenericProjectTypeProvider;
+import com.chua.starter.release.support.provider.project.type.GenericProjectTypeProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

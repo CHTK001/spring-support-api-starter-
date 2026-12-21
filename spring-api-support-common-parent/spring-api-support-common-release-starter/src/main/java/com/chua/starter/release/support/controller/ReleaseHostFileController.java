@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.controller;
+package com.chua.starter.release.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.storage.result.GetObjectResult;

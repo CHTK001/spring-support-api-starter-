@@ -1,7 +1,7 @@
-package com.chua.starter.server.support.mapper;
+package com.chua.starter.release.support.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.chua.starter.server.support.entity.MsServerProject;
+import com.chua.starter.release.support.entity.MsServerProject;
 import org.apache.ibatis.annotations.Mapper;
 
 /**

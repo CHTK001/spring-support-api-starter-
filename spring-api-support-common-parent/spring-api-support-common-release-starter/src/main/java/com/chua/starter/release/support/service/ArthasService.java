@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.service;
+package com.chua.starter.release.support.service;
 
 import com.chua.common.support.lang.code.ReturnResult;
 

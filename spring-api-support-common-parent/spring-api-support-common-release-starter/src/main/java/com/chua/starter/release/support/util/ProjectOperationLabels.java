@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.util;
+package com.chua.starter.release.support.util;
 
 import java.util.Map;
 

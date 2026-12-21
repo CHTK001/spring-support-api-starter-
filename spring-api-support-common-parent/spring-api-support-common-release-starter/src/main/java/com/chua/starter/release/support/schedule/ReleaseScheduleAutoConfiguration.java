@@ -1,9 +1,9 @@
-package com.chua.starter.server.support.schedule;
+package com.chua.starter.release.support.schedule;
 
-import com.chua.starter.server.support.config.ServerAutoConfiguration;
-import com.chua.starter.server.support.mapper.MsServerProjectMapper;
-import com.chua.starter.server.support.push.ProjectTaskService;
-import com.chua.starter.server.support.service.ReleaseService;
+import com.chua.starter.release.support.config.ServerAutoConfiguration;
+import com.chua.starter.release.support.mapper.MsServerProjectMapper;
+import com.chua.starter.release.support.push.ProjectTaskService;
+import com.chua.starter.release.support.service.ReleaseService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;

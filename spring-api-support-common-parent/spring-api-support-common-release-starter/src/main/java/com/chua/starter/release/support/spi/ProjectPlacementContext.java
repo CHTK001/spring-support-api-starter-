@@ -1,4 +1,4 @@
-package com.chua.starter.server.support.spi;
+package com.chua.starter.release.support.spi;
 
 /**
  * 升级包投放上下文（{@link ProjectTypeProvider#placements(ProjectPlacementContext)} 的唯一输入）。

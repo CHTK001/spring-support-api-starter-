@@ -1,7 +1,7 @@
-package com.chua.starter.server.support.spi;
+package com.chua.starter.release.support.spi;
 
 import com.chua.starter.server.support.entity.MsServerHost;
-import com.chua.starter.server.support.entity.SoftwarePackage;
+import com.chua.starter.release.support.entity.SoftwarePackage;
 
 import java.util.List;
 
@@ -10,7 +10,7 @@ import java.util.List;
  * <p>
  * 把"该用什么包管理器、搜索/安装命令怎么拼、输出如何解析"从业务层下沉为可插拔扩展点：
  * 新增包管理器只需实现本接口、标注 {@code @Spi}，并在
- * {@code META-INF/extensions/com.chua.starter.server.support.spi.PackageManagerProvider}
+ * {@code META-INF/extensions/com.chua.starter.release.support.spi.PackageManagerProvider}
  * 中登记，{@link PackageManagerRouter} 按 {@code @Spi} 的 order 降序取第一个
  * {@link #supports(MsServerHost)} 为真的实现，业务代码零改动。
  * </p>

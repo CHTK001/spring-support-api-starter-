@@ -1,4 +1,4 @@
-package com.chua.starter.serverjob;
+package com.chua.starter.releasejob;
 
 import com.chua.starter.job.support.dispatch.JobRuntime;
 import com.chua.starter.job.support.dispatch.JobSpec;
@@ -6,7 +6,7 @@ import com.chua.starter.job.support.handler.JobDispatchContext;
 import com.chua.starter.job.support.handler.JobHandler;
 import com.chua.starter.job.support.handler.JobHandlerFactory;
 import com.chua.starter.job.support.operate.JobOperator;
-import com.chua.starter.server.support.schedule.ReleaseTaskScheduler;
+import com.chua.starter.release.support.schedule.ReleaseTaskScheduler;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;

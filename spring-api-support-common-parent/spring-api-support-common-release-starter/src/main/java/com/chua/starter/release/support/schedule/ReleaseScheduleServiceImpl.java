@@ -1,13 +1,13 @@
-package com.chua.starter.server.support.schedule;
+package com.chua.starter.release.support.schedule;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.server.support.entity.MsServerProject;
-import com.chua.starter.server.support.mapper.MsServerProjectMapper;
-import com.chua.starter.server.support.model.vo.ProjectTaskSnapshotVO;
-import com.chua.starter.server.support.push.ProjectTaskService;
-import com.chua.starter.server.support.service.ReleaseService;
+import com.chua.starter.release.support.entity.MsServerProject;
+import com.chua.starter.release.support.mapper.MsServerProjectMapper;
+import com.chua.starter.release.support.model.vo.ProjectTaskSnapshotVO;
+import com.chua.starter.release.support.push.ProjectTaskService;
+import com.chua.starter.release.support.service.ReleaseService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;

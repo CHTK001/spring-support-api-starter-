@@ -1,8 +1,8 @@
-package com.chua.starter.server.support.service;
+package com.chua.starter.release.support.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.server.support.entity.MsServerProjectOpLog;
+import com.chua.starter.release.support.entity.MsServerProjectOpLog;
 
 /**
  * 项目操作日志服务。

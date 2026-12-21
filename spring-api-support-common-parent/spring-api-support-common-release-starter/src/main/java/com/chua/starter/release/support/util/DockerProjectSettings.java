@@ -1,6 +1,6 @@
-package com.chua.starter.server.support.util;
+package com.chua.starter.release.support.util;
 
-import com.chua.starter.server.support.entity.MsServerProject;
+import com.chua.starter.release.support.entity.MsServerProject;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.Collection;
