@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.chua</groupId>
+        <artifactId>spring-api-support-common-parent</artifactId>
+        <version>4.0.0.51</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>spring-api-support-common-release-starter</artifactId>
+    <description>发布与项目管理：项目台账、构建发布、文件分发、Arthas 诊断、排期与发布进度</description>
+
+    <dependencies>
+        <!-- 基础工具：ReturnResult、JSON、ServiceProvider 与公共任务工具 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-common-starter</artifactId>
+        </dependency>
+        <!-- 平台契约：权限、鉴权与服务信息 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-common-starter</artifactId>
+        </dependency>
+        <!-- 发布自身持久层：项目/发布/项目操作日志三表 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-mybatis-starter</artifactId>
+        </dependency>
+        <!-- 主机能力契约：主机查询、执行、SFTP、配置，具体实现由宿主 server-starter 提供 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-api-support-common-server-starter</artifactId>
+        </dependency>
+        <!-- 发布依赖的 Git / Maven 客户端 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-git-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-maven-starter</artifactId>
+        </dependency>
+        <!-- Job 排期适配：宿主有 job-starter 时装配 releasejob 适配器 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-job-starter</artifactId>
+        </dependency>
+        <!-- AI 发布诊断能力契约：无 AI 宿主时由 ObjectProvider 降级为空能力 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-ai-starter</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- 自动配置内核 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <!-- Web MVC 契约：控制器 / SSE / ResponseEntity，容器由部署壳提供 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-webmvc</artifactId>
+        </dependency>
+        <!-- OpenAPI 注解，运行时 knife4j 由部署壳提供 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-swagger-starter</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- 任务进度与发布 SSE -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-socket-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-socket-sse-starter</artifactId>
+        </dependency>
+    </dependencies>
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+        </resources>
+    </build>
+</project>
