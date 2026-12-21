@@ -24,7 +24,7 @@ final class LinuxPerfScript {
     /**
      * 分区输出脚本正文
      */
-    static final String SCRIPT;
+    public static final String SCRIPT;
 
     static {
         SCRIPT = """

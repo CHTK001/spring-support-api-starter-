@@ -67,7 +67,7 @@ final class RemoteWinPerfProbe {
                     if($l1 -gt 0){ $cpu.l1Kb=$l1 }
                     if($l2 -gt 0){ $cpu.l2Kb=$l2 } elseif($c0.L2CacheSize){ $cpu.l2Kb=[int64]$c0.L2CacheSize }
                     if($l3 -gt 0){ $cpu.l3Kb=$l3 } elseif($c0.L3CacheSize){ $cpu.l3Kb=[int64]$c0.L3CacheSize }
-                    try { $reg=Get-ItemProperty 'HKLM:\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0' -ErrorAction Stop; $rev=$reg.'Update Revision'; if($rev -is [byte[]] -and $rev.Length -ge 4){ $cpu.microcode=('0x{0:X}' -f [BitConverter]::ToUInt32($rev,0)) } } catch { }
+                    try { $reg=Get-ItemProperty 'HKLM:\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0' -ErrorAction Stop; $rev=$reg.'Update Revision'; if($rev -is [byte[]] -and $rev.Length -ge 8 -and [BitConverter]::ToUInt32($rev,0) -eq 0){ $cpu.microcode=('0x{0:X}' -f [BitConverter]::ToUInt32($rev,4)) } elseif($rev -is [byte[]] -and $rev.Length -ge 4){ $cpu.microcode=('0x{0:X}' -f [BitConverter]::ToUInt32($rev,0)) } } catch { }
                   }
                   $pp=@(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -ErrorAction SilentlyContinue)
                   if($pp.Count -gt 0){

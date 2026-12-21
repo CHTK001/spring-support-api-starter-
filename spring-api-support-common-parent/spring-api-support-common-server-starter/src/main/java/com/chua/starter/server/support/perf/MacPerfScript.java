@@ -16,7 +16,7 @@ final class MacPerfScript {
     /**
      * 探针脚本正文。
      */
-    static final String SCRIPT = """
+    public static final String SCRIPT = """
             export LC_ALL=C
             ts(){ date +%s 2>/dev/null || echo 0; }
             echo "@@SYSCTL"
