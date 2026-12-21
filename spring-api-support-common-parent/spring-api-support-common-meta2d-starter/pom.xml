@@ -37,7 +37,7 @@
     </dependency>
     <!-- MVC 类型（RestController / RequestMapping），容器由宿主提供 -->
     <dependency>
-      <groupId>org.springframework</groupId>
+      <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-webmvc</artifactId>
       <scope>provided</scope>
     </dependency>

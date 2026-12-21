@@ -33,6 +33,7 @@ public class SoftwareSettingService {
     public static final String KEY_CHECK_ENABLED = "software.check.enabled";
     public static final String KEY_CHECK_INTERVAL = "software.check.interval-minutes";
     public static final String KEY_GITHUB_TOKEN = "software.github.token";
+    public static final String KEY_LIBRARY_DIR = "software.library.dir";
     public static final String NAME_STYLE_ORIGINAL = "original";
     public static final String NAME_STYLE_PARSED = "parsed";
     /** 脱敏占位：回显给前端的掩码值，保存时原样带回表示不改。 */
@@ -151,6 +152,7 @@ public class SoftwareSettingService {
         SoftwareSettingService.register(defs, new SettingDef(KEY_CHECK_ENABLED, "\u5b9a\u65f6\u68c0\u67e5\u66f4\u65b0", "boolean", "false", "\u5f00\u542f\u540e\u7531\u540e\u7aef\u65f6\u95f4\u8f6e\u6309\u95f4\u9694\u81ea\u52a8\u68c0\u67e5\u5168\u90e8\u5df2\u542f\u7528\u63d0\u4f9b\u5546\u7684\u7248\u672c\uff1b\u5173\u95ed\u65f6\u53ea\u80fd\u624b\u52a8\u68c0\u67e5", "check", 0L, 0L));
         SoftwareSettingService.register(defs, new SettingDef(KEY_CHECK_INTERVAL, "\u68c0\u67e5\u95f4\u9694\uff08\u5206\u949f\uff09", "int", "60", "\u5b9a\u65f6\u68c0\u67e5\u7684\u95f4\u9694\uff0c\u8303\u56f4 5-1440 \u5206\u949f", "check", 5L, 1440L));
         SoftwareSettingService.register(defs, new SettingDef(KEY_GITHUB_TOKEN, "GitHub \u4ee4\u724c\uff08\u53ef\u9009\uff09", "string", "", "\u7559\u7a7a\u65f6\u533f\u540d\u8bbf\u95ee api.github.com\uff08\u6bcf\u5c0f\u65f6 60 \u6b21\uff09\uff1b\u586b\u5165 PAT \u53ef\u63d0\u9ad8\u5230 5000 \u6b21/\u5c0f\u65f6\uff0c\u5efa\u8bae\u53ea\u7ed9 public_repo \u53ea\u8bfb\u6743\u9650", "github", 0L, 0L));
+        SoftwareSettingService.register(defs, new SettingDef(KEY_LIBRARY_DIR, "\u52a8\u6001\u5e93\u76ee\u5f55", "string", "", "\u5151\u7a7a\u81ea\u52a8\u6307\u5411\u5f53\u524d\u64cd\u4f5c\u7cfb\u7edf\u7684 lib\uff08Windows \u4e3a SystemRoot\\System32 \u7b49\uff1bLinux \u4e3a /usr/lib \u7b49\uff09\uff1b\u586b\u5199\u76ee\u5f55\u540e\uff0c\u52a8\u6001\u5e93\u4e0b\u8f7d\u843d\u76d8\u5230\u8be5\u76ee\u5f55", "library", 0L, 0L));
         return defs;
     }
 
