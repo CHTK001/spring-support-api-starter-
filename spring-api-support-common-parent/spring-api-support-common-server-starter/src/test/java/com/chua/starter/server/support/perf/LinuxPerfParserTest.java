@@ -353,7 +353,8 @@ class LinuxPerfParserTest {
         assertEquals("Virtual", d.getBusType());
         assertNull(d.getMediaType());
         assertEquals(List.of("/", "/boot"), d.getVolumes());
-        assertEquals(100.0, d.getActivePercent(), 0.5);
+        // 两次采样 io_ms 100 → 110，间隔 0.5s：活跃时间占比 10ms / 500ms = 2.0%
+        assertEquals(2.0, d.getActivePercent(), 0.1);
     }
 
     @Test

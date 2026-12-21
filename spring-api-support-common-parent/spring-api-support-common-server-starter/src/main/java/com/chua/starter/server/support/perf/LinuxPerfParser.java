@@ -964,8 +964,14 @@ public final class LinuxPerfParser {
             String mp = f[1];
             mountsByDev.computeIfAbsent(dev, k -> new ArrayList<>()).add(mp);
         }
-        // lsblk 兜底（BLOCK 段的 L| 行）：设备名 → [L, 名称, SERIAL, MODEL, REV, PTTYPE]
+        // lsblk 兜底（BLOCK 段的 L| 行，紧跟对应 B| 行）：设备名 → [L, 名称, SERIAL, MODEL, REV, PTTYPE]
         Map<String, String[]> lsInfo = new LinkedHashMap<>();
+        for (String line : lines(sections, "BLOCK")) {
+            if (line.startsWith("L|")) {
+                String[] q = pipe(line, 6);
+                lsInfo.put(q[1], q);
+            }
+        }
         // lsblk 设备树（NAME PKNAME MOUNTPOINT）：整盘 → 分区 → LVM / dm / md 后代的挂载点
         Map<String, String> treeParent = new LinkedHashMap<>();
         Map<String, String> treeMount = new LinkedHashMap<>();
@@ -1010,10 +1016,6 @@ public final class LinuxPerfParser {
         int idx = 0;
         for (String line : lines(sections, "BLOCK")) {
             String[] p = pipe(line, 11);
-            if ("L".equals(p[0])) {
-                lsInfo.put(p[1], pipe(line, 6));
-                continue;
-            }
             if (!"B".equals(p[0])) {
                 continue;
             }
