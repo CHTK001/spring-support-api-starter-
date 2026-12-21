@@ -19,4 +19,9 @@ public class UserIdentityProviderAdapter implements UserIdentityProvider {
     public String currentUserId() {
         return AiUserContext.currentUserId();
     }
+
+    @Override
+    public String requireUserId() {
+        return AiUserContext.requireUserId();
+    }
 }
