@@ -157,22 +157,26 @@ public class HostPerfService {
         }
         long ttl = Math.max(LOCAL_MIN_TTL_MS, intervalMs);
         Cached hit = localCache.get(platform);
-        if (hit != null && System.currentTimeMillis() - hit.at() < ttl) {
+        if (hit != null && System.currentTimeMillis() - hit.at() < hit.ttl()) {
             return toResult(hit);
         }
         Object lock = localLocks.computeIfAbsent(platform, k -> new Object());
         synchronized (lock) {
             hit = localCache.get(platform);
             long now = System.currentTimeMillis();
-            if (hit != null && now - hit.at() < ttl) {
+            if (hit != null && now - hit.at() < hit.ttl()) {
                 return toResult(hit);
             }
             ReturnResult<PerfSnapshotVO> result = collectLocal(platform);
+            long cost = System.currentTimeMillis() - now;
+            // 缓存时长随采集耗时自适应：原生 Windows 采集走多次 WMI 查询，繁忙机器上单次可达数秒；
+            // 采样越慢缓存越久（上限 30s），避免页面轮询把 WMI 打成连续重负载。
+            long usedTtl = Math.max(ttl, Math.min(30_000L, cost * 2));
             if (result != null && result.isOk() && result.getData() != null) {
-                localCache.put(platform, new Cached(result.getData(), null, now));
+                localCache.put(platform, new Cached(result.getData(), null, now, usedTtl));
             } else {
                 String msg = result == null ? "采集失败" : (result.getMsg() == null ? "采集失败" : result.getMsg());
-                localCache.put(platform, new Cached(null, msg, now));
+                localCache.put(platform, new Cached(null, msg, now, usedTtl));
             }
             return result;
         }
@@ -310,8 +314,9 @@ public class HostPerfService {
      * @param snapshot 成功快照（失败为 null）
      * @param error    失败原因（成功为 null）
      * @param at       采集时刻（毫秒）
+     * @param ttl      本条缓存的有效时长（毫秒；本机缓存按采集耗时自适应，远程为固定 TTL）
      */
-    private record Cached(PerfSnapshotVO snapshot, String error, long at) {
+    private record Cached(PerfSnapshotVO snapshot, String error, long at, long ttl) {
     }
 
     private static ReturnResult<PerfSnapshotVO> toResult(Cached hit) {
@@ -332,22 +337,22 @@ public class HostPerfService {
             return runProbe(probe);
         }
         Cached hit = cache.get(hostId);
-        if (hit != null && System.currentTimeMillis() - hit.at() < ttl) {
+        if (hit != null && System.currentTimeMillis() - hit.at() < hit.ttl()) {
             return toResult(hit);
         }
         Object lock = locks.computeIfAbsent(hostId, k -> new Object());
         synchronized (lock) {
             hit = cache.get(hostId);
             long now = System.currentTimeMillis();
-            if (hit != null && now - hit.at() < ttl) {
+            if (hit != null && now - hit.at() < hit.ttl()) {
                 return toResult(hit);
             }
             ReturnResult<PerfSnapshotVO> result = runProbe(probe);
             if (result != null && result.isOk() && result.getData() != null) {
-                cache.put(hostId, new Cached(result.getData(), null, now));
+                cache.put(hostId, new Cached(result.getData(), null, now, ttl));
             } else {
                 String msg = result == null ? "采集失败" : (result.getMsg() == null ? "采集失败" : result.getMsg());
-                cache.put(hostId, new Cached(null, msg, now));
+                cache.put(hostId, new Cached(null, msg, now, ttl));
             }
             return result;
         }

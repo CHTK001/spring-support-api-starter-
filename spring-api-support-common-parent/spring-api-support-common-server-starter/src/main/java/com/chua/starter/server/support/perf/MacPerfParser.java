@@ -149,7 +149,7 @@ public final class MacPerfParser {
         PerfSnapshotVO.Cpu cpu = new PerfSnapshotVO.Cpu();
         String brand = sysctl.get("machdep.cpu.brand_string");
         String vendor = sysctl.get("machdep.cpu.vendor");
-        if (vendor == null && brand != null && brand.toLowerCase(Locale.ROOT).contains("apple")) {
+        if ((vendor == null || vendor.isBlank()) && brand != null && brand.toLowerCase(Locale.ROOT).contains("apple")) {
             vendor = "Apple";
         }
         cpu.setVendor(blankToNull(vendor));
@@ -757,7 +757,9 @@ public final class MacPerfParser {
                 }
                 Double temp = doubleOf(io.get("Temperature"));
                 if (temp != null) {
-                    double c = temp / 100.0 - 273.15;
+                    // 常见口径 0.01 °C（3030 → 30.3 °C），部分机型为 0.01 K；先按摄氏解释，超出合理区间再按开尔文换算
+                    double centiC = temp / 100.0;
+                    double c = (centiC >= 0 && centiC <= 100) ? centiC : (temp / 100.0 - 273.15);
                     if (c > -20 && c < 100) {
                         b.setTemperatureC(round1(c));
                     }

@@ -11,7 +11,7 @@ package com.chua.starter.server.support.perf;
  * @author CH
  * @since 4.0.0.52
  */
-final class MacPerfScript {
+public final class MacPerfScript {
 
     /**
      * 探针脚本正文。

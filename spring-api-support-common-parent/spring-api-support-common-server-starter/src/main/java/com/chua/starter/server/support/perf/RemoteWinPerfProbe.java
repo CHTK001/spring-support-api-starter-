@@ -17,12 +17,12 @@ package com.chua.starter.server.support.perf;
  * @author CH
  * @since 4.0.0.51
  */
-final class RemoteWinPerfProbe {
+public final class RemoteWinPerfProbe {
 
     /**
      * 单次采集脚本正文
      */
-    static final String SCRIPT;
+    public static final String SCRIPT;
 
     static {
         SCRIPT = """

@@ -14,7 +14,7 @@ package com.chua.starter.server.support.perf;
  * @author CH
  * @since 4.0.0.51
  */
-final class LinuxPerfScript {
+public final class LinuxPerfScript {
 
     /**
      * 采样时间间隔（秒）
