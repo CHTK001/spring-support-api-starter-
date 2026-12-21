@@ -2,6 +2,7 @@ package com.chua.starter.software.service;
 
 import com.chua.starter.software.entity.SwJob;
 import com.chua.starter.software.entity.SwProvider;
+import com.chua.starter.software.entity.SwVersion;
 import com.chua.starter.software.support.OsLibraryPaths;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -122,6 +123,11 @@ public class SoftwareLibraryService {
     /** 下载选中的动态库版本到配置的库目录（异步任务）。 */
     public SwJob download(List<Long> versionIds) {
         return this.catalogService.downloadLibrariesAsync(versionIds);
+    }
+
+    /** 列出一个在线动态库提供商名下软件的版本清单（先「检查更新」生成）。 */
+    public List<SwVersion> listProviderVersions(Long providerId) {
+        return this.catalogService.listProviderVersions(providerId);
     }
 
     private static boolean isLibraryFile(String name) {

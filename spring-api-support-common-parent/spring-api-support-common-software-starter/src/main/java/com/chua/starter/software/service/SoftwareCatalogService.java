@@ -708,6 +708,27 @@ public class SoftwareCatalogService {
     }
 
     /**
+     * 列出一个提供商名下软件的全部版本（动态库在线列表使用：先「检查更新」生成
+     * 版本清单，再直接选版本下载；版本按创建时间升序）。提供商不存在抛可读异常。
+     */
+    public List<SwVersion> listProviderVersions(Long providerId) {
+        if (providerId == null) {
+            throw new IllegalArgumentException("请选择动态库提供商");
+        }
+        SwProvider provider = this.providerService.get(providerId);
+        if (provider == null) {
+            throw new IllegalArgumentException("提供商不存在: " + providerId);
+        }
+        SwSoftware software = this.findSoftwareByProvider(provider);
+        if (software == null) {
+            return List.of();
+        }
+        return this.versionMapper.selectList(Wrappers.<SwVersion>lambdaQuery()
+                .eq(SwVersion::getSoftwareId, software.getId())
+                .orderByAsc(SwVersion::getCreatedAt));
+    }
+
+    /**
      * 解析动态库目录：配置了 {@code software.library.dir} 用它，否则默认当前操作系统 lib。
      */
     public String resolveLibraryDir() {

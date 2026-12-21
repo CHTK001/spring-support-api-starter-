@@ -5,13 +5,14 @@ import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.software.dto.DownloadRequest;
 import com.chua.starter.software.entity.SwJob;
 import com.chua.starter.software.entity.SwProvider;
-import com.chua.starter.software.service.SoftwareLibraryService;
-import io.swagger.v3.oas.annotations.Operation;
+import com.chua.starter.software.entity.SwVersion;
+import com.chua.starter.software.service.SoftwareLibraryService;import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.Map;
 import lombok.Generated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -52,6 +53,12 @@ public class SoftwareLibraryController {
     @GetMapping(value={"/online"})
     public ReturnResult<List<SwProvider>> online(@RequestParam(required=false) String keyword) {
         return ReturnResult.ok(this.libraryService.listOnline(keyword));
+    }
+
+    @Operation(summary="\u5217\u51fa\u4e00\u4e2a\u52a8\u6001\u5e93\u63d0\u4f9b\u5546\u7684\u7248\u672c\u6e05\u5355\uff08\u542b\u4e0b\u8f7d\u72b6\u6001\uff09")
+    @GetMapping(value={"/{providerId}/versions"})
+    public ReturnResult<List<SwVersion>> versions(@PathVariable Long providerId) {
+        return ReturnResult.ok(this.libraryService.listProviderVersions(providerId));
     }
 
     @Operation(summary="\u4e0b\u8f7d\u52a8\u6001\u5e93\u5230\u914d\u7f6e\u7684\u5e93\u76ee\u5f55")
