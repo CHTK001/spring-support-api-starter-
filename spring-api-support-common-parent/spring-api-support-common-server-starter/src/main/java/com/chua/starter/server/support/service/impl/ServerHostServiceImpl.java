@@ -1032,6 +1032,9 @@ public class ServerHostServiceImpl implements ServerHostService {
         any |= setIfPresent(write, MsServerHost::getServerHostGpuPercent, host.getServerHostGpuPercent());
         any |= setIfPresent(write, MsServerHost::getServerHostCpuFreqMhz, host.getServerHostCpuFreqMhz());
         any |= setIfPresent(write, MsServerHost::getServerHostCpuTempC, host.getServerHostCpuTempC());
+        any |= setIfPresent(write, MsServerHost::getServerHostCpuName, host.getServerHostCpuName());
+        any |= setIfPresent(write, MsServerHost::getServerHostMemoryType, host.getServerHostMemoryType());
+        any |= setIfPresent(write, MsServerHost::getServerHostGpuModel, host.getServerHostGpuModel());
         any |= setIfPresent(write, MsServerHost::getServerHostSoftware, host.getServerHostSoftware());
         any |= setIfPresent(write, MsServerHost::getServerHostOnline, host.getServerHostOnline());
         any |= setIfPresent(write, MsServerHost::getServerHostOnlineTime, host.getServerHostOnlineTime());

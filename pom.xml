@@ -308,6 +308,13 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- 发布与项目管理：项目台账、构建发布、文件分发、Arthas、排期与发布进度 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-api-support-common-release-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <!-- ACME 证书业务（账户/证书/订单三表、签发续签、HTTP-01 挑战、证书部署），
                  2026-12-19 从 common-server 独立；部署壳按需装配 -->
             <dependency>

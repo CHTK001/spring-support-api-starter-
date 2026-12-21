@@ -118,6 +118,14 @@ public class SoftwareCatalogService {
             return new SoftwareJobService.JobPlan(type, source.getTitle(), params,
                     ctx -> runDownload(ctx, versionIds, directoryId));
         }
+        if ("library-download".equals(type)) {
+            List<Long> versionIds = longListParam(params, "versionIds");
+            if (versionIds == null || versionIds.isEmpty()) {
+                return null;
+            }
+            return new SoftwareJobService.JobPlan(type, source.getTitle(), params,
+                    ctx -> runLibraryDownload(ctx, versionIds));
+        }
         return directoryService.rebuildScanPlan(source);
     }
 
@@ -665,6 +673,111 @@ public class SoftwareCatalogService {
         }
         ctx.result(summary.toJson());
         this.eventService.publishCatalog("download");
+        if (summary.succeeded == 0 && summary.failed > 0) {
+            throw new IllegalStateException("下载失败：" + String.join("；", summary.failures));
+        }
+    }
+
+    /**
+     * 下载动态库到「动态库目录」（默认当前操作系统 lib）。
+     *
+     * @param versionIds 动态库对应的版本主键
+     * @return 下载任务
+     */
+    public SwJob downloadLibrariesAsync(List<Long> versionIds) {
+        if (versionIds == null || versionIds.isEmpty()) {
+            throw new IllegalArgumentException("请选择要下载的动态库版本");
+        }
+        for (Long versionId : versionIds) {
+            SwVersion version = this.versionMapper.selectById(versionId);
+            if (version == null) {
+                throw new IllegalArgumentException("版本不存在: " + versionId);
+            }
+        }
+        String title = versionIds.size() == 1 ? "下载动态库到库目录" : "批量下载动态库（" + versionIds.size() + " 个）";
+        StringBuilder params = new StringBuilder("{\"versionIds\":[");
+        for (int i = 0; i < versionIds.size(); ++i) {
+            if (i > 0) {
+                params.append(',');
+            }
+            params.append(versionIds.get(i));
+        }
+        params.append("]}");
+        return this.jobService.submitPlan(new SoftwareJobService.JobPlan("library-download", title, params.toString(),
+                ctx -> this.runLibraryDownload(ctx, versionIds)));
+    }
+
+    /**
+     * 解析动态库目录：配置了 {@code software.library.dir} 用它，否则默认当前操作系统 lib。
+     */
+    public String resolveLibraryDir() {
+        String configured = this.settingService.get(SoftwareSettingService.KEY_LIBRARY_DIR);
+        if (configured != null && !configured.isBlank()) {
+            String trim = configured.trim();
+            while ((trim.endsWith("/") || trim.endsWith("\\")) && trim.length() > 1) {
+                trim = trim.substring(0, trim.length() - 1);
+            }
+            return trim;
+        }
+        return OsLibraryPaths.firstExistingOrFirst();
+    }
+
+    private SwDirectory libraryDirectory() {
+        String path = this.resolveLibraryDir();
+        SwDirectory dir = new SwDirectory();
+        dir.setName("动态库目录");
+        dir.setPath(path);
+        dir.setRecursive(Boolean.FALSE);
+        dir.setEnabled(1);
+        try {
+            Files.createDirectories(Path.of(path));
+        }
+        catch (IOException e) {
+            throw new IllegalStateException("动态库目录不可用: " + path + "（" + e.getMessage() + "）");
+        }
+        return dir;
+    }
+
+    private void runLibraryDownload(SoftwareJobService.JobContext ctx, List<Long> versionIds) throws Exception {
+        ArrayList<SwVersion> versions = new ArrayList<SwVersion>();
+        for (Long versionId : versionIds) {
+            SwVersion version = this.versionMapper.selectById(versionId);
+            if (version == null) {
+                throw new IllegalArgumentException("版本不存在: " + versionId);
+            }
+            versions.add(version);
+        }
+        SwDirectory dir = this.libraryDirectory();
+        DownloadSummary summary = new DownloadSummary();
+        if (versions.size() > 1) {
+            ctx.beginItems(versions.size());
+        } else {
+            ctx.setUnit("bytes");
+        }
+        for (SwVersion version : versions) {
+            ctx.checkCancelled();
+            SwSoftware software = this.softwareMapper.selectById(version.getSoftwareId());
+            String label = software == null ? String.valueOf(version.getSoftwareId()) : software.getName();
+            ctx.note("下载动态库到库目录：" + label + " " + version.getVersion());
+            try {
+                SoftwareDownloadService.DownloadOutcome outcome = this.downloadService.download(software, version, dir, ctx);
+                this.applyDownloaded(version, outcome);
+                ++summary.succeeded;
+                if (versions.size() > 1) {
+                    ctx.itemDone("完成：" + label + " " + version.getVersion());
+                }
+            }
+            catch (Exception e) {
+                ++summary.failed;
+                summary.failures.add(label + " " + version.getVersion() + "：" + e.getMessage());
+                log.info("[software-library-download] 下载失败: version={}, error={}", (Object)version.getVersion(), (Object)e.getMessage());
+                if (versions.size() > 1) {
+                    ctx.itemDone("失败：" + label + " " + version.getVersion());
+                }
+            }
+        }
+        ctx.result(summary.toJson());
+        this.eventService.publishCatalog("library-download");
         if (summary.succeeded == 0 && summary.failed > 0) {
             throw new IllegalStateException("下载失败：" + String.join("；", summary.failures));
         }

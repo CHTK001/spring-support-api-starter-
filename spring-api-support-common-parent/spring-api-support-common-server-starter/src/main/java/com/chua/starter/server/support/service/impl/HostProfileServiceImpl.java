@@ -314,6 +314,12 @@ public class HostProfileServiceImpl implements HostProfileService {
         if (h.getServerHostCpuTempC() != null) {
             info.setCpuTempC(h.getServerHostCpuTempC());
         }
+        if (h.getServerHostCpuName() != null) {
+            info.setCpuName(h.getServerHostCpuName());
+        }
+        if (h.getServerHostGpuModel() != null) {
+            info.setGpu(h.getServerHostGpuModel());
+        }
 
         HostProfileVO vo = new HostProfileVO(
                 info,
@@ -961,6 +967,28 @@ public class HostProfileServiceImpl implements HostProfileService {
         }
         if (info.getCpuTempC() != null) {
             host.setServerHostCpuTempC(info.getCpuTempC());
+        }
+        // CPU 型号 / 显卡型号 / 内存类型：画像「本机配置」卡片直接读台账这三列，之前从未落库
+        if (notEmpty(info.getCpuName())) {
+            host.setServerHostCpuName(info.getCpuName());
+        }
+        if (notEmpty(info.getGpu())) {
+            host.setServerHostGpuModel(info.getGpu());
+        }
+        if (!notEmpty(host.getServerHostMemoryType())) {
+            try {
+                java.util.List<com.chua.starter.server.support.model.MemoryModuleRowVO> mods = provider.memoryModules(host);
+                if (mods != null) {
+                    for (com.chua.starter.server.support.model.MemoryModuleRowVO m : mods) {
+                        if (m != null && notEmpty(m.memoryType())) {
+                            host.setServerHostMemoryType(m.memoryType());
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception ignore) {
+                // 内存条通道失败不影响其它采集产物
+            }
         }
         // 软件实例：由进程列表按软件特征派生（同软件多实例按 PID），JSON 落库
         String softwareJson = deriveSoftware(provider, host);

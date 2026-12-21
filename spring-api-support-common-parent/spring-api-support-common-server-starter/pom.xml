@@ -16,11 +16,6 @@
 
 
     <dependencies>
-        <!-- 发布排期完整能力：复用任务处理器、台账与调度引擎 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-job-starter</artifactId>
-        </dependency>
         <!-- Spring 与基础 -->
         <dependency>
             <groupId>com.chua</groupId>
@@ -103,17 +98,6 @@
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-discovery-starter</artifactId>
-        </dependency>
-
-        <!-- Git 自动发布 / Git 仓库面板：GitClient（clone/pull/分支/日志/状态） -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-git-starter</artifactId>
-        </dependency>
-        <!-- MavenClient：Git 发布时本地构建 -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>utils-support-maven-starter</artifactId>
         </dependency>
 
         <!-- 远控协议网关：Apache Guacamole 客户端库（对接 guacd 守护进程） -->
