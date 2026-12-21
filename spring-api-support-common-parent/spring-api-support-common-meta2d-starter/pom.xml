@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='utf-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.chua</groupId>
+    <artifactId>spring-api-support-common-parent</artifactId>
+    <version>4.0.0.51</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+  <artifactId>spring-api-support-common-meta2d-starter</artifactId>
+  <description>Meta2D IoT 组态业务：画布工程与图元绑定、数据源 Provider 抽象（本地设备台账 / ThingsBoard）、遥测与 RPC 控制（/v2/meta2d/**）</description>
+  <dependencies>
+    <!-- 基础工具：ReturnResult、StringUtils、ServiceProvider 与 HTTP 客户端契约 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>utils-support-common-starter</artifactId>
+    </dependency>
+    <!-- 鉴权与权限契约：@Permission / CurrentUser / PermissionRules -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-common-starter</artifactId>
+    </dependency>
+    <!-- MyBatis-Plus 持久层：meta2d_project / meta2d_binding / meta2d_datasource 等表 Mapper -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-mybatis-starter</artifactId>
+    </dependency>
+    <!-- 自动配置、条件装配与配置属性绑定 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-autoconfigure</artifactId>
+    </dependency>
+    <!-- MVC 类型（RestController / RequestMapping），容器由宿主提供 -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-boot-webmvc</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- Swagger 注解由 starter 统一提供，业务模块用 provided -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-swagger-starter</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+</project>
