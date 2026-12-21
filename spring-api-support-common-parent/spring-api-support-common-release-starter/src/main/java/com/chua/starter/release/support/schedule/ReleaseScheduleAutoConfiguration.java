@@ -1,6 +1,5 @@
 package com.chua.starter.release.support.schedule;
 
-import com.chua.starter.release.support.config.ServerAutoConfiguration;
 import com.chua.starter.release.support.mapper.MsServerProjectMapper;
 import com.chua.starter.release.support.push.ProjectTaskService;
 import com.chua.starter.release.support.service.ReleaseService;
@@ -15,7 +14,7 @@ import org.springframework.context.annotation.Bean;
  * @author CH
  * @since 4.0.0.51
  */
-@AutoConfiguration(after = ServerAutoConfiguration.class)
+@AutoConfiguration
 @ConditionalOnBean(ReleaseTaskScheduler.class)
 public class ReleaseScheduleAutoConfiguration {
 
