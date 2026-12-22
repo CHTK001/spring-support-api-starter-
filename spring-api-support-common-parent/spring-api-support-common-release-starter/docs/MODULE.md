@@ -37,7 +37,7 @@
 
 ## 5. 任务：进行中
 
-- 194 部署与真实链路验收（2026-12-22）：用户要求恢复后续验；194:8082 与共享 8848 代理均已 200，继续文件投放/目标内容/MD5 与精确清理。历史上传源文件 87 字节，处理前核实内容；项目保持停止。排期/job/git/maven 运行态仍未实测。
+- 194 部署与真实链路验收（2026-12-22）：文件段真实浏览器复验 21/21 通过，完成上传、投放、目标内容/MD5、删除取消/确认和精确清理。项目段最近尝试在 194 仅 128 MB 可用内存时于业务操作前中断，按 500 MB 门槛不计产品失败；待稳定窗口复验升级取消、文件管理和 Arthas 停止态。排期/job/git/maven 运行态仍未实测。
 - 迁移后项目管理全功能验收（2026-12-21）：配合 194 Monitor 启动修复，复用 8848 验证 `/projects` 全部适用控件、真实请求与业务状态，并输出截图。
 - StreamPark 真实上游链路：需在配置真实 StreamPark 地址、令牌和团队后验证应用列表；当前未配置时只验证明确降级文案。
 
@@ -51,7 +51,7 @@
 
 - Java 包名已改为 `com.chua.starter.release.support.**`，避免与 common-server 形成 split-package；releasejob 适配包为 `com.chua.starter.releasejob`。
 - 服务器侧通过 `ServerHostService.findById/resolveCredential`、`ServerConfigService` 原始配置契约、`ExecService`、`SftpService` 协作；release 不 import common-server mapper。
-- 主机文件上传前端当前表格名称节点为 `.hfb-name-label`、传输行 `.hf-up`、完成态 `.hf-up.is-done`；旧验收脚本使用 `.hf-name-label` 会把真实已落盘文件误判为空。投放目标路径由项目地址拼接 `/uploads/<文件名>`，项目 `id=3` 是停止态专用夹具，禁止启动。
+- 主机文件上传前端当前表格名称节点为 `.hfb-name-label`、传输行 `.hf-up`、完成态 `.hf-up.is-done`；旧验收脚本使用 `.hf-name-label` 会把真实已落盘文件误判为空。文件段已 21/21 通过。投放目标路径由项目地址拼接 `/uploads/<文件名>`，项目 `id=3` 是停止态专用夹具，禁止启动；项目段需等远端 free memory ≥500MB。
 - `ServerPushService` 保留原有 `message` 事件信封（module/event/data/dataId/timestamp），不能改成自定义事件格式，否则前端订阅失效。
 - 资源 DDL 是从 server 迁移的三张表：`server_project`、`server_project_op_log`、`server_release`。`server_exec_job`/`server_exec_log` 仍由 common-server 持有。
 - StreamPark 连接配置前缀为 `plugin.release.streampark`；客户端直接传官方加密访问令牌，Flink 列表使用 `POST /flink/app/list` 的表单参数 `teamId/pageNum/pageSize/jobName`，失败时 `total=null`，避免把不可达误报为空列表。

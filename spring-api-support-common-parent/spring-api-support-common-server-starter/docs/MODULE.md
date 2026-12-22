@@ -18,6 +18,7 @@
 | 批量命令与主机文件操作 | 支持 | `ExecController`、`HostFileController`、`ExecService`、`SftpService` |
 | 主机在线采集与画像 | 支持 | `HostProfileController`、`HostAssetsSseController`、`HostOnlineScheduler`、本机/SSH/WinRM/Agent 采集 SPI |
 | Docker 主机上下文与工作台 | 支持 | `ServerHostDockerController`、`DockerHostSupportConfiguration`，按 Docker starter 存在性条件装配 |
+| 主机 NTP 作业登记 | 未实测 | `scheduler/ServerNtpJobConfiguration` 使用 `JobOperator`；首登记按配置默认停用、已有台账不覆盖。门户影子测试与影子编译曾通过，但本轮未重跑完整 Maven 构建或真实调度执行；不会实际校时 |
 | ACME 证书业务 | 不支持 | 已迁移到 `spring-api-support-common-acme-starter`，运行端点 `/v1/cert/**` |
 | 发布、项目、Arthas 与发布排期 | 不支持 | 已迁移到 `spring-api-support-common-release-starter`，前端为 `@pages/release` |
 | 邮箱工作台、SIP、串口 COM、nmap 扫描 | 不支持 | 按用户瘦身清单删除，源码与依赖不再提供这些业务 |
@@ -50,7 +51,7 @@
 
 ## 5. 任务：进行中
 
-- 主机 NTP 校时作业登记与复验（2026-12-22 开始）：已有 `ServerNtpJobConfiguration` 处理器、`ServerProperties.Ntp` 配置与 imports，首登记默认停用、每小时 cron，已存在台账不覆盖；处理器调用 `TimeUtils.syncTime`，只校准当前宿主。历史记录有影子编译与门户测试，本轮仅静态核对源码，未重跑 Maven、未探测调度台账、未触发校时；现存影子脚本仍引用旧测试类名 `ServerNtpJobConfigurationTest`，当前源码为 `ServerNtpJobAutoConfigurationTest`，后续须按当前源重新构建验证。此前 Maven 缺类阻塞仅为历史记录，本轮未复验，也不得据此恢复用户明确删除的 server-mcp/邮箱/旧 socket 业务。
+- 主机 NTP 校时作业登记与复验（2026-12-22 开始）：`ServerNtpJobConfiguration`、`ServerProperties.Ntp` 与 `AutoConfiguration.imports` 已接线；首次登记默认关闭，已有台账只注册 handler、不覆盖启停/频率/参数，执行调用 `TimeUtils.syncTime`。影子 javac `SHADOW_JAVAC_EXIT=0 CLASSES=12`、门户影子测试 `started=2 succeeded=2 failed=0 skipped=0 aborted=0` 曾通过，`spring-support-job-starter` 独立编译通过；这些不替代 common-server 完整 Maven 构建及真实调度运行。本轮未重跑这些命令、未查询生产台账、未触发系统校时。门户测试源码当前为 `ServerNtpJobConfigurationTest`，重跑时应确认影子类与脚本使用此类名。现有工作区编译阻断需按当前构建输出来复核，不得恢复用户明确删除的 server-mcp/邮箱/旧 socket 业务。
 
 - Formatter 缓存 locale 保持（2026-12-22）：指定 formatter 调用已完成 locale 保持修正，Docker 仍每次读取 systemDefault zone，编译/编码已通过；部分长文件全文审阅输出曾截断，完整人工审阅状态见 `D:/ch/project/temp/efficiency-api-review.json`，运行态未实测。
 
@@ -60,13 +61,14 @@
 
 ## 6. 任务：未完成
 
-- NTP 当前源码的 Maven 构建、自动登记契约测试及真实调度台账/执行日志复验；本轮按用户范围只核对源码，不启动或探测前后端，不执行系统校时。
+- NTP 变更的完整 reactor/Maven 门禁与真实调度台账/执行日志复验；本轮仅静态核对并完成前端共享页冒烟，没有执行生产调度或系统校时。
 - 发布模块的 194 部署与真实浏览器全控件验收。
 - ACME 真实 CA 签发、CAS 签发和 SSH 验证文件部署未用真实测试数据执行。
 
 ## 7. 上下文说明（大任务后必更新）
 
 - NTP 作业静态口径（2026-12-22）：`JOB_KEY=server.ntp.sync`，任务名「同步 NTP」；配置前缀 `plugin.server.support.ntp`，默认 `enabled=false`、`cron=0 0 * * * ?`、`address` 为空走底层默认池，首次登记后以 job 台账为准。实现与 imports 已存在；本轮没有构建或运行态通过证据，状态保持 §5/§6，不能把历史影子测试等同于线上可用。
+- NTP 影子证据沿用先前执行记录：生产代码影子 javac 为 12 个 class，门户测试为 2/2，job-starter 编译通过；本轮没有重跑。全量源码编译与线上登记/执行仍未证明，且禁止为验收真实触发系统时钟校准。
 
 - 2026-12-21 最终运行态：194 `MonitorBackend` PID `4828`，监听 `0.0.0.0:8082`，`GET /ms/server/host` 返回 200；`GET /v1/cert/page?pageNum=1&pageSize=10` 返回 200、真实空页 `total=0`。
 - 浏览器证据：报告 `D:\ch\验收报告\02-监控\ACME证书与主机资产拆分部署验收\ACME证书与主机资产拆分部署验收.md`；Playwright 完整 Chromium `channel: chromium` 13/13，覆盖登录、ACME 证书空态、ACME 账户空态、主机真实列表、四枚快捷操作、删除菜单、确认框和取消还原。Obscura/agent-browser 在 Vite dev 页面命中 `#app` 不挂载判据，因此交互验收按仓库规则回退完整 Chromium；console/pageerror 均为 0。
