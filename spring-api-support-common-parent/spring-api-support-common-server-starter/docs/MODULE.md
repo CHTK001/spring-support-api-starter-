@@ -41,10 +41,11 @@
 
 ## 4. 任务：已完成
 
+- ~~服务节点工作台恢复 + UI 全控件真实浏览器验收~~（2026-12-23，证据：后端 65 文件与 `551dc6f8a^` 对齐、`mvn -o -q clean package` EXIT=0、194 `MonitorBackend` PID 35648 在 8082 在线且 `protocols/filters/host` 均 200；`seg-full-control.mjs` **78/78**、`seg-live-log.mjs` **13/13**；报告 `D:\ch\验收报告\08-网络与测速\服务目录工作台验收\服务目录工作台验收.md` §结论十二；`acc-*` 测试节点按 id 精确删除后回读 `total=0`）
 
 - ~~ACME 业务迁出 common-server~~（2026-12-19，证据：ACME 源码、Mapper XML、DDL、自动配置迁入独立 starter；server 源码不再含 ACME 业务类；clean compile 通过）
 - ~~发布/项目/Arthas 业务迁出 common-server~~（2026-12-21，证据：独立 `common-release` 与 `@pages/release` 已接线；server 不再装配发布业务）
-- ~~server 瘦身：删除服务节点网关、邮箱、SIP、COM、nmap、服务器 MCP 资产适配~~（2026-12-21，证据：源码/依赖/路由/索引同步清理；本次补删未消费的 `SipConfigVO`、`SipDeployCmdsVO` 与不存在的 `serial-direct` SPI 索引）
+- ~~server 瘦身：删除服务节点网关、邮箱、SIP、COM、nmap、服务器 MCP 资产适配~~（2026-12-21，证据：源码/依赖/路由/索引同步清理；本次补删未消费的 `SipConfigVO`、`SipDeployCmdsVO` 与不存在的 `serial-direct` SPI 索引）**→ 2026-12-22/23 用户要求「先从 git 恢复工作台，再补完验收」，服务节点网关（`ServerNodeRegistry` / `ServerManageController` / `NodeLogTapFilter` / SIP / COM）已按 `551dc6f8a^` 恢复，邮箱与 MCP 子目录暂存 `D:\ch\project\temp\svc-trim-mailbox-mcp\` 未回编译集；该条结论在当前工作区不再成立。**
 - ~~194 server + ACME clean 构建、部署与真实页面验收~~（2026-12-21，证据：最终 clean package `BUILD SUCCESS` / `EXIT=0`；最终 server jar 1,344,112 字节、SHA256 `AA5BA8D6368F02876AC86EE48FDEED714287D3276F06C83E45029A83A00944DD`；最终 ACME jar 93,636 字节、SHA256 `D655FCC880D75BA3558DCA0E24D5DFC78C8560447F9D3B9BCFB881B90770FC79`；194 PID 4828 监听 8082；最终浏览器 13/13）
 
 - ~~主机画像数据缺口补齐（防火墙 685 规则 / 设备安装时间 / 任务计划下次·上次运行）~~（2026-12-21，证据：`WindowsProfileScripts.FIREWALL` 增 `$ErrorActionPreference='SilentlyContinue'` + `try { Get-NetFirewallPortFilter } catch {}`（NETWORK SERVICE 下该 cmdlet 拒绝访问会让错误文本混入 stdout 顶掉 JSON → 规则 0 条），`GET /ms/system/firewall/rules?hostId=68` 恢复 **685 条**（入站401/出站284、启用469/停用216、协议609/本地端口224/远端端口81/作用域685）；`DEVICE` 脚本增批量 `DEVPKEY_Device_InstallDate`（约1s/179台）→ installed **173/179**；`scheduledTasks()` 循环补 `$t | Get-ScheduledTaskInfo`（约3s/299条）→ nextRun **28**、lastRun **115**，`WindowsProfileRows.scheduledTasks` 透传 `NextRun/LastRun`；`mvn -o -q clean package -f pom.xml -DskipTests` EXIT=0（jar 1,344,305 B SHA256 `23BC1D8E09546A5F…`），194 lib 备份 `.bak-gapfix-20261221-170500` 后替换、重启 8082 200。）
