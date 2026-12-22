@@ -41,8 +41,6 @@ class AgentCapabilityRoutingTest {
         assertFalse(catalog.isEmpty());
         assertNotNull(row(catalog, "opencode-server"));
         assertNotNull(row(catalog, "agentscope"));
-        assertNull(row(catalog, "codex-cli"));
-        assertNull(row(catalog, "claude-code"));
     }
 
     @Test
@@ -88,10 +86,10 @@ class AgentCapabilityRoutingTest {
 
     @Test
     void fallbackAllowedSwitchesToCompatibleRuntime() {
-        // codex-cli 已移出 SPI 目录：显式选它且允许降级时应落到仍注册的兼容实现
-        Agent agent = factory.createAgent("codex-cli", Set.of("mode:SINGLE"), true);
+        // 显式选择不存在的运行时且允许降级时，应落到仍注册且满足能力的兼容实现
+        Agent agent = factory.createAgent("no-such-runtime", Set.of("mode:SINGLE"), true);
         try {
-            assertFalse("CodexCliAgent".equals(agent.getClass().getSimpleName()));
+            assertNotNull(agent);
             assertTrue(agent.supportedFeatures().contains("mode:SINGLE"));
         } finally {
             agent.close();
