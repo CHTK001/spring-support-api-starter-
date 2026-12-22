@@ -78,6 +78,12 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-socket-sse-starter</artifactId>
         </dependency>
+        <!-- 门户测试（ProjectTypeProvider SPI），版本由 BOM 托管 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <resources>

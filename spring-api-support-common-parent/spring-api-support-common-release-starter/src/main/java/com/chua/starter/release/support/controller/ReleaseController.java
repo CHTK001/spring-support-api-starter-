@@ -11,6 +11,7 @@ import com.chua.starter.release.support.push.ProjectTaskService;
 import com.chua.starter.release.support.schedule.ReleaseScheduleService;
 import com.chua.starter.release.support.service.ProjectOpLogService;
 import com.chua.starter.release.support.service.ReleaseService;
+import com.chua.starter.release.support.streampark.StreamParkClient;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,7 @@ public class ReleaseController {
     private final ProjectTaskService projectTaskService;
     private final ProjectOpLogService projectOpLogService;
     private final ObjectProvider<ReleaseScheduleService> releaseScheduleServiceProvider;
+    private final StreamParkClient streamParkClient;
 
     /**
      * 同步项目的定时任务（宿主未引入 job-starter 时静默跳过）。
@@ -1016,5 +1018,19 @@ public class ReleaseController {
                                              HttpServletRequest request) throws IOException {
         String layout = new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         return releaseService.savePageLayout(pageKey, layout);
+    }
+
+    /** 读取 StreamPark 连接与可达状态。 */
+    @Operation(summary = "读取 StreamPark 状态")
+    @GetMapping("/streampark/status")
+    public ReturnResult<java.util.Map<String, Object>> streamParkStatus() {
+        return ReturnResult.ok(streamParkClient.status());
+    }
+
+    /** 读取 StreamPark Flink 应用列表原始结果，保持上游权限与状态语义。 */
+    @Operation(summary = "读取 StreamPark Flink 应用")
+    @GetMapping("/streampark/flink/apps")
+    public ReturnResult<java.util.Map<String, Object>> streamParkFlinkApps() {
+        return ReturnResult.ok(streamParkClient.flinkApplications());
     }
 }
