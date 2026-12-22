@@ -31,6 +31,9 @@ import java.time.format.DateTimeFormatter;
 @RequiredArgsConstructor
 public class VehicleController {
 
+    /** 车辆有效期格式（不可变且线程安全，类级复用避免每次请求重解析） */
+    private static final DateTimeFormatter VEHICLE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     /**
      * 车辆服务
      */
@@ -146,7 +149,8 @@ public class VehicleController {
             return null;
         }
         try {
-            return LocalDateTime.parse(text.trim().replace('T', ' '), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            return LocalDateTime.parse(text.trim().replace('T', ' '), VEHICLE_TIME_FORMAT
+                    .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)));
         } catch (Exception ex) {
             throw new IllegalArgumentException("有效期格式应为 yyyy-MM-dd HH:mm:ss");
         }

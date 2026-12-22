@@ -57,7 +57,7 @@
       <artifactId>spring-api-support-common-service-starter</artifactId>
     </dependency>
     <!-- IP 归属地真实数据源：plugin.ip.ip-type=geoip2 时由 GeoLite2IpPosition 解析；
-         缺数据库时自动降级为空结果，不报错（datasearch /v2/ip/lookup 也会回落使用） -->
+         缺数据库时自动降级为空结果，不报错（spring-support-ip-starter 的 /v2/ip/lookup 也会回落使用） -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-geoip2-starter</artifactId>

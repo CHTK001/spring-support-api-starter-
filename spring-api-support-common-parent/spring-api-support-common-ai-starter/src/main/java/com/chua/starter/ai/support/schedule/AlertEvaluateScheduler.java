@@ -141,6 +141,9 @@ public class AlertEvaluateScheduler {
      */
     private static final String COND_ERROR_RATE = "error_rate";
 
+    /** 告警消息时间格式（不可变且线程安全，类级复用避免每次告警重解析） */
+    private static final DateTimeFormatter ALERT_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     /**
      * 告警规则映射器。
      */
@@ -506,7 +509,8 @@ public class AlertEvaluateScheduler {
         };
         return String.format("【%s】范围：%s；%s 当前 %s，达到阈值 %s（时间：%s）。",
                 ruleName, scopeName, metricLabel, actual, thresholdText,
-                LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                LocalDateTime.now().format(ALERT_TIME_FORMAT
+                        .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT))));
     }
 
     /**

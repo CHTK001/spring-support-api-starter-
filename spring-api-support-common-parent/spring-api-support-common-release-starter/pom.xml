@@ -32,6 +32,11 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-api-support-common-server-starter</artifactId>
         </dependency>
+        <!-- 服务发现契约：StreamPark 地址支持 discovery://，解析失败回落静态配置 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-discovery-starter</artifactId>
+        </dependency>
         <!-- 发布进度复用全局 Socket 会话模板；具体实现由宿主选择 -->
         <dependency>
             <groupId>com.chua</groupId>

@@ -578,6 +578,7 @@ public class ReleaseServiceImpl implements ReleaseService {
             ProjectTypeProvider type = projectTypeRouter.resolveOrGeneric(project.getProjectType());
             project.setRuntimeProcess(type.runtimeProcess());
             project.setJavaProcess(type.javaProcess());
+            project.setLocalOperations(type.supportsLocalOperations());
         }
         return ReturnResult.list(projects);
     }
@@ -940,6 +941,9 @@ public class ReleaseServiceImpl implements ReleaseService {
         }
         MsServerProject project = prepared.getData().project;
         ProjectTypeProvider type = projectTypeRouter.resolveOrGeneric(project.getProjectType());
+        if (!type.supportsLocalOperations()) {
+            return ReturnResult.error("该项目类型（" + type.label() + "）由专用运行时管理，当前发布模块不执行本机升级");
+        }
         ProjectPlatformProvider win = projectPlatformRouter.resolveOrPosix(prepared.getData().osType);
         String path = project.getProjectPath();
         List<ProjectStep> steps = new ArrayList<>();
@@ -970,6 +974,10 @@ public class ReleaseServiceImpl implements ReleaseService {
             return ReturnResult.error(prepared.getMsg());
         }
         MsServerProject project = prepared.getData().project;
+        ProjectTypeProvider type = projectTypeRouter.resolveOrGeneric(project.getProjectType());
+        if (!type.supportsLocalOperations()) {
+            return ReturnResult.error("该项目类型（" + type.label() + "）由专用运行时管理，当前发布模块不执行本机备份");
+        }
         List<ProjectStep> steps = List.of(new ProjectStep("备份项目",
                 backupCommand(projectPlatformRouter.resolveOrPosix(prepared.getData().osType), project.getProjectPath()), 1));
         String taskId = projectTaskService.startTask(prepared.getData().hostId, project.getId(),
@@ -990,6 +998,9 @@ public class ReleaseServiceImpl implements ReleaseService {
         }
         MsServerProject project = prepared.getData().project;
         ProjectTypeProvider type = projectTypeRouter.resolveOrGeneric(project.getProjectType());
+        if (!type.supportsLocalOperations()) {
+            return ReturnResult.error("该项目类型（" + type.label() + "）由专用运行时管理，当前发布模块不执行本机回滚");
+        }
         ProjectPlatformProvider win = projectPlatformRouter.resolveOrPosix(prepared.getData().osType);
         List<ProjectStep> steps = new ArrayList<>();
         if (!isBlank(project.getStopScript())) {
@@ -1596,6 +1607,10 @@ public class ReleaseServiceImpl implements ReleaseService {
         }
         OperationContext ctx = prepared.getData();
         MsServerProject project = ctx.project;
+        ProjectTypeProvider type = projectTypeRouter.resolveOrGeneric(project.getProjectType());
+        if (!type.supportsLocalOperations()) {
+            return ReturnResult.error("该项目类型（" + type.label() + "）由专用运行时管理，当前发布模块不挂载系统服务");
+        }
         if (isBlank(project.getProjectPath())) {
             return ReturnResult.error("项目地址未配置，无法挂载服务");
         }
@@ -1624,6 +1639,10 @@ public class ReleaseServiceImpl implements ReleaseService {
         }
         OperationContext ctx = prepared.getData();
         MsServerProject project = ctx.project;
+        ProjectTypeProvider type = projectTypeRouter.resolveOrGeneric(project.getProjectType());
+        if (!type.supportsLocalOperations()) {
+            return ReturnResult.error("该项目类型（" + type.label() + "）由专用运行时管理，当前发布模块不卸载系统服务");
+        }
         var provider = systemServiceRouter.resolve(ctx.osType);
         if (provider.isEmpty()) {
             return ReturnResult.error("目标主机系统类型「" + ctx.osType + "」暂不支持卸载系统服务");
@@ -1829,6 +1848,9 @@ public class ReleaseServiceImpl implements ReleaseService {
         String uploadTargetDir = strCfg(cfg, "uploadTargetDir", "");
         String deployType = strCfg(cfg, "deployType", "");
         ProjectTypeProvider type = projectTypeRouter.resolveOrGeneric(project.getProjectType());
+        if (!type.supportsLocalOperations()) {
+            return ReturnResult.error("该项目类型（" + type.label() + "）由专用运行时管理，当前发布模块不执行本机发布");
+        }
 
           // 包来源由项目类型声明：Git 类型先构建，再走本类型正常的投放与重启。
           // 构建必须放在任务线程里：克隆 + Maven 构建动辄几十秒，超过前端 HTTP 的 30s 超时，

@@ -12,7 +12,7 @@ import com.chua.starter.system.util.PasswordUtils;
 import com.chua.common.support.utils.RandomUtils;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.common.support.application.GlobalSettingFactory;
-import com.chua.starter.common.support.service.IptablesService;
+import com.chua.starter.ip.support.service.IpResolveService;
 import com.chua.spring.support.utils.RequestUtils;
 import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.oauth.client.support.enums.UpgradeType;
@@ -67,7 +67,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     final RedisTemplate redisTemplate; // redisTemplate
     final SysMenuService sysMenuService; // sysmenu服务
     final SysMiniMenuService sysMiniMenuService; // sysminimenu服务
-    final IptablesService iptablesService; // iptables服务
+    final IpResolveService ipResolveService; // IP 归属地解析服务
     final SysUserLayoutMapper sysUserLayoutMapper; // sys用户layout映射器
     final SysUserLogMapper sysUserLogMapper; // sys用户日志映射器
     final SysDeptMapper sysDeptMapper; // sys部门映射器
@@ -602,7 +602,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             return null;
         }
         try {
-            ReturnResult<GeoCity> returnResult = iptablesService.transferAddress(ip);
+            ReturnResult<GeoCity> returnResult = ipResolveService.transferAddress(ip);
             if (null == returnResult || !returnResult.isOk() || null == returnResult.getData()) {
                 return null;
             }

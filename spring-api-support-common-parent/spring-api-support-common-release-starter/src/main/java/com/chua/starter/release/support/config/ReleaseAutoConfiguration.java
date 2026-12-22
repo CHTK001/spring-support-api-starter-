@@ -1,8 +1,11 @@
 package com.chua.starter.release.support.config;
 
 import com.chua.starter.release.support.schedule.ReleaseScheduleAutoConfiguration;
+import com.chua.starter.release.support.streampark.StreamParkClient;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -19,4 +22,16 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 @EnableScheduling
 @EnableConfigurationProperties(ReleaseStreamParkProperties.class)
 public class ReleaseAutoConfiguration {
+
+    /**
+     * 注册只读 StreamPark 门户，宿主可用同类型 Bean 覆盖。
+     *
+     * @param properties 连接配置
+     * @return 默认客户端，构造期间不发起请求
+     */
+    @Bean
+    @ConditionalOnMissingBean(StreamParkClient.class)
+    public StreamParkClient streamParkClient(ReleaseStreamParkProperties properties) {
+        return new StreamParkClient(properties);
+    }
 }

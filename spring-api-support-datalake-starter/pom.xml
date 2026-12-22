@@ -71,6 +71,12 @@
             <artifactId>utils-support-mqtt-starter</artifactId>
         </dependency>
 
+        <!-- CDC 被动采集器（Debezium 多库实现矩阵，随数据湖部署壳分发；服务配置可选 debezium 采集器） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-debezium-starter</artifactId>
+        </dependency>
+
         <!-- KCP 协议实现（KcpClient 桥接进 utils-support-datalake-sink-starter 的 KCP 主动采集器） -->
         <dependency>
             <groupId>com.chua</groupId>

@@ -80,6 +80,9 @@ public class SysMessageServiceImpl implements SysMessageService {
     private static final String CHANNEL_EMAIL = "EMAIL";
     private static final String CHANNEL_SMS = "SMS";
 
+    /** 内置时间变量格式（不可变且线程安全，类级复用避免每次渲染重解析） */
+    private static final DateTimeFormatter BUILT_IN_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
+
     /** 日志字段长度上限，对齐 sys_message_log 列定义。 */
     private static final int TARGET_MAX_LENGTH = 255;
     private static final int CHANNEL_MAX_LENGTH = 64;
@@ -779,7 +782,8 @@ public class SysMessageServiceImpl implements SysMessageService {
     private Map<String, Object> withBuiltInVars(Map<String, Object> params) {
         Map<String, Object> merged = new LinkedHashMap<>();
         merged.put("date", LocalDate.now().toString());
-        merged.put("time", LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+        merged.put("time", LocalDateTime.now().format(BUILT_IN_TIME_FORMAT
+                .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT))));
         if (params != null) {
             merged.putAll(params);
         }

@@ -25,6 +25,7 @@ import com.chua.starter.server.support.spi.SystemInfoProvider;
 import com.chua.starter.server.support.support.ShellSupport;
 import com.chua.starter.server.support.entity.MsServerHost;
 
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -40,6 +41,8 @@ import java.util.Map;
  * @since 4.0.0.42
  */
 public class PosixHostOperations extends HostOperations {
+
+    private static final DateTimeFormatter JOURNAL_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**
      * @param channel 目标主机所在通道
@@ -760,7 +763,8 @@ public class PosixHostOperations extends HostOperations {
                 try {
                     long micros = Long.parseLong(ts);
                     time = java.time.Instant.ofEpochSecond(micros / 1_000_000L).atZone(java.time.ZoneId.systemDefault())
-                            .toLocalDateTime().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                            .toLocalDateTime().format(JOURNAL_TIME_FORMAT
+                                    .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)));
                 } catch (RuntimeException ignored) {
                     // 时间戳异常留空，不伪造
                 }

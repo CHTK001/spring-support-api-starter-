@@ -79,6 +79,7 @@
 
 ## 4. 任务：已完成
 
+
 - ~~step-up 运行时开关进参数配置~~（2026-12-19，证据：新增 `StepUpSettings` 读取 `security.step-up.enabled`（参数配置 group=config），未配置回落 `plugin.security.step-up.enabled`；`StepUpInterceptor` 先判注解再读开关，普通请求不查配置；`StepUpController` 的 status/send/step-up 统一用运行时开关；`VerifyCodeDeliverySettingInitializer` 启动补该配置（默认 false）；account+message+system `mvn -o -q compile` EXIT=0）
 
 - ~~验证码模板化投递（短信/邮件）~~（2026-12-18，证据：`VerifyCodeDeliverySettings` 优先读系统配置 `verify-code-delivery.sms-template-code` / `email-template-code` 并按编码解析模板 ID，未配置回落 `plugin.system.verify-code.delivery.sms/email-template-id`；`EmailVerifyCodeChannel` 改为 `SysMessageService.sendVerification` 模板投递、不再硬编码正文；`VerifyCodeTemplateInitializer` 在同渠道有启用 provider 时自动补 `VERIFY_CODE_SMS/EMAIL` 模板，`VerifyCodeDeliverySettingInitializer` 启动时补两条参数配置（默认值即上述编码）；模板类型常量 `VERIFY_CODE` 与默认编码落在 account 的 `TemplateTypes`，`MessageManage` 增加「验证码」类型；account+message+system `mvn -o -q compile` EXIT=0；运行态未实测）
@@ -102,6 +103,8 @@
 - ~~二次验证总闸真实挑战闭环 + 两个部署缺陷修复~~（2026-12-16，证据：`SecondFactorSettingInitializer` 新建/存量修复 `sys_setting_code`（196 行缺 code 让 `globalEnabled()` 恒 false），单类注入 194 common-system（558→558、SHA 一致，备份 `.bak-sfsetting-20261216-073217`）；`SysLoginServiceImpl` 旧构建整行 `updateById` 清零 `email_verified`，按 Maven 产物单批注入三个类（558→558、SHA 全等，备份 `.bak-loginwrite-20261216-141629`）并重启，复验「置 1→登录→仍 1」；探针 `temp/oauth-email-accept/sf-nodeflow.mjs` 11/11（总闸开→登录返 EMAIL 挑战→发新码→错码被拒→正确码签发令牌→/v2/user/me 200→偏好与验证态保持→总闸关直进），验后偏好回 `NONE`、总闸回 `false`；报告 §总闸开启的真实挑战闭环）
 
 ## 5. 任务：进行中
+
+- Formatter 缓存 locale 保持（2026-12-22）：指定 formatter 调用已完成 locale 保持修正，编译/编码已通过；部分长文件全文审阅输出曾截断，完整人工审阅状态见 `D:/ch/project/temp/efficiency-api-review.json`，运行态未实测。
 
 - GraalVM Native AOT 适配：本模块 MapperScan 改全限定名生成，与 message 侧对齐，避免同名接口在 tenanted 宿主下撞名（2026-12-15 开始，下一步：install 后复验 tenanted AOT）
 - ~~消息发送双映射收敛：删除 system 侧 `SysMessagePushController`/`SysMessagePushService(Impl)` 与模板 `/sync` 代理，`/v2/message/send*`、`/recipient/stats`、`/template/*` 只留 message 模块一套~~（2026-12-15，证据：clean compile EXIT=0、Hook 内容发送 200 且接收端 HMAC 命中，提交 `ab63a7a46`）

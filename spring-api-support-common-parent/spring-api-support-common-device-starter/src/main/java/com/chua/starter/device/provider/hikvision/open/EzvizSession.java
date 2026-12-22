@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -64,6 +65,9 @@ public class EzvizSession extends AbstractOpenApiSession {
 
     /** 官方网关（固定，不允许凭据覆盖） */
     private static final String GATEWAY = "https://open.ys7.com";
+
+    /** 萤石时间参数格式（不可变且线程安全，类级复用避免每次请求重解析） */
+    private static final DateTimeFormatter EZVIZ_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /** 取令牌 */
     private static final String P_TOKEN = "/api/lapp/token/get";
@@ -990,7 +994,7 @@ public class EzvizSession extends AbstractOpenApiSession {
      * @return yyyy-MM-dd HH:mm:ss
      */
     private static String toEzvizTime(LocalDateTime time) {
-        return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").format(time);
+        return EZVIZ_TIME_FORMAT.withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)).format(time);
     }
 
     /**

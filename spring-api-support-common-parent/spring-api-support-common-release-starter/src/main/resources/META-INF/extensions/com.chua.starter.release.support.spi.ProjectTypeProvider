@@ -6,3 +6,4 @@ com.chua.starter.release.support.provider.project.type.StaticProjectTypeProvider
 com.chua.starter.release.support.provider.project.type.NginxProjectTypeProvider
 com.chua.starter.release.support.provider.project.type.ModelProjectTypeProvider
 com.chua.starter.release.support.provider.project.type.DockerProjectTypeProvider
+com.chua.starter.release.support.provider.project.type.StreamParkProjectTypeProvider

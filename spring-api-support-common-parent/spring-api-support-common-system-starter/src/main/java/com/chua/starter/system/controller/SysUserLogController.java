@@ -43,6 +43,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SysUserLogController {
 
+    /** 导出文件名时间戳（不可变且线程安全，类级复用避免每次导出重解析） */
+    private static final DateTimeFormatter FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+
     /**
      * SYS用户日志服务
     */
@@ -114,7 +117,8 @@ public class SysUserLogController {
                 roles,
                 normalizeManagedDeptTreeIds(managedDeptTreeIds)
         );
-        String filename = "sys_user_log_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + ".csv";
+        String filename = "sys_user_log_" + LocalDateTime.now().format(FILE_STAMP
+                .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT))) + ".csv";
         String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + encoded + "\"; filename*=UTF-8''" + encoded)

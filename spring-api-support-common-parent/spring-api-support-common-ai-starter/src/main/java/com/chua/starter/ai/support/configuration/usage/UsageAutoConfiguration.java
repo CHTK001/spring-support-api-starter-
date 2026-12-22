@@ -16,7 +16,7 @@ import com.chua.starter.ai.support.service.SysAiPricingService;
 import com.chua.starter.ai.support.service.SysAiUsageService;
 import com.chua.starter.ai.support.service.impl.SysAiPricingServiceImpl;
 import com.chua.starter.ai.support.service.impl.SysAiUsageServiceImpl;
-import com.chua.starter.common.support.service.IptablesService;
+import com.chua.starter.ip.support.service.IpResolveService;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -51,7 +51,7 @@ public class UsageAutoConfiguration {
      * @param usageLiveStreamHub 实时推送中枢
      * @param pricingService     计费服务
      * @param modelMetricsService 模型指标服务
-     * @param iptablesService    iptables 服务
+     * @param ipResolveService   IP 归属地解析服务
      * @return 用量服务实现
      */
     public SysAiUsageService sysAiUsageService(SysAiUsageMapper usageMapper,
@@ -60,7 +60,7 @@ public class UsageAutoConfiguration {
                                                UsageLiveStreamHub usageLiveStreamHub,
                                                SysAiPricingService pricingService,
                                                SysAiModelMetricsService modelMetricsService,
-                                               IptablesService iptablesService) {
+                                               IpResolveService ipResolveService) {
         /**
          * sysaiusage服务impl。
          * @param usageMapper usage映射器
@@ -69,10 +69,10 @@ public class UsageAutoConfiguration {
          * @param usageLiveStreamHub 实时推送中枢
          * @param pricingService pricing服务
          * @param modelMetricsService 模型指标服务
-         * @param iptablesService iptables服务
+         * @param ipResolveService IP 归属地解析服务
          * @return sysAIusage服务impl的结果
          */
-        return new SysAiUsageServiceImpl(usageMapper, modelAliasService, dailyMapper, usageLiveStreamHub, pricingService, modelMetricsService, iptablesService);
+        return new SysAiUsageServiceImpl(usageMapper, modelAliasService, dailyMapper, usageLiveStreamHub, pricingService, modelMetricsService, ipResolveService);
     }
 
     @Bean

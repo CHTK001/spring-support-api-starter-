@@ -12,7 +12,7 @@ import com.chua.starter.ai.support.mapper.SysAiUsageMapper;
 import com.chua.starter.ai.support.service.SysAiPricingService;
 import com.chua.starter.ai.support.service.SysAiUsageService;
 import com.chua.starter.ai.support.service.ModelAliasService;
-import com.chua.starter.common.support.service.IptablesService;
+import com.chua.starter.ip.support.service.IpResolveService;
 import com.chua.spring.support.utils.IpUtils;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.network.ip.GeoCity;
@@ -87,9 +87,9 @@ public class SysAiUsageServiceImpl implements SysAiUsageService {
     private final com.chua.starter.ai.support.manage.service.SysAiModelMetricsService sysAiModelMetricsService;
 
       /**
-       * IP 地址转物理地址服务（spring-支持-通用，带 Redis 缓存）
+       * IP 归属地解析服务（spring-support-ip-starter，懒加载 + 异步 + 进程内缓存）
        */
-    private final IptablesService iptablesService;
+    private final IpResolveService ipResolveService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -133,9 +133,9 @@ public class SysAiUsageServiceImpl implements SysAiUsageService {
    // 本机请求兜底：默认本机 ipv4；非本机部署可由拦截器回填真实客户端 IP
         String clientIp = IpUtils.getLocalIpv4();
         entity.setSysAiUsageIp(clientIp);
-   // IP 转物理地址（复用 spring-支持-通用 iptables服务，带 Redis 缓存）
+   // IP 转物理地址（复用 spring-support-ip-starter 的统一解析服务，懒加载 + 异步 + 进程内缓存）
         try {
-            ReturnResult<GeoCity> geo = iptablesService.transferAddress(clientIp);
+            ReturnResult<GeoCity> geo = ipResolveService.transferAddress(clientIp);
             if (geo != null && geo.isOk() && geo.getData() != null) {
                 entity.setSysAiUsageLocation(geo.getData().toString());
             }

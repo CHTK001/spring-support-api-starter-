@@ -49,11 +49,14 @@
 
 ## 4. 任务：已完成
 
+
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~README 尾部能力矩阵与开关小节补齐（安全五子开关、令牌取值门控、JWKS 与链路日志口径）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~认证会话策略中心化 + 会话空闲超时（灰度）~~（2026-12-17，证据：新增 `policy/OauthPolicyModule`（keys：onlineMode/maxOnlineCount/tokenExpireSeconds/refreshExpireSeconds/renew/idleTimeoutMinutes/idleTimeoutEnforce）；`AuthServerProperties` 新增 `idleTimeoutMinutes`（默认 0=关闭）与 `idleTimeoutEnforce`（默认 false=只告警）；`RedisTokenResolver` 解析令牌时维护 `oauth:idle:{token}` 活跃基线（15s 节流），命中阈值吊销并写 `IDLE_TIMEOUT` 黑名单；`mvn -o -q compile -pl spring-api-support-oauth-starter` EXIT=0；运行态投递未实测）
 
 ## 5. 任务：进行中
+
+- Formatter 缓存 locale 保持（2026-12-22）：指定 formatter 调用已完成 locale 保持修正，编译/编码已通过；完整人工审阅范围见 `D:/ch/project/temp/efficiency-api-review.json`，长文件部分输出未完整，运行态未实测。
 
 - GraalVM Native 宿主构建（2026-12-17 开始，当前判定为**本机环境阻塞**）：`mvn -o package -Pnative` 与直接 `native-image @target\tmp\native-image-*.args AuthApplication` 均在 `[1/8] Initializing` 之后、`[2/8] Performing analysis` 之前**静默退出**。机制已定位两层：① builder 子进程（`java.exe @driverRoot-*/vminvocation.args`，主类 `com.oracle.svm.hosted.NativeImageGeneratorRunner`）被终结时无 hs_err、无 hprof、无 Java 级错误；② 启动器把"子进程非零退出且 stderr 无输出"包成 message 为空的 `com.oracle.svm.driver.NativeImage$NativeImageError`（`showError:2520 ← build:2095`），所以历史上只看到退出码。已排除：看门狗（三个 OpenChamber 定时任务全 `enabled=false`，`java-reaper.log`/`port-watchdog.log` 停在 12-03）、AV（Defender 实时防护 False）、工具链（hello world 162s 出 exe 且可运行）、系统事件（近 6h `Application` 1000/1001/2004 全 0）、外部杀 java（对照实验：普通 `java.exe -Xmx14g` 实占 3GB 连跑 931s、`CODE=0`）。线程数与存活时长强相关（12 线程 384s / 8 线程 253s / 4 线程 643s），最后一轮子进程私有内存涨到 8.55GB（上限 10GB）时消失，故判定为 **analysis 期内存/提交不足**。重试口径：≥32GB 可用提交 + `-H:NumberOfThreads=4 -J-Xmx16g -J-XX:-ExitOnOutOfMemoryError -J-XX:+HeapDumpOnOutOfMemoryError`。脚本：`temp\graalvm-accept\oauth-native-sp*.ps1`、`oauth-drive7.ps1`、`oauth-verbose2.ps1`、`sleeper\`。
 - AOT 阶段占位符需注入 dummy 环境变量验证（仓库口径保持无默认值）

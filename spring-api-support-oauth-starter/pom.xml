@@ -27,6 +27,11 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-api-support-common-account-starter</artifactId>
     </dependency>
+    <!-- IP 转物理地址（归属地）：登录审计记录归属地时复用统一解析服务 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-ip-starter</artifactId>
+    </dependency>
     <!-- MyBatis-Plus 映射与分页（用户与令牌表） -->
     <dependency>
       <groupId>com.chua</groupId>

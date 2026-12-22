@@ -39,6 +39,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BiFunction;
@@ -74,6 +75,8 @@ public class HostProfileServiceImpl implements HostProfileService {
      * 进程/服务分区单次允许的最大条数
      */
     private static final int MAX_SECTION_SIZE = 500;
+
+    private static final DateTimeFormatter PROCESS_START_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**
      * 关键字检索时向通道取的宽页条数：候选集截断只会少命中，不影响无关键字时的通道分页
@@ -1033,7 +1036,7 @@ public class HostProfileServiceImpl implements HostProfileService {
                 return null;
             }
             List<com.chua.starter.server.support.software.SoftwareInstanceVO> list =
-                    new java.util.ArrayList<>();
+                    new java.util.ArrayList<>(procs.size());
             for (ProcessRowVO p : procs) {
                 String cmd = p.command() != null && !p.command().isBlank()
                         ? p.command() : p.path();
@@ -1064,8 +1067,8 @@ public class HostProfileServiceImpl implements HostProfileService {
             return 0;
         }
         try {
-            LocalDateTime start = LocalDateTime.parse(startTime,
-                    java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            LocalDateTime start = LocalDateTime.parse(startTime, PROCESS_START_TIME_FORMAT
+                    .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)));
             return Math.max(0, java.time.Duration.between(start, LocalDateTime.now()).getSeconds());
         } catch (Exception e) {
             return 0;

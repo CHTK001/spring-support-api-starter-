@@ -654,6 +654,13 @@
                 <version>${module.version}</version>
             </dependency>
 
+            <!-- IP 转物理地址（归属地）：统一解析服务（懒加载 + 异步）与 /v2/ip/lookup -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>spring-support-ip-starter</artifactId>
+                <version>${module.version}</version>
+            </dependency>
+
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>spring-support-datasource-starter</artifactId>
@@ -724,6 +731,13 @@
             <dependency>
                 <groupId>com.chua</groupId>
                 <artifactId>utils-support-mqtt-starter</artifactId>
+                <version>${utils.version}</version>
+            </dependency>
+
+            <!-- CDC 被动采集实现（Debezium 多库），由数据湖部署壳按需装配 -->
+            <dependency>
+                <groupId>com.chua</groupId>
+                <artifactId>utils-support-debezium-starter</artifactId>
                 <version>${utils.version}</version>
             </dependency>
 

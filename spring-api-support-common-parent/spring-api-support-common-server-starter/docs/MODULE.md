@@ -1,4 +1,4 @@
-模块：spring-api-support-common-server-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter｜构建：pom.xml｜最后更新：2026-12-21
+模块：spring-api-support-common-server-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter｜构建：pom.xml｜最后更新：2026-12-22
 
 ## 1. 模块说明
 
@@ -40,6 +40,7 @@
 
 ## 4. 任务：已完成
 
+
 - ~~ACME 业务迁出 common-server~~（2026-12-19，证据：ACME 源码、Mapper XML、DDL、自动配置迁入独立 starter；server 源码不再含 ACME 业务类；clean compile 通过）
 - ~~发布/项目/Arthas 业务迁出 common-server~~（2026-12-21，证据：独立 `common-release` 与 `@pages/release` 已接线；server 不再装配发布业务）
 - ~~server 瘦身：删除服务节点网关、邮箱、SIP、COM、nmap、服务器 MCP 资产适配~~（2026-12-21，证据：源码/依赖/路由/索引同步清理；本次补删未消费的 `SipConfigVO`、`SipDeployCmdsVO` 与不存在的 `serial-direct` SPI 索引）
@@ -49,14 +50,23 @@
 
 ## 5. 任务：进行中
 
+- 主机 NTP 校时作业登记与复验（2026-12-22 开始）：已有 `ServerNtpJobConfiguration` 处理器、`ServerProperties.Ntp` 配置与 imports，首登记默认停用、每小时 cron，已存在台账不覆盖；处理器调用 `TimeUtils.syncTime`，只校准当前宿主。历史记录有影子编译与门户测试，本轮仅静态核对源码，未重跑 Maven、未探测调度台账、未触发校时；现存影子脚本仍引用旧测试类名 `ServerNtpJobConfigurationTest`，当前源码为 `ServerNtpJobAutoConfigurationTest`，后续须按当前源重新构建验证。此前 Maven 缺类阻塞仅为历史记录，本轮未复验，也不得据此恢复用户明确删除的 server-mcp/邮箱/旧 socket 业务。
+
+- Formatter 缓存 locale 保持（2026-12-22）：指定 formatter 调用已完成 locale 保持修正，Docker 仍每次读取 systemDefault zone，编译/编码已通过；部分长文件全文审阅输出曾截断，完整人工审阅状态见 `D:/ch/project/temp/efficiency-api-review.json`，运行态未实测。
+
+- 三仓全生产源码逐文件效率复核（2026-12-22）：Docker CLI 日期、Mac/Linux 主机解析与性能解析的固定 Pattern/Formatter 已缓存；server 模块编译通过，待统一台账和编码复核。
+
 - release jar 部署与 `/ms/server/release/**`、Arthas、发布文件分发和排期真实链路验收尚未开始。
 
 ## 6. 任务：未完成
 
+- NTP 当前源码的 Maven 构建、自动登记契约测试及真实调度台账/执行日志复验；本轮按用户范围只核对源码，不启动或探测前后端，不执行系统校时。
 - 发布模块的 194 部署与真实浏览器全控件验收。
 - ACME 真实 CA 签发、CAS 签发和 SSH 验证文件部署未用真实测试数据执行。
 
 ## 7. 上下文说明（大任务后必更新）
+
+- NTP 作业静态口径（2026-12-22）：`JOB_KEY=server.ntp.sync`，任务名「同步 NTP」；配置前缀 `plugin.server.support.ntp`，默认 `enabled=false`、`cron=0 0 * * * ?`、`address` 为空走底层默认池，首次登记后以 job 台账为准。实现与 imports 已存在；本轮没有构建或运行态通过证据，状态保持 §5/§6，不能把历史影子测试等同于线上可用。
 
 - 2026-12-21 最终运行态：194 `MonitorBackend` PID `4828`，监听 `0.0.0.0:8082`，`GET /ms/server/host` 返回 200；`GET /v1/cert/page?pageNum=1&pageSize=10` 返回 200、真实空页 `total=0`。
 - 浏览器证据：报告 `D:\ch\验收报告\02-监控\ACME证书与主机资产拆分部署验收\ACME证书与主机资产拆分部署验收.md`；Playwright 完整 Chromium `channel: chromium` 13/13，覆盖登录、ACME 证书空态、ACME 账户空态、主机真实列表、四枚快捷操作、删除菜单、确认框和取消还原。Obscura/agent-browser 在 Vite dev 页面命中 `#app` 不挂载判据，因此交互验收按仓库规则回退完整 Chromium；console/pageerror 均为 0。

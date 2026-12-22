@@ -217,6 +217,7 @@
 
 ## 4. 任务：已完成
 
+
 - ~~全仓 `Class.forName` 收口到 `ReflectUtils`~~（2026-12-17，证据：`ModelPriceOverviewServiceTest` 4 处改为 `ReflectUtils.loadClass(...)`（服务类 + 两个嵌套类型，含 2 处同形态），保留 `ClassNotFoundException` 语义；`mvn -o -q test-compile -Dmaven.test.skip=false` EXIT=0；BOM=0/严格 UTF-8/U+FFFD=0）
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
@@ -249,6 +250,10 @@
 - ~~第十一至十四批 194 部署验证（monitor 8082）~~（2026-12-22，证据：parent `704882 B` SHA `28FB96AA2DE7F3E7820BEC3B1F4A475E8185EC8D17EFEF16DE8AD2B3B3F1C432`、API `3940175 B` SHA `C5FE55FB6C73298E8EF3EADC702B7F9D202D8C16A8B2F3F27AF9E56AF3EF0B66` 部署 `D:\monitor\upgrade-20261202\lib`，备份 `.bak-aimigrate15-*`；同步定向热补 `common-monitor.MonitorController` 与 `collect-starter` 两类的 `@ConditionalOnClass` 新类名；`MonitorBackend` PID `3180`，启动 `166.111s`，8082 LISTENING，启动期真实 `ERROR` 行 0；真实 HTTP `temp/aimig194-verify.mjs` **22/22 PASS**，输出 `temp/aimig194-verify-b15-final.out`）
 
 ## 5. 任务：进行中
+
+- Formatter 缓存 locale 保持（2026-12-22）：指定 formatter 调用已完成 locale 保持修正，编译/编码已通过；部分长文件全文审阅输出曾截断，完整人工审阅状态见 `D:/ch/project/temp/efficiency-api-review.json`，运行态未实测。
+
+- 三仓全生产源码逐文件效率复核（2026-12-22）：告警时间固定格式器已缓存；与 server 主机解析/性能正则批次一并待统一台账和编码复核。
 
 - 供应商上游门户登录 U6 后端兜底上线验证（2026-12-14 开始；autoCandidateKinds 已补 custom 兜底并字节码级验证，待 8787 新布局部署后复跑 U6；阻塞：194 部署仍为旧契约）
 

@@ -114,6 +114,12 @@ public class RedisTokenResolver implements TokenResolver {
      */
     private static final String DEFAULT_LOGIN_TYPE = "WEB";
 
+    /** 扩展信息日期/时间格式（不可变且线程安全，类级复用避免每次清洗重解析） */
+    private static final DateTimeFormatter EXT_DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** 扩展信息日期格式（不可变且线程安全，类级复用避免每次清洗重解析） */
+    private static final DateTimeFormatter EXT_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
     @Autowired
     private RedisTemplate<String, Object> stringRedisTemplate; // 字符串redistemplate
 
@@ -569,13 +575,13 @@ public class RedisTokenResolver implements TokenResolver {
             return null;
         }
 
-        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
         if (value instanceof LocalDateTime localDateTime) {
-            return localDateTime.format(dateTimeFormatter);
+            return localDateTime.format(EXT_DATE_TIME_FORMAT
+                    .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)));
         }
         if (value instanceof LocalDate localDate) {
-            return localDate.format(dateFormatter);
+            return localDate.format(EXT_DATE_FORMAT
+                    .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)));
         }
         if (value instanceof Date date) {
             return date.getTime();

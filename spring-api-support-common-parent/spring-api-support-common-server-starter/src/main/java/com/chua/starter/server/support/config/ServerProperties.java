@@ -79,6 +79,23 @@ public class ServerProperties {
      */
     private int execConcurrency = 16;
 
+    /** NTP 校时作业配置。 */
+    private Ntp ntp = new Ntp();
+
+    /** 当前主机自身的 NTP 校时作业配置。 */
+    @Data
+    public static class Ntp {
+
+        /** 首次登记时是否启用；缺省关闭，避免升级时自动回拨正在运行的宿主时钟。 */
+        private boolean enabled;
+
+        /** 首次登记时采用的 CRON；已登记任务以调度台账为准。 */
+        private String cron = "0 0 * * * ?";
+
+        /** 首次登记时采用的 NTP 主机；空值使用底层默认服务器池。 */
+        private String address;
+    }
+
     /**
      * Telnet 直连配置
      * <p>

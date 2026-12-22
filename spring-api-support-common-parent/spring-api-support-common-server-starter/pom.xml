@@ -16,6 +16,17 @@
 
 
     <dependencies>
+        <!-- 服务器串口终端：ComServer/ComAgent/SerialSession 直接使用 jSerialComm 的串口 API，
+             版本由 API 根 POM 的 dependencyManagement 托管（serialcomm.version） -->
+        <dependency>
+            <groupId>com.fazecast</groupId>
+            <artifactId>jSerialComm</artifactId>
+        </dependency>
+        <!-- 发布排期完整能力：复用任务处理器、台账与调度引擎 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-job-starter</artifactId>
+        </dependency>
         <!-- Spring 与基础 -->
         <dependency>
             <groupId>com.chua</groupId>
@@ -89,6 +100,11 @@
             <groupId>com.chua</groupId>
             <artifactId>spring-support-socket-starter</artifactId>
         </dependency>
+        <!-- WebSocket 房间引擎：服务节点网关的 room 协议直接使用 RoomServer/RoomProperties -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>spring-support-socket-websocket-starter</artifactId>
+        </dependency>
         <!-- Socket.IO 传输实现（netty-socketio 服务端） -->
         <dependency>
             <groupId>com.chua</groupId>
@@ -98,6 +114,16 @@
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-discovery-starter</artifactId>
+        </dependency>
+        <!-- Git 自动发布 / Git 仓库面板：GitClient（clone/pull/分支/日志/状态） -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-git-starter</artifactId>
+        </dependency>
+        <!-- MavenClient：Git 发布时本地构建 -->
+        <dependency>
+            <groupId>com.chua</groupId>
+            <artifactId>utils-support-maven-starter</artifactId>
         </dependency>
 
         <!-- 远控协议网关：Apache Guacamole 客户端库（对接 guacd 守护进程） -->

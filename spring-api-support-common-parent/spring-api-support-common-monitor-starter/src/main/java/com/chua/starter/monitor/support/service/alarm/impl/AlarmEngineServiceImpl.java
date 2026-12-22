@@ -89,6 +89,12 @@ public class AlarmEngineServiceImpl implements AlarmEngineService {
        */
     private static final String SILENCE_KEY_PREFIX = "monitor:alarm:silence:";
 
+    /** 趋势标签格式（不可变且线程安全，类级复用避免每次趋势查询重解析） */
+    private static final DateTimeFormatter TREND_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:00");
+
+    /** 跨日趋势标签格式（不可变且线程安全，类级复用避免每次趋势查询重解析） */
+    private static final DateTimeFormatter TREND_DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("MM-dd HH:00");
+
       /**
        * 策略 映射器
       */
@@ -1081,9 +1087,8 @@ private void fireIfNotSilent(MsMonitorAlarmRule rule, Long monitorId, String mon
             }
         }
 
-        DateTimeFormatter label = span <= DAY_SPAN_HOURS
-                ? DateTimeFormatter.ofPattern("HH:00")
-                : DateTimeFormatter.ofPattern("MM-dd HH:00");
+        DateTimeFormatter label = (span <= DAY_SPAN_HOURS ? TREND_TIME_FORMAT : TREND_DATE_TIME_FORMAT)
+                .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT));
         List<AlarmTrendPointVO> series = new ArrayList<>(buckets.size());
         for (Map.Entry<LocalDateTime, Long> bucket : buckets.entrySet()) {
             series.add(new AlarmTrendPointVO(label.format(bucket.getKey()), bucket.getValue()));

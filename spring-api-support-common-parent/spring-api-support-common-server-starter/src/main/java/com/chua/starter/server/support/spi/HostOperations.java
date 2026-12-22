@@ -41,6 +41,8 @@ import java.util.List;
  */
 public abstract class HostOperations {
 
+    private static final java.util.regex.Pattern FIRST_INTEGER_PATTERN = java.util.regex.Pattern.compile("-?\\d+");
+
     /**
      * 命令默认预算（秒）
      */
@@ -534,7 +536,7 @@ public abstract class HostOperations {
         if (text == null) {
             return -1L;
         }
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("-?\\d+").matcher(text);
+        java.util.regex.Matcher matcher = FIRST_INTEGER_PATTERN.matcher(text);
         if (!matcher.find()) {
             return -1L;
         }

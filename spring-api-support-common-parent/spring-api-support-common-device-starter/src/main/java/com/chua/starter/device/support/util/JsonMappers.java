@@ -45,7 +45,7 @@ public final class JsonMappers {
         if (!arr.isArray()) {
             return Collections.emptyList();
         }
-        List<PresetInfo> list = new ArrayList<>();
+        List<PresetInfo> list = new ArrayList<>(arr.size());
         for (JsonNode n : arr) {
             PresetInfo p = new PresetInfo(
                     n.path("presetId").asInt(n.path("id").asInt()),
@@ -70,7 +70,7 @@ public final class JsonMappers {
         if (!arr.isArray()) {
             return Collections.emptyList();
         }
-        List<RecordFile> list = new ArrayList<>();
+        List<RecordFile> list = new ArrayList<>(arr.size());
         for (JsonNode n : arr) {
             list.add(new RecordFile(
                     n.path("fileId").asText(n.path("recordId").asText(n.path("id").asText(""))),
@@ -96,7 +96,7 @@ public final class JsonMappers {
         if (!arr.isArray()) {
             return Collections.emptyList();
         }
-        List<AccessRecord> list = new ArrayList<>();
+        List<AccessRecord> list = new ArrayList<>(arr.size());
         for (JsonNode n : arr) {
             list.add(new AccessRecord(
                     n.path("doorId").asText(""),

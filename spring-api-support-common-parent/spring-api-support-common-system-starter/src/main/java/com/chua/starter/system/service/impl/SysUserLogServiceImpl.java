@@ -12,7 +12,7 @@ import com.chua.common.support.utils.ObjectUtils;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.oauth.client.support.constants.AuthConstant;
 import com.chua.starter.common.support.logger.UserLoggerInfo;
-import com.chua.starter.common.support.service.IptablesService;
+import com.chua.starter.ip.support.service.IpResolveService;
 import com.chua.starter.mybatis.entity.Query;
 import com.chua.starter.entity.system.SysUserLog;
 import com.chua.starter.system.mapper.SysUserLogMapper;
@@ -42,7 +42,7 @@ import java.util.Set;
 public class SysUserLogServiceImpl extends ServiceImpl<SysUserLogMapper, SysUserLog> implements SysUserLogService,
     ApplicationListener<UserLoggerInfo> {
 
-    final IptablesService iptablesService; // iptables服务
+    final IpResolveService ipResolveService; // IP 归属地解析服务
 
     @Override
     public void onApplicationEvent(UserLoggerInfo userLoggerInfo) {
@@ -83,7 +83,7 @@ public class SysUserLogServiceImpl extends ServiceImpl<SysUserLogMapper, SysUser
         }
         ReturnResult<GeoCity> geoCityReturnResult = null;
         try {
-            geoCityReturnResult = iptablesService.transferAddress(sysUserLog.getSysLogIp());
+            geoCityReturnResult = ipResolveService.transferAddress(sysUserLog.getSysLogIp());
         } catch (Exception e) {
             log.debug("IP地址转换失败: {}", sysUserLog.getSysLogIp());
         }
@@ -230,7 +230,7 @@ public class SysUserLogServiceImpl extends ServiceImpl<SysUserLogMapper, SysUser
                 if (StringUtils.isNotBlank(sysUserLog.getSysLogIp())
                         && StringUtils.isBlank(sysUserLog.getSysLogAddress())) {
                     try {
-                        ReturnResult<GeoCity> geo = iptablesService.transferAddress(sysUserLog.getSysLogIp());
+                        ReturnResult<GeoCity> geo = ipResolveService.transferAddress(sysUserLog.getSysLogIp());
                         if (geo != null && geo.isOk() && geo.getData() != null) {
                             sysUserLog.setSysLogAddress(geo.getData().toString());
                             sysUserLog.setSysLogIsp(geo.getData().getIsp());

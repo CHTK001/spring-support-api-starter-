@@ -19,6 +19,7 @@ public final class PageAnalyzer {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern A_HREF = Pattern.compile("<a[^>]+href=[\"']([^\"'#]+)[\"']", 2);
     private static final Pattern EMBEDDED_URL = Pattern.compile("https?://[^\\s\"'<>()\\\\]+", 2);
+    private static final Pattern RELATIVE_ASSET = Pattern.compile("(?:^|[\\s\"'(<>=,;:])((?:[A-Za-z0-9_@.\\-]+/)+[A-Za-z0-9_.\\-]+\\.[A-Za-z0-9]{1,5})", 2);
     private static final Pattern TITLE = Pattern.compile("<title[^>]*>(.*?)</title>", 34);
 
     private PageAnalyzer() {
@@ -65,6 +66,21 @@ public final class PageAnalyzer {
                 continue;
             }
             links.add(value);
+        }
+        Matcher relative = RELATIVE_ASSET.matcher(text);
+        while (relative.find()) {
+            String candidate = relative.group(1);
+            if (!PackageScanner.PACKAGE_EXTENSIONS.contains(AssetPicker.extension(candidate))) {
+                continue;
+            }
+            try {
+                URI absolute = base.resolve(URI.create(candidate));
+                String value = absolute.toString();
+                if (value.startsWith("http")) {
+                    links.add(value);
+                }
+            }
+            catch (IllegalArgumentException illegalArgumentException) {}
         }
         return new ArrayList<String>(links);
     }
@@ -141,7 +157,7 @@ public final class PageAnalyzer {
         for (String name : productNames) {
             String suffix;
             String normalized = PageAnalyzer.normalizeProduct(name);
-            if (normalized.isEmpty() || !parsedName.startsWith(normalized) || !(suffix = parsedName.substring(normalized.length())).isEmpty() && !suffix.matches("(?:(?:user|system)?(?:setup|installer|install|portable|release)|x8664|amd64|arm64|aarch64|win64|win32)+")) {
+            if (normalized.isEmpty() || !parsedName.startsWith(normalized) || !(suffix = parsedName.substring(normalized.length())).isEmpty() && !suffix.matches("(?:(?:user|system)?(?:setup|installer|install|portable|release)|x8664|x64|amd64|arm64|aarch64|win64|win32)+")) {
                 continue;
             }
             return true;

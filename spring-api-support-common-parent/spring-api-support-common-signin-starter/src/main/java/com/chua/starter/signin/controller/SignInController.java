@@ -38,7 +38,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 签到控制器
@@ -55,6 +57,10 @@ import java.util.List;
 @Tag(name = "Sign-In System", description = "签到系统：每日签到、月度日历、积分统计、经验等级")
 @RequiredArgsConstructor
 public class SignInController {
+
+    /** 月度日历的数据键格式，与 SQL 的 {@code DATE_FORMAT(..., '%Y-%m')} 保持一致。 */
+    private static final DateTimeFormatter YEAR_MONTH_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM", Locale.ROOT);
 
     /**
      * 签到核心服务
@@ -129,7 +135,7 @@ public class SignInController {
             @RequestParam(required = false) String yearMonth) {
         requireSelfOrAdmin(userId);
         if (yearMonth == null) {
-            yearMonth = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM"));
+            yearMonth = java.time.LocalDate.now().format(YEAR_MONTH_FORMATTER);
         }
         return ReturnResult.ok(signInService.getCalendar(userId, yearMonth));
     }

@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * IP 黑白名单管理接口。
  *
  * <p>只负责 IP 黑白名单管理，挂在访问策略前缀下（与账号名单 {@code /v2/policy/account-bw}
- * 对齐）；公共归属地查询由 datasearch 模块的 {@code /v2/ip/lookup} 提供。</p>
+ * 对齐）；公共归属地查询由 {@code spring-support-ip-starter} 的 {@code /v2/ip/lookup} 提供。</p>
  *
  * @since 4.0.0.42
  * @author CH

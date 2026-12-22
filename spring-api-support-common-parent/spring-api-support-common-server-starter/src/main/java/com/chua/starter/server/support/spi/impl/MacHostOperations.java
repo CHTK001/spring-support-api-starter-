@@ -147,6 +147,10 @@ public class MacHostOperations extends PosixHostOperations {
 
     /** macOS 统一日志时间行：{@code 2026-12-21 10:00:00.123456+0800 <线程/类型/PID/…> Sender: message} */
     private static final Pattern MAC_EVENT_TIME = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})(?:\\.\\d+)?(?:[+-]\\d{4})?\\s+(.*)$");
+    private static final Pattern FAULT_LEVEL_PATTERN = Pattern.compile("\\bFault\\b");
+    private static final Pattern ERROR_LEVEL_PATTERN = Pattern.compile("\\bError\\b");
+    private static final Pattern DEBUG_LEVEL_PATTERN = Pattern.compile("\\bDebug\\b");
+    private static final Pattern PRINT_DISABLED_PATTERN = Pattern.compile("\"([^\"]+)\"\\s*=>\\s*(true|false)");
 
     /** 从 compact 列里拆出发送方与消息（前导列以「数字 数字 」结尾，再跟 {@code Sender[pid]: message}） */
     private static final Pattern MAC_EVENT_SENDER = Pattern.compile("^(?:.*?\\s)?\\d+\\s+\\d+\\s+([^:]+?):\\s?(.*)$");
@@ -187,11 +191,11 @@ public class MacHostOperations extends PosixHostOperations {
         String time = m.group(1);
         String rest = m.group(2);
         String level = "info";
-        if (Pattern.compile("\\bFault\\b").matcher(rest).find()) {
+        if (FAULT_LEVEL_PATTERN.matcher(rest).find()) {
             level = "critical";
-        } else if (Pattern.compile("\\bError\\b").matcher(rest).find()) {
+        } else if (ERROR_LEVEL_PATTERN.matcher(rest).find()) {
             level = "error";
-        } else if (Pattern.compile("\\bDebug\\b").matcher(rest).find()) {
+        } else if (DEBUG_LEVEL_PATTERN.matcher(rest).find()) {
             level = "verbose";
         }
         String source = "macOS";
@@ -1302,7 +1306,7 @@ public class MacHostOperations extends PosixHostOperations {
         if (text == null || text.isBlank()) {
             return map;
         }
-        Matcher m = Pattern.compile("\"([^\"]+)\"\\s*=>\\s*(true|false)").matcher(text);
+        Matcher m = PRINT_DISABLED_PATTERN.matcher(text);
         while (m.find()) {
             map.put(m.group(1), Boolean.parseBoolean(m.group(2)));
         }

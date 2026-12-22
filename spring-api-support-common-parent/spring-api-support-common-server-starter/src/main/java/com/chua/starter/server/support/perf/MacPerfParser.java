@@ -31,6 +31,9 @@ public final class MacPerfParser {
     private static final Pattern CPU_USAGE = Pattern.compile("CPU usage:\\s*([\\d.]+)%\\s*user,\\s*([\\d.]+)%\\s*sys,\\s*([\\d.]+)%\\s*idle");
     private static final Pattern SMART_BYTES = Pattern.compile("\\(([\\d,]+)\\s*bytes\\)");
     private static final Pattern IOREG_NODE = Pattern.compile("^\\+-o\\s+(\\S+)");
+    private static final Pattern PAGE_SIZE = Pattern.compile("page size of\\s+(\\d+)");
+    private static final Pattern BATTERY_PERCENTAGE = Pattern.compile("(\\d+(?:\\.\\d+)?)%");
+    private static final Pattern BATTERY_REMAINING = Pattern.compile("(\\d+):(\\d+)\\s+remaining");
 
     private MacPerfParser() {
     }
@@ -250,7 +253,7 @@ public final class MacPerfParser {
         long ps = pageSize == null ? 4096L : pageSize;
         for (String line : lines(sec, "VMSTAT")) {
             if (line.contains("page size of")) {
-                Matcher m = Pattern.compile("page size of\\s+(\\d+)").matcher(line);
+                Matcher m = PAGE_SIZE.matcher(line);
                 if (m.find()) {
                     ps = Long.parseLong(m.group(1));
                 }
@@ -684,7 +687,7 @@ public final class MacPerfParser {
             b.setName("InternalBattery");
             String[] parts = line.split(";");
             String p0 = parts[0].trim();
-            Matcher pm = Pattern.compile("(\\d+(?:\\.\\d+)?)%").matcher(p0);
+            Matcher pm = BATTERY_PERCENTAGE.matcher(p0);
             if (pm.find()) {
                 b.setPercentage(doubleOf(pm.group(1)));
             }
@@ -701,7 +704,7 @@ public final class MacPerfParser {
                 }
             }
             if (parts.length > 2) {
-                Matcher tm = Pattern.compile("(\\d+):(\\d+)\\s+remaining").matcher(parts[2]);
+                Matcher tm = BATTERY_REMAINING.matcher(parts[2]);
                 if (tm.find()) {
                     long secs = Long.parseLong(tm.group(1)) * 3600 + Long.parseLong(tm.group(2)) * 60;
                     if ("discharging".equals(b.getState())) {

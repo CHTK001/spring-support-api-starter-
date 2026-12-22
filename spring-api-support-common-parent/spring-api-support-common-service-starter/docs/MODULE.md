@@ -36,11 +36,14 @@
 
 ## 4. 任务：已完成
 
+
 - ~~setting 热重载改用 `HotUpdateFlow` 编排（覆盖「功能额度/限流额度」等 `hot_reload` 分组）：新增 `HotReloadSettingRefresher`（资源 `hot_reload` / `hot_reload:<code>`，清理 Redis 值缓存）+ `HotReloadCacheEvictor` 契约；`HotReloadConfigEventBridge` 由「直接 evict」改为「调门面」，门面缺失/失败时回落直接清缓存；`deleteHotReload` 改为事务提交后经门面清理~~（2026-12-16，证据：`mvn -o -q install` common-starter `EXIT=0`、common-service/system `compile EXIT=0`；行为探针 `temp/hotupdate-setting-probe` **17/17**（单键/整组/空编码/删除路由、setting 域不抢答、未知资源失败、桥走门面/缺门面回落/门面失败兜底）；策略包回归 57/57）
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~README 尾部能力矩阵与开关小节补齐（`plugin.optional.enable=false` 反向门控口径）~~（2026-12-15，证据：README.md §11 与本矩阵同步，BOM=False/FFFD=False）
 
 ## 5. 任务：进行中
+
+- Formatter 缓存 locale 保持（2026-12-22）：指定 formatter 调用已完成 locale 保持修正，编译/编码已通过；部分长文件全文审阅输出曾截断，完整人工审阅状态见 `D:/ch/project/temp/efficiency-api-review.json`，运行态未实测。
 
 - 暂无
 

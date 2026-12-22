@@ -65,6 +65,8 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
      */
     private static final String MESSAGE_PUSH_EVENT = "push";
 
+    private static final DateTimeFormatter FEEDBACK_TREND_FORMAT = DateTimeFormatter.ofPattern("MM-dd");
+
     /**
      * 套接字 会话操作模板（未接入 套接字 时为 空，不影响反馈处理主流程）
      */
@@ -344,17 +346,17 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
                             f -> f.getSysFeedbackType() != null ? f.getSysFeedbackType() : "OTHER",
                             Collectors.counting()
                     ));
-            List<FeedbackStatisticV1Response.TypeStatistic> typeStatistics = new ArrayList<>();
+            List<FeedbackStatisticV1Response.TypeStatistic> typeStatistics = new ArrayList<>(typeCountMap.size());
             typeCountMap.forEach((type, count) ->
                     typeStatistics.add(new FeedbackStatisticV1Response.TypeStatistic(
                             TYPE_NAME_MAP.getOrDefault(type, type), type, count)));
 
             // 趋势统计（最近30天，曲线图数据）
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MM-dd");
-            List<FeedbackStatisticV1Response.TrendStatistic> trendStatistics = new ArrayList<>();
+            List<FeedbackStatisticV1Response.TrendStatistic> trendStatistics = new ArrayList<>(30);
             for (int i = 29; i >= 0; i--) {
                 LocalDate date = today.minusDays(i);
-                String dateStr = date.format(formatter);
+                String dateStr = date.format(FEEDBACK_TREND_FORMAT
+                        .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT)));
                 List<SysFeedback> dayFeedbacks = allFeedbacks.stream()
                         .filter(f -> f.getCreateTime() != null &&
                                 f.getCreateTime().toLocalDate().equals(date))
@@ -377,7 +379,7 @@ public class SysFeedbackServiceImpl extends ServiceImpl<SysFeedbackMapper, SysFe
             long ratedCount = ratedFeedbacks.size();
             Map<Integer, Long> ratingCountMap = ratedFeedbacks.stream()
                     .collect(Collectors.groupingBy(SysFeedback::getSysFeedbackRating, Collectors.counting()));
-            List<FeedbackStatisticV1Response.RatingStatistic> ratingStatistics = new ArrayList<>();
+            List<FeedbackStatisticV1Response.RatingStatistic> ratingStatistics = new ArrayList<>(5);
             for (int rating = 5; rating >= 1; rating--) {
                 long ratingCount = ratingCountMap.getOrDefault(rating, 0L);
                 double percent = ratedCount == 0 ? 0D : roundPercent(ratingCount * 100D / ratedCount);

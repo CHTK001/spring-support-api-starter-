@@ -47,12 +47,17 @@
 
 ## 4. 任务：已完成
 
+
 - ~~全仓 `Class.forName` 收口到 `ReflectUtils`~~（2026-12-17，证据：本模块 2 处改为 `ReflectUtils.loadClass(...)`（`DeviceTimeSeriesConfiguration` / `RedisTimeSeriesEngineFactory` 的 Redis 引擎可选依赖探测），保留 `ClassNotFoundException` 语义；`mvn -o -q compile -Dmaven.test.skip=true` EXIT=0；BOM=0/严格 UTF-8/U+FFFD=0）
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
 - ~~README 尾部能力矩阵与开关小节补齐（无总开关 + `plugin.device.timeseries.engine` 取值降级口径）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 
 ## 5. 任务：进行中
+
+- Formatter 缓存 locale 保持（2026-12-22）：指定 formatter 调用已完成 locale 保持修正，编译/编码已通过；部分长文件全文审阅输出曾截断，完整人工审阅状态见 `D:/ch/project/temp/efficiency-api-review.json`，运行态未实测。
+
+- 三仓全生产源码逐文件效率复核（2026-12-22）：萤石与车辆固定时间格式器已缓存；待统一台账和编码复核。
 
 - 暂无
 

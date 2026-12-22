@@ -270,4 +270,8 @@ public class MsServerProject extends SysBase {
      */
     @TableField(exist = false)
     private Boolean javaProcess;
+
+    /** 该类型是否允许当前发布模块执行主机侧升级/备份/回滚等写操作。 */
+    @TableField(exist = false)
+    private Boolean localOperations;
 }

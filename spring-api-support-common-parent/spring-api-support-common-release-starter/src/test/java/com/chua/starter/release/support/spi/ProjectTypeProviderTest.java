@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProjectTypeProviderTest {
 
     private static final String[] ALIASES = {
-            "springboot", "fatjar", "git", "separated", "static", "nginx", "model", "docker"
+            "springboot", "fatjar", "git", "separated", "static", "nginx", "model", "docker", "streampark"
     };
 
     private static ServiceProvider<ProjectTypeProvider> spi() {
@@ -79,6 +79,13 @@ class ProjectTypeProviderTest {
         ProjectTypeProvider separated = spi().getExtension("separated");
         assertTrue(separated.supportsLibUpgrade());
         assertEquals("both", separated.defaultDeployType());
+
+        ProjectTypeProvider streampark = spi().getExtension("streampark");
+        assertFalse(streampark.javaProcess());
+        assertFalse(streampark.runtimeProcess());
+        assertFalse(streampark.requiresMainEntry());
+        assertFalse(streampark.supportsLocalOperations());
+        assertEquals("streampark", streampark.type());
     }
 
     @Test

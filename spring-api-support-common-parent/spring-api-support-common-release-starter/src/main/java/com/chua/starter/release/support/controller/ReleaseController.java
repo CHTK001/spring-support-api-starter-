@@ -1,6 +1,8 @@
 package com.chua.starter.release.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
+import com.chua.starter.common.support.annotations.Permission;
+import com.chua.starter.common.support.api.permission.PermissionRules;
 import com.chua.starter.release.support.entity.MsServerProject;
 import com.chua.starter.release.support.entity.MsServerRelease;
 import com.chua.starter.release.support.entity.SoftwarePackage;
@@ -1020,17 +1022,29 @@ public class ReleaseController {
         return releaseService.savePageLayout(pageKey, layout);
     }
 
-    /** 读取 StreamPark 连接与可达状态。 */
+    /**
+     * 读取配置团队的 StreamPark API 连接状态。
+     *
+     * @return 连接、认证和权限检查结论
+     */
     @Operation(summary = "读取 StreamPark 状态")
     @GetMapping("/streampark/status")
-    public ReturnResult<java.util.Map<String, Object>> streamParkStatus() {
+    @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
+    public ReturnResult<StreamParkClient.ConnectionStatus> streamParkStatus() {
         return ReturnResult.ok(streamParkClient.status());
     }
 
-    /** 读取 StreamPark Flink 应用列表原始结果，保持上游权限与状态语义。 */
+    /**
+     * 读取部署侧配置团队的 Flink 应用，不从请求接收上游地址、令牌或团队标识。
+     *
+     * @param query 分页和名称过滤条件
+     * @return 只读应用分页与真实连接状态
+     */
     @Operation(summary = "读取 StreamPark Flink 应用")
     @GetMapping("/streampark/flink/apps")
-    public ReturnResult<java.util.Map<String, Object>> streamParkFlinkApps() {
-        return ReturnResult.ok(streamParkClient.flinkApplications());
+    @Permission(role = {PermissionRules.ADMIN, PermissionRules.SUPER_ADMIN})
+    public ReturnResult<StreamParkClient.ApplicationPage> streamParkFlinkApps(
+            @ModelAttribute StreamParkClient.ApplicationQuery query) {
+        return ReturnResult.ok(streamParkClient.flinkApplications(query));
     }
 }

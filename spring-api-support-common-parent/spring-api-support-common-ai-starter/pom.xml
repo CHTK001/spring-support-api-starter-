@@ -164,6 +164,11 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
+    <!-- IP 转物理地址（归属地）：用量记录写入 sys_ai_usage_location 时复用统一解析服务 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-ip-starter</artifactId>
+    </dependency>
     <!-- AI 能力底座：对话客户端聚合（ChatClient）与只读目录（ChatClientCatalog），不含业务 -->
     <dependency>
       <groupId>com.chua</groupId>

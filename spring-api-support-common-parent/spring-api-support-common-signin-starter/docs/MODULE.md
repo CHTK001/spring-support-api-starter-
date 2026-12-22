@@ -34,6 +34,8 @@
 
 ## 4. 任务：已完成
 
+- ~~签到月历固定年月 formatter 复用~~（2026-12-22，证据：`SignInController#getCalendar` 的固定 `yyyy-MM` formatter 提升为类级 `Locale.ROOT` 不可变常量；与 SQL `DATE_FORMAT(..., '%Y-%m')` 的数据键语义一致，避免每个缺省月份请求重复解析 formatter；效率扫描 `repeated-formatter` 38→37；signin 模块 `mvn -o -q -pl spring-api-support-common-parent/spring-api-support-common-signin-starter -am compile -DskipTests -Dmaven.test.skip=true` BUILD SUCCESS / EXIT=0；`SignInController.java`/`MODULE.md` BOM=0/NOT_UTF8=0/U+FFFD=0）
+
 - ~~补齐签到等级后端闭环~~（2026-12-14，证据：`mvn -o -q clean compile -DskipTests -pl spring-api-support-common-signin-starter -am` EXIT=0；新增等级 DTO/实体/Mapper/服务与 V1.1 两文件制 DDL）
 - ~~README 尾部能力矩阵与开关小节补齐（无装配门控 + 推送协议与等级展示口径）~~（2026-12-15，证据：README.md §10 与本矩阵同步，BOM=False/FFFD=False）
 - ~~签到配置审计表与同事务写入~~（2026-12-14，证据：`sign_in_config_audit` 并入 V1.1 DDL；`SignInLevelService.writeAudit` 在等级配置/积分规则保存同事务落修改人+前后快照；194 直连同值保存后回读审计行 2 条（`LEVEL_CONFIG`/`POINTS_RULE`，操作人 `admin`））

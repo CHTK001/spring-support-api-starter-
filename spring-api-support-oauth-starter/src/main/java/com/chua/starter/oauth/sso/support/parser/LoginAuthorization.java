@@ -13,7 +13,7 @@ import com.chua.starter.oauth.sso.support.core.AuthCoreService;
 import com.chua.starter.oauth.sso.support.information.LoginAuthInformation;
 import com.chua.starter.oauth.sso.support.properties.AuthServerProperties;
 import com.chua.starter.entity.system.SysUserLog;
-import com.chua.starter.common.support.service.IptablesService;
+import com.chua.starter.ip.support.service.IpResolveService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
@@ -37,7 +37,7 @@ public final class LoginAuthorization implements Authorization {
     private final HttpServletResponse response; // 响应
     private final AuthServerProperties authServerProperties; // 认证服务端属性
     private final SysUserLogService sysUserLogService; // sys用户日志服务
-    private final IptablesService iptablesService; // iptables服务
+    private final IpResolveService ipResolveService; // IP 归属地解析服务
     final ApplicationContext applicationContext; // application上下文
     private final AuthCoreService authCoreService; // 认证核心服务
     private final LoginAuthInformation authInformation; // 认证信息
@@ -79,14 +79,14 @@ public final class LoginAuthorization implements Authorization {
         this.sysUserLogService = sysUserLogService;
         this.applicationContext = applicationContext;
         this.authCoreService = authCoreService;
- // 可选注入 iptables服务（用于 IP 归属地解析）
-        IptablesService iptSvc = null;
+ // 可选注入 IP 归属地解析服务（用于登录审计的 IP 归属地解析）
+        IpResolveService ipSvc = null;
         try {
-            iptSvc = applicationContext.getBean(IptablesService.class);
+            ipSvc = applicationContext.getBean(IpResolveService.class);
         } catch (Exception e) {
-            log.warn("[LoginAuthorization] Failed to get IptablesService", e);
+            log.warn("[LoginAuthorization] Failed to get IpResolveService", e);
         }
-        this.iptablesService = iptSvc;
+        this.ipResolveService = ipSvc;
     }
 
     @Override
@@ -199,10 +199,10 @@ public final class LoginAuthorization implements Authorization {
         }
 
         // IP 归属地解析
-        if (iptablesService != null && ip != null && !ip.isBlank()) {
+        if (ipResolveService != null && ip != null && !ip.isBlank()) {
             try {
                 com.chua.common.support.lang.code.ReturnResult<com.chua.common.support.network.ip.GeoCity> geoResult =
-                        iptablesService.transferAddress(ip);
+                        ipResolveService.transferAddress(ip);
                 if (geoResult != null && geoResult.isOk() && geoResult.getData() != null) {
                     com.chua.common.support.network.ip.GeoCity city = geoResult.getData();
                     sysUserLog.setSysLogAddress(city.toString());

@@ -1,5 +1,5 @@
 
-模块：spring-api-support-common-album-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-album-starter｜构建：pom.xml｜最后更新：2026-12-21
+模块：spring-api-support-common-album-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-album-starter｜构建：pom.xml｜最后更新：2026-12-22
 
 ## 1. 模块说明
 
@@ -21,8 +21,8 @@
 | 手动标签（JSON 数组覆盖式写入） | 支持 | `AlbumService.setManualTags` |
 | AI 标注（`ChatClient` 契约解耦，DONE/FAILED 状态回填） | 支持 | `AlbumAiTagCapability` / `AlbumService.aiTagPhoto` |
 | AI 标注异步化（asynctask 后台批量） | 未实测 | 未实现，任务见 §6；当前为同步手动触发 |
-| 经 `/v2/file/upload` 直传文件本体 | 未实测 | 属宿主 filesystem 能力，本模块只收引用；宿主装配后才成立 |
-| 前端 `pages/album`（网格/瀑布流） | 未实测 | 未实现，任务见 §6 |
+| 经 `/v2/file/upload` 直传文件本体 | 支持 | 194:8082 真实请求 200；`/v2/file/view/default/<key>` 真实回显 200 image/png；重复映射由 filesystem jar 更新后收敛 |
+| 前端 `pages/album`（按日期网格） | 支持 | monitor 8848 源码 dev 真实浏览器：创建/上传/标签/删除路径均完成，截图证据在 `D:\验收报告\02-监控\相册\` |
 | 多实例 AI 标注并发去重 / 幂等 | 未实测 | 未实现，任务见 §6 |
 
 ## 3. SPI 支持矩阵
@@ -37,12 +37,11 @@
 
 ## 5. 任务：进行中
 
-- 前端 `pages/album`（2026-12-21，代码已落盘）：API 封装（10 端点 + `/v2/file/upload` 上传契约）+ `AlbumView.vue`（按日期分组网格、标签 chips、上传、手动标签、AI 标注、删除）已写入 `spring-support-api-starter` 仓外的 `vue-support-parent-starter/pages/album`；monitor 宿主接线完成（`@pages/album` workspace 依赖、vite alias+`/album` 代理+`dropProxyOrigin` strip、tsconfig paths、router「文件服务」组）。下一步：部署 194 8082 后于共享 8848 真实验收。
+- ~~前端 `pages/album` 与 monitor 宿主接线、194 部署及真实浏览器验收~~（2026-12-22，证据：前端包级 vue-tsc EXIT=0；filesystem clean package EXIT=0；相册 jar 37,699B / filesystem jar 315,875B 均 SHA 校验；8082 `/ms/server/host` 200；浏览器真实链路完成创建、上传 200、匿名回显 200、标签保存回读、AI 端点 503 明确降级、照片/相册删除取消与确认，最终回读空态；截图见 `D:\验收报告\02-监控\相册\`）
 
 ## 6. 任务：未完成
 
 - AI 标注异步化：上传后自动异步标注（走既有 asynctask 契约或独立有界队列 + `SseEmitter`/轮询反馈），当前为同步手动 `POST .../ai-tag`。
-- 宿主部署与真实链路验收：jar 未上 194（`D:\monitor\upgrade-20261202\lib`），`/album/**` 未在 8082 暴露；须用户确认后停 8082 精确 PID → 换 jar → `schtasks /run /tn MonitorBackend` → 共享 8848 真点验收（写入还原、删除确认框取消路径）。
 - 管理端视角：管理员查看/管理全部用户相册（管理端用户自主判断是否要做）。
 - 多实例幂等：AI 标注等写路径接入 `IdempotentFlow`（走 `spring-support-common-starter` 的 `IdempotentProperties` + `IdempotentFlowSupport`），当前单实例可用。
 - 文件本体清理：删除相册/照片时是否同步删除宿主存储中的文件本体（当前只删元数据，需与文件管理侧清理策略对齐）。
@@ -58,6 +57,6 @@
   - 重复照片登记者唯一键 `(album_id, file_key)` 幂等跳过（`addPhotos` 逐条 insert，`DuplicateKeyException` 跳过），已全部重复时返回「所选照片均已存在」。
   - 删除只删元数据，文件本体留在宿主存储，文档需明示（防止误以为文件被删）。
   - AI 标注为同步阻塞，未装配客户端时返回 503 明确降级，不返回假标签。
-- 最近一次大任务结论：骨架与核心业务已完成并通过交付闸门（编译 EXIT=0、编码 0/0/0、跨模块引用=0，见 §4）；下一步任务见 §6（异步标注、前端 `pages/album`、管理端视角、多实例幂等、文件本体清理）。
+- 最近一次大任务结论：骨架、前端、宿主部署与真实浏览器链路已完成。实测上传 200、匿名回显 200、标签保存回读、AI 503 明确降级、删除取消/确认及最终空态；filesystem 旧重复 upload 映射已通过新 jar 收敛。剩余任务见 §6（异步标注、管理端视角、多实例幂等、文件本体清理）。
 
-<!-- 关联报告：AI 标注真实链路与前端 pages/album 验收落 `D:\ch\验收报告\<分组>\相册\`（未做） -->
+<!-- 关联报告：真实浏览器验收报告为 `D:\ch\验收报告\02-监控\相册\相册.md`，截图同目录。 -->

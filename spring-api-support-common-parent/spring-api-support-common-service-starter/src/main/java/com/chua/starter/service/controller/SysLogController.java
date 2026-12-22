@@ -38,6 +38,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SysLogController {
 
+    private static final DateTimeFormatter EXPORT_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+
     /**
      * SYS日志服务
     */
@@ -75,7 +77,8 @@ public class SysLogController {
                                          @RequestParam(required = false) String startDate,
                                          @RequestParam(required = false) String endDate) {
         byte[] data = sysLogService.exportLogs(sysLog, startDate, endDate);
-        String filename = "sys_log_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + ".csv";
+        String filename = "sys_log_" + LocalDateTime.now().format(EXPORT_TIME_FORMAT
+                .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT))) + ".csv";
         String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + encoded + "\"; filename*=UTF-8''" + encoded)

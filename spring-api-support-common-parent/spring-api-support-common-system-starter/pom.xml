@@ -17,6 +17,11 @@
       <groupId>com.chua</groupId>
       <artifactId>spring-support-common-starter</artifactId>
     </dependency>
+    <!-- IP 转物理地址（归属地）：用户注册、登录日志、用户资料写入归属地时复用统一解析服务 -->
+    <dependency>
+      <groupId>com.chua</groupId>
+      <artifactId>spring-support-ip-starter</artifactId>
+    </dependency>
     <!-- 系统实体（SysUser / SysMenu / SysRole 等）与实体侧的共享契约 -->
     <dependency>
       <groupId>com.chua</groupId>

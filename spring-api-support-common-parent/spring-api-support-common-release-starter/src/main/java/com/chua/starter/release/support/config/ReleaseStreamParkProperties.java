@@ -8,6 +8,7 @@ public class ReleaseStreamParkProperties {
 
     private String baseUrl = "";
     private String token = "";
+    private long teamId;
     private int connectTimeoutSeconds = 5;
     private int readTimeoutSeconds = 15;
 
@@ -25,6 +26,14 @@ public class ReleaseStreamParkProperties {
 
     public void setToken(String token) {
         this.token = token == null ? "" : token.trim();
+    }
+
+    public long getTeamId() {
+        return teamId;
+    }
+
+    public void setTeamId(long teamId) {
+        this.teamId = Math.max(0, teamId);
     }
 
     public int getConnectTimeoutSeconds() {

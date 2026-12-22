@@ -112,6 +112,17 @@ public interface ProjectTypeProvider {
     }
 
     /**
+     * 是否允许本发布模块在目标主机执行升级、备份、回滚与系统服务操作。
+     *
+     * <p>外部专用运行时可以把项目纳入台账与只读状态展示，同时把生命周期写操作留给它自己的控制台。</p>
+     *
+     * @return 允许本机发布编排时为 {@code true}
+     */
+    default boolean supportsLocalOperations() {
+        return true;
+    }
+
+    /**
      * 运行进程号文件名（相对项目地址）。
      *
      * <p>不同项目类型写 PID 的位置不同：Java 系是 {@code app.pid}，

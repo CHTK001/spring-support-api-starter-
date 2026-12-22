@@ -1,4 +1,4 @@
-模块：spring-api-support-datalake-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-datalake-starter｜构建：pom.xml｜最后更新：2026-12-15
+模块：spring-api-support-datalake-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-datalake-starter｜构建：pom.xml｜最后更新：2026-12-22
 
 ## 1. 模块说明
 
@@ -15,6 +15,7 @@
 | --- | --- | --- |
 | 部署入口与独立装配 | 支持 | `DatalakeApplication`（`:18196`，薄 jar/lib/config）+ `datalake.enabled=true` 装配 `DatalakeServer` 与 `/v2/datalake/**`（parent 管理面端点，见 README §4） |
 | 编排决策客户端供给 | 支持 | `DatalakeDecisionConfiguration` 反射候选 + fail-closed（`@ConditionalOnClass` + `@ConditionalOnMissingBean(DecisionsClient)`） |
+| CDC 被动采集器装配（DEBEZIUM） | 支持 | `spring-api-support-datalake-starter/pom.xml` 声明 `utils-support-debezium-starter`，随部署壳分发；200.200 `/v2/datalake/spi?kind=collector` 出现 `DEBEZIUM`（passive），真实 PG 16 服务配置可启动 |
 | SPI 提供与消费 | 未实测 | 代码扫描未发现 SPI 索引与 `@Spi` 注解（见 §3） |
 
 ## 3. SPI 支持矩阵
@@ -25,6 +26,7 @@
 
 ## 4. 任务：已完成
 
+- ~~部署壳装配 Debezium 被动采集实现（数据湖服务可选 `DEBEZIUM`）~~（2026-12-22，证据：`pom.xml` 增 `utils-support-debezium-starter`，API 根 POM 补 DM；200.200 `datalake-200200` lib 上传 Debezium 3.6.3 运行集并重启后 `/v2/datalake/spi?kind=collector` 出现 `DEBEZIUM`（passive）；真实 PostgreSQL 16 CDC 24 项校验通过，验后测试服务与容器已清理）
 - ~~全仓 `Class.forName` 收口到 `ReflectUtils`~~（2026-12-17，证据：本模块 1 处改为 `ReflectUtils.loadClass(REGISTRY_CLASS)`（`DatalakeDecisionConfiguration#registryBean`），保留 `ClassNotFoundException` 语义；`mvn -o -q compile -Dmaven.test.skip=true` EXIT=0；BOM=0/严格 UTF-8/U+FFFD=0）
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）
@@ -45,5 +47,5 @@
 - 关键类/入口：DatalakeApplication
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 5 个内部模块
 - 易踩坑：待人工补充：本次为 2026-12-14 自动源码扫描填充（索引/@Spi/端点/依赖/入口），边界判断与坑位需模块 owner 复核
-- 最近一次大任务结论：2026-12-14 批量扫描填充 §1/§2/§3/§7（证据：temp/module-fill-report.txt；ops/gen-module-docs.ps1 -Verify）
+- 最近一次大任务结论：2026-12-22 部署壳装配 `utils-support-debezium-starter`，200.200 容器 `datalake-200200`（`/build/datalake/lib`）补齐 Debezium 3.6.3 运行集（kafka-clients/connect 4.3.1、connector-postgres 等 68 个缺失 jar）后，`/v2/datalake/spi?kind=collector` 列出 `DEBEZIUM`（passive）；`datalake-mysql`（MariaDB 11，`log_bin=OFF`）不能做 MySQL binlog CDC 验收，真实链路用临时 PostgreSQL 16 容器（wal_level=logical、publication + slot），验后已删除。后续部署 CDC 能力必须保留 Debezium 运行 jar，否则采集器 SPI 会在构造/启动期缺类。
 - 扩展文档（本模块，自动生成）：[`docs/architecture.md`](architecture.md)（架构图 + 使用流程）、[`docs/dependencies.md`](dependencies.md)（上游/下游/外部 starter）、[`docs/annotations.md`](annotations.md)（注解清单与用法）、[`docs/configuration.md`](configuration.md)（`@ConfigurationProperties` 全量字段）、[`docs/beans.md`](beans.md)（`@Bean` 清单与条件）

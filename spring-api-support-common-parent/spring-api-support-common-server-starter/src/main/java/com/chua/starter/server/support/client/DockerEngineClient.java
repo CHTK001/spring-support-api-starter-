@@ -63,6 +63,9 @@ public class DockerEngineClient {
      */
     private static final int DEMUX_MAX_FRAME = 16 * 1024 * 1024;
 
+    /** Docker CLI 日期格式（不可变且线程安全，类级复用避免每条容器记录重解析） */
+    private static final DateTimeFormatter CLI_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss Z");
+
     /**
      * JSON 解析器
      */
@@ -119,7 +122,7 @@ public class DockerEngineClient {
      */
     public List<Map<String, Object>> listContainers(boolean all) throws IOException, InterruptedException {
         JsonNode root = getJson("/containers/json?all=" + (all ? 1 : 0));
-        List<Map<String, Object>> list = new ArrayList<>();
+        List<Map<String, Object>> list = new ArrayList<>(root.size());
         for (JsonNode item : root) {
             Map<String, Object> m = new LinkedHashMap<>();
             String id = item.path("Id").asText("");
@@ -207,7 +210,7 @@ public class DockerEngineClient {
      */
     public List<Map<String, Object>> listImages() throws IOException, InterruptedException {
         JsonNode root = getJson("/images/json");
-        List<Map<String, Object>> list = new ArrayList<>();
+        List<Map<String, Object>> list = new ArrayList<>(root.size());
         for (JsonNode item : root) {
             Map<String, Object> m = new LinkedHashMap<>();
             String id = item.path("Id").asText("").replaceFirst("^sha256:", "");
@@ -243,7 +246,7 @@ public class DockerEngineClient {
      */
     public List<Map<String, Object>> listNetworks() throws IOException, InterruptedException {
         JsonNode root = getJson("/networks");
-        List<Map<String, Object>> list = new ArrayList<>();
+        List<Map<String, Object>> list = new ArrayList<>(root.size());
         for (JsonNode item : root) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", item.path("Id").asText(""));
@@ -266,8 +269,9 @@ public class DockerEngineClient {
      */
     public List<Map<String, Object>> listVolumes() throws IOException, InterruptedException {
         JsonNode root = getJson("/volumes");
-        List<Map<String, Object>> list = new ArrayList<>();
-        for (JsonNode item : root.path("Volumes")) {
+        JsonNode volumeArray = root.path("Volumes");
+        List<Map<String, Object>> list = new ArrayList<>(volumeArray.isArray() ? volumeArray.size() : 0);
+        for (JsonNode item : volumeArray) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("name", item.path("Name").asText(""));
             m.put("driver", item.path("Driver").asText(""));
@@ -673,7 +677,8 @@ public class DockerEngineClient {
         if (epochSecond <= 0) {
             return "";
         }
-        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss Z")
+        return CLI_DATE_FORMAT
+                .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT))
                 .withZone(ZoneId.systemDefault())
                 .format(Instant.ofEpochSecond(epochSecond)) + " CST";
     }

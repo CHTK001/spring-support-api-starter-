@@ -5,7 +5,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.common.support.network.ip.GeoCity;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.spring.support.utils.RequestUtils;
-import com.chua.starter.common.support.service.IptablesService;
+import com.chua.starter.ip.support.service.IpResolveService;
 import com.chua.starter.entity.system.SysUser;
 import com.chua.starter.system.mapper.SysUserMapper;
 import com.chua.starter.system.properties.SystemSecurityProperties;
@@ -43,7 +43,7 @@ public class VerifiedPhoneIdentityService {
     /** 密码盐配置。 */
     private final SystemSecurityProperties securityProperties;
     /** 注册地址解析。 */
-    private final IptablesService iptablesService;
+    private final IpResolveService ipResolveService;
 
     /**
      * 查找或创建已验证手机号的账号；与三方绑定事务衔接，失败整体回滚。
@@ -99,7 +99,7 @@ public class VerifiedPhoneIdentityService {
             return null;
         }
         try {
-            ReturnResult<GeoCity> result = iptablesService.transferAddress(ip);
+            ReturnResult<GeoCity> result = ipResolveService.transferAddress(ip);
             if (result == null || !result.isOk() || result.getData() == null) {
                 return null;
             }

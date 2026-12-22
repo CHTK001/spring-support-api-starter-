@@ -54,6 +54,7 @@ public final class LinuxPerfParser {
      * 取数字的正则（用于解析 ATA SMART raw.string）
      */
     private static final Pattern FIRST_INT = Pattern.compile("\\d+");
+    private static final Pattern SIZE_PATTERN = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*([KMG]?)B?");
 
     private LinuxPerfParser() {
     }
@@ -228,7 +229,7 @@ public final class LinuxPerfParser {
         if (t.isEmpty()) {
             return null;
         }
-        Matcher m = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*([KMG]?)B?").matcher(t);
+        Matcher m = SIZE_PATTERN.matcher(t);
         if (!m.find()) {
             return null;
         }

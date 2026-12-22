@@ -49,6 +49,9 @@ public class SysMessageTemplateServiceImpl implements SysMessageTemplateService 
      */
     private static final String VAR_TIME = "time";
 
+    /** 内置时间变量格式（不可变且线程安全，类级复用避免逐次渲染重解析） */
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
+
     /**
      * 账号侧统一模板库服务
      */
@@ -215,7 +218,8 @@ public class SysMessageTemplateServiceImpl implements SysMessageTemplateService 
     private Map<String, Object> withBuiltInVars(Map<String, Object> params) {
         Map<String, Object> merged = new LinkedHashMap<>();
         merged.put(VAR_DATE, LocalDate.now().toString());
-        merged.put(VAR_TIME, LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+        merged.put(VAR_TIME, LocalDateTime.now().format(TIME_FORMAT
+                .withLocale(java.util.Locale.getDefault(java.util.Locale.Category.FORMAT))));
         if (null != params) {
             merged.putAll(params);
         }
