@@ -8,6 +8,7 @@ import com.chua.deeplearning.support.feature.FeatureExtractor;
 import com.chua.deeplearning.support.image.ImagePipeline;
 import com.chua.deeplearning.support.image.ImageSearchHit;
 import com.chua.jvector.support.spi.JVectorVectorStorageProvider;
+import com.chua.starter.ai.capability.image.ImageKeywordExtractor;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.capability.model.ModelIds;
 import com.fasterxml.jackson.core.type.TypeReference;

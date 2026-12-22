@@ -26,7 +26,7 @@ import com.chua.starter.ai.support.model.KnowledgeGraphExtractionOutcome;
 import com.chua.starter.ai.support.service.KnowledgeBaseStore;
 import com.chua.starter.ai.support.service.KnowledgeGraphService;
 import com.chua.starter.ai.support.service.impl.KnowledgeGraphExtractionService;
-import com.chua.starter.ai.support.service.impl.WebPageCollectorService;
+import com.chua.starter.ai.capability.search.WebPageCollectorService;
 import jakarta.annotation.PostConstruct;
 import com.chua.common.support.storage.metadata.Metadata;
 import com.chua.common.support.storage.result.GetObjectResult;

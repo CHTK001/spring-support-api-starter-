@@ -144,11 +144,6 @@
       <groupId>com.chua</groupId>
       <artifactId>utils-support-tika-starter</artifactId>
     </dependency>
-    <!-- HTML 解析：按网址采集知识库时提取正文（datasearch 也传递引入，但本模块源码直接使用，按实声明） -->
-    <dependency>
-      <groupId>org.jsoup</groupId>
-      <artifactId>jsoup</artifactId>
-    </dependency>
     <!-- 用量数据同步（datasearch UsageProvider 外部工具用量拉取） -->
     <dependency>
       <groupId>com.chua</groupId>

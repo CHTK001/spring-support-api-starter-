@@ -1,5 +1,6 @@
 package com.chua.starter.ai.support.service;
 
+import com.chua.starter.ai.capability.image.ImageKeywordExtractor;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.capability.util.AiLibraryGroups;
 import com.chua.starter.ai.support.util.AiUserContext;

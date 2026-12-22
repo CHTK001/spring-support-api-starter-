@@ -93,6 +93,13 @@ public class MessageTemplateService {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
 
     /**
+     * 星期标签（周一为一周第一天，与 DayOfWeek#getValue 对应）
+     */
+    private static final String[] WEEKDAY_LABELS = {
+            "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"
+    };
+
+    /**
      * 模板映射器
      */
     private final SysMessageTemplateMapper mapper;
@@ -369,16 +376,30 @@ public class MessageTemplateService {
         }
         // 渲染期内置变量：时间相关，避免模板里出现不可解释的空值
         long now = System.currentTimeMillis();
+        LocalDateTime localNow = LocalDateTime.now();
         values.putIfAbsent("time", TIME_FORMATTER.format(Instant.ofEpochMilli(now)));
         values.putIfAbsent("date", LocalDate.now().toString());
         values.putIfAbsent("timestamp", now);
-        // 内置变量：当前日期 / 时间 / 日期时间 / 当前登录用户显示名
+        // 内置变量：当前日期 / 时间 / 日期时间 / 当前登录用户
         values.putIfAbsent("currentDate", LocalDate.now().toString());
         values.putIfAbsent("currentTime", LocalTime.now().withNano(0).toString());
         values.putIfAbsent("currentDateTime", TIME_FORMATTER.format(Instant.ofEpochMilli(now)));
-        String currentUser = currentUserName();
-        if (currentUser != null) {
-            values.putIfAbsent("currentUser", currentUser);
+        values.putIfAbsent("currentYear", String.valueOf(localNow.getYear()));
+        values.putIfAbsent("currentMonth", String.format("%02d", localNow.getMonthValue()));
+        values.putIfAbsent("currentDay", String.format("%02d", localNow.getDayOfMonth()));
+        values.putIfAbsent("currentWeekday", WEEKDAY_LABELS[localNow.getDayOfWeek().getValue() - 1]);
+        values.putIfAbsent("currentUnix", String.valueOf(now / 1000));
+        values.putIfAbsent("uuid", java.util.UUID.randomUUID().toString().replace("-", ""));
+        CurrentUser user = currentUser();
+        if (user != null) {
+            putIfPresent(values, "currentUser", user.getName() == null || user.getName().isBlank()
+                    ? user.getUsername() : user.getName());
+            putIfPresent(values, "currentUsername", user.getUsername());
+            putIfPresent(values, "currentUserId", user.getUserId() == null ? user.getUid() : user.getUserId());
+            putIfPresent(values, "currentPhone", user.getPhone());
+            putIfPresent(values, "currentEmail", extString(user, "email", "mail"));
+            putIfPresent(values, "currentDeptId", user.getDeptId());
+            putIfPresent(values, "currentTenantId", user.getTenantId());
         }
 
         Set<String> missing = new LinkedHashSet<>();
@@ -393,35 +414,47 @@ public class MessageTemplateService {
     }
 
     /**
-     * 当前登录用户的显示名（昵称/姓名优先，其次登录名）。
+     * 当前登录用户（宿主未接鉴权、或调用发生在无请求上下文的后台线程时返回 {@code null}）。
      *
-     * <p>宿主未接鉴权、或调用发生在无请求上下文的后台线程时返回 {@code null}，
-     * 内置变量 {@code currentUser} 随之留作未取值，不会渲染成空串。</p>
-     *
-     * @return 显示名；取不到返回 {@code null}
+     * @return 当前用户；取不到返回 {@code null}
      */
-    private String currentUserName() {
+    private CurrentUser currentUser() {
         if (authServiceProvider == null) {
             return null;
         }
         try {
             AuthService service = authServiceProvider.getIfAvailable();
-            if (service == null) {
-                return null;
-            }
-            CurrentUser user = service.getCurrentUser();
-            if (user == null) {
-                return null;
-            }
-            String name = user.getName();
-            if (name == null || name.isBlank()) {
-                name = user.getUsername();
-            }
-            return name == null || name.isBlank() ? null : name;
+            return service == null ? null : service.getCurrentUser();
         } catch (RuntimeException e) {
-            log.debug("读取当前登录用户失败，内置变量 currentUser 留空: {}", e.getMessage());
+            log.debug("读取当前登录用户失败，用户相关内置变量留空: {}", e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * 写入非空变量（空值不写，让它落进「未取值变量」而不是渲染成空串）。
+     */
+    private static void putIfPresent(Map<String, Object> values, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            values.putIfAbsent(key, value);
+        }
+    }
+
+    /**
+     * 从用户扩展属性里取第一个非空字符串。
+     */
+    private static String extString(CurrentUser user, String... keys) {
+        Map<String, Object> ext = user.getExt();
+        if (ext == null) {
+            return null;
+        }
+        for (String key : keys) {
+            Object value = ext.get(key);
+            if (value != null && !String.valueOf(value).isBlank()) {
+                return String.valueOf(value);
+            }
+        }
+        return null;
     }
 
     /**
@@ -485,10 +518,18 @@ public class MessageTemplateService {
     public List<String> variablesOf(String kind) {
         if (KIND_EMAIL.equals(normalizeKind(kind))) {
             return List.of("from", "subject", "body", "code", "email", "time", "date",
-                    "currentUser", "currentDate", "currentTime", "currentDateTime");
+                    "currentUser", "currentUsername", "currentUserId", "currentPhone", "currentEmail",
+                    "currentDeptId", "currentTenantId",
+                    "currentDate", "currentTime", "currentDateTime",
+                    "currentYear", "currentMonth", "currentDay", "currentWeekday",
+                    "currentUnix", "uuid");
         }
         return List.of("from", "content", "code", "phone", "time", "date",
-                "currentUser", "currentDate", "currentTime", "currentDateTime");
+                "currentUser", "currentUsername", "currentUserId", "currentPhone", "currentEmail",
+                "currentDeptId", "currentTenantId",
+                "currentDate", "currentTime", "currentDateTime",
+                "currentYear", "currentMonth", "currentDay", "currentWeekday",
+                "currentUnix", "uuid");
     }
 
     /**
