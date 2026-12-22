@@ -19,6 +19,8 @@ import com.chua.payment.support.mapper.MerchantMapper;
 import com.chua.payment.support.mapper.PaymentOrderMapper;
 import com.chua.payment.support.service.MerchantChannelService;
 import com.chua.payment.support.service.PaymentCallbackUrlResolver;
+import com.chua.payment.spi.result.ChannelBalance;
+import com.chua.payment.support.vo.ChannelBalanceVO;
 import com.chua.payment.support.vo.ChannelCredentialCheckVO;
 import com.chua.payment.support.vo.MerchantChannelVO;
 import com.chua.payment.support.vo.PaymentMethodGuideVO;
@@ -317,6 +319,29 @@ public class MerchantChannelServiceImpl implements MerchantChannelService {
         } catch (Exception e) {
             return classifyWechatCheckError(channel, channelType, channelSubType, probeOrderNo, e);
         }
+    }
+
+    @Override
+    public ChannelBalanceVO queryChannelBalance(Long id) {
+        MerchantChannel channel = requireChannel(id);
+        LocalDateTime now = LocalDateTime.now();
+        ChannelBalance balance;
+        try {
+            balance = paymentChannelBridge.queryBalance(channel);
+        } catch (Exception e) {
+            return new ChannelBalanceVO(channel.getId(), upper(channel.getChannelType()),
+                    channel.getChannelSubType(), true, false, null, null, null, null,
+                    "余额查询异常: " + e.getMessage(), now);
+        }
+        if (balance == null) {
+            return new ChannelBalanceVO(channel.getId(), upper(channel.getChannelType()),
+                    channel.getChannelSubType(), false, false, null, null, null, null,
+                    "渠道未返回余额结果", now);
+        }
+        return new ChannelBalanceVO(channel.getId(), upper(channel.getChannelType()),
+                channel.getChannelSubType(), balance.supported(), balance.success(),
+                balance.currency(), balance.available(), balance.frozen(), balance.total(),
+                balance.message(), now);
     }
 
     /**

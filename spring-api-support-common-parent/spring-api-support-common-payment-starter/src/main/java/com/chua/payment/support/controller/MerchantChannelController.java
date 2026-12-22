@@ -3,6 +3,7 @@ package com.chua.payment.support.controller;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.payment.support.dto.ChannelConfigDTO;
 import com.chua.payment.support.service.MerchantChannelService;
+import com.chua.payment.support.vo.ChannelBalanceVO;
 import com.chua.payment.support.vo.ChannelCredentialCheckVO;
 import com.chua.payment.support.vo.MerchantChannelVO;
 import com.chua.payment.support.vo.PaymentMethodGuideVO;
@@ -154,6 +155,18 @@ public class MerchantChannelController {
      */
     public ReturnResult<ChannelCredentialCheckVO> testChannelCredential(@PathVariable Long id) {
         return ReturnResult.ok(channelService.testChannelCredential(id));
+    }
+
+    @Operation(summary = "渠道商户账户余额查询（只读）")
+    @GetMapping("/{id}/balance")
+    /**
+     * 查询渠道的第三方商户资金账户余额
+     *
+     * @param id 标识
+     * @return 余额结果
+     */
+    public ReturnResult<ChannelBalanceVO> queryChannelBalance(@PathVariable Long id) {
+        return ReturnResult.ok(channelService.queryChannelBalance(id));
     }
 
     @Operation(summary = "删除渠道")

@@ -2,6 +2,7 @@ package com.chua.payment.support.service;
 
 import com.chua.payment.support.dto.ChannelConfigDTO;
 import com.chua.payment.support.entity.MerchantChannel;
+import com.chua.payment.support.vo.ChannelBalanceVO;
 import com.chua.payment.support.vo.ChannelCredentialCheckVO;
 import com.chua.payment.support.vo.MerchantChannelVO;
 import com.chua.payment.support.vo.PaymentMethodGuideVO;
@@ -103,4 +104,14 @@ public interface MerchantChannelService {
      * @return 自检结论（分类见 {@link ChannelCredentialCheckVO}）
      */
     ChannelCredentialCheckVO testChannelCredential(Long id);
+
+    /**
+     * 查询渠道的第三方商户资金账户余额（只读）。
+     * <p>用于管理后台核对微信 / 支付宝商户侧资金；能力未开通的渠道返回 {@code supported=false}，
+     * 不返回伪造金额。钱包与运营网关没有第三方资金账户，直接标不支持。</p>
+     *
+     * @param id 渠道标识
+     * @return 余额结果（见 {@link ChannelBalanceVO}）
+     */
+    ChannelBalanceVO queryChannelBalance(Long id);
 }

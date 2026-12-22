@@ -6,6 +6,7 @@ import com.chua.payment.spi.PaymentChannels;
 import com.chua.payment.spi.request.OrderCreateRequest;
 import com.chua.payment.spi.request.PaymentRequest;
 import com.chua.payment.spi.request.RefundRequest;
+import com.chua.payment.spi.result.ChannelBalance;
 import com.chua.payment.spi.result.OrderCreateResult;
 import com.chua.payment.spi.result.PaymentResult;
 import com.chua.payment.spi.result.RefundResult;
@@ -235,6 +236,35 @@ public class PaymentChannelBridge {
         }
         return getChannel(channel.getChannelType(), channel.getChannelSubType())
                 .queryRefund(toConfig(channel), request);
+    }
+
+    /**
+     * 商户资金账户余额查询（第三方渠道，只读）。
+     *
+     * <p>这是「渠道商户账户余额」，与站内钱包余额无关：钱包/运营网关没有第三方资金账户，
+     * 直接返回不支持；其余渠道委托 SPI 的 {@code queryBalance}，能力未开通时由实现给出
+     * {@code supported=false}，本层不改写该语义。</p>
+     *
+     * @param channel 渠道台账
+     * @return 余额结果（永不为 null）
+     */
+    public ChannelBalance queryBalance(MerchantChannel channel) {
+        if (channel == null) {
+            return ChannelBalance.unsupported(null, "支付方式不存在");
+        }
+        if (isWallet(channel)) {
+            return ChannelBalance.unsupported(channel.getChannelType(),
+                    "钱包与运营网关没有第三方资金账户，查看用户余额请用钱包账户页");
+        }
+        if (!supports(channel.getChannelType(), channel.getChannelSubType())) {
+            return ChannelBalance.unsupported(channel.getChannelType(),
+                    "该支付方式当前版本暂未实现，无法查询余额");
+        }
+        ChannelBalance balance = getChannel(channel.getChannelType(), channel.getChannelSubType())
+                .queryBalance(toConfig(channel));
+        return balance == null
+                ? ChannelBalance.failed(channel.getChannelType(), "渠道未返回余额结果", null)
+                : balance;
     }
 
     /** 钱包扫码：生成一次性令牌确认地址（口径同原 WalletBalancePaymentChannel）。 */

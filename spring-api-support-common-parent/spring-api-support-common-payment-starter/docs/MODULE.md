@@ -17,7 +17,8 @@
 | 控制器 CouponTemplateController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/CouponTemplateController.java；端点 /{id}、/coupon-template、/page |
 | 控制器 CurrentAccountOrderController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/external/CurrentAccountOrderController.java；端点 /account、/orders、/orders/{id} 等 6 项 |
 | 控制器 CurrentAccountWalletController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/external/CurrentAccountWalletController.java；端点 /account/wallet、/log/page、/order/page 等 8 项 |
-| 控制器 MerchantChannelController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/MerchantChannelController.java；端点 /{id}、/{id}/disable、/{id}/enable 等 7 项 |
+| 控制器 MerchantChannelController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/MerchantChannelController.java；端点 /{id}、/{id}/disable、/{id}/enable 等 8 项（含 `GET /{id}/balance` 商户账户余额查询，类级 `@Permission(ADMIN, SUPER_ADMIN)`） |
+| 渠道商户账户余额查询 | 支持（真实链路未实测） | `bridge/PaymentChannelBridge#queryBalance` 把 `MerchantChannel` 转 `PaymentChannelConfig` 后转发 `PaymentChannel#queryBalance`（钱包/不支持渠道直接回 unsupported）+ `service/MerchantChannelService#queryChannelBalance` + `vo/ChannelBalanceVO`；异常兜底 `supported=true & success=false`，不伪造金额 |
 | 控制器 MerchantController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/MerchantController.java；端点 /{id}、/{id}/activate、/{id}/deactivate 等 5 项 |
 | 控制器 MerchantSettingController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/MerchantSettingController.java；端点 /{merchantId}/payment-config、/{merchantId}/wallet-limit、/merchant |
 | 控制器 MpWalletController | 支持 | spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-payment-starter/src/main/java/com/chua/payment/support/controller/external/MpWalletController.java；端点 /log/page、/mp/wallet、/order/page 等 5 项 |
@@ -84,6 +85,7 @@
 - ~~GraalVM Native AOT 适配：订单状态机静态转移表并清理框架残留~~（2026-12-15，证据：增量编译 EXIT=0；19127 已部署新版 jar（SHA `93FB407C…2F3E4`，旧 jar 备份 `payment-common-20261215-085235.jar`）并回读 `/actuator/health` 200；浏览器验收 `prod-statemachine-verify.json` 主断言全过（建单 PENDING→取消 CANCELLED 回读），状态日志明细 `PENDING->CANCELLED/CANCEL` 落库回读；验收单已按精确业务单号清理归零。注：`clean compile` 因他会话未落盘的 `Product/ProductMapper` 源码失败，与本改动无关，发布走增量基线。原生镜像 `process-aot` 全程未实测）
 - ~~删除零引用依赖 `weixin-java-pay`（R7）：删模块声明与 API 根 DM 钉版~~（2026-12-15，证据：源码 `binarywang/WxPay` 0 命中；`mvn -o validate` EXIT=0；`dependency:tree` 无 binarywang、commons-io 仍 2.22.0；`clean compile` 错误仅 `ProductStockServiceImpl` 引未落盘的 `Product/ProductMapper` 10 条，与升级前基线一致。微信渠道走官方 SDK 网关，WxJava 唯一真实消费方保留在 utils 腾讯模块）
 - ~~微信支付 UI/功能增强（后端三项）~~（2026-12-15，证据：`mvn -o compile` EXIT=0；19127 已部署新版 jar 并真链回读：渠道自检端点对探针渠道回 `CREDENTIAL_INVALID`/200、分账同步端点就绪、订单详情 `channelPayload` 含交易号与脱敏报文。注：部署时发现 194 lib 与工作区源码存在接口改名批漂移（`AesSymmetricCipher`/`Sm4SymmetricCipher`/`PolicyModule`/`FileEngine.syncOnWrite`），已同批替换 5 个 jar 并对 `PasswordUtils` 做单类旧 FQN 注入恢复登录（备份均带日期后缀），根因是并发会话接口改名未整组发布）
+- ~~渠道商户账户余额查询（SPI 契约 + 微信/支付宝实现 + 管理端点）~~（2026-12-22，证据：utils 侧新增 `result/ChannelBalance` record（`unsupported/failed` 静态工厂）与 `PaymentChannel#queryBalance` default 方法（缺省 `supported=false`），`AlipayPaymentChannel` 走 `AliPayClient.execute(AlipayFundAccountQueryRequest)`、`WechatPaymentChannel` 走 `WxPayV3Api.executeWithQuery(GET, EcommerceApiEnum.QUERY_MERCHANT_BALANCE, Map.of(), accountType)`（v2 与缺私钥显式 unsupported/failed）；三个 utils 模块 `clean compile` + `install` EXIT=0；spring 侧 `PaymentChannelBridge#queryBalance`（钱包/未支持渠道/null 兜底）+ `ChannelBalanceVO` + `MerchantChannelService#queryChannelBalance` + `GET /channel/{id}/balance`，`clean compile` EXIT=0；前端 `fetchChannelBalance` + `MerchantChannelsView` 查余额方形按钮与结果回显，定向 `vue-tsc` 零错误。**真实余额未实测**：需商户凭据且已开通「资金账户查询」权限，未验证不得标已通）
 
 ## 5. 任务：进行中
 
@@ -94,6 +96,7 @@
 - 支付宝沙箱退款与异步通知未实测（原因：沙箱没有可支付订单，没有真实买家；前置：生产凭据或沙箱买家账号）
 - 生产渠道真实资金未验收（原因：无生产凭据；前置：生产渠道凭据到位）
 - 小程序端调起接口未提供（原因：需要小程序 SDK，后续版本给；当前只做服务端下单，`WECHAT/MINI_PROGRAM` 在目录里标「已实现 + 资金未实测」，客户端调起能力未标支持）
+- 渠道商户账户余额真实查询未实测（原因：需真实商户凭据且商户已开通「资金账户查询」权限，沙箱商户基本没有；微信需 `BASIC/OPERATION/FEES` 账户类型，支付宝需 `extConfig.balanceAccountType`；前置：生产或已开通该权限的商户凭据到位）
 
 ## 7. 上下文说明（大任务后必更新）
 
