@@ -2,7 +2,7 @@ package com.chua.starter.ai.support.registry;
 
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.stream.ChatStreamRegistry;
-import com.chua.starter.ai.support.stream.SseChatFrameSink;
+import com.chua.starter.ai.capability.stream.SseChatFrameSink;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

@@ -2,6 +2,7 @@ package com.chua.starter.ai.support.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.vector.VectorStorage;
+import com.chua.starter.ai.capability.util.FaceLibraryGroups;
 import com.chua.starter.ai.support.entity.SysAiReidLibrary;
 import com.chua.starter.ai.support.mapper.SysAiReidLibraryMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -167,7 +168,7 @@ public class ReidLibraryLinkService {
         // 分组**必须归一化后再写**：MyBatis 会把 null 显式写进列，覆盖掉 DDL 上的
         // DEFAULT 'default'，于是这条观测的分组是 NULL —— 查默认组时靠 NULL 兜底还能捞到，
         // 但任何按分组精确统计/比较都会把它算成「无分组」，与预期不符。
-        row.setGroupName(AiLibraryGroups.normalize(strOf(metadata, "group")));
+        row.setGroupName(FaceLibraryGroups.normalize(strOf(metadata, "group")));
         row.setLat(lat);
         row.setLng(lng);
         row.setStatus(1);
@@ -278,7 +279,7 @@ public class ReidLibraryLinkService {
         }
         exist.setName(name);
         exist.setMeta(writeMeta(metadata));
-        exist.setGroupName(AiLibraryGroups.normalize(strOf(metadata, "group")));
+        exist.setGroupName(FaceLibraryGroups.normalize(strOf(metadata, "group")));
         exist.setLat(lat);
         exist.setLng(lng);
         Integer faceId = intOf(metadata, "faceId");
@@ -363,7 +364,7 @@ public class ReidLibraryLinkService {
             item.put("cameraId", row.getCameraId());
             item.put("name", row.getName());
             // 分组以**列**为准（NULL 归一成默认组）：与其它标量字段同口径，列是唯一真相
-            item.put("group", AiLibraryGroups.normalize(row.getGroupName()));
+            item.put("group", FaceLibraryGroups.normalize(row.getGroupName()));
             item.put("faceId", row.getFaceId());
             item.put("faceName", row.getFaceName());
             item.put("lat", row.getLat());
@@ -416,7 +417,7 @@ public class ReidLibraryLinkService {
         }
         query.and(w -> {
             w.in(SysAiReidLibrary::getGroupName, groups);
-            if (AiLibraryGroups.matches(null, groups)) {
+            if (FaceLibraryGroups.matches(null, groups)) {
                 w.or().isNull(SysAiReidLibrary::getGroupName);
             }
         });

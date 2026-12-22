@@ -15,7 +15,7 @@ import com.chua.common.support.datasearch.skill.model.SkillMarketListing;
 import com.chua.common.support.datasearch.skill.spi.SkillOfflineProvider;
 import com.chua.common.support.datasearch.skill.spi.SkillOnlineProvider;
 import com.chua.common.support.spi.ServiceProvider;
-import com.chua.starter.ai.support.chat.ChatSkillSupport;
+import com.chua.starter.ai.capability.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.manage.api.market.ClawHubPluginsSkillMarketSourceProvider;
 import com.chua.starter.ai.support.manage.api.market.ClawHubSkillMarketSourceProvider;
 import com.chua.starter.ai.support.manage.api.market.LoopHubSkillMarketSourceProvider;

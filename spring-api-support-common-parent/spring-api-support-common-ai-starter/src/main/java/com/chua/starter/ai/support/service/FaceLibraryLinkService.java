@@ -2,6 +2,7 @@ package com.chua.starter.ai.support.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.vector.VectorStorage;
+import com.chua.starter.ai.capability.util.FaceLibraryGroups;
 import com.chua.starter.ai.support.entity.SysAiFaceLibrary;
 import com.chua.starter.ai.support.mapper.SysAiFaceLibraryMapper;
 import com.chua.starter.ai.support.util.AiUserContext;
@@ -82,7 +83,7 @@ public class FaceLibraryLinkService {
         // 分组**必须归一化后再写**：MyBatis 会把 null 显式写进列，覆盖掉 DDL 上的
         // DEFAULT 'default'，于是这条人脸的分组是 NULL —— 查默认组时靠 NULL 兜底还能捞到，
         // 但任何按分组精确统计/比较都会把它算成「无分组」，与预期不符。
-        row.setGroupName(AiLibraryGroups.normalize(strOf(metadata, "group")));
+        row.setGroupName(FaceLibraryGroups.normalize(strOf(metadata, "group")));
         row.setStatus(1);
         // 经纬度：非必填，随档案一起落 DB 标量列；**不参与向量**（向量里只有人脸特征）。
         // 从 metadata 里取而不是加方法参数：登记/更新/回填三条路径都走 metadata，
@@ -160,7 +161,7 @@ public class FaceLibraryLinkService {
             row.setName(name);
         }
         row.setMeta(writeMeta(metadata));
-        row.setGroupName(AiLibraryGroups.normalize(strOf(metadata, "group")));
+        row.setGroupName(FaceLibraryGroups.normalize(strOf(metadata, "group")));
         // 经纬度允许显式清空：metadata 里给了 null/空串就置 NULL，
         // 不给（key 不存在）则保持原值 —— 否则「只改姓名」会把已有坐标抹掉。
         if (metadata != null && metadata.containsKey("lat")) {
@@ -266,7 +267,7 @@ public class FaceLibraryLinkService {
                 wrapper.and(w -> {
                     w.in(SysAiFaceLibrary::getGroupName, groups);
                     // 默认组额外带上 NULL：历史行没有分组值，语义上属于默认组
-                    if (AiLibraryGroups.matches(null, groups)) {
+                    if (FaceLibraryGroups.matches(null, groups)) {
                         w.or().isNull(SysAiFaceLibrary::getGroupName);
                     }
                 });
@@ -285,7 +286,7 @@ public class FaceLibraryLinkService {
             Map<String, Object> item = new LinkedHashMap<>(4);
             item.put("id", row.getVectorId());
             // 分组以**列**为准（NULL 归一成默认组）：与经纬度同口径，列是唯一真相
-            item.put("group", AiLibraryGroups.normalize(row.getGroupName()));
+            item.put("group", FaceLibraryGroups.normalize(row.getGroupName()));
             // 经纬度以**列**为准（不是 meta 里的副本）：列是唯一真相，
             // meta 里可能残留历史值或被前端整包回写覆盖。
             item.put("lat", row.getLat());

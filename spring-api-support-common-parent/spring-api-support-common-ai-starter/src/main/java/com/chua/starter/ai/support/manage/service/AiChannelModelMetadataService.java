@@ -8,7 +8,7 @@ import com.chua.common.support.utils.CollectionUtils;
 import com.chua.starter.ai.support.channel.service.AccountChannelModelMetadataContributor;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
-import com.chua.starter.ai.support.util.AiModelMetricKeys;
+import com.chua.starter.ai.capability.util.AiModelMetricKeys;
 import com.chua.starter.datasearch.provider.support.ProviderModelMetrics;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -1,5 +1,6 @@
 package com.chua.starter.ai.support.stream;
 
+import com.chua.starter.ai.capability.stream.ChatFrameSink;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import lombok.extern.slf4j.Slf4j;

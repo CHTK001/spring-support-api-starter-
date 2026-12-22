@@ -7,6 +7,7 @@ import com.chua.common.support.ai.mcp.McpManager;
 import com.chua.common.support.ai.mcp.McpToolCall;
 import com.chua.common.support.ai.mcp.McpToolDescriptor;
 import com.chua.common.support.ai.mcp.McpToolResult;
+import com.chua.starter.ai.capability.agent.AgentMcpConfigurer;
 import com.chua.starter.ai.support.manage.store.McpServerStore;
 import com.chua.deeplearning.support.agent.opencode.OpencodeServerAgent;
 import com.chua.starter.common.support.log.MdcWrap;
@@ -40,7 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class AgentMcpRuntimeService {
+public class AgentMcpRuntimeService implements AgentMcpConfigurer {
 
     /**
      * MCP 连接与请求超时
@@ -222,6 +223,12 @@ public class AgentMcpRuntimeService {
             }
             throw e;
         }
+    }
+
+    @Override
+    public void configureAgent(Agent agent, boolean enabled, java.util.Collection<String> onlyIds,
+                               java.util.Collection<String> excludeIds) {
+        configure(agent, enabled, onlyIds, excludeIds);
     }
 
     /**

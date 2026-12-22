@@ -13,7 +13,7 @@ import com.chua.common.support.ai.chat.aggregate.RouterGroupSetting.Strategy;
 import com.chua.starter.ai.support.channel.service.AccountChannelModelService;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
-import com.chua.starter.ai.support.util.ProviderRouteTargets;
+import com.chua.starter.ai.capability.util.ProviderRouteTargets;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

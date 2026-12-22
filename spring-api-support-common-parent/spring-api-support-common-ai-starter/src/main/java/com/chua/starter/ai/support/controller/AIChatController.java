@@ -2,7 +2,7 @@ package com.chua.starter.ai.support.controller;
 
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.common.support.api.annotations.ApiReturnFormatIgnore;
-import com.chua.starter.ai.support.chat.ChatMessage;
+import com.chua.starter.ai.capability.chat.ChatMessage;
 import com.chua.starter.ai.support.entity.AIDialog;
 import com.chua.starter.ai.support.entity.SysAiSessionCompression;
 import com.chua.starter.ai.support.model.AiChatRequest;

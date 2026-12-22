@@ -1,8 +1,8 @@
 package com.chua.starter.ai.support.manage.websocket;
 
 import com.chua.common.support.ai.agent.AgentTrace;
-import com.chua.starter.ai.support.stream.ChatFrameSink;
-import com.chua.starter.ai.support.util.AiChatErrorMessages;
+import com.chua.starter.ai.capability.stream.ChatFrameSink;
+import com.chua.starter.ai.capability.util.AiChatErrorMessages;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.TextMessage;

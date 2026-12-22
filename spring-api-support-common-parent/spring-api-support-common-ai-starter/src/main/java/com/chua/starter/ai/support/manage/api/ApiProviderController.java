@@ -54,7 +54,7 @@ import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.chat.MagpieRouteSource;
 import com.chua.starter.ai.support.schedule.CreditRefreshScheduler;
 import com.chua.starter.ai.support.schedule.CreditTokenRenewScheduler;
-import com.chua.starter.ai.support.util.ProviderRouteTargets;
+import com.chua.starter.ai.capability.util.ProviderRouteTargets;
 import com.chua.starter.datasearch.provider.support.ProviderRegistries;
 import com.chua.starter.common.support.annotations.Permission;
 import com.chua.starter.datasearch.credit.spi.CreditQueryProvider;

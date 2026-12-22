@@ -11,7 +11,7 @@ import com.chua.deeplearning.support.model.DetectionInfo;
 import com.chua.deeplearning.support.model.FaceQualityInfo;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.service.AiFaceService;
-import com.chua.starter.ai.support.service.AiLibraryGroups;
+import com.chua.starter.ai.capability.util.FaceLibraryGroups;
 import com.chua.starter.ai.support.service.MultiFaceEnrollException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -310,7 +310,7 @@ public class FaceController {
         }
         try {
             // 空值在这里收敛成「只查默认组」：多组语义必须显式列出组名，漏传不该把别的组带出来
-            List<String> wanted = AiLibraryGroups.parse(groups);
+            List<String> wanted = FaceLibraryGroups.parse(groups);
             FaceIdentifyHit hit = faceService.identifyPipeline(wanted, file.getBytes());
             if (hit == null) {
                 return ReturnResult.ok(Map.of("matched", false, "hits", List.of()));
@@ -399,7 +399,7 @@ public class FaceController {
     private ReturnResult<?> doSearch(String feature, int topK, String groups) {
         try {
             float[] vector = parseFeature(feature);
-            List<FaceSearchHit> hits = faceService.search(AiLibraryGroups.parse(groups), vector, topK);
+            List<FaceSearchHit> hits = faceService.search(FaceLibraryGroups.parse(groups), vector, topK);
             return ReturnResult.ok(Map.of("hits", publicHits(hits)));
         } catch (Exception e) {
             log.error("[Face] 人脸检索失败", e);

@@ -27,7 +27,7 @@ import com.chua.starter.ai.support.service.SessionGoalService;
 import com.chua.starter.ai.support.service.SessionNextTaskService;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
-import com.chua.starter.ai.support.util.AiChatErrorMessages;
+import com.chua.starter.ai.capability.util.AiChatErrorMessages;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.ai.support.workspace.SessionWorkspaceResolver;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;

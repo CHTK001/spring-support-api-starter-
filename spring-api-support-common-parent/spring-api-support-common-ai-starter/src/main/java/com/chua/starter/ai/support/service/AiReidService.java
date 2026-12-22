@@ -212,7 +212,7 @@ public interface AiReidService {
     /**
      * 当前账号已有数据的分组名列表（供前端分组选择器）。
      *
-     * <p>总是包含 {@link AiLibraryGroups#DEFAULT}：即使某账号还没有任何数据，
+     * <p>总是包含 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}：即使某账号还没有任何数据，
      * 前端也该有一个可选项，而不是空下拉框。</p>
      *
      * @return 分组名列表（去重、排序）

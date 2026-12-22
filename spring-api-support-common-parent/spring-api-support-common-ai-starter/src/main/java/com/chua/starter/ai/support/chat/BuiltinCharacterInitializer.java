@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.chat;
 
-import com.chua.starter.ai.support.util.ClasspathDirSupport;
+import com.chua.starter.ai.capability.util.ClasspathDirSupport;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

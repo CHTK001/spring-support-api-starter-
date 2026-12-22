@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.ai.support.chat.ChatSkillSupport;
+import com.chua.starter.ai.capability.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.entity.SysAiMessage;
 import com.chua.starter.ai.support.entity.SysAiSession;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;

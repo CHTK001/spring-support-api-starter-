@@ -4,7 +4,7 @@ import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.service.ImageSearchStore;
 import com.chua.starter.ai.support.service.ImageSearchStores;
-import com.chua.starter.ai.support.util.AiLibraryGroups;
+import com.chua.starter.ai.capability.util.AiLibraryGroups;
 import com.chua.starter.ai.support.util.AiUserContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

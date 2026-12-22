@@ -3,6 +3,7 @@ package com.chua.starter.server.support.spi.impl;
 import com.chua.starter.server.support.enums.ServiceAction;
 import com.chua.starter.server.support.model.DeviceRowVO;
 import com.chua.starter.server.support.model.ScheduledTaskRowVO;
+import com.chua.starter.server.support.model.StartupItemVO;
 import com.chua.starter.server.support.model.SystemEventRowVO;
 import com.chua.starter.server.support.model.DiskPartitionRowVO;
 import com.chua.starter.server.support.model.DriverRowVO;
@@ -1164,6 +1165,163 @@ public class MacHostOperations extends PosixHostOperations {
             return null;
         }
         return out.trim();
+    }
+
+    /* ---------- 启动项（launchd） ---------- */
+
+    /**
+     * 启动项（macOS）：{@code /Library/LaunchDaemons}、{@code /Library/LaunchAgents}、{@code ~/Library/LaunchAgents}
+     * 下的 launchd plist（{@code plutil -convert json} 解析）。
+     *
+     * <p>不用父类 Posix 的 systemd / init.d 口径（macOS 两者都没有，会得到一张空表）；这里直接列 launchd 作业：
+     * 名称 = Label，位置 = plist 路径，作用域按目录区分（LaunchDaemons=system，LaunchAgents=user）。
+     * 启用态优先取 {@code launchctl print-disabled system|gui/<uid>} 的禁用覆盖记录，其次看 plist 的
+     * {@code Disabled} 键，两者都没有 = 默认启用。{@code /System/Library} 的 Apple 内置作业不列。</p>
+     */
+    @Override
+    public List<StartupItemVO> startupItems() {
+        String plists = output("for f in /Library/LaunchDaemons/*.plist /Library/LaunchAgents/*.plist \"$HOME/Library/LaunchAgents/\"*.plist; do [ -f \"$f\" ] || continue; echo \"@@P:$f\"; plutil -convert json -o - \"$f\" 2>/dev/null; echo; done");
+        String sysDisabled = output("launchctl print-disabled system 2>/dev/null");
+        String guiDisabled = output("launchctl print-disabled gui/$(id -u) 2>/dev/null");
+        return parseLaunchdStartupItems(plists, sysDisabled, guiDisabled);
+    }
+
+    /**
+     * 启用 / 禁用 launchd 启动项：{@code launchctl enable|disable system/<label>} 或 {@code gui/<uid>/<label>}，
+     * 写后回读 {@code launchctl print-disabled} 的禁用覆盖记录确认。
+     *
+     * <p>禁用的是持久化禁用记录（等价于 launchctl 的 disabled 覆盖），不会立即杀掉正在运行的实例：
+     * 已运行实例要重新登录（LaunchAgent）或重启 / bootout（LaunchDaemon）后才停止；
+     * 成功文案里如实说明这一点，不谎称进程已停止。</p>
+     */
+    @Override
+    public HostActionVO setStartupEnabled(StartupItemVO item, boolean enabled) {
+        if (item == null || item.name() == null || item.name().isBlank()) {
+            return HostActionVO.fail("缺少启动项名称");
+        }
+        String label = item.name().trim();
+        if (!label.matches("^[A-Za-z0-9_.\\-]+$")) {
+            return HostActionVO.fail("非法的 launchd 标签: " + item.name());
+        }
+        String domain = launchdStartupDomain(item.location(), item.scope());
+        String verb = enabled ? "启用" : "禁用";
+        ShellSupport.ProbeResult result = run("launchctl " + (enabled ? "enable " : "disable ") + domain + "/" + label);
+        if (result.failed()) {
+            return HostActionVO.fail("launchd 作业 " + label + " " + verb + "失败（操作 LaunchDaemons 需要管理员权限）" + detail(result));
+        }
+        String readback = output("launchctl print-disabled " + domain + " 2>/dev/null");
+        Boolean override = parsePrintDisabled(readback).get(label);
+        boolean ok = enabled ? !Boolean.TRUE.equals(override) : Boolean.TRUE.equals(override);
+        if (!ok) {
+            return HostActionVO.fail("launchd 作业 " + label + " " + verb + "未生效（print-disabled 回读："
+                    + (override == null ? "无该标签记录" : "disabled=" + override) + "）" + detail(result));
+        }
+        String scopeText = domain.startsWith("system") ? "system 域" : "当前登录用户 gui 域";
+        String effect = enabled ? "下次登录 / 加载时生效" : "已写入禁用记录，已运行的实例需重新登录或 bootout 后才停止";
+        return HostActionVO.ok("launchd 作业 " + label + " 已" + verb + "（" + scopeText + "；" + effect + "）");
+    }
+
+    /** 启动项所属 launchd 域：/LaunchDaemons/ → system；/LaunchAgents/ 或 user 作用域 → gui/$(id -u) */
+    static String launchdStartupDomain(String location, String scope) {
+        String loc = trim(location);
+        if (loc.contains("/LaunchDaemons/")) {
+            return "system";
+        }
+        if (loc.contains("/LaunchAgents/")) {
+            return "gui/$(id -u)";
+        }
+        return "system".equalsIgnoreCase(trim(scope)) ? "system" : "gui/$(id -u)";
+    }
+
+    /** launchd 启动项采集文本 → 启动项行（拆出来便于无 macOS 环境时用样本输出单测） */
+    static List<StartupItemVO> parseLaunchdStartupItems(String plists, String disabledSystem, String disabledGui) {
+        List<StartupItemVO> rows = new ArrayList<>();
+        if (plists == null || plists.isBlank()) {
+            return rows;
+        }
+        Map<String, Boolean> sysMap = parsePrintDisabled(disabledSystem);
+        Map<String, Boolean> guiMap = parsePrintDisabled(disabledGui);
+        String path = "";
+        StringBuilder buf = new StringBuilder();
+        for (String line : (plists + "\n@@P:").split("\\r?\\n", -1)) {
+            if (line.startsWith("@@P:")) {
+                if (!path.isEmpty() && buf.length() > 0) {
+                    StartupItemVO row = launchdStartupRow(path, buf.toString(), sysMap, guiMap);
+                    if (row != null) {
+                        rows.add(row);
+                    }
+                }
+                path = line.substring(4).trim();
+                buf.setLength(0);
+                continue;
+            }
+            buf.append(line).append('\n');
+        }
+        return rows;
+    }
+
+    /** 单个 launchd plist（JSON）→ 启动项行：禁用覆盖记录优先，其次 plist 的 Disabled 键，都没有 = 默认启用 */
+    private static StartupItemVO launchdStartupRow(String path, String json, Map<String, Boolean> sysMap, Map<String, Boolean> guiMap) {
+        try {
+            JsonNode n = MAC_MAPPER.readTree(json);
+            if (n == null || !n.isObject()) {
+                return null;
+            }
+            String base = path.substring(path.lastIndexOf('/') + 1);
+            String label = macFirst(n, "Label");
+            if (label.isEmpty()) {
+                label = base.endsWith(".plist") ? base.substring(0, base.length() - 6) : base;
+            }
+            String command = "";
+            JsonNode args = n.get("ProgramArguments");
+            if (args != null && args.isArray()) {
+                List<String> parts = new ArrayList<>();
+                for (JsonNode a : args) {
+                    if (a != null && !a.isNull()) {
+                        parts.add(a.asText(""));
+                    }
+                }
+                command = String.join(" ", parts).trim();
+            }
+            if (command.isEmpty()) {
+                command = macFirst(n, "Program");
+            }
+            boolean daemon = path.contains("/LaunchDaemons/");
+            Boolean override = daemon ? sysMap.get(label) : guiMap.get(label);
+            boolean plistDisabled = n.has("Disabled") && n.get("Disabled").asBoolean(false);
+            boolean enabled = override != null ? !override : !plistDisabled;
+            return new StartupItemVO(label, command, "launchd 作业", enabled, daemon ? "system" : "user", path, "", Boolean.FALSE);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /** {@code launchctl print-disabled} 输出 → 标签 → 是否被禁用（{@code "label" => true} 表示 launchctl disable 过） */
+    static Map<String, Boolean> parsePrintDisabled(String text) {
+        Map<String, Boolean> map = new HashMap<>();
+        if (text == null || text.isBlank()) {
+            return map;
+        }
+        Matcher m = Pattern.compile("\"([^\"]+)\"\\s*=>\\s*(true|false)").matcher(text);
+        while (m.find()) {
+            map.put(m.group(1), Boolean.parseBoolean(m.group(2)));
+        }
+        return map;
+    }
+
+    /* ---------- 进程 ---------- */
+
+    /**
+     * CPU 亲和：macOS 不支持把进程绑定到指定 CPU 核。
+     *
+     * <p>父类 PosixHostOperations 用 {@code taskset -pc}，但 macOS 没有 taskset；不重写的话会执行一条
+     * 目标机上不存在的命令并返回「设置失败」的模糊原因。这里明确说明不支持，避免误判成权限或瞬时故障。
+     * （macOS 只有 taskpolicy 的调度倾向与 Mach 线程亲和标签，都不是按核绑定的受支持接口。）</p>
+     */
+    @Override
+    public HostActionVO setProcessAffinity(int pid, String cpus) {
+        return HostActionVO.fail("macOS 不支持把进程绑定到指定 CPU 核（没有 taskset 等按核绑定接口）；"
+                + "可用「优先级」调整调度倾向（renice），亲和设置在 macOS 上不生效");
     }
 
     /* ---------- 内部工具 ---------- */

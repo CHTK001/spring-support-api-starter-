@@ -4,7 +4,7 @@ import com.chua.starter.ai.support.entity.SysAiRole;
 import com.chua.starter.ai.support.chat.BuiltinRolePromptSeeder;
 import com.chua.starter.ai.support.service.SysAiRoleService;
 import com.chua.starter.ai.support.service.SkillCatalogService;
-import com.chua.starter.ai.support.util.ClasspathDirSupport;
+import com.chua.starter.ai.capability.util.ClasspathDirSupport;
 import com.chua.starter.common.support.annotations.Permission;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;

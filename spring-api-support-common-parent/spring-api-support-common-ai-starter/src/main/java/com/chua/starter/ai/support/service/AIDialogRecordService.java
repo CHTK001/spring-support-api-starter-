@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.service;
 
-import com.chua.starter.ai.support.chat.ChatMessage;
+import com.chua.starter.ai.capability.chat.ChatMessage;
 import com.chua.starter.ai.support.entity.AIDialog;
 
 import java.util.List;

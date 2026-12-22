@@ -4,7 +4,7 @@ import com.chua.common.support.ai.chat.DecisionsClient;
 import com.chua.common.support.ai.chat.DecisionsProtocol;
 import com.chua.common.support.ai.chat.DecisionsSetting;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;
-import com.chua.starter.ai.support.channel.support.ProviderCredentials;
+import com.chua.starter.ai.capability.util.ProviderCredentials;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

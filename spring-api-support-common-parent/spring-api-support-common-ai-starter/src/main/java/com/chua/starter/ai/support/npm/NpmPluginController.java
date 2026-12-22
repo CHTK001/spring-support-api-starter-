@@ -1,5 +1,7 @@
 package com.chua.starter.ai.support.npm;
 
+import com.chua.starter.ai.capability.npm.NpmPluginHostService;
+import com.chua.starter.ai.capability.npm.NpmPluginManagerService;
 import com.chua.starter.ai.support.manage.common.ApiResult;
 import com.chua.starter.common.support.annotations.Permission;
 import lombok.RequiredArgsConstructor;

@@ -3,6 +3,8 @@ package com.chua.starter.ai.support.stream;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.common.support.ai.agent.AgentTrace;
 import com.chua.common.support.utils.StringUtils;
+import com.chua.starter.ai.capability.stream.ChatFrameSink;
+import com.chua.starter.ai.capability.stream.PreparedChat;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.entity.SysAiMessage;
 import com.chua.starter.ai.support.entity.SysAiSession;

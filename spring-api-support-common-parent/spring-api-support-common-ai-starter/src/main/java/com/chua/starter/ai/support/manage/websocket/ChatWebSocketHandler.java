@@ -5,7 +5,7 @@ import com.chua.starter.ai.support.service.AiSessionEventBroadcaster;
 import com.chua.starter.ai.support.manage.service.PlatformAccessKeyService;
 import com.chua.starter.ai.support.stream.ChatStreamOrchestrator;
 import com.chua.starter.ai.support.stream.ChatStreamRegistry;
-import com.chua.starter.ai.support.stream.PreparedChat;
+import com.chua.starter.ai.capability.stream.PreparedChat;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.oauth.client.support.user.UserResume;
 import com.fasterxml.jackson.databind.JsonNode;

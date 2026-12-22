@@ -11,7 +11,7 @@ import com.chua.starter.ai.support.service.AiReidService;
 import com.chua.starter.ai.support.service.MultiFaceEnrollException;
 import com.chua.starter.ai.support.service.ReidLibraryLinkService;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
-import com.chua.starter.ai.support.util.AiLibraryGroups;
+import com.chua.starter.ai.capability.util.AiLibraryGroups;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.common.support.annotations.Permission;
 import io.swagger.v3.oas.annotations.Operation;

@@ -10,7 +10,7 @@ import com.chua.starter.ai.support.manage.store.SysAiModelMetrics;
 import com.chua.starter.ai.support.manage.store.SysAiModelPrice;
 import com.chua.starter.ai.support.manage.store.SysAiProviderMetric;
 import com.chua.starter.ai.support.service.SysAiPricingService;
-import com.chua.starter.ai.support.util.AiModelMetricKeys;
+import com.chua.starter.ai.capability.util.AiModelMetricKeys;
 import com.chua.starter.datasearch.provider.model.ProviderModelInfo;
 import com.chua.starter.datasearch.provider.support.ProviderModelMetrics;
 import lombok.RequiredArgsConstructor;

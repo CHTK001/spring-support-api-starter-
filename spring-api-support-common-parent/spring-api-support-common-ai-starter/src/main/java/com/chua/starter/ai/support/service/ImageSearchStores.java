@@ -1,6 +1,7 @@
 package com.chua.starter.ai.support.service;
 
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.util.AiLibraryGroups;
 import com.chua.starter.ai.support.util.AiUserContext;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -26,7 +27,7 @@ import java.util.stream.Stream;
  * 同一份快照、同一套向量索引，A 账号的图 B 账号能检索到，删除也会互相
  * 影响。改成按账号 + 分组隔离后，「谁是当前账号」「属于哪个分组」这两件事必须在
  * 每个入口解析一次，而解析口径必须唯一（都在 {@link AiUserContext} 与
- * {@link com.chua.starter.ai.support.util.AiLibraryGroups}），否则迟早分叉。</p>
+ * {@link com.chua.starter.ai.capability.util.AiLibraryGroups}），否则迟早分叉。</p>
  *
  * <p><b>目录规则</b>：{@code <base>/<账号>/<分组>/imagesearch}（分组默认取
  * {@code default}），其中 base 取系统属性 {@code image.search.store.dir}，未设置时

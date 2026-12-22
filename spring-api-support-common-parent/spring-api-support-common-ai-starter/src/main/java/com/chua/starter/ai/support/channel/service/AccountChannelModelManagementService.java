@@ -12,7 +12,7 @@ import com.chua.starter.ai.support.channel.support.ChannelManagementException;
 import com.chua.starter.ai.support.channel.view.AccountChannelModelView;
 import com.chua.starter.ai.support.manage.service.SysAiModelPriceService;
 import com.chua.starter.ai.support.manage.store.SysAiModelPrice;
-import com.chua.starter.ai.support.util.AiModelMetricKeys;
+import com.chua.starter.ai.capability.util.AiModelMetricKeys;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.chua.starter.account.common.ApiErrorCode;
 import lombok.RequiredArgsConstructor;

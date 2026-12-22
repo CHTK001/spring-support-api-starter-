@@ -6,6 +6,7 @@ import com.chua.deeplearning.support.face.FaceIdentifyHit;
 import com.chua.deeplearning.support.face.FacePipeline;
 import com.chua.deeplearning.support.face.FaceSearchHit;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.util.FaceLibraryGroups;
 import com.chua.starter.ai.support.configuration.face.FaceClientManager;
 import com.chua.starter.ai.support.configuration.face.FaceSettingsChangedEvent;
 import com.chua.starter.ai.support.manage.service.OnnxModelDirsChangedEvent;
@@ -479,7 +480,7 @@ public class FaceStores {
         Map<String, Object> out = metadata == null
                 ? new LinkedHashMap<>()
                 : new LinkedHashMap<>(metadata);
-        out.put(GROUP_FIELD, AiLibraryGroups.normalize(group));
+        out.put(GROUP_FIELD, FaceLibraryGroups.normalize(group));
         return out;
     }
 
@@ -491,16 +492,16 @@ public class FaceStores {
      */
     private static List<String> normalizeGroups(List<String> groups) {
         if (CollectionUtils.isEmpty(groups)) {
-            return List.of(AiLibraryGroups.DEFAULT);
+            return List.of(FaceLibraryGroups.DEFAULT);
         }
         List<String> out = new ArrayList<>(groups.size());
         for (String g : groups) {
-            String n = AiLibraryGroups.normalize(g);
+            String n = FaceLibraryGroups.normalize(g);
             if (!out.contains(n)) {
                 out.add(n);
             }
         }
-        return out.isEmpty() ? List.of(AiLibraryGroups.DEFAULT) : out;
+        return out.isEmpty() ? List.of(FaceLibraryGroups.DEFAULT) : out;
     }
 
     /**
@@ -733,7 +734,7 @@ public class FaceStores {
                 continue;
             }
             // 每组都取 topK：只有当某一组就能填满 topK 时才可能有多取，
-            // 但组数有上限（AiLibraryGroups.MAX_GROUPS），代价可控。
+            // 但组数有上限（FaceLibraryGroups.MAX_GROUPS），代价可控。
             // 不这样做的话，某组内的强命中会因为「全局只取 K 条」的预分配而漏掉。
             int want = topK <= 0 ? Integer.MAX_VALUE : topK;
             try {
@@ -1190,7 +1191,7 @@ public class FaceStores {
      * @return 账号人脸库
      */
     private AccountFace st() {
-        return st(AiLibraryGroups.DEFAULT);
+        return st(FaceLibraryGroups.DEFAULT);
     }
 
     /**
@@ -1205,7 +1206,7 @@ public class FaceStores {
      */
     private AccountFace st(String group) {
         String account = AiUserContext.requireUserId();
-        String normalized = AiLibraryGroups.normalize(group);
+        String normalized = FaceLibraryGroups.normalize(group);
         return accounts.computeIfAbsent(key(account, normalized), k -> create(account, normalized));
     }
 
@@ -1267,7 +1268,7 @@ public class FaceStores {
     private Path accountDir(String account, String group) {
         return baseDir()
                 .resolve(sanitize(account))
-                .resolve(AiLibraryGroups.sanitize(group))
+                .resolve(FaceLibraryGroups.sanitize(group))
                 .resolve(LEAF);
     }
 

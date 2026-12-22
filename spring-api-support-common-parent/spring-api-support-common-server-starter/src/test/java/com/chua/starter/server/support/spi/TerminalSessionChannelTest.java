@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TerminalSessionChannelTest {
 
     private static final String[] ALIASES = {
-            "guacd", "ssh-direct", "vnc-direct", "telnet-direct", "rdp-direct", "serial-direct"
+            "guacd", "ssh-direct", "vnc-direct", "telnet-direct", "rdp-direct"
     };
 
     private static ServiceProvider<TerminalSessionChannel> spi() {
@@ -46,7 +46,7 @@ class TerminalSessionChannelTest {
     }
 
     @Test
-    void registryBuildsSixDistinctChannelImplementations() {
+    void registryBuildsFiveDistinctChannelImplementations() {
         TerminalSessionChannelRegistry registry = new TerminalSessionChannelRegistry();
         assertNotNull(registry);
         // Build the channel list once the same way the management endpoints would, but only

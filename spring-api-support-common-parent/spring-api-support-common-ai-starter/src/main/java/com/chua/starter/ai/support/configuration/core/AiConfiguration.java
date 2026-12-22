@@ -12,8 +12,8 @@ import com.chua.starter.ai.capability.config.AiChatProperties;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
 import com.chua.starter.ai.support.manage.updater.ChatClientHotUpdater;
 import com.chua.starter.ai.support.manage.api.AgentMcpRuntimeService;
-import com.chua.starter.ai.support.chat.ChatSkillSupport;
-import com.chua.starter.ai.support.registry.AgentRegistry;
+import com.chua.starter.ai.capability.chat.ChatSkillSupport;
+import com.chua.starter.ai.capability.agent.AgentRegistry;
 import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.service.AIDialogRecordService;
 import com.chua.starter.ai.support.service.impl.AIDialogLocalRecordService;
@@ -97,21 +97,6 @@ public class AiConfiguration {
 
     /**
      * 全局 Agent 注册中心。
-    /**
-     * 全局 Agent 注册中心。
-     * @param agentProviderFactory 参数
-     * @return Agentregistry的结果
-    */
-    @Bean
-    public AgentRegistry agentRegistry(AgentProviderFactory agentProviderFactory) {
-        log.info("[AiConfiguration] 创建 AgentRegistry");
-        /**
-         * Agentregistry。
-         * @return Agentregistry的结果
-         */
-        return new AgentRegistry(agentProviderFactory);
-    }
-
     /**
      * 对话记录服务——默认使用内存实现。
      * @return AIdialogrecord服务的结果

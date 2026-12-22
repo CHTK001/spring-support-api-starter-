@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.chua.starter.ai.support.chat.ChatMessage;
+import com.chua.starter.ai.capability.chat.ChatMessage;
 import com.chua.starter.ai.support.entity.AIDialog;
 import com.chua.starter.ai.support.entity.SysAiMessage;
 import com.chua.starter.ai.support.entity.SysAiSession;
@@ -10,7 +10,7 @@ import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.mapper.SysAiMessageMapper;
 import com.chua.starter.ai.support.mapper.SysAiSessionMapper;
 import com.chua.starter.ai.support.service.AIDialogRecordService;
-import com.chua.starter.ai.support.util.AiChatErrorMessages;
+import com.chua.starter.ai.capability.util.AiChatErrorMessages;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;

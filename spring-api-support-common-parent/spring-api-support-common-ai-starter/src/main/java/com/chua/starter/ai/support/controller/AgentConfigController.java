@@ -4,7 +4,7 @@ import com.chua.common.support.ai.agent.AgentDefinition;
 import com.chua.common.support.ai.chat.AgentModelDefinition;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.common.support.lang.code.ReturnResult;
-import com.chua.starter.ai.support.registry.AgentRegistry;
+import com.chua.starter.ai.capability.agent.AgentRegistry;
 import com.chua.starter.ai.capability.registry.ChatClientRegistry;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.chua.starter.common.support.annotations.Permission;

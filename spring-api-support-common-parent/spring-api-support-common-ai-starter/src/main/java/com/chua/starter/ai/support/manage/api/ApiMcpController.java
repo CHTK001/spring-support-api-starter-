@@ -7,7 +7,7 @@ import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.manage.common.ApiResult;
 import com.chua.starter.ai.support.manage.store.McpServerStore;
-import com.chua.starter.ai.support.registry.AgentRegistry;
+import com.chua.starter.ai.capability.agent.AgentRegistry;
 import com.chua.starter.ai.support.manage.store.SysAiConversationStore;
 import com.chua.starter.ai.support.manage.ApiWebSocketPushService;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;

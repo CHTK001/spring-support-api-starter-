@@ -90,7 +90,7 @@ public class SysAiImageLibrary {
      *
      * <p>与 {@link SysAiFaceLibrary} 的 {@code groupName} 同义；
      * 分组列建成之前写入的行是 {@code NULL}，语义上属于默认组
-     * {@code default}，查询时按 {@link com.chua.starter.ai.support.util.AiLibraryGroups}
+     * {@code default}，查询时按 {@link com.chua.starter.ai.capability.util.AiLibraryGroups}
      * 的 NULL 口径兜底。</p>
      *
      * @since 4.0.0.45

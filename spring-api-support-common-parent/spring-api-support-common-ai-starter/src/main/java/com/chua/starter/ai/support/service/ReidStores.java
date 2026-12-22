@@ -6,6 +6,7 @@ import com.chua.common.support.vector.VectorStorage;
 import com.chua.common.support.vector.VectorStorageProvider;
 import com.chua.deeplearning.support.feature.FeatureModelMetadata;
 import com.chua.starter.ai.capability.setting.GlobalSettingReader;
+import com.chua.starter.ai.capability.util.FaceLibraryGroups;
 import com.chua.starter.ai.support.util.AiUserContext;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -483,7 +484,7 @@ public class ReidStores {
      * @return 账号向量库
      */
     private AccountReid st() {
-        return st(AiLibraryGroups.DEFAULT);
+        return st(FaceLibraryGroups.DEFAULT);
     }
 
     /**
@@ -515,7 +516,7 @@ public class ReidStores {
      */
     private AccountReid st(Map<String, AccountReid> stores, String group) {
         String account = AiUserContext.requireUserId();
-        String normalized = AiLibraryGroups.normalize(group);
+        String normalized = FaceLibraryGroups.normalize(group);
         boolean face = stores == faceAccounts;
         return stores.computeIfAbsent(key(account, normalized),
                 k -> create(account, normalized, face));
@@ -578,7 +579,7 @@ public class ReidStores {
     private Path accountDir(String account, String group, String leaf) {
         return baseDir()
                 .resolve(sanitize(account))
-                .resolve(AiLibraryGroups.sanitize(group))
+                .resolve(FaceLibraryGroups.sanitize(group))
                 .resolve(leaf);
     }
 
@@ -590,16 +591,16 @@ public class ReidStores {
      */
     private static List<String> normalizeGroups(List<String> groups) {
         if (CollectionUtils.isEmpty(groups)) {
-            return List.of(AiLibraryGroups.DEFAULT);
+            return List.of(FaceLibraryGroups.DEFAULT);
         }
         List<String> out = new ArrayList<>(groups.size());
         for (String g : groups) {
-            String n = AiLibraryGroups.normalize(g);
+            String n = FaceLibraryGroups.normalize(g);
             if (!out.contains(n)) {
                 out.add(n);
             }
         }
-        return out.isEmpty() ? List.of(AiLibraryGroups.DEFAULT) : out;
+        return out.isEmpty() ? List.of(FaceLibraryGroups.DEFAULT) : out;
     }
 
     /**

@@ -596,10 +596,13 @@ final class WindowsProfileScripts {
                   + "| ConvertTo-Csv -NoTypeInformation";
         NETSTAT = "netstat -ano";
         // 规则与端口筛选器（MSFT_NetFirewallPortFilter）共用 InstanceID：先按 InstanceID 建哈希表再逐条关联，
-        // 一次性取回协议 / 本地端口 / 远端端口（逐条管道 Get-NetFirewallPortFilter 会慢一个量级）；Any 由行解析归一为空串
-        FIREWALL = "$ProgressPreference='SilentlyContinue'; $ports=@{}; "
-                  + "Get-NetFirewallPortFilter | ForEach-Object { $ports[$_.InstanceID]=$_ }; "
-                  + "Get-NetFirewallRule | ForEach-Object { $p=$ports[$_.InstanceID]; [pscustomobject]@{ "
+        // 一次性取回协议 / 本地端口 / 远端端口（逐条管道 Get-NetFirewallPortFilter 会慢一个量级）；Any 由行解析归一为空串。
+        // NETWORK SERVICE 账号下 Get-NetFirewallPortFilter 会「拒绝访问」：必须 $ErrorActionPreference 静默 +
+        // try/catch 包住（否则错误文本混进标准输出把 JSON 顶掉，整批规则被解析成空列表）；失败时协议/端口留空，
+        // Get-NetFirewallRule（该账号可读）照常返回规则。
+        FIREWALL = "$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='SilentlyContinue'; $ports=@{}; "
+                  + "try { Get-NetFirewallPortFilter -ErrorAction Stop | ForEach-Object { $ports[$_.InstanceID]=$_ } } catch {}; "
+                  + "Get-NetFirewallRule -ErrorAction SilentlyContinue | ForEach-Object { $p=$ports[$_.InstanceID]; [pscustomobject]@{ "
                   + "DisplayName=$_.DisplayName; Direction=[string]$_.Direction; Action=[string]$_.Action; "
                   + "Enabled=[string]$_.Enabled; Profile=[string]$_.Profile; "
                   + "Protocol=if($p){[string]$p.Protocol}else{''}; "
@@ -614,11 +617,12 @@ final class WindowsProfileScripts {
                   + "$d=@(Get-CimInstance Win32_PnPEntity | Where-Object { $_.PNPDeviceID }); "
                   + "$ids=[string[]]@($d | ForEach-Object { [string]$_.PNPDeviceID }); "
                   + "$pm=@{}; if($ids.Count -gt 0){ foreach($x in @(Get-PnpDeviceProperty -InstanceId $ids -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue)){ if($x -and $x.Data){ $pm[[string]$x.InstanceId]=[string]$x.Data } } }; "
+                  + "$im=@{}; if($ids.Count -gt 0){ foreach($x in @(Get-PnpDeviceProperty -InstanceId $ids -KeyName 'DEVPKEY_Device_InstallDate' -ErrorAction SilentlyContinue)){ if($x -and $x.Data){ try { $im[[string]$x.InstanceId]=([datetime]$x.Data).ToString('yyyy-MM-dd HH:mm') } catch { $im[[string]$x.InstanceId]=[string]$x.Data } } } }; "
                   + "$d | Select-Object Name, Manufacturer, Service, PNPClass, PNPDeviceID, Status, "
                   + "@{n='Parent';e={ $v=''; if($pm.ContainsKey([string]$_.PNPDeviceID)){ $v=[string]$pm[[string]$_.PNPDeviceID] }; $v }}, "
-                  + "@{n='Installed';e={ if ($_.InstallDate) { try { "
-                  + "[Management.ManagementDateTimeConverter]::ToDateTime($_.InstallDate).ToString('yyyy-MM-dd HH:mm') "
-                  + "} catch { [string]$_.InstallDate } } else { '' } }} | ConvertTo-Json -Depth 3";
+                  + "@{n='Installed';e={ $v=''; if($im.ContainsKey([string]$_.PNPDeviceID)){ $v=[string]$im[[string]$_.PNPDeviceID] }; if (-not $v -and $_.InstallDate) { try { "
+                  + "$v=[Management.ManagementDateTimeConverter]::ToDateTime($_.InstallDate).ToString('yyyy-MM-dd HH:mm') "
+                  + "} catch { $v=[string]$_.InstallDate } }; $v }} | ConvertTo-Json -Depth 3";
         VOLUMES = "Get-Volume | Select-Object DriveLetter, FileSystemLabel, FileSystem, Size, SizeRemaining "
                   + "| ConvertTo-Json -Depth 3";
         LOGICAL_DISKS = "Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 2 -or $_.DriveType -eq 3 "
@@ -664,8 +668,10 @@ final class WindowsProfileScripts {
                   + "if($x.StartBoundary){$c=$c+'@'+[string]$x.StartBoundary}; if($x.DaysInterval){$c=$c+'/'+[string]$x.DaysInterval+'d'}; "
                   + "if($x.Repetition -and $x.Repetition.Interval){$c=$c+'/'+[string]$x.Repetition.Interval}; $tr+=$c } }; "
                   + "$ac=@(); foreach($a in @($t.Actions)){ if($a){ $ex=[string]$a.Execute; $ar=[string]$a.Arguments; if($ex){ if($ar){ $ac+=($ex+' '+$ar) } else { $ac+=$ex } } } }; "
+                  + "$inf=$null; try { $inf=$t | Get-ScheduledTaskInfo -ErrorAction Stop } catch {}; "
+                  + "$nr=''; $lr=''; if($inf){ if($inf.NextRunTime){ $nr=([datetime]$inf.NextRunTime).ToString('yyyy-MM-dd HH:mm') }; if($inf.LastRunTime -and ([datetime]$inf.LastRunTime).Year -gt 2000){ $lr=([datetime]$inf.LastRunTime).ToString('yyyy-MM-dd HH:mm') } }; "
                   + "[void]$out.Add([pscustomobject]@{ Name=[string]$t.TaskName; Path=[string]$t.TaskPath; State=[string]$t.State; Author=[string]$t.Author; "
-                  + "Description=[string]$t.Description; UserId=[string]$t.Principal.UserId; Trigger=($tr -join ', '); Action=($ac -join ' ; ') }) }; "
+                  + "Description=[string]$t.Description; UserId=[string]$t.Principal.UserId; Trigger=($tr -join ', '); Action=($ac -join ' ; '); NextRun=$nr; LastRun=$lr }) }; "
                   + "ConvertTo-Json -InputObject @($out) -Depth 3";
     }
 

@@ -5,7 +5,7 @@ import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.channel.support.AccountChannelPlatforms;
 import com.chua.starter.ai.support.channel.view.AccountChannelModelViewContributor;
 import com.chua.starter.ai.support.manage.store.SysAiModelMetrics;
-import com.chua.starter.ai.support.util.AiModelMetricKeys;
+import com.chua.starter.ai.capability.util.AiModelMetricKeys;
 import com.chua.starter.datasearch.provider.support.ProviderModelMetrics;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

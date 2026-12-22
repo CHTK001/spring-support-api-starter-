@@ -183,8 +183,8 @@ final class WindowsProfileRows {
                     text(node, "UserId"),
                     state,
                     enabled,
-                    "",
-                    "",
+                    text(node, "NextRun"),
+                    text(node, "LastRun"),
                     text(node, "Description"));
         });
     }

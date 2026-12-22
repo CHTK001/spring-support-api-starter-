@@ -259,10 +259,17 @@ public class PosixHostOperations extends HostOperations {
             Map.entry("1344", "Micron"), Map.entry("15b7", "SanDisk"), Map.entry("1cc1", "ADATA"),
             Map.entry("1987", "Phison"), Map.entry("1d0f", "Amazon"), Map.entry("1ae0", "Google"),
             Map.entry("1414", "Microsoft"), Map.entry("1014", "IBM"), Map.entry("19a2", "Emulex"),
-            Map.entry("1077", "QLogic"), Map.entry("1fc1", "QLogic"), Map.entry("1000", "Broadcom/LSI"));
+            Map.entry("1077", "QLogic"), Map.entry("1fc1", "QLogic"), Map.entry("1000", "Broadcom/LSI"),
+            // 真机 200.200 实测补录：Cirrus Logic GD 5446（1013）、NEC uPD720200 USB3（1033）等常见厂商
+            Map.entry("1013", "Cirrus Logic"), Map.entry("1033", "NEC"), Map.entry("1b21", "ASMedia"),
+            Map.entry("1b4b", "Marvell"), Map.entry("197b", "JMicron"), Map.entry("105a", "Promise"),
+            Map.entry("1095", "Silicon Image"), Map.entry("1001", "Silicon Image"), Map.entry("1912", "Renesas"),
+            Map.entry("10db", "Renesas"));
 
     /** USB bDeviceClass → 可读设备类（00 表示由接口定义；未知原样标注） */
     private static final Map<String, String> USB_CLASS = Map.ofEntries(
+            // 00 表示类由接口描述符定义（如 QEMU USB Tablet），不写成「USB 00」
+            Map.entry("00", "Interface-defined"),
             Map.entry("02", "CDC Communications"), Map.entry("03", "HID"), Map.entry("05", "Physical"),
             Map.entry("06", "Imaging"), Map.entry("07", "Printer"), Map.entry("08", "Mass Storage"),
             Map.entry("09", "Hub"), Map.entry("0a", "CDC Data"), Map.entry("0b", "Smart Card"),
@@ -386,6 +393,13 @@ public class PosixHostOperations extends HostOperations {
         if (n.contains("marvell")) return "Marvell";
         if (n.contains("toshiba")) return "Toshiba";
         if (n.contains("lite-on")) return "Lite-On";
+        if (n.contains("cirrus logic")) return "Cirrus Logic";
+        if (n.startsWith("nec ") || n.startsWith("nec corporation")) return "NEC";
+        if (n.contains("asmedia")) return "ASMedia";
+        if (n.contains("jmicron")) return "JMicron";
+        if (n.contains("silicon image")) return "Silicon Image";
+        if (n.contains("renesas")) return "Renesas";
+        if (n.contains("promise technology")) return "Promise";
         return "";
     }
 

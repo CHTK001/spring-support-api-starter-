@@ -15,7 +15,7 @@ import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelConnection;
 import com.chua.starter.ai.support.service.ChannelHealthService;
 import com.chua.starter.common.support.channel.AccountChannelAuthManager;
-import com.chua.starter.ai.support.util.ProviderCredentials;
+import com.chua.starter.ai.capability.util.ProviderCredentials;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;

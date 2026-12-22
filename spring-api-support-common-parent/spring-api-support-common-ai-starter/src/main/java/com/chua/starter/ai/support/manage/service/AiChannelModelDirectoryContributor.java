@@ -12,7 +12,7 @@ import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.chat.MagpieRouteSource;
 import com.chua.starter.ai.support.chat.ModelClientResolver;
 import com.chua.starter.ai.support.service.AiModelCatalogService;
-import com.chua.starter.ai.support.util.ProviderRouteTargets;
+import com.chua.starter.ai.capability.util.ProviderRouteTargets;
 import com.chua.starter.ai.support.channel.support.ChannelModelDirectoryRequest;
 import com.chua.starter.common.support.channel.KeylessMediaChannel;
 import lombok.RequiredArgsConstructor;

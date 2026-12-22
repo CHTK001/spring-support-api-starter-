@@ -10,7 +10,7 @@ import com.chua.common.support.ai.agent.AgentDefinition;
 import com.chua.common.support.ai.agent.AgentMode;
 import com.chua.common.support.ai.chat.ChatClient;
 import com.chua.starter.ai.capability.chat.AgentChatClient;
-import com.chua.starter.ai.support.chat.ChatSkillSupport;
+import com.chua.starter.ai.capability.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.chat.ModelClientResolver;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
 import com.chua.starter.ai.support.manage.api.AgentMcpRuntimeService;

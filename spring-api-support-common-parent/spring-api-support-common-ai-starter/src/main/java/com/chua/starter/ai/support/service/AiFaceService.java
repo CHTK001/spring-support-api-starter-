@@ -109,7 +109,7 @@ public interface AiFaceService {
     /**
      * 登记人脸入库（单独能力，取最大人脸）。
      *
-     * @param group     分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}，分组决定入哪套底库
+     * @param group     分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}，分组决定入哪套底库
      * @param id        人脸 标识
      * @param imageData 图片字节
      * @param metadata  附加元数据
@@ -120,7 +120,7 @@ public interface AiFaceService {
     /**
      * 登记管线（detect → crop → liveness → align → 特征 → 入库，取最大人脸）。
      *
-     * @param group     分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}，分组决定入哪套底库
+     * @param group     分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}，分组决定入哪套底库
      * @param id        人脸 标识
      * @param imageData 图片字节
      * @param metadata  元数据
@@ -134,7 +134,7 @@ public interface AiFaceService {
      * <p>适用场景：前端先调 {@link #extractFeature(byte[])} 取特征，再调用本接口入库，
      * 或从外部系统导入预计算特征向量。</p>
      *
-     * @param group     分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}，分组决定入哪套底库
+     * @param group     分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}，分组决定入哪套底库
      * @param id        人脸 标识
      * @param feature   特征向量（维度需与 向量storage 一致）
      * @param metadata  元数据
@@ -145,7 +145,7 @@ public interface AiFaceService {
     /**
      * 1:N 人脸识别（单独能力，取最大人脸）。
      *
-     * @param groups    分组名列表；为空只查默认组（**不等于查全部**，见 {@link AiLibraryGroups}）
+     * @param groups    分组名列表；为空只查默认组（**不等于查全部**，见 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups}）
      * @param imageData 图片字节
      * @return 识别命中（TopK）
      */
@@ -177,7 +177,7 @@ public interface AiFaceService {
      * 手打组名，打错一个字母就等于「一个空库」——查不到任何东西，却看不出哪里错了。
      * 因此由服务端把已有分组列出来。</p>
      *
-     * <p>{@link AiLibraryGroups#DEFAULT} 恒定在列，即使该账号一条数据都没有：
+     * <p>{@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT} 恒定在列，即使该账号一条数据都没有：
      * 默认组是「未指定分组」的落点，始终可选。</p>
      *
      * @return 分组名列表（去重、已排序，至少含默认组）
@@ -191,7 +191,7 @@ public interface AiFaceService {
      * 于是同一份服务端人脸的档案在不同浏览器/账号下看到的并不一致。
      * 快照已经保存了登记时传入的元数据，因此这里可以把它读回来。</p>
      *
-     * @param group 分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}
+     * @param group 分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}
      * @return 条目列表（按登记顺序）
      */
     List<Map<String, Object>> list(String group);
@@ -203,7 +203,7 @@ public interface AiFaceService {
      * （{@code items} + {@code total}），另带不受筛选影响的全库统计 {@code stats}
      * （total / withImage / withIdCard），供统计卡直接用。</p>
      *
-     * @param group     分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}（各组的统计互不相加）
+     * @param group     分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}（各组的统计互不相加）
      * @param keyword   关键词（可空；匹配 id 与元数据字符串字段，大小写不敏感）
      * @param status    状态筛选：{@code thumb}=有图、{@code noThumb}=无图，其余/空=全部
      * @param sortField 排序字段（可空）：{@code id} / {@code hasImage} / 或元数据键；空 = 登记顺序
@@ -222,7 +222,7 @@ public interface AiFaceService {
      * （localStorage）里 —— 换浏览器 / 换账号就没有图，也就无从绘制。
      * 登记时把裁剪脸落存到服务端后，这两个能力不再绑定某一台浏览器。</p>
      *
-     * @param group 分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}
+     * @param group 分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}
      * @param id    人脸标识
      * @return PNG 字节；改造前的老数据 / 落存失败时返回 空
      */
@@ -235,7 +235,7 @@ public interface AiFaceService {
      * （裁剪脸已被对齐/裁切，画出来永远是「正的」，看不出关键点偏没偏）。
      * 登记时同时落存两份，列表缩略图用裁剪脸、特征点标注用原图。</p>
      *
-     * @param group 分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}（图按组存放，读错组等于没图）
+     * @param group 分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}（图按组存放，读错组等于没图）
      * @param id    人脸标识
      * @return 原图字节；改造前的老数据 / 落存失败时返回 {@code null}
      */
@@ -244,7 +244,7 @@ public interface AiFaceService {
     /**
      * 从**当前账号指定分组**人脸库里删除一条（向量索引与快照同步删除）。
      *
-     * @param group 分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}
+     * @param group 分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}
      * @param id    人脸 标识
      * @return 是否删除成功
      */
@@ -253,7 +253,7 @@ public interface AiFaceService {
     /**
      * 更新一条人脸的元数据（只改档案字段，不重跑检测、不动向量）。
      *
-     * @param group    分组名；为空按默认组 {@link AiLibraryGroups#DEFAULT}
+     * @param group    分组名；为空按默认组 {@link com.chua.starter.ai.capability.util.FaceLibraryGroups#DEFAULT}
      * @param id       人脸标识
      * @param metadata 新元数据（整体替换）
      * @return 是否更新成功（条目不存在返回 false）

@@ -1,7 +1,7 @@
 package com.chua.starter.ai.support.service;
 
 import com.chua.starter.ai.support.stream.ChatStreamRegistry;
-import com.chua.starter.ai.support.stream.ChatFrameSink;
+import com.chua.starter.ai.capability.stream.ChatFrameSink;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

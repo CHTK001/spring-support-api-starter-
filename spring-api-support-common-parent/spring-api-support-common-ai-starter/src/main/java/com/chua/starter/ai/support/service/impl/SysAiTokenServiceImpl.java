@@ -6,7 +6,7 @@ import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.ai.support.entity.SysAiToken;
 import com.chua.starter.ai.support.mapper.SysAiTokenMapper;
 import com.chua.starter.ai.support.service.SysAiTokenService;
-import com.chua.starter.ai.support.util.KeyGenerator;
+import com.chua.starter.ai.capability.util.KeyGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;

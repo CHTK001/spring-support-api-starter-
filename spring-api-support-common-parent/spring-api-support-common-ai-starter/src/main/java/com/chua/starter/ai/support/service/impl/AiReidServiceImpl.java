@@ -21,7 +21,7 @@ import com.chua.starter.ai.support.service.FaceStores;
 import com.chua.starter.ai.support.service.MultiFaceEnrollException;
 import com.chua.starter.ai.support.service.ReidLibraryLinkService;
 import com.chua.starter.ai.support.service.ReidStores;
-import com.chua.starter.ai.support.util.AiLibraryGroups;
+import com.chua.starter.ai.capability.util.AiLibraryGroups;
 import com.chua.starter.ai.support.util.AiUserContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

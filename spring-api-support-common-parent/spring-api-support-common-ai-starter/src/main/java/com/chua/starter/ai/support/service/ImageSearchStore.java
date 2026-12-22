@@ -45,7 +45,7 @@ import com.chua.common.support.utils.CollectionUtils;
  *
  * <p>账号与分组的解析口径统一走 {@link com.chua.starter.ai.support.util.AiUserContext}，
  * 静态账号的 userId 就是用户名（见 {@code StaticTempLogin}），跨登录稳定。
- * 分组默认取 {@code default}，见 {@link com.chua.starter.ai.support.util.AiLibraryGroups}。</p>
+ * 分组默认取 {@code default}，见 {@link com.chua.starter.ai.capability.util.AiLibraryGroups}。</p>
  *
  * <p><b>向量标识带分组</b>：{@code image-search-<分组>-<id>}，
  * 由 {@link #vectorId(long)} / {@link #parseId(String)} 负责编解，

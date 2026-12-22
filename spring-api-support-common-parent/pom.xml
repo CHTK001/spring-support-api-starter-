@@ -42,6 +42,7 @@
         <module>spring-api-support-common-release-starter</module>
         <module>spring-api-support-common-acme-starter</module>
         <module>spring-api-support-common-ai-starter</module>
+        <module>spring-api-support-common-album-starter</module>
     <module>spring-api-support-common-software-starter</module>
     <module>spring-api-support-common-colabbook-starter</module>
     <module>spring-api-support-common-meta2d-starter</module>

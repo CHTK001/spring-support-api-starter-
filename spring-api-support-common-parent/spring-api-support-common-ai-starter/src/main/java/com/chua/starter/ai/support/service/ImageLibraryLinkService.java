@@ -3,7 +3,7 @@ package com.chua.starter.ai.support.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.starter.ai.support.entity.SysAiImageLibrary;
 import com.chua.starter.ai.support.mapper.SysAiImageLibraryMapper;
-import com.chua.starter.ai.support.util.AiLibraryGroups;
+import com.chua.starter.ai.capability.util.AiLibraryGroups;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -6,6 +6,7 @@ import com.chua.common.support.ai.chat.ChatClientSetting;
 import com.chua.common.support.ai.chat.ModelDefinition;
 import com.chua.common.support.ai.chat.indicator.HttpChatClientIndicator;
 import com.chua.common.support.utils.CollectionUtils;
+import com.chua.starter.ai.capability.util.ProviderCredentials;
 import com.chua.starter.ai.support.channel.support.*;
 import com.chua.starter.account.common.ApiErrorCode;
 import org.springframework.beans.factory.ObjectProvider;

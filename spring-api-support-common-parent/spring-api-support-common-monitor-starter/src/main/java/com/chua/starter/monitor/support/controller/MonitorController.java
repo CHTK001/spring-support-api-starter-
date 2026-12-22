@@ -26,10 +26,10 @@ import com.chua.starter.monitor.support.model.DashboardOverviewVO;
 import com.chua.starter.monitor.support.model.dto.AiAnalyzeDTO;
 import com.chua.starter.monitor.support.model.dto.AiHostAnalyzeDTO;
 
-import com.chua.starter.ai.support.chat.ChatClientSettings;
-import com.chua.starter.ai.support.chat.ChatClientSettingsResolver;
+import com.chua.starter.ai.capability.chat.ChatClientSettings;
+import com.chua.starter.ai.capability.chat.ChatClientSettingsResolver;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.service.AiChatFacadeService;
-import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import com.chua.starter.monitor.support.scheduler.MonitorScheduler;
 import com.chua.starter.monitor.support.service.MonitorConfigService;
 
@@ -124,9 +124,9 @@ public class MonitorController {
     private final ObjectProvider<AiChatFacadeService> aiChatFacadeProvider;
 
     /**
-     * AI 全局设置服务（判定模型是否真的配置好，并取默认系统提示词）
+     * AI 全局设置读取契约（判定模型是否真的配置好，并取默认系统提示词）
      */
-    private final ObjectProvider<SysAiGlobalSettingService> aiGlobalSettingProvider;
+    private final ObjectProvider<GlobalSettingReader> globalSettingReaderProvider;
 
     // ==================== 资产 CRUD ====================
 
@@ -866,12 +866,12 @@ public class MonitorController {
      * @return 设置，未装配 ai-starter 或被显式禁用时返回 null
      */
     private ChatClientSettings resolveAiSettings() {
-        SysAiGlobalSettingService settingService = aiGlobalSettingProvider.getIfAvailable();
-        if (settingService == null) {
+        GlobalSettingReader settingReader = globalSettingReaderProvider.getIfAvailable();
+        if (settingReader == null) {
             return null;
         }
         try {
-            return ChatClientSettingsResolver.resolve(settingService);
+            return ChatClientSettingsResolver.resolve(settingReader);
         } catch (Exception e) {
             log.info("[MonitorAi] AI 全局设置不可用: {}", e.getMessage());
             return null;

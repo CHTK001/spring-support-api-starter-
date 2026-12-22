@@ -10,7 +10,7 @@ import com.chua.starter.ai.support.channel.service.AccountChannelService;
 import com.chua.starter.ai.support.channel.store.SysAccountChannel;
 import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.event.ChannelHealthProbeEvent;
-import com.chua.starter.ai.support.util.ProviderRouteTargets;
+import com.chua.starter.ai.capability.util.ProviderRouteTargets;
 import com.chua.starter.ai.support.util.AiUserContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

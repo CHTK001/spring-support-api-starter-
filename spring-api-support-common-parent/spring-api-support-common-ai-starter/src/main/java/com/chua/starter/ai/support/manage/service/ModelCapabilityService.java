@@ -6,7 +6,7 @@ import com.chua.starter.ai.support.channel.store.SysAccountChannelModel;
 import com.chua.starter.ai.support.manage.mapper.SysAiModelMetricsMapper;
 import com.chua.starter.ai.support.manage.store.SysAiModelMetrics;
 import com.chua.starter.ai.support.manage.store.SysAiModelPrice;
-import com.chua.starter.ai.support.util.AiModelMetricKeys;
+import com.chua.starter.ai.capability.util.AiModelMetricKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

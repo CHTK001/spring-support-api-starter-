@@ -7,7 +7,7 @@ import com.chua.starter.ai.support.mapper.SysAiAppKeyMapper;
 import com.chua.starter.ai.support.service.AppKeyBilling;
 import com.chua.starter.ai.support.service.AppKeyQuotaGate;
 import com.chua.starter.ai.support.service.SysAiAppKeyService;
-import com.chua.starter.ai.support.util.KeyGenerator;
+import com.chua.starter.ai.capability.util.KeyGenerator;
 import com.chua.starter.ai.support.entity.SysAiAppKeyTopupLog;
 import com.chua.starter.ai.support.mapper.SysAiAppKeyTopupLogMapper;
 import lombok.RequiredArgsConstructor;

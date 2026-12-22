@@ -1,6 +1,6 @@
 package com.chua.starter.ai.support.manage.api;
 
-import com.chua.starter.ai.support.util.PrivateAddressGuard;
+import com.chua.starter.ai.capability.util.PrivateAddressGuard;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.chua.deeplearning.support.agent.opencode.OpencodeServerProcess;
 import com.chua.starter.ai.capability.setting.GlobalSettingDefinitions;

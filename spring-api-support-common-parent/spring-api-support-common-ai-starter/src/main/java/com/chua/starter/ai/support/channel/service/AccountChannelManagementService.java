@@ -10,7 +10,7 @@ import com.chua.starter.ai.support.channel.support.AccountChannelLogoResolver;
 import com.chua.starter.ai.support.channel.support.AccountChannelModelInput;
 import com.chua.starter.ai.support.channel.support.AccountChannelPlatforms;
 import com.chua.starter.ai.support.channel.support.ChannelManagementException;
-import com.chua.starter.ai.support.channel.support.ProviderRouteTargets;
+import com.chua.starter.ai.capability.util.ProviderRouteTargets;
 import com.chua.starter.ai.support.channel.view.AccountChannelView;
 import com.chua.starter.account.common.ApiErrorCode;
 import com.chua.starter.datasearch.provider.support.ProviderRegistries;

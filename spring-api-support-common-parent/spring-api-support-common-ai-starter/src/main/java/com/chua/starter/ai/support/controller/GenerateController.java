@@ -4,7 +4,7 @@ import com.chua.common.support.ai.AiProviderException;
 import com.chua.common.support.lang.code.ReturnResult;
 import com.chua.starter.ai.support.generate.GenerateConfigSupport;
 import com.chua.starter.ai.support.generate.GenerateMediaStore;
-import com.chua.starter.ai.support.generate.GenerateSpiRouter;
+import com.chua.starter.ai.capability.generate.GenerateSpiRouter;
 import com.chua.starter.ai.support.generate.GenerateService;
 import com.chua.starter.ai.support.generate.KeylessGenerateCatalog;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;

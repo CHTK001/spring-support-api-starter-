@@ -2,7 +2,7 @@ package com.chua.starter.ai.support.controller;
 
 import com.chua.common.support.lang.code.ReturnResult;
 import io.swagger.v3.oas.annotations.Operation;
-import com.chua.starter.ai.support.chat.ChatSkillSupport;
+import com.chua.starter.ai.capability.chat.ChatSkillSupport;
 import com.chua.starter.ai.support.manage.common.ApiErrorCode;
 import com.chua.starter.ai.support.manage.common.ApiException;
 import com.chua.starter.ai.support.service.SysAiGlobalSettingService;

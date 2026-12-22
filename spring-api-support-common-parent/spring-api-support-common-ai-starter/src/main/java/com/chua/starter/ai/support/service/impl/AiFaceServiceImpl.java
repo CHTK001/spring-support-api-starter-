@@ -19,7 +19,7 @@ import com.chua.deeplearning.support.model.DetectionInfo;
 import com.chua.deeplearning.support.model.FaceQualityInfo;
 import com.chua.deeplearning.support.model.PredictRectangle;
 import com.chua.starter.ai.support.configuration.face.FaceClientManager;
-import com.chua.starter.ai.support.service.AiLibraryGroups;
+import com.chua.starter.ai.capability.util.FaceLibraryGroups;
 import com.chua.starter.ai.support.service.FaceLibraryLinkService;
 import com.chua.starter.ai.support.service.FaceStores;
 import com.chua.starter.ai.support.service.AiFaceService;
@@ -316,10 +316,10 @@ public class AiFaceServiceImpl implements AiFaceService {
         String account = AiUserContext.requireUserId();
         // TreeSet 一举满足「去重 + 排序」；默认组先放进去，保证空库也能选到它
         Set<String> collected = new TreeSet<>();
-        collected.add(AiLibraryGroups.DEFAULT);
+        collected.add(FaceLibraryGroups.DEFAULT);
         for (Map<String, Object> row : library.listMine(account, List.of())) {
             Object group = row.get("group");
-            collected.add(AiLibraryGroups.normalize(group == null ? null : String.valueOf(group)));
+            collected.add(FaceLibraryGroups.normalize(group == null ? null : String.valueOf(group)));
         }
         return List.copyOf(collected);
     }

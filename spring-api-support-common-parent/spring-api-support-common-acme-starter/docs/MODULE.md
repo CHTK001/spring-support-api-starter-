@@ -1,4 +1,4 @@
-模块：spring-api-support-common-acme-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-acme-starter｜构建：pom.xml｜最后更新：2026-12-19
+模块：spring-api-support-common-acme-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-acme-starter｜构建：pom.xml｜最后更新：2026-12-21
 
 ## 1. 模块说明
 
@@ -31,10 +31,11 @@
 ## 4. 任务：已完成
 
 - ~~从 common-server 独立为独立 starter（包名 `com.chua.starter.acme.support`、三表 DDL 与 3 个 Mapper XML 一并迁入）~~（2026-12-19，证据：26 个 Java 源文件 + 3 个 mapper XML 迁入，包名前缀替换 0 残留、BOM=0/U+FFFD=0；`mvn -o compile` EXIT=0；server 侧删除 acme 目录与 imports 行后 `mvn -o compile` EXIT=0）
+- ~~194 部署与 ACME 页面真实链路验收~~（2026-12-21，证据：最终 clean package `BUILD SUCCESS` / `EXIT=0`；ACME jar 93,636 字节，SHA256 `D655FCC880D75BA3558DCA0E24D5DFC78C8560447F9D3B9BCFB881B90770FC79`；194 `D:\monitor\upgrade-20261202\lib` 已安装并留有 `.bak-20261221-server-acme-clean2` 备份；Monitor PID `4828` 监听 8082，`/ms/server/host` 与 `/v1/cert/page` 200；最终浏览器真实 Chromium 验收 13/13，报告 `D:\ch\验收报告\02-监控\ACME证书与主机资产拆分部署验收\ACME证书与主机资产拆分部署验收.md`）
 
 ## 5. 任务：进行中
 
-- **部署与真链路验收**：194 需把 `spring-api-support-common-acme-starter` 加入 `D:\monitor\upgrade-20261202\lib` 并从 server jar 去掉 acme 类（或整包换 server jar），重启 8082 后验 `/v1/cert/page` 等端点；前端 `@pages/acme` 需在宿主 8848 逐控件复验（当前只做了静态编译检查与别名装配）。
+- 无。
 
 ## 6. 任务：未完成
 
@@ -47,5 +48,6 @@
 - **表归属**：`monitor_acme_account` / `monitor_acme_certificate` / `monitor_acme_order` 三表 DDL 已从 `V1.0__init_all_server.sql` 移出到本模块 `V1.0__init_all_acme.sql`；存量库不受影响（`CREATE TABLE IF NOT EXISTS`），server 模块不再建这三张表。
 - **mapper XML**：`MonitorAcme*Mapper.xml` 随业务迁到本模块 `src/main/resources/mapper/`，namespace 已改成新包名；mybatis 的 `classpath*:mapper/**/*.xml` 扫描可同时覆盖。
 - **部署耦合点**：`AcmeCertificateAsyncService` 是唯一使用 `ServerHostService`/`SshCredential`/`MsServerHost` 的类；改造或替换主机契约时只看这一个文件。
+- **2026-12-21 运行态结论**：clean 构建后的 server/acme 两包已同轮部署；`GET /v1/cert/page?pageNum=1&pageSize=10` 返回 HTTP 200、真实空页 `total=0`；浏览器 `/acme` 的证书段与账户段均可加载，当前库内证书/账户均为 0。ACME 申请签发、CAS 签发与 SSH 文件部署仍未用真实测试数据执行。
 - **坑**：本模块 `@ComponentScan` 在 `AcmeAutoConfiguration` 上，包名改动必须同步该字符串（2026-12-19 已随迁移改好）；`monitor.acme.*` 配置前缀保持不变（属运维配置口径，不随模块名改）。
 - 扩展文档（本模块，自动生成）：[`docs/architecture.md`](architecture.md)（架构图 + 使用流程）、[`docs/dependencies.md`](dependencies.md)（上游/下游/外部 starter）、[`docs/annotations.md`](annotations.md)（注解清单与用法）、[`docs/configuration.md`](configuration.md)（`@ConfigurationProperties` 全量字段）、[`docs/beans.md`](beans.md)（`@Bean` 清单与条件）

@@ -73,11 +73,7 @@
             <artifactId>spring-support-swagger-starter</artifactId>
             <scope>provided</scope>
         </dependency>
-        <!-- 任务进度与发布 SSE -->
-        <dependency>
-            <groupId>com.chua</groupId>
-            <artifactId>spring-support-socket-starter</artifactId>
-        </dependency>
+        <!-- SSE 传输实现：发布进度契约由上方 socket-starter 提供，具体 SSE 由宿主选择 -->
         <dependency>
             <groupId>com.chua</groupId>
             <artifactId>spring-support-socket-sse-starter</artifactId>
