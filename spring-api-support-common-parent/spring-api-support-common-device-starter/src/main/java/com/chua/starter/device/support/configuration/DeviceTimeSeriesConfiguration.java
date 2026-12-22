@@ -106,7 +106,7 @@ public class DeviceTimeSeriesConfiguration {
         try {
             Class<?> factory = com.chua.common.support.reflection.ReflectUtils.loadClass(
                     "com.chua.starter.device.support.timeseries.impl.RedisTimeSeriesEngineFactory");
-            Object engine = factory.getMethod("create", DeviceTimeSeriesProperties.class, ApplicationContext.class)
+            Object engine = com.chua.common.support.reflection.ReflectUtils.getMethod(factory, "create", DeviceTimeSeriesProperties.class, ApplicationContext.class)
                     .invoke(null, properties, context);
             return (DeviceTimeSeriesEngine) engine;
         } catch (Throwable ex) {

@@ -273,7 +273,7 @@ public class JdbcAgentEvalRecorder implements AgentEvalHook {
     private static void applyBuilderField(Object builder, Class<?> builderClass,
                                           String name, Object value) {
         try {
-            java.lang.reflect.Method exact = builderClass.getMethod(name, value.getClass());
+            java.lang.reflect.Method exact = com.chua.common.support.reflection.ReflectUtils.getMethod(builderClass, name, value.getClass());
             exact.invoke(builder, value);
             return;
         } catch (NoSuchMethodException ignored) {
