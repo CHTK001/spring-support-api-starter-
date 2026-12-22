@@ -3,6 +3,8 @@ package com.chua.starter.ai.support.configuration.agent;
 import com.chua.common.support.ai.agent.AgentMode;
 import com.chua.common.support.ai.agent.Agent;
 import com.chua.common.support.ai.agent.AgentResponse;
+import com.chua.starter.ai.capability.agent.AgentExecutionSettings;
+import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
 import com.chua.starter.ai.support.manage.store.SysAiAgent;
 import org.junit.jupiter.api.Test;
 
@@ -105,7 +107,7 @@ class AgentExecutionSettingsProbe {
                 "mode", "SINGLE", "max_total_tokens", Long.toString(Long.MAX_VALUE),
                 "decision", Map.of("enabled", true, "provider_id", "separate-decision-channel",
                         "model", "independent-decision-model", "minimum_confidence", 0.95d)));
-        var profile = AgentRuntimeProfile.fromManaged(record);
+        var profile = AgentRuntimeProfiles.fromManaged(record);
         assertEquals("codex-cli", profile.execution().runtimeProvider());
         assertEquals(AgentMode.SINGLE, profile.execution().mode());
         assertEquals("separate-decision-channel", profile.execution().decision().providerId());

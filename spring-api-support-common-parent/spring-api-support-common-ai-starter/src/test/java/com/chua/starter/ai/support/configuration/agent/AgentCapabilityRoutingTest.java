@@ -2,8 +2,9 @@ package com.chua.starter.ai.support.configuration.agent;
 
 import com.chua.common.support.ai.agent.Agent;
 import com.chua.common.support.ai.agent.AgentMode;
+import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import com.chua.starter.ai.support.configuration.runtime.AgentProviderFactory;
-import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationHandler;
@@ -157,20 +158,17 @@ class AgentCapabilityRoutingTest {
         return null;
     }
 
-    private static SysAiGlobalSettingService settingsService() {
+    private static GlobalSettingReader settingsService() {
         InvocationHandler handler = (proxy, method, args) -> {
             Class<?> type = method.getReturnType();
-            if (Optional.class.equals(type)) {
-                return Optional.empty();
+            if ("getStr".equals(method.getName()) || "getStrDirect".equals(method.getName())) {
+                return null;
             }
-            if (List.class.equals(type)) {
-                return new ArrayList<>();
-            }
-            if (Map.class.equals(type)) {
-                return new LinkedHashMap<>();
+            if ("getBool".equals(method.getName())) {
+                return args != null && args.length > 2 ? args[2] : Boolean.FALSE;
             }
             if (boolean.class.equals(type)) {
-                return args != null && args.length > 2 ? args[2] : Boolean.FALSE;
+                return false;
             }
             if (long.class.equals(type)) {
                 return 0L;
@@ -183,8 +181,8 @@ class AgentCapabilityRoutingTest {
             }
             return null;
         };
-        return (SysAiGlobalSettingService) Proxy.newProxyInstance(
+        return (GlobalSettingReader) Proxy.newProxyInstance(
                 AgentCapabilityRoutingTest.class.getClassLoader(),
-                new Class<?>[]{SysAiGlobalSettingService.class}, handler);
+                new Class<?>[]{GlobalSettingReader.class}, handler);
     }
 }

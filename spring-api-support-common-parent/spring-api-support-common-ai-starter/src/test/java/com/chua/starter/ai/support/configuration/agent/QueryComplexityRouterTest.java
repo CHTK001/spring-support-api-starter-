@@ -1,7 +1,8 @@
 package com.chua.starter.ai.support.configuration.agent;
 
+import com.chua.starter.ai.capability.agent.QueryComplexityRouter;
 import com.chua.starter.ai.capability.model.EffectiveChatModelResolver;
-import com.chua.starter.ai.support.service.SysAiGlobalSettingService;
+import com.chua.starter.ai.capability.setting.GlobalSettingReader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -116,15 +117,14 @@ class QueryComplexityRouterTest {
         };
     }
 
-    private SysAiGlobalSettingService settingsService() {
+    private GlobalSettingReader settingsService() {
         InvocationHandler handler = (proxy, method, args) -> {
             String name = method.getName();
-            if ("getValue".equals(name)) {
+            if ("getStr".equals(name) || "getStrDirect".equals(name)) {
                 Object field = args != null && args.length > 1 ? args[1] : null;
-                String value = field == null ? null : settings.get(String.valueOf(field));
-                return value == null ? Optional.empty() : Optional.of(value);
+                return field == null ? null : settings.get(String.valueOf(field));
             }
-            if ("getBoolean".equals(name)) {
+            if ("getBool".equals(name)) {
                 Object field = args != null && args.length > 1 ? args[1] : null;
                 String value = field == null ? null : settings.get(String.valueOf(field));
                 if (value == null) {
@@ -134,9 +134,9 @@ class QueryComplexityRouterTest {
             }
             return defaultValue(method.getReturnType(), args);
         };
-        return (SysAiGlobalSettingService) Proxy.newProxyInstance(
+        return (GlobalSettingReader) Proxy.newProxyInstance(
                 QueryComplexityRouterTest.class.getClassLoader(),
-                new Class<?>[]{SysAiGlobalSettingService.class}, handler);
+                new Class<?>[]{GlobalSettingReader.class}, handler);
     }
 
     private static Object defaultValue(Class<?> type, Object[] args) {

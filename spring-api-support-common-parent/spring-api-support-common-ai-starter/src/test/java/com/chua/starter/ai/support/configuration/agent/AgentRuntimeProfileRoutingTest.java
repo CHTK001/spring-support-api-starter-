@@ -5,6 +5,8 @@ import com.chua.common.support.ai.agent.AgentMode;
 import com.chua.common.support.ai.agent.AgentRouter;
 import com.chua.common.support.ai.agent.AgentRuntimeStateProvider;
 import com.chua.common.support.ai.agent.CapabilityAgentRouter;
+import com.chua.starter.ai.capability.agent.AgentExecutionSettings;
+import com.chua.starter.ai.capability.agent.AgentRuntimeProfile;
 import com.chua.starter.ai.support.manage.store.SysAiAgent;
 import org.junit.jupiter.api.Test;
 
@@ -72,7 +74,7 @@ class AgentRuntimeProfileRoutingTest {
     void disabledMemoryRoutesToAnImplementationWithMemoryControl() {
         SysAiAgent record = new SysAiAgent();
         record.setStrategy(Map.of("memory", false));
-        AgentRuntimeProfile profile = AgentRuntimeProfile.fromManaged(record);
+        AgentRuntimeProfile profile = AgentRuntimeProfiles.fromManaged(record);
         Set<String> required = profile.requiredFeatures(AgentMode.SINGLE, false);
         assertTrue(required.contains("memory"));
         List<AgentRouter.Candidate> candidates = List.of(
