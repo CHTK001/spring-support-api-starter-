@@ -130,9 +130,9 @@ public final class AccountUserContext {
         try {
             Class<?> resumeType = com.chua.common.support.reflection.ReflectUtils.loadClass(USER_RESUME);
             Class<?> utilsType = com.chua.common.support.reflection.ReflectUtils.loadClass(AUTH_SESSION_UTILS);
-            Method getUserInfo = utilsType.getMethod("getUserInfo", Class.class);
+            Method getUserInfo = com.chua.common.support.reflection.ReflectUtils.getMethod(utilsType, "getUserInfo", Class.class);
             Object resume = getUserInfo.invoke(null, resumeType);
-            return resume == null ? null : resumeType.getMethod("getRoles").invoke(resume);
+            return resume == null ? null : com.chua.common.support.reflection.ReflectUtils.getMethod(resumeType, "getRoles").invoke(resume);
         } catch (Throwable ignored) {
             log.debug("[account] 读取 oauth 会话角色失败（宿主未装 oauth 或未登录）: {}", ignored.getMessage(), ignored);
             return null;
@@ -163,12 +163,12 @@ public final class AccountUserContext {
         try {
             Class<?> resumeType = com.chua.common.support.reflection.ReflectUtils.loadClass(USER_RESUME);
             Class<?> utilsType = com.chua.common.support.reflection.ReflectUtils.loadClass(AUTH_SESSION_UTILS);
-            Method getUserInfo = utilsType.getMethod("getUserInfo", Class.class);
+            Method getUserInfo = com.chua.common.support.reflection.ReflectUtils.getMethod(utilsType, "getUserInfo", Class.class);
             Object resume = getUserInfo.invoke(null, resumeType);
             if (resume == null) {
                 return null;
             }
-            Object userId = resumeType.getMethod("getUserId").invoke(resume);
+            Object userId = com.chua.common.support.reflection.ReflectUtils.getMethod(resumeType, "getUserId").invoke(resume);
             return userId == null ? null : StringUtils.trimToNull(userId.toString());
         } catch (Throwable ignored) {
             log.debug("[account] 读取 oauth 会话用户标识失败（宿主未装 oauth 或未登录）: {}", ignored.getMessage(), ignored);
