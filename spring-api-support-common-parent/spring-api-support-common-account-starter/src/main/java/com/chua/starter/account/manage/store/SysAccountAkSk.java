@@ -67,10 +67,22 @@ public class SysAccountAkSk implements Serializable {
     private Long expireAt;
 
     /**
-     * IP 白名单（逗号分隔）
+     * IP 白名单（逗号分隔，支持 * 与前缀 *）
      */
     @TableField("sys_account_ak_sk_ip_whitelist")
     private String ipWhitelist;
+
+    /**
+     * IP 黑名单（逗号分隔；命中即拒绝，优先于白名单）
+     */
+    @TableField("sys_account_ak_sk_ip_blacklist")
+    private String ipBlacklist;
+
+    /**
+     * 每秒允许调用次数（0 表示不限速）
+     */
+    @TableField("sys_account_ak_sk_rate_limit")
+    private Integer rateLimit;
 
     /**
      * 允许的 API 前缀（逗号分隔，空表示不限制）

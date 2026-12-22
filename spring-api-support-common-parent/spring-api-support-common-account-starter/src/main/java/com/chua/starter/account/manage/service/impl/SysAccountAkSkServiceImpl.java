@@ -2,6 +2,7 @@ package com.chua.starter.account.manage.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chua.common.support.concurrent.rate.RateLimiterFlow;
 import com.chua.common.support.utils.StringUtils;
 import com.chua.starter.account.common.ApiErrorCode;
 import com.chua.starter.account.common.ApiException;
@@ -71,6 +72,11 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
     private static final long LAST_USED_THROTTLE_MILLIS = 60_000L;
 
     /**
+     * AK/SK 限流器名称前缀（按 AK 维度）
+     */
+    private static final String RATE_LIMITER_PREFIX = "account:aksk:";
+
+    /**
      * 随机源。
      */
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -133,6 +139,8 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         row.setStatus(input.getStatus() == null ? 1 : input.getStatus());
         row.setExpireAt(input.getExpireAt());
         row.setIpWhitelist(requireMaxLength(trimToNull(input.getIpWhitelist()), 512, "IP 白名单"));
+        row.setIpBlacklist(requireMaxLength(trimToNull(input.getIpBlacklist()), 512, "IP 黑名单"));
+        row.setRateLimit(normalizeRateLimit(input.getRateLimit()));
         row.setScopes(requireMaxLength(trimToNull(input.getScopes()), 512, "API 前缀"));
         row.setRemark(requireMaxLength(trimToNull(input.getRemark()), 512, "备注"));
         // 调用上限：0 或未填表示不限制；已用次数从 0 开始
@@ -143,6 +151,7 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         row.setUpdatedAt(now);
         akSkMapper.insert(row);
         akSkCache.clear();
+        RateLimiterFlow.remove(RATE_LIMITER_PREFIX + row.getAk());
         log.info("[account] 新增 AK/SK: id={}, ak={}, owner={}", row.getAkSkId(), row.getAk(), row.getOwner());
         mask(row);
         row.setPlainSk(plainSk);
@@ -163,6 +172,10 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         existing.setStatus(input.getStatus() == null ? existing.getStatus() : input.getStatus());
         existing.setExpireAt(input.getExpireAt());
         existing.setIpWhitelist(requireMaxLength(trimToNull(input.getIpWhitelist()), 512, "IP 白名单"));
+        existing.setIpBlacklist(requireMaxLength(trimToNull(input.getIpBlacklist()), 512, "IP 黑名单"));
+        if (input.getRateLimit() != null) {
+            existing.setRateLimit(normalizeRateLimit(input.getRateLimit()));
+        }
         existing.setScopes(requireMaxLength(trimToNull(input.getScopes()), 512, "API 前缀"));
         existing.setRemark(requireMaxLength(trimToNull(input.getRemark()), 512, "备注"));
         // 调用上限：null 表示本次不改；显式传值才覆盖
@@ -172,6 +185,7 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         existing.setUpdatedAt(System.currentTimeMillis());
         akSkMapper.updateById(existing);
         akSkCache.clear();
+        RateLimiterFlow.remove(RATE_LIMITER_PREFIX + existing.getAk());
         log.info("[account] 更新 AK/SK: id={}", existing.getAkSkId());
         credentialRealtime.publishChangedAfterCommit("update");
         return mask(existing);
@@ -187,6 +201,7 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         existing.setUpdatedAt(System.currentTimeMillis());
         akSkMapper.updateById(existing);
         akSkCache.clear();
+        RateLimiterFlow.remove(RATE_LIMITER_PREFIX + existing.getAk());
         log.info("[account] 轮换 AK/SK: id={}", existing.getAkSkId());
         mask(existing);
         existing.setPlainSk(plainSk);
@@ -201,6 +216,9 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         assertWritable(existing);
         int rows = akSkMapper.deleteById(akSkId);
         akSkCache.clear();
+        if (existing.getAk() != null) {
+            RateLimiterFlow.remove(RATE_LIMITER_PREFIX + existing.getAk());
+        }
         log.info("[account] 删除 AK/SK: id={}, rows={}", akSkId, rows);
         if (rows > 0) {
             credentialRealtime.publishChangedAfterCommit("delete");
@@ -225,6 +243,9 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         long now = System.currentTimeMillis();
         if (row.getExpireAt() != null && row.getExpireAt() > 0 && row.getExpireAt() <= now) {
             return AkSkVerifyResult.fail("AK_EXPIRED", "AccessKey 已过期");
+        }
+        if (ipDenied(row.getIpBlacklist(), remoteIp)) {
+            return AkSkVerifyResult.fail("IP_DENIED", "IP 在黑名单中");
         }
         if (!ipAllowed(row.getIpWhitelist(), remoteIp)) {
             return AkSkVerifyResult.fail("IP_DENIED", "IP 不在白名单");
@@ -251,6 +272,12 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         }
         if (!nonceStore.tryUse(row.getAk(), nonce.trim())) {
             return AkSkVerifyResult.fail("NONCE_REPLAYED", "请求已使用");
+        }
+        // 限流：按 AK 维度的令牌桶；配置变更时 remove 重建（动态配置不永久缓存）
+        int rate = row.getRateLimit() == null ? 0 : row.getRateLimit();
+        if (rate > 0 && !RateLimiterFlow.of(RATE_LIMITER_PREFIX + row.getAk(), rate).tryAcquire()) {
+            log.warn("[account] AK/SK 触发限流: ak={}, rate={}/s", row.getAk(), rate);
+            return AkSkVerifyResult.fail("AK_RATE_LIMITED", "请求过于频繁，请稍后重试");
         }
         // 调用上限：计数以库内真实值为准（缓存里的 callCount 可能是旧的），
         // 判定通过后再原子累加；上限 0 表示不限制
@@ -322,6 +349,19 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
     private static Long normalizeCallLimit(Long value) {
         if (value == null || value < 0L) {
             return 0L;
+        }
+        return value;
+    }
+
+    /**
+     * 限流归一：null / 负数一律按 0（不限速）处理。
+     *
+     * @param value 入参每秒许可数
+     * @return 归一后的许可数
+     */
+    private static int normalizeRateLimit(Integer value) {
+        if (value == null || value <= 0) {
+            return 0;
         }
         return value;
     }
@@ -465,6 +505,32 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
             return false;
         }
         for (String entry : whitelist.split(",")) {
+            String pattern = entry.trim();
+            if (pattern.isEmpty()) {
+                continue;
+            }
+            if ("*".equals(pattern) || pattern.equalsIgnoreCase(remoteIp)) {
+                return true;
+            }
+            if (pattern.endsWith("*") && remoteIp.startsWith(pattern.substring(0, pattern.length() - 1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * IP 黑名单：空=不拒绝；命中语义与白名单一致（精确值 / * / 后缀 * 前缀）。
+     *
+     * @param blacklist 黑名单
+     * @param remoteIp  调用方 IP
+     * @return true 表示命中黑名单
+     */
+    private boolean ipDenied(String blacklist, String remoteIp) {
+        if (StringUtils.isBlank(blacklist) || StringUtils.isBlank(remoteIp)) {
+            return false;
+        }
+        for (String entry : blacklist.split(",")) {
             String pattern = entry.trim();
             if (pattern.isEmpty()) {
                 continue;

@@ -490,6 +490,8 @@ CREATE TABLE IF NOT EXISTS `sys_account_ak_sk` (
     `sys_account_ak_sk_status`      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态（1 启用 / 0 停用）',
     `sys_account_ak_sk_expire_at`   BIGINT       DEFAULT NULL COMMENT '过期时间（毫秒，空=永不过期）',
     `sys_account_ak_sk_ip_whitelist` VARCHAR(512) DEFAULT NULL COMMENT 'IP 白名单（逗号分隔，支持 * 与前缀 *）',
+    `sys_account_ak_sk_ip_blacklist` VARCHAR(512) DEFAULT NULL COMMENT 'IP 黑名单（逗号分隔，命中即拒绝，优先白名单）',
+    `sys_account_ak_sk_rate_limit`  INT          NOT NULL DEFAULT 0 COMMENT '每秒允许调用次数（0 表示不限速）',
     `sys_account_ak_sk_scopes`      VARCHAR(512) DEFAULT NULL COMMENT '允许的 API 前缀（逗号分隔，空=不限制）',
     `sys_account_ak_sk_remark`      VARCHAR(512) DEFAULT NULL COMMENT '备注',
     `sys_account_ak_sk_last_used_at` BIGINT      DEFAULT NULL COMMENT '最近使用时间（毫秒）',
@@ -693,6 +695,8 @@ CREATE TABLE IF NOT EXISTS `sys_account_ak_sk` (
     `sys_account_ak_sk_status`      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态（1 启用 / 0 停用）',
     `sys_account_ak_sk_expire_at`   BIGINT       DEFAULT NULL COMMENT '过期时间（毫秒，空=永不过期）',
     `sys_account_ak_sk_ip_whitelist` VARCHAR(512) DEFAULT NULL COMMENT 'IP 白名单（逗号分隔，支持 * 与前缀 *）',
+    `sys_account_ak_sk_ip_blacklist` VARCHAR(512) DEFAULT NULL COMMENT 'IP 黑名单（逗号分隔，命中即拒绝，优先白名单）',
+    `sys_account_ak_sk_rate_limit`  INT          NOT NULL DEFAULT 0 COMMENT '每秒允许调用次数（0 表示不限速）',
     `sys_account_ak_sk_scopes`      VARCHAR(512) DEFAULT NULL COMMENT '允许的 API 前缀（逗号分隔，空=不限制）',
     `sys_account_ak_sk_remark`      VARCHAR(512) DEFAULT NULL COMMENT '备注',
     `sys_account_ak_sk_last_used_at` BIGINT      DEFAULT NULL COMMENT '最近使用时间（毫秒）',
@@ -758,5 +762,7 @@ ALTER TABLE `sys_account_app_key`
 
 ALTER TABLE `sys_account_ak_sk`
     ADD COLUMN IF NOT EXISTS `sys_account_ak_sk_call_limit` BIGINT NOT NULL DEFAULT 0 COMMENT '调用上限次数（0 表示不限制）',
-    ADD COLUMN IF NOT EXISTS `sys_account_ak_sk_call_count` BIGINT NOT NULL DEFAULT 0 COMMENT '已用调用次数（仅统计成功验签）';
+    ADD COLUMN IF NOT EXISTS `sys_account_ak_sk_call_count` BIGINT NOT NULL DEFAULT 0 COMMENT '已用调用次数（仅统计成功验签）',
+    ADD COLUMN IF NOT EXISTS `sys_account_ak_sk_ip_blacklist` VARCHAR(512) DEFAULT NULL COMMENT 'IP 黑名单（逗号分隔，命中即拒绝，优先白名单）',
+    ADD COLUMN IF NOT EXISTS `sys_account_ak_sk_rate_limit` INT NOT NULL DEFAULT 0 COMMENT '每秒允许调用次数（0 表示不限速）';
 
