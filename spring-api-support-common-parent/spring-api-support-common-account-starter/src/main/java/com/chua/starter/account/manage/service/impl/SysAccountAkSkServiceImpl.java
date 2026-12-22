@@ -171,8 +171,9 @@ public class SysAccountAkSkServiceImpl implements SysAccountAkSkService {
         requireMaxLength(existing.getName(), 128, "密钥名称");
         existing.setStatus(input.getStatus() == null ? existing.getStatus() : input.getStatus());
         existing.setExpireAt(input.getExpireAt());
-        existing.setIpWhitelist(requireMaxLength(trimToNull(input.getIpWhitelist()), 512, "IP 白名单"));
-        existing.setIpBlacklist(requireMaxLength(trimToNull(input.getIpBlacklist()), 512, "IP 黑名单"));
+        // 清空（null/空串）必须真正落库：MyBatis-Plus updateById 默认忽略 null，这里统一写空串
+        existing.setIpWhitelist(requireMaxLength(StringUtils.defaultString(input.getIpWhitelist(), "").trim(), 512, "IP 白名单"));
+        existing.setIpBlacklist(requireMaxLength(StringUtils.defaultString(input.getIpBlacklist(), "").trim(), 512, "IP 黑名单"));
         if (input.getRateLimit() != null) {
             existing.setRateLimit(normalizeRateLimit(input.getRateLimit()));
         }
