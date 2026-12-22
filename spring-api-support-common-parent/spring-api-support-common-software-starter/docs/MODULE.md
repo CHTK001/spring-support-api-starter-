@@ -1,4 +1,4 @@
-模块：spring-api-support-common-software-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter｜构建：pom.xml｜最后更新：2026-12-19
+模块：spring-api-support-common-software-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-software-starter｜构建：pom.xml｜最后更新：2026-12-22
 
 ## 1. 模块说明
 
@@ -46,10 +46,12 @@
 - ~~软件模块生产级逐控件浏览器验收（四页 62 条断言全过）~~（2026-12-17，证据：软件管理 26/26、提供商管理 14/14、配置管理 12/12、软件任务 10/10；检查/下载/扫描/批量/编辑/删除取消等均由真实 `POST /ms/software/**` 200 + 任务台账回读证实；`catalog#25 版本弹窗表头全选` 首轮假通过（正则命中「已选 0 个」），17:16 定点复核「已选 89 / 批量按钮 89 / 共 89 个版本」为真实通过（`probe25-result.json`）；证据 65 张截图与 `results-<page>.json`、`summary.json` 在 `D:\ch\验收报告\04-系统\软件资源维护模块部署与验收\生产级全控件\`；主报告 §20.12）
 - ~~提供商「类型」software/suite 落地（实体 `providerType` + DDL `provider_type` + 存量套装标 suite + 前端徽标/表单）~~（2026-12-19，证据：实体与 DDL 已带 providerType；194 因 `V1.1` script_name 已于 2026-12-12 被另一会话记账、本次改名不触发重跑，按用户既定方案对 194 库手工 `ALTER TABLE sw_provider ADD COLUMN provider_type VARCHAR(16) NOT NULL DEFAULT 'software'`（信息架构校验通过、与源码 DDL L52 同规格，165 行默认值生效）；`libreoffice/wps/onlyoffice/navicat/360软件宝库/qqpcmgr` 6 行 GET→PUT 全量回写为 `suite` 并回读确认（hit=6 changed=6 fail=0）；主报告 §20.16）
 - ~~lap 提供商接入并真实检查更新~~（2026-12-19，证据：建行 id=188（`githubRepo=julyx10/lap`+`vendor=github`+`providerType=software`）；`POST /ms/software/providers/188/check?download=false` 作业 196 DONE `found=20 created=20 failed=0`；sw id=70 latest=0.4.1（与站内一致）versions=20；GitHub Releases 原始 26 个中 v0.1.0–v0.1.5 六个最早版本仅含 dmg/deb 等资产、未命中下载选择器被滤掉，`pr-build`（CI 标签，prerelease=1）有匹配资产被收录；主报告 §20.16）
+- ~~动态库管理（前后端 + 本机库检索为主）~~（2026-12-22，证据：后端 `SoftwareLibraryController` / `SoftwareLibraryService`（`/ms/software/libraries/**`：`config` / `save` / `local` / `online` / `providers/{id}/versions` / `download`）+ 目录推导单源 `support/OsLibraryPaths` + 设置键 `software.library.dir`（空串=按 `OsLibraryPaths` 自动推导，缺省组 `library`）+ 前端 `/software/libraries` 页；下载复用 `SoftwareCatalogService.submitLibraryDownload`（JobPlan 类型 `library-download`，可重放 params）；`PageAnalyzer` 两处修复（`RELATIVE_ASSET` 相对安装包路径提取、`assetMatchesProduct` 后缀正则补 `x64`）；`mvn -o compile` EXIT=0、定向 vue-tsc 零新增、BOM=False/FFFD=0；194 部署 jar 227216（旧包备份 `.bak-feat-20261222-20261222-2040`）后 monitor 重启，PID 28832 创建时间晚于 jar 替换；后端真链路探针 `api-accept.cjs` **31/31 PASS**（登录 5 / cfg 5 / local 4 / online 3 / save 3 / chk 4 / dl 4 / restore 3，覆盖库目录读写与自动推导 `C:\WINDOWS\System32`、本机 3500 条库扫描与关键字命中、在线 10 条 `category=library`、自定义目录落盘与回读、提供商检查生成版本、下载到库目录 `DONE` 且 `downloaded=1`、删文件回 0、还原自动目录）；测完 `D:\monitor\tmp\lib-acc-*` LEFT=0；主报告 §20.17）
+- ~~软件模块四项界面需求（配置项间距 / 过滤栏控件同高 / 任务与动态库菜单 / 过滤栏按钮右对齐）~~（2026-12-22，证据：`.sw-settings__rows` 加 `gap:4px` + `.sw-settings__row` 收紧为 `padding:10px 0`（几何复测 rowPadTop 14→10px、rowGap 0→4、rowH 73→65）；`.sw-provider-filters` 内 seg/input/按钮统一 36px（实测 input=36 / button=36 / seg=36、中线偏差 0.0px）；侧栏实测含「软件任务」「动态库管理」且 `/software/jobs`、`/software/libraries` 均正常渲染（页面不存在=false）；`bar-measure.cjs` **8/8 PASS**；主报告 §20.17）
 
 ## 5. 任务：进行中
 
-- 动态库管理（前后端，2026-12-21 开始）：软件资源模块新增「动态库管理」菜单页（/software/libraries）与后端 /ms/software/libraries/** 端点——库目录配置（设置键 software.library.dir，默认按 OsLibraryPaths 推导当前操作系统的 lib：Windows SystemRoot\System32/SysWOW64/java.home\bin，Linux /usr/lib、macOS /usr/lib）+ 本机动态库扫描（.dll/.so/.dylib，关键字过滤）+ 在线库列表（category=library 的已启用提供商）+ 提供商版本清单 + 下载到库目录（复用 SoftwareDownloadService 下载链路，JobPlan 类型 library-download，可重放 params）。当前阻塞/下一步：保持进行中直至 194 部署 + 浏览器真链路验收完成（编译 EXIT=0、定向 vue-tsc EXIT=0、BOM=False/FFFD=0 已过）。
+- 暂无
 
 ## 6. 任务：未完成
 
@@ -57,8 +59,8 @@
 
 ## 7. 上下文说明（大任务后必更新）
 
-- 关键类/入口：BaokuSiteProvider、GithubReleaseProvider、OfficialSiteProvider、SoftwareController、SoftwareDirectoryController、SoftwareEventController、SoftwareJobController、SoftwareProviderController、SoftwareProviderLogoController、TemplateProvider 等 11 项
+- 关键类/入口：BaokuSiteProvider、GithubReleaseProvider、OfficialSiteProvider、SoftwareController、SoftwareDirectoryController、SoftwareEventController、SoftwareJobController、SoftwareProviderController、SoftwareProviderLogoController、SoftwareLibraryController、SoftwareLibraryService、TemplateProvider 等 13 项
 - 当前有效口径：SPI 口径：ServiceProvider + META-INF/extensions 索引 + @Spi，名称规范化大写（全局 §SPI 口径）；直接依赖 5 个内部模块
 - 易踩坑：①增量 DDL 必须换新版本/文件名——`V1.0__init_all_api_common_software.sql` 已在存量库按 script_name+version 记账，改动同文件内容不触发重跑；**且 `V1.1` 这个 script_name 在 2026-12-12 已被另一会话记过账**（`sys_database_version` executed_on=12-12 16:05，success=true），故本次把文件改名 V1.1 在 194 上仍不触发重跑，补列守卫从未真正执行（实体带字段、表缺列、建行恒 500）。可靠修法=对存量库直接手工 `ALTER TABLE ... ADD COLUMN`（与源码 DDL 同规格），改名只保证全新库/未记过该名环境的自动补列。②提供商 PUT 是全量覆盖，必须 GET 后 `{...cur, 改动}` 回写（漏字段会被清空）。③检查是异步作业：`POST /ms/software/providers/{id}/check` 返回 job，轮询 `/ms/software/jobs/{id}` 到 DONE 再回读版本。④官网内容与配置不匹配时改配置而非改解析器（snipaste format exe→zip、motty 补 githubRepo）。⑤`/已选\s*\d+/` 会命中「已选 0 个」，版本弹窗全选断言用「已选 N / 批量按钮 N / 共 N 个版本」三值。⑥GitHub 版本解析按「有匹配可下载资产」过滤 release：资产不匹配 filePatterns/format/platform/arch 的 tag 会被跳过（lap 26 个 raw release 只落 20 个），prerelease 标签有资产也会收录并标记 prerelease。
-- 最近一次大任务结论：2026-12-19 提供商类型 software/suite 与 lap 接入完成——DDL 缺列根因定案（V1.0 与 V1.1 均已记账、守卫未执行），194 手工 ALTER 补 `provider_type` 列生效；lap 建行 188、检查作业 196 DONE 回读 20 版本 latest=0.4.1；6 个套装行标 `suite` 并回读；主报告 §20.16 已续写
+- 最近一次大任务结论：2026-12-22 动态库管理落地并验收——后端 `/ms/software/libraries/**`（目录配置/本机扫描/在线库/提供商版本/下载）复用既有下载链路，目录推导唯一来源是 `support/OsLibraryPaths`（配置 `software.library.dir` 非空优先，空串回落 OS 默认，Windows 实测 `C:\WINDOWS\System32`）；`PageAnalyzer` 补 `RELATIVE_ASSET` 相对安装包路径提取与 `x64` 后缀匹配，修复后后端真链路探针 31/31（此前 25/26 的缺口由旧 jar 引起）；194 换包 227216 后 `downloaded=1` 下载、删文件回 0、还原自动目录均通。同日界面四项（配置行间距、过滤栏控件同高、任务/动态库菜单、按钮右对齐）几何复测 8/8。需求「影视/音乐检索集成」结论：`spring-support-datasearch-starter` 现有 Provider 只有天气/汇率/节假日/IP/台风/位置与模型/指标/定价，无影视或音乐数据源，需另行确定数据来源后再实现。
 - 扩展文档（本模块，自动生成）：[`docs/architecture.md`](architecture.md)（架构图 + 使用流程）、[`docs/dependencies.md`](dependencies.md)（上游/下游/外部 starter）、[`docs/annotations.md`](annotations.md)（注解清单与用法）、[`docs/configuration.md`](configuration.md)（`@ConfigurationProperties` 全量字段）、[`docs/beans.md`](beans.md)（`@Bean` 清单与条件）
