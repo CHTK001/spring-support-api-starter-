@@ -245,6 +245,8 @@ CREATE TABLE IF NOT EXISTS `sys_account_app_key` (
     `sys_account_app_key_expire_at`   BIGINT       DEFAULT NULL COMMENT '过期时间（毫秒，空表示永不过期）',
     `sys_account_app_key_ip_whitelist` VARCHAR(512) DEFAULT NULL COMMENT 'IP 白名单（逗号分隔）',
     `sys_account_app_key_remark`      VARCHAR(512) DEFAULT NULL COMMENT '备注',
+    `sys_account_app_key_purpose`     VARCHAR(16)  NOT NULL DEFAULT 'PROJECT' COMMENT '凭据类型：PROJECT 项目 key / AI 模型 key',
+    `sys_account_app_key_base_url`    VARCHAR(512) DEFAULT NULL COMMENT 'AI key 的模型网关地址（OpenAI 兼容）',
     `sys_account_app_key_last_used_at` BIGINT      DEFAULT NULL COMMENT '最近使用时间（毫秒）',
     `sys_account_app_key_deleted`     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除（0 正常 / 1 已删除）',
     `sys_account_app_key_created_at`  BIGINT       DEFAULT NULL COMMENT '创建时间（毫秒）',
@@ -596,6 +598,8 @@ CREATE TABLE IF NOT EXISTS `sys_account_app_key` (
     `sys_account_app_key_expire_at`   BIGINT       DEFAULT NULL COMMENT '过期时间（毫秒，空表示永不过期）',
     `sys_account_app_key_ip_whitelist` VARCHAR(512) DEFAULT NULL COMMENT 'IP 白名单（逗号分隔）',
     `sys_account_app_key_remark`      VARCHAR(512) DEFAULT NULL COMMENT '备注',
+    `sys_account_app_key_purpose`     VARCHAR(16)  NOT NULL DEFAULT 'PROJECT' COMMENT '凭据类型：PROJECT 项目 key / AI 模型 key',
+    `sys_account_app_key_base_url`    VARCHAR(512) DEFAULT NULL COMMENT 'AI key 的模型网关地址（OpenAI 兼容）',
     `sys_account_app_key_scope`       VARCHAR(1024) DEFAULT NULL COMMENT 'OAuth 授权范围（逗号分隔）',
     `sys_account_app_key_grant_types` VARCHAR(512) DEFAULT NULL COMMENT 'OAuth 授权类型（逗号分隔）',
     `sys_account_app_key_redirect_uris` VARCHAR(2000) DEFAULT NULL COMMENT 'OAuth 回调地址（逗号分隔）',
@@ -753,12 +757,14 @@ CREATE TABLE IF NOT EXISTS `sys_login_account_third_party` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='登录账号第三方身份绑定';
 
 -- ---------------------------------------------------------------------
--- 存量库增量迁移：调用上限次数（V8.2 追加）
+-- 存量库增量迁移：调用上限次数（V8.2 追加）+ 凭据类型与 AI baseUrl（V8.3 追加）
 -- 新列已并入上面两处建表语句；这里用 IF NOT EXISTS 兜住已存在的旧表。
 -- ---------------------------------------------------------------------
 ALTER TABLE `sys_account_app_key`
     ADD COLUMN IF NOT EXISTS `sys_account_app_key_call_limit` BIGINT NOT NULL DEFAULT 0 COMMENT '调用上限次数（0 表示不限制）',
-    ADD COLUMN IF NOT EXISTS `sys_account_app_key_call_count` BIGINT NOT NULL DEFAULT 0 COMMENT '已用调用次数（仅统计成功鉴权）';
+    ADD COLUMN IF NOT EXISTS `sys_account_app_key_call_count` BIGINT NOT NULL DEFAULT 0 COMMENT '已用调用次数（仅统计成功鉴权）',
+    ADD COLUMN IF NOT EXISTS `sys_account_app_key_purpose` VARCHAR(16) NOT NULL DEFAULT 'PROJECT' COMMENT '凭据类型：PROJECT 项目 key / AI 模型 key',
+    ADD COLUMN IF NOT EXISTS `sys_account_app_key_base_url` VARCHAR(512) DEFAULT NULL COMMENT 'AI key 的模型网关地址（OpenAI 兼容）';
 
 ALTER TABLE `sys_account_ak_sk`
     ADD COLUMN IF NOT EXISTS `sys_account_ak_sk_call_limit` BIGINT NOT NULL DEFAULT 0 COMMENT '调用上限次数（0 表示不限制）',

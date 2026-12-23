@@ -100,6 +100,23 @@ public class SysAccountAppKey implements Serializable {
     private String redirectUris;
 
     /**
+     * 凭据用途：{@code PROJECT} 项目 key（调业务接口）/ {@code AI} AI key（调模型网关）。
+     *
+     * <p>用途只决定该凭据面向哪类调用方，不影响验签方式；空值按 {@code PROJECT} 处理。</p>
+     */
+    @TableField("sys_account_app_key_purpose")
+    private String purpose;
+
+    /**
+     * AI key 的模型网关基础地址（OpenAI 兼容，如 {@code https://api.example.com/v1}）。
+     *
+     * <p>仅 {@code purpose=AI} 时有意义，项目 key 恒为 {@code null}；这里只保存凭据本身，
+     * 不做模型/余额/价格探测。</p>
+     */
+    @TableField("sys_account_app_key_base_url")
+    private String baseUrl;
+
+    /**
      * 最近使用时间（毫秒）
      */
     @TableField("sys_account_app_key_last_used_at")

@@ -22,6 +22,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -44,6 +45,16 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
      * 访问 Secret 前缀
      */
     private static final String SECRET_PREFIX = "sk_";
+
+    /**
+     * 凭据用途：项目 key（调业务接口）
+     */
+    private static final String PURPOSE_PROJECT = "PROJECT";
+
+    /**
+     * 凭据用途：AI key（调模型网关）
+     */
+    private static final String PURPOSE_AI = "AI";
 
     /**
      * 随机源
@@ -136,6 +147,11 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         key.setScope(requireMaxLength(trimToNull(input.getScope()), 512, "OAuth 授权范围"));
         key.setGrantTypes(requireMaxLength(trimToNull(input.getGrantTypes()), 512, "OAuth 授权类型"));
         key.setRedirectUris(requireMaxLength(trimToNull(input.getRedirectUris()), 512, "OAuth 回调地址"));
+        // 凭据用途：PROJECT（默认）/ AI；AI 必须带模型网关 baseUrl。这里只保存凭据本身，
+        // 不探测上游模型 / 余额 / 价格。
+        String purpose = normalizePurpose(input.getPurpose());
+        key.setPurpose(purpose);
+        key.setBaseUrl(normalizeBaseUrl(input.getBaseUrl(), purpose));
         // 调用上限：0 或未填表示不限制；已用次数从 0 开始
         key.setCallLimit(normalizeCallLimit(input.getCallLimit()));
         key.setCallCount(0L);
@@ -177,6 +193,17 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         }
         if (input.getRedirectUris() != null) {
             existing.setRedirectUris(requireMaxLength(trimToNull(input.getRedirectUris()), 512, "OAuth 回调地址"));
+        }
+        // 凭据用途与 AI baseUrl：null = 本次不改；显式传值才覆盖（空串清空 baseUrl，用途不能清空）
+        if (input.getPurpose() != null) {
+            existing.setPurpose(normalizePurpose(input.getPurpose()));
+        }
+        if (input.getBaseUrl() != null) {
+            existing.setBaseUrl(normalizeBaseUrl(input.getBaseUrl(), existing.getPurpose()));
+        }
+        if (PURPOSE_AI.equals(normalizePurpose(existing.getPurpose()))) {
+            // 切到 / 保持 AI 用途时必须已有 baseUrl，否则凭据落不出一条可用的 AI key
+            normalizeBaseUrl(existing.getBaseUrl(), PURPOSE_AI);
         }
         // 调用上限：null 表示本次不改；显式传值才覆盖
         if (input.getCallLimit() != null) {
@@ -571,6 +598,48 @@ public class SysAccountAppKeyServiceImpl implements SysAccountAppKeyService {
         }
         key.setSecret(null);
         return key;
+    }
+
+    /**
+     * 归一凭据用途：空值按 {@code PROJECT}，只接受 {@code PROJECT} / {@code AI}。
+     *
+     * @param raw 原始用途
+     * @return 归一大写用途
+     */
+    private String normalizePurpose(String raw) {
+        if (StringUtils.isBlank(raw)) {
+            return PURPOSE_PROJECT;
+        }
+        String value = raw.trim().toUpperCase(Locale.ROOT);
+        if (!PURPOSE_PROJECT.equals(value) && !PURPOSE_AI.equals(value)) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "凭据类型只支持 PROJECT / AI");
+        }
+        return value;
+    }
+
+    /**
+     * 归一 AI key 的模型网关地址。
+     *
+     * <p>项目 key 恒为 {@code null}；AI key 必须给出 http(s) 地址。这里只做存储与格式校验，
+     * 不探测上游（模型 / 余额 / 价格由调用方按需自行查询）。</p>
+     *
+     * @param raw     原始地址
+     * @param purpose 凭据用途
+     * @return 归一后的地址（项目 key 为 {@code null}）
+     */
+    private String normalizeBaseUrl(String raw, String purpose) {
+        String value = requireMaxLength(trimToNull(raw), 512, "baseUrl");
+        if (!PURPOSE_AI.equals(purpose)) {
+            return null;
+        }
+        if (value == null) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "AI 类型凭据必须填写 baseUrl");
+        }
+        String lower = value.toLowerCase(Locale.ROOT);
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+            throw new ApiException(ApiErrorCode.INVALID_PARAM, "baseUrl 必须是 http:// 或 https:// 地址");
+        }
+        return value;
     }
 
     /**
