@@ -8,8 +8,8 @@ plugin:
       allowed-origins:
         - http://127.0.0.1:8096
         - http://localhost:8096
-  # 离线 IP 归属地：默认 ip2region（随 utils-support-geoip2/ip2region 实现使用内置库）。
-  # 本仓不允许依赖 utils-support-native/resource/model-parent 制品，故不再携带 GeoLite2-City.mmdb；
+  # 离线 IP 归属地：默认 ip2region，解析器与 ip2region.xdb 均已内置在 spring-support-ip-starter，
+  # 宿主零配置即可用；本仓不依赖 utils-support-resource-* 制品，故不携带 GeoLite2-City.mmdb。
   # 如需 geoip2，请由部署方在部署环境自带该库文件并显式切换 ip-type。
   ip:
     ip-type: ip2region

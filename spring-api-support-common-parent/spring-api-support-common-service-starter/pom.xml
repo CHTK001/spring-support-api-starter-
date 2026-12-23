@@ -56,9 +56,8 @@
       <artifactId>spring-support-datasource-starter</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!-- IP 归属地解析的默认实现（plugin.ip.ip-type=ip2region）：
-         spring-support-ip-starter 的 IpResolveService 按名取 IpPosition，未声明实现时归属地翻译返回「解析失败」。
-         备选实现 geoip2 属宿主可选（换 ip-type 时才需要），不在本模块默认携带。 -->
+    <!-- IP 归属地 ip2region 解析器（由 spring-support-ip-starter 传递引入，后者已内置 ip2region.xdb）：
+         本模块保留显式声明以固定默认实现；备选 geoip2 属宿主可选（换 ip-type 时才需要）。 -->
     <dependency>
       <groupId>com.chua</groupId>
       <artifactId>utils-support-ip2region-starter</artifactId>
