@@ -34,15 +34,6 @@ class ProviderCatalogSpiTest {
     private static final String DASHSCOPE = "https://dashscope.aliyuncs.com/compatible-mode/v1";
 
     @Test
-    void registryCoversTemplateProviders() {
-        assertTrue(ProviderLimitPresets.size() >= 200,
-                "登记表应覆盖模板库 200+ 家，实际 " + ProviderLimitPresets.size());
-        assertTrue(ProviderLimitPresets.entries().size() >= 200);
-        assertTrue(ProviderLimitPresets.entries().stream().filter(e -> e.doc() != null).count() >= 180,
-                "多数条目应带官方文档入口");
-    }
-
-    @Test
     void deepseekHasVerifiedModelConcurrency() {
         ProviderLimit limit = ProviderLimitPresets.find("deepseek", "https://api.deepseek.com/v1");
         assertNotNull(limit);

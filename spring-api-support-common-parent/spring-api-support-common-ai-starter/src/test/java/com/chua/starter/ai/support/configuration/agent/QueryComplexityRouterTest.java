@@ -65,7 +65,15 @@ class QueryComplexityRouterTest {
 
     @Test
     void blankModelIsRouted() {
-        assertNotNull(router.route(null, "你好", null, false, false));
+        QueryComplexityRouter.Selection selection = router.route(null, "你好", null, false, false);
+        assertEquals("p1", selection.providerId());
+        assertEquals("small", selection.model());
+        assertFalse(selection.complex());
+
+        QueryComplexityRouter.Selection blankComplex = router.route("   ", "帮我分析这段代码", null, false, false);
+        assertEquals("p2", blankComplex.providerId());
+        assertEquals("big", blankComplex.model());
+        assertTrue(blankComplex.complex());
     }
 
     @Test

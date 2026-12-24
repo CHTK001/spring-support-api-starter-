@@ -10,7 +10,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Portal test for {@link ChannelConfigImportParser}: every registered source parses a
- * real sample configuration into supplier drafts. No database or network is touched.
+ * real sample configuration into supplier drafts and rejects invalid input explicitly.
+ * No database or network is touched.
  */
 class ChannelConfigImportParserTest {
 
@@ -24,23 +25,6 @@ class ChannelConfigImportParserTest {
 
     private static ChannelImportFile text(String name, String body) {
         return new ChannelImportFile(name, body.getBytes(StandardCharsets.UTF_8));
-    }
-
-    @Test
-    void registryListsEverySource() {
-        for (String alias : ALIASES) {
-            assertTrue(spi().getExtensions().contains(alias.toUpperCase()),
-                    "missing parser alias: " + alias);
-        }
-    }
-
-    @Test
-    void everyAliasResolvesToParser() {
-        for (String alias : ALIASES) {
-            ChannelConfigImportParser parser = spi().getExtension(alias);
-            assertNotNull(parser, "parser not resolvable: " + alias);
-            assertTrue(parser instanceof ChannelConfigImportParser);
-        }
     }
 
     @Test

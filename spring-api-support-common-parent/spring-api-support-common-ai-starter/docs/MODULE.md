@@ -1,4 +1,4 @@
-模块：spring-api-support-common-ai-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter｜构建：pom.xml｜最后更新：2026-12-22
+模块：spring-api-support-common-ai-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-ai-starter｜构建：pom.xml｜最后更新：2026-12-24
 
 ## 1. 模块说明
 
@@ -218,6 +218,7 @@
 ## 4. 任务：已完成
 
 
+- ~~ChannelConfigImportParserTest 清理注册空洞用例~~（2026-12-24，证据：`ChannelConfigImportParserTest` 10/10（保留全部来源真实样例解析、缺文件列表与非法 SQLite 输入拒绝等错误语义；删除纯 SPI 注册/别名实例化两条用例）；`mvn -o -f spring-support-api-starter/pom.xml -pl spring-api-support-common-parent/spring-api-support-common-ai-starter test -Dtest=ChannelConfigImportParserTest -Dmaven.test.skip=false -DskipTests=false` → Tests run: 10, Failures: 0, Errors: 0, Skipped: 0；BOM=0 / U+FFFD=0）
 - ~~全仓 `Class.forName` 收口到 `ReflectUtils`~~（2026-12-17，证据：`ModelPriceOverviewServiceTest` 4 处改为 `ReflectUtils.loadClass(...)`（服务类 + 两个嵌套类型，含 2 处同形态），保留 `ClassNotFoundException` 语义；`mvn -o -q test-compile -Dmaven.test.skip=false` EXIT=0；BOM=0/严格 UTF-8/U+FFFD=0）
 
 - ~~功能矩阵与 SPI 矩阵扫描填充~~（2026-12-14，证据：源码扫描 SPI 索引/@Spi/端点/依赖，汇总 temp/module-fill-report.txt；gen-module-docs -Verify）

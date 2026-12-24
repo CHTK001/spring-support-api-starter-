@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -18,27 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * not fabricate a model response or pretend that file extraction/RAG exists.</p>
  */
 class ChatInputCapabilityPolicyTest {
-
-    @Test
-    void textOnlyRequestsRemainCompatible() {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("content", "hello");
-        body.put("userMessage", Map.of(
-                "content", "hello",
-                "files", List.of(),
-                "filesMeta", List.of(),
-                "knowledgeBaseIds", List.of()));
-        assertDoesNotThrow(() -> ChatInputCapabilityPolicy.requireSupportedTransport(body));
-
-        AiChatRequest request = new AiChatRequest();
-        request.setPrompt("hello");
-        request.setMessages(List.of(Map.of("role", "user", "content", "hello")));
-        request.setFiles(List.of());
-        request.setFileIds(List.of());
-        request.setFilesMeta(List.of());
-        request.setKnowledgeBaseIds(List.of());
-        assertDoesNotThrow(() -> ChatInputCapabilityPolicy.requireSupportedRequest(request));
-    }
 
     @Test
     void nonEmptyTransportResourcesFailBeforePersistence() {

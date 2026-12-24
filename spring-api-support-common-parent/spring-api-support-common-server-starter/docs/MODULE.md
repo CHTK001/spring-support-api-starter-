@@ -1,4 +1,4 @@
-模块：spring-api-support-common-server-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter｜构建：pom.xml｜最后更新：2026-12-22
+模块：spring-api-support-common-server-starter｜仓库：spring-support-api-starter｜路径：spring-support-api-starter/spring-api-support-common-parent/spring-api-support-common-server-starter｜构建：pom.xml｜最后更新：2026-12-24
 
 ## 1. 模块说明
 
@@ -41,6 +41,7 @@
 
 ## 4. 任务：已完成
 
+- ~~Perf 行解析器测试并入门户（删除 LinuxPerfParserTest / MacPerfParserTest）~~（2026-12-24，证据：新增 `HostPerfCollectorPortalTest` 10/10，经 SPI `HostPerfCollector` 的 `linux-shell` / `macos-shell` 采集器 + `SystemInfoProvider` 远端通道替身执行解析，覆盖 Linux CPU/内存/磁盘 NVMe SMART/lsblk 回退/GPU/电池/网卡、macOS CPU/内存/磁盘/GPU/电池/网卡、不完整探针输出被拒绝、shell 参数引号转义；`mvn -o -f spring-support-api-starter/pom.xml -pl spring-api-support-common-parent/spring-api-support-common-server-starter clean test -Dtest=HostPerfCollectorPortalTest -Dmaven.test.skip=false -DskipTests=false` → Tests run: 10, Failures: 0, Errors: 0, Skipped: 0；BOM=0 / U+FFFD=0）
 - ~~服务节点工作台恢复 + UI 全控件真实浏览器验收~~（2026-12-23，证据：后端 65 文件与 `551dc6f8a^` 对齐、`mvn -o -q clean package` EXIT=0、194 `MonitorBackend` PID 35648 在 8082 在线且 `protocols/filters/host` 均 200；`seg-full-control.mjs` **78/78**、`seg-live-log.mjs` **13/13**；报告 `D:\ch\验收报告\08-网络与测速\服务目录工作台验收\服务目录工作台验收.md` §结论十二；`acc-*` 测试节点按 id 精确删除后回读 `total=0`）
 
 - ~~ACME 业务迁出 common-server~~（2026-12-19，证据：ACME 源码、Mapper XML、DDL、自动配置迁入独立 starter；server 源码不再含 ACME 业务类；clean compile 通过）
@@ -75,4 +76,5 @@
 - 浏览器证据：报告 `D:\ch\验收报告\02-监控\ACME证书与主机资产拆分部署验收\ACME证书与主机资产拆分部署验收.md`；Playwright 完整 Chromium `channel: chromium` 13/13，覆盖登录、ACME 证书空态、ACME 账户空态、主机真实列表、四枚快捷操作、删除菜单、确认框和取消还原。Obscura/agent-browser 在 Vite dev 页面命中 `#app` 不挂载判据，因此交互验收按仓库规则回退完整 Chromium；console/pageerror 均为 0。
 - 部署备份：最终替换前 server/acme 旧包分别留在 `D:\monitor\upgrade-20261202\lib\*.bak-20261221-server-acme-clean2`。
 - 编码限制：本模块本轮修改的 Java/资源索引/模块文档无 BOM、无 U+FFFD；存量资源 `perf/win-perf-agent.ps1` 与 `perf/win-perf-priv-agent.ps1` 带 BOM，第三方 `static/guacamole/guacamole-common.min.js` 含 2 个 U+FFFD，未在本任务中改写第三方/存量资源。
+- 性能扩展（perf）解析测试结构（2026-12-24）：内部行解析器不再单独建测试类，统一经 `HostPerfCollector` 门户测试 `HostPerfCollectorPortalTest`（10/10）验证；`LinuxPerfParser` / `MacPerfParser` 仅作为采集器内部实现由 `linux-shell` / `macos-shell` 采集器消费，不再直接 new 测试。
 - 易踩坑：部署前必须 clean 构建，增量 `target/classes` 会掩盖删除类；换包前按 `D:\monitor\monitor.args` 精确停旧 PID，部署后以 `netstat + /ms/server/host 200 + 当前 PID boot.log` 判活。跨业务模块只能使用 `ServerHostService`、`ServerConfigService`、`ExecService`、`SftpService` 等契约，不得重新引入 mapper 或已删除业务。

@@ -61,12 +61,23 @@ class AccountInboxProviderTest {
     }
 
     @Test
-    void capabilityFlagsAreBooleanNoThrow() {
-        for (String alias : ALIASES) {
+    void capabilityFlagsDifferentiateWritableImapFromReadOnlySources() {
+        AccountInboxProvider imap = spi().getExtension("email-imap");
+        assertTrue(imap.supportsMarkSeen(), "IMAP 应支持回写已读标记");
+        assertTrue(imap.supportsDelete(), "IMAP 应支持删除邮件");
+
+        for (String alias : new String[]{
+                "email-pop3", "temp-mail", "temp-mail-io", "guerrilla-mail", "phone", "temp-phone"}) {
             AccountInboxProvider provider = spi().getExtension(alias);
-            // These defaults drive UI button visibility; calling them must not throw.
-            provider.supportsMarkSeen();
-            provider.supportsDelete();
+            assertFalse(provider.supportsMarkSeen(), alias + " 只读来源不得声明支持已读回写");
+            assertFalse(provider.supportsDelete(), alias + " 只读来源不得声明支持删除邮件");
+            // 只读来源的真实写入口必须明确拒绝，而不是伪装成功（界面据能力位禁用按钮）
+            assertThrows(UnsupportedOperationException.class,
+                    () -> provider.markSeen(null, null, null, "m1", true),
+                    alias + " 的 markSeen 应明确拒绝");
+            assertThrows(UnsupportedOperationException.class,
+                    () -> provider.delete(null, null, null, "m1"),
+                    alias + " 的 delete 应明确拒绝");
         }
     }
 }
