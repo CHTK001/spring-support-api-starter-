@@ -1,7 +1,6 @@
 package com.chua.starter.ai.support.model;
 
-import com.chua.starter.ai.support.manage.common.ApiErrorCode;
-import com.chua.starter.ai.support.manage.common.ApiException;
+import com.chua.starter.ai.capability.error.AiCapabilityException;
 import com.chua.starter.ai.support.service.AiChatFacadeService;
 import com.chua.starter.ai.support.service.impl.AiChatFacadeServiceImpl;
 import com.chua.starter.ai.support.stream.ChatStreamOrchestrator;
@@ -84,8 +83,8 @@ class ChatResourceEntryPointTest {
 
     /** An NPE, deferred callback or ordinary failure result must fail this test. */
     private static void assertNotImplemented(Executable invocation) {
-        ApiException failure = assertThrows(ApiException.class, invocation);
-        assertEquals(ApiErrorCode.NOT_IMPLEMENTED, failure.getErrorCode());
+        AiCapabilityException failure = assertThrows(AiCapabilityException.class, invocation);
+        assertEquals(AiCapabilityException.NOT_IMPLEMENTED, failure.getCode());
     }
 
     /**

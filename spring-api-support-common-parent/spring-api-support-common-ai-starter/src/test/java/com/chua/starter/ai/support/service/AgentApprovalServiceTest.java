@@ -13,6 +13,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -87,12 +88,23 @@ class AgentApprovalServiceTest {
                     () -> service.resolve("race", true, "owner", null),
                     () -> service.resolve("race", false, "owner", null));
             int transitions = 0;
+            int conflictRejections = 0;
+            int idempotentLosers = 0;
             for (var future : executor.invokeAll(tasks)) {
-                if (future.get().transitioned()) {
-                    transitions++;
+                try {
+                    if (future.get().transitioned()) {
+                        transitions++;
+                    } else {
+                        idempotentLosers++;
+                    }
+                } catch (ExecutionException failure) {
+                    assertTrue(failure.getCause() instanceof ApiException);
+                    assertEquals(ApiErrorCode.CONFLICT, ((ApiException) failure.getCause()).getErrorCode());
+                    conflictRejections++;
                 }
             }
             assertEquals(1, transitions);
+            assertEquals(1, conflictRejections + idempotentLosers);
         }
         String terminal = service.find("race").status();
         assertFalse(service.resolve("race", "APPROVED".equals(terminal), "owner", null).transitioned());

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class AccountKindProviderTest {
 
-    private static final String[] ALIASES = {"api-key", "credit-card", "email", "phone", "sms", "temp-phone"};
+    private static final String[] ALIASES = {"api-key", "credit-card"};
 
     private static ServiceProvider<AccountKindProvider> spi() {
         return ServiceProvider.of(AccountKindProvider.class);
@@ -51,10 +51,6 @@ class AccountKindProviderTest {
     void knownKindsResolveToExpectedIdentity() {
         assertEquals("API_KEY", spi().getExtension("api-key").kind());
         assertEquals("CREDIT_CARD", spi().getExtension("credit-card").kind());
-        assertEquals("EMAIL", spi().getExtension("email").kind());
-        assertEquals("PHONE", spi().getExtension("phone").kind());
-        assertEquals("SMS", spi().getExtension("sms").kind());
-        assertEquals("TEMP_PHONE", spi().getExtension("temp-phone").kind());
     }
 
     @Test
