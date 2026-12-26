@@ -23,11 +23,12 @@ implements SoftwareProvider {
     private static final Logger log = LoggerFactory.getLogger(OfficialSiteProvider.class);
 
     /**
-     * 360 软件宝库详情页由 {@code baoku} 专用实现解析：本实现对这类页面也能抠出直链，
-     * 但会把商品/渠道号当成版本号（实测 {@code 2000004989}），必须让专属实现独占。
+     * 360 软件宝库交由 {@code baoku} 专用实现处理：详情页由它按商品 id 精确取直链，
+     * 首页/列表页不是单个软件，不能被本实现当成「官网」去匹配（否则首页上的推广直链
+     * 会被误当成该提供商的版本，例如把「谷哥地球」的商品号 {@code 600034069} 当版本）。
      */
-    private static final java.util.regex.Pattern BAOKU_DETAIL =
-            java.util.regex.Pattern.compile("^https?://baoku\\.360\\.cn/[a-z]+/\\d+\\.html$", 2);
+    private static final java.util.regex.Pattern BAOKU_SITE =
+            java.util.regex.Pattern.compile("^https?://([a-z0-9-]+\\.)*baoku\\.360\\.cn(/|$)", 2);
 
     public String name() {
         return "official-site";
@@ -37,14 +38,14 @@ implements SoftwareProvider {
         if (config == null) {
             return false;
         }
-        if (OfficialSiteProvider.isBaokuDetail(config.releasePage()) || OfficialSiteProvider.isBaokuDetail(config.officialSite())) {
+        if (OfficialSiteProvider.isBaokuSite(config.releasePage()) || OfficialSiteProvider.isBaokuSite(config.officialSite())) {
             return false;
         }
         return config.officialSite() != null && !config.officialSite().isBlank() || config.releasePage() != null && !config.releasePage().isBlank();
     }
 
-    private static boolean isBaokuDetail(String page) {
-        return page != null && BAOKU_DETAIL.matcher(page.trim()).matches();
+    private static boolean isBaokuSite(String page) {
+        return page != null && BAOKU_SITE.matcher(page.trim()).find();
     }
 
     public List<SoftwareVersionInfo> listVersions(SoftwareProviderConfig config, SoftwareHttp http) throws IOException {

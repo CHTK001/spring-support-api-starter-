@@ -7,6 +7,7 @@ import com.chua.common.support.network.client.HttpClientFactory;
 import com.chua.common.support.network.http.HttpMethod;
 import com.chua.starter.common.support.software.SoftwareHttp;
 import com.chua.starter.software.service.SoftwareSettingService;
+import com.chua.starter.software.support.ProxyEndpoint;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -99,6 +100,14 @@ implements SoftwareHttp {
         request.setFollowRedirects(true);
         request.header("User-Agent", USER_AGENT);
         request.header("Accept", "application/json, text/html, */*");
+        try {
+            ProxyEndpoint proxy = ProxyEndpoint.parse(this.settingService.get(SoftwareSettingService.KEY_PROXY));
+            if (proxy != null) {
+                request.setProxy(proxy.host(), proxy.port());
+            }
+        } catch (Exception e) {
+            log.debug("[software] \u4ee3\u7406\u914d\u7f6e\u8bfb\u53d6\u5931\u8d25: {}", (Object)e.getMessage());
+        }
         String token = this.githubToken();
         if (!token.isEmpty() && this.isGithubApi(url)) {
             request.header("Authorization", "Bearer " + token);

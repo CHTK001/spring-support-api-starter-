@@ -8,6 +8,7 @@ import com.chua.starter.software.entity.SwVersion;
 import com.chua.starter.software.service.SoftwareJobService;
 import com.chua.starter.software.service.SoftwareSettingService;
 import com.chua.starter.software.support.FileNameParser;
+import com.chua.starter.software.support.ProxyEndpoint;
 import com.chua.starter.software.support.SoftwareAccelerator;
 import java.io.IOException;
 import java.io.InputStream;
@@ -274,24 +275,11 @@ public class SoftwareDownloadService {
     }
 
     private Proxy resolveProxy() {
-        String value = this.settingService.get("software.http.proxy");
-        if (value == null || value.isBlank()) {
+        ProxyEndpoint endpoint = ProxyEndpoint.parse(this.settingService.get("software.http.proxy"));
+        if (endpoint == null) {
             return null;
         }
-        String text = value.trim();
-        int index = text.lastIndexOf(58);
-        if (index <= 0 || index == text.length() - 1) {
-            return null;
-        }
-        try {
-            String host = text.substring(0, index);
-            int port = Integer.parseInt(text.substring(index + 1).trim());
-            return new Proxy(Proxy.Type.HTTP, new InetSocketAddress(host, port));
-        }
-        catch (RuntimeException e) {
-            log.warn("[software-download] \u4ee3\u7406\u914d\u7f6e\u4e0d\u5408\u6cd5: {}", (Object)text);
-            return null;
-        }
+        return new Proxy(Proxy.Type.HTTP, new InetSocketAddress(endpoint.host(), endpoint.port()));
     }
 
     public record DownloadOutcome(String filePath, long size, boolean skipped, String sha256) {
